@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burst Balloons: interval DP, a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8; --ok:#23774a;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:28px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+.problem{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;max-width:760px}
+.problem p{margin:0 0 8px}.problem p:last-child{margin:0}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink)}
+.toolbar{padding:0 16px 12px;border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.toolbar label{font-family:var(--mono);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.toolbar input[type=text]{font:500 13px var(--mono);min-height:36px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);width:200px}
+.err{font-family:var(--mono);font-size:11.5px;color:var(--accent)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:default}.btn:disabled:hover{background:transparent;color:var(--ink)}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{padding:8px;overflow-x:auto}
+.stage svg{display:block;height:auto;margin:0 auto;max-width:100%}
+.stage svg g[role=button]{cursor:pointer}
+.stage svg g[role=button]:focus{outline:none}
+.stage svg g[role=button]:focus-visible .bal{stroke:#bf4520;stroke-width:3}
+
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px;margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.res-label{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:0 0 6px}
+.readout{margin:0;padding:14px 16px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;font-family:var(--mono);font-size:12px;line-height:1.7;white-space:pre-wrap;color:var(--ink);overflow-x:auto;min-height:120px}
+.score{font-family:var(--serif);font-size:40px;line-height:1.1;margin:2px 0 6px}
+.score small{font-family:var(--mono);font-size:13px;color:var(--soft)}
+.verdict{font-size:14px;margin:0 0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--ink);display:inline-block}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+pre.readout{background:var(--paper);border:1px solid var(--rule);padding:14px 16px;margin:0;font-size:12px}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+table.ops{border-collapse:collapse;width:100%;max-width:880px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.2em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+@media (max-width:860px){.panel{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Algorithms">&larr; Back to Algorithms</a>
+
+<header>
+  <div class="eyebrow">Algorithms · Interview practice · Dynamic programming</div>
+  <h1>Burst Balloons</h1>
+  <p class="lede">A classic interval DP problem (<a href="https://leetcode.com/problems/burst-balloons/">LeetCode 312</a>). Thinking about which balloon to burst first goes nowhere, because every burst changes the neighbours. Ask instead which balloon bursts last, and the problem splits into two independent halves.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=dynamic%20programming">#dynamic programming</a><a href="../../../../index.html#tag=interval%20dp">#interval dp</a><a href="../../../../index.html#tag=leetcode">#leetcode</a><a href="../../../../index.html#tag=java">#java</a></nav>
+</header>
+
+<section>
+  <h2>The problem</h2>
+  <div class="problem">
+    <p>You get a row of balloons, each painted with a number. Bursting balloon $i$ earns the product of its number and the numbers of its current left and right neighbours. A missing neighbour past either end counts as $1$. After a burst the balloon is gone, so the balloons on both sides become neighbours. Burst them all and earn as many coins as possible.</p>
+    <p>Example: $[3, 1, 5, 8]$. Bursting in the order $1, 5, 3, 8$ earns $3{\cdot}1{\cdot}5 + 3{\cdot}5{\cdot}8 + 1{\cdot}3{\cdot}8 + 1{\cdot}8{\cdot}1 = 15 + 120 + 24 + 8 = 167$, which is the maximum.</p>
+    <p class="hint">Constraints on LeetCode: up to 300 balloons, each value from 0 to 100.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Try to beat the table</h2>
+  <p>Burst the balloons yourself, or let a strategy play. Hover or focus a balloon to see what it would earn right now. The two simple heuristics, "take the most coins now" and "burst the smallest first", both lose to the DP answer on the default input.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Click a balloon (or focus it with Tab and press Enter) to burst it. The dashed balloons at the ends are the virtual $1$s.</li>
+      <li>Watch the neighbours: after a burst, the two balloons on either side touch, so later products change.</li>
+      <li>Press <b>Greedy</b>, <b>Smallest first</b> or <b>Optimal</b> to watch a strategy play from the start, and compare its total with the best.</li>
+      <li>Change the numbers and press <b>Apply</b>. Fig 2 and Fig 3 use the same balloons.</li>
+    </ol>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Burst the balloons</span></div>
+    <form class="toolbar" id="numsForm" autocomplete="off">
+      <label for="nums">Balloons</label><input type="text" id="nums" value="3,1,5,8" spellcheck="false" aria-describedby="numsErr">
+      <button type="submit" class="btn">Apply</button>
+      <span class="err" id="numsErr" role="status"></span>
+      <div class="btns">
+        <button type="button" class="btn" id="gUndo">Undo</button>
+        <button type="button" class="btn" id="gReset">Reset</button>
+        <button type="button" class="btn" data-strat="greedy">Greedy</button>
+        <button type="button" class="btn" data-strat="small">Smallest first</button>
+        <button type="button" class="btn" data-strat="opt">Optimal</button>
+      </div>
+    </form>
+    <div class="stage">
+      <svg id="game" viewBox="0 0 720 220" role="group" aria-labelledby="gm-title gm-desc">
+        <title id="gm-title">A row of balloons to burst</title>
+        <desc id="gm-desc">Each balloon shows its number. Bursting one earns its number times its current left and right neighbours. Burst balloons stay in place as dashed outlines with the coins they earned. Virtual balloons worth 1 sit at both ends. The move log in the panel below repeats every burst.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint" id="gHint">Hover a balloon to preview its coins</span><span class="live" id="gLive"></span></div>
+  </figure>
+
+  <div class="panel">
+    <div><div class="res-label">Coins</div><div class="score" id="score">0</div><p class="verdict" id="verdict"></p></div>
+    <div><div class="res-label">Moves</div><pre class="readout" id="moves" aria-live="polite"></pre></div>
+  </div>
+</section>
+
+<section>
+  <h2>1. Why "which one first" is the wrong question</h2>
+  <p>The brute force tries every order: $n!$ of them, already 3.6 million for 10 balloons. A natural DP would be "burst balloon $k$ first, then solve the rest". That fails, because once $k$ is gone its two neighbours touch, and the left and right parts now interact. The subproblem "the rest" is not smaller in any clean way; it depends on everything that was burst before.</p>
+  <p>Turn it around. Look at an interval of balloons strictly between two walls $l$ and $r$, and pick the balloon $k$ that is burst <b>last</b> inside it. While the others are being burst, $k$ is still standing, so it separates the left part from the right part: nothing on its left ever sees anything on its right. When $k$ finally goes, everything else in the interval is gone, so its neighbours are exactly the walls $l$ and $r$.</p>
+  <p class="callout">The last balloon in an interval is a wall for everything before it. That is what makes the halves independent.</p>
+
+  <h3>The recurrence</h3>
+  <p>Add a $1$ at each end, so $v = [1, a_0, \dots, a_{n-1}, 1]$. Let $dp[l][r]$ be the most coins from bursting every balloon strictly between $l$ and $r$, with $l$ and $r$ still standing:</p>
+  <div class="formula">$$dp[l][r] = \max_{l < k < r} \Bigl( dp[l][k] + v_l \cdot v_k \cdot v_r + dp[k][r] \Bigr), \qquad dp[l][l+1] = 0$$</div>
+  <p>The answer is $dp[0][n+1]$. Each cell needs the cells of shorter intervals, so fill by interval length, shortest first. There are $O(n^2)$ intervals and each tries $O(n)$ choices of $k$, which is $O(n^3)$ time and $O(n^2)$ memory: about 27 million steps for $n = 300$.</p>
+</section>
+
+<section>
+  <h2>2. Fill the interval table</h2>
+  <p>Rows are the left wall $l$, columns the right wall $r$. Only the upper triangle is used. Each step fills one interval: the strip above shows its two walls and every candidate for the last balloon, and the readout lists what each candidate would earn.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">dp[l][r], filled by interval length</span></div>
+    <div class="toolbar">
+      <div class="btns">
+        <button type="button" class="btn" id="tStep">Step</button>
+        <button type="button" class="btn" id="tPlay" aria-pressed="false">Play</button>
+        <button type="button" class="btn" id="tAll">Fill all</button>
+        <button type="button" class="btn" id="tReset">Reset</button>
+      </div>
+    </div>
+    <div class="stage">
+      <svg id="table" viewBox="0 0 600 400" role="img" aria-labelledby="tb-title tb-desc">
+        <title id="tb-title">Interval DP table for Burst Balloons</title>
+        <desc id="tb-desc">Top: the padded balloon row with the current interval's two walls outlined and the best last balloon highlighted. Bottom: a triangular table where cell l, r holds the best coins for the balloons strictly between l and r. The cell being filled is orange; the two cells it adds for its best choice are blue. The readout lists every candidate.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">Blue cells are dp[l][k] and dp[k][r] for the best k</span><span class="live" id="tLive"></span></div>
+  </figure>
+
+  <div class="panel">
+    <div><div class="res-label">Current interval</div><pre class="readout" id="tRead" aria-live="polite"></pre></div>
+    <div><div class="res-label">Answer</div><p class="verdict" id="tAns"></p>
+      <div class="legend" aria-label="Legend">
+        <span><i class="sw" style="background:#f8ddd2;border-color:#bf4520"></i>filling</span>
+        <span><i class="sw" style="background:#dbe8fa;border-color:#2e5aa8"></i>read for best k</span>
+        <span><i class="sw" style="background:#f8f9fb;border-color:#bfc0c0"></i>filled</span>
+        <span><i class="sw" style="background:#ececec;border-color:#d6d8dd"></i>empty interval, 0</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. From the table back to an order</h2>
+  <p>The table only stores totals. Remember the best $k$ of each interval and you can rebuild the plan: $k$ is burst last, after the left interval $(l, k)$ and the right interval $(k, r)$ are cleared. That gives a tree. Each node sits above its balloon; its children are the last balloons of the two halves. Bursting in post-order (children before parent) achieves the optimum.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">The tree of last bursts</span></div>
+    <div class="stage">
+      <svg id="tree" viewBox="0 0 720 260" role="img" aria-labelledby="tr-title tr-desc">
+        <title id="tr-title">Decision tree of the optimal burst order</title>
+        <desc id="tr-desc">The root is the balloon burst last overall, drawn above its position in the row. Each child is the last balloon of the left or right sub-interval. Under every node is the product it earns, using the walls of its interval. The burst order below is a post-order walk of this tree.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">Deeper nodes burst earlier. A node's neighbours at burst time are its interval's walls.</span><span class="live" id="trLive"></span></div>
+  </figure>
+</section>
+
+<section>
+  <h2>4. Java solution</h2>
+  <h3>Bottom-up, by interval length</h3>
+<pre><span class="k">class</span> Solution {
+    <span class="k">public int</span> maxCoins(<span class="k">int</span>[] nums) {
+        <span class="k">int</span> n = nums.length;
+        <span class="k">int</span>[] v = <span class="k">new int</span>[n + <span class="t">2</span>];               <span class="c">// pad with a 1 at both ends</span>
+        v[<span class="t">0</span>] = v[n + <span class="t">1</span>] = <span class="t">1</span>;
+        <span class="k">for</span> (<span class="k">int</span> i = <span class="t">0</span>; i &lt; n; i++) v[i + <span class="t">1</span>] = nums[i];
+
+        <span class="c">// dp[l][r] = best coins for bursting every balloon strictly between l and r</span>
+        <span class="k">int</span>[][] dp = <span class="k">new int</span>[n + <span class="t">2</span>][n + <span class="t">2</span>];
+        <span class="k">for</span> (<span class="k">int</span> len = <span class="t">2</span>; len &lt;= n + <span class="t">1</span>; len++) {        <span class="c">// len = r - l</span>
+            <span class="k">for</span> (<span class="k">int</span> l = <span class="t">0</span>; l + len &lt;= n + <span class="t">1</span>; l++) {
+                <span class="k">int</span> r = l + len, best = <span class="t">0</span>;
+                <span class="k">for</span> (<span class="k">int</span> k = l + <span class="t">1</span>; k &lt; r; k++) {           <span class="c">// k is burst last in (l, r)</span>
+                    best = Math.max(best, dp[l][k] + v[l] * v[k] * v[r] + dp[k][r]);
+                }
+                dp[l][r] = best;
+            }
+        }
+        <span class="k">return</span> dp[<span class="t">0</span>][n + <span class="t">1</span>];
+    }
+}</pre>
+  <p>The largest possible total is about $300 \cdot 100^3 = 3 \times 10^8$, which fits in an <code>int</code>. Accepted on LeetCode in $O(n^3)$ time and $O(n^2)$ memory.</p>
+
+  <h3>Top-down, with memoization</h3>
+  <p>The same recurrence as recursion. It reads closer to the idea and only visits intervals it needs, at the cost of call overhead.</p>
+<pre><span class="k">class</span> Solution {
+    <span class="k">private int</span>[] v;
+    <span class="k">private int</span>[][] memo;
+
+    <span class="k">public int</span> maxCoins(<span class="k">int</span>[] nums) {
+        <span class="k">int</span> n = nums.length;
+        v = <span class="k">new int</span>[n + <span class="t">2</span>];
+        v[<span class="t">0</span>] = v[n + <span class="t">1</span>] = <span class="t">1</span>;
+        <span class="k">for</span> (<span class="k">int</span> i = <span class="t">0</span>; i &lt; n; i++) v[i + <span class="t">1</span>] = nums[i];
+        memo = <span class="k">new int</span>[n + <span class="t">2</span>][n + <span class="t">2</span>];
+        <span class="k">for</span> (<span class="k">int</span>[] row : memo) java.util.Arrays.fill(row, -<span class="t">1</span>);
+        <span class="k">return</span> best(<span class="t">0</span>, n + <span class="t">1</span>);
+    }
+
+    <span class="k">private int</span> best(<span class="k">int</span> l, <span class="k">int</span> r) {
+        <span class="k">if</span> (l + <span class="t">1</span> == r) <span class="k">return</span> <span class="t">0</span>;                     <span class="c">// nothing strictly between the walls</span>
+        <span class="k">if</span> (memo[l][r] &gt;= <span class="t">0</span>) <span class="k">return</span> memo[l][r];
+        <span class="k">int</span> res = <span class="t">0</span>;
+        <span class="k">for</span> (<span class="k">int</span> k = l + <span class="t">1</span>; k &lt; r; k++) {
+            res = Math.max(res, best(l, k) + v[l] * v[k] * v[r] + best(k, r));
+        }
+        <span class="k">return</span> memo[l][r] = res;
+    }
+}</pre>
+
+  <h3>Recovering the burst order</h3>
+<pre><span class="c">// Inside the bottom-up loop, also store the winning k: if (cand &gt; best) { best = cand; pick[l][r] = k; }</span>
+<span class="k">static void</span> order(<span class="k">int</span>[][] pick, <span class="k">int</span> l, <span class="k">int</span> r, java.util.List&lt;Integer&gt; out) {
+    <span class="k">if</span> (l + <span class="t">1</span> &gt;= r) <span class="k">return</span>;
+    <span class="k">int</span> k = pick[l][r];
+    order(pick, l, k, out);                           <span class="c">// clear the left half</span>
+    order(pick, k, r, out);                           <span class="c">// clear the right half</span>
+    out.add(k - <span class="t">1</span>);                                   <span class="c">// then k, as an index into nums</span>
+}</pre>
+</section>
+
+<section>
+  <h2>5. Mistakes that are easy to make</h2>
+  <ul class="tight">
+    <li>Modelling the first burst instead of the last. The subproblems stop being independent.</li>
+    <li>Using closed intervals $[l, r]$ without padding. Then the neighbours of the last balloon are $l - 1$ and $r + 1$, which works but is easy to get off by one. The open interval with walls is cleaner.</li>
+    <li>Filling by row instead of by length. $dp[l][r]$ needs $dp[k][r]$ for $k &gt; l$, which a top-to-bottom row loop has not filled yet. Loop $l$ downward, or loop by length.</li>
+    <li>Removing zeros first is a valid speed-up (a $0$ balloon always earns $0$ and only weakens its neighbours), but it must happen before padding.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. Other interval DP problems</h2>
+  <p>Burst Balloons is one member of a family. The state is always a range $(l, r)$, the transition tries every split point or last action $k$ inside it, and the order is by length. Recognise the shape: "the cost of an action depends on what is next to it" or "merging neighbours", on a sequence of at most a few hundred elements.</p>
+  <table class="ops">
+    <thead><tr><th>Problem</th><th>State</th><th>Choice of $k$</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td>Matrix chain multiplication</td><td>$dp[i][j]$, multiply matrices $i..j$</td><td>The last multiplication splits at $k$</td><td>$O(n^3)$</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/minimum-cost-to-cut-a-stick/">1547. Minimum Cost to Cut a Stick</a></td><td>Between two cut positions</td><td>The first cut inside the piece</td><td>$O(m^3)$</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/minimum-score-triangulation-of-polygon/">1039. Minimum Score Triangulation of Polygon</a></td><td>Polygon edge $(i, j)$</td><td>The third vertex of the triangle on that edge</td><td>$O(n^3)$</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/longest-palindromic-subsequence/">516. Longest Palindromic Subsequence</a></td><td>Substring $s[i..j]$</td><td>Match both ends or drop one</td><td>$O(n^2)$</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/strange-printer/">664. Strange Printer</a></td><td>Substring $s[i..j]$</td><td>Where the first character's colour is reused</td><td>$O(n^3)$</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/minimum-cost-to-merge-stones/">1000. Minimum Cost to Merge Stones</a></td><td>$dp[i][j]$ plus piles left</td><td>Where the last merge splits</td><td>$O(n^3/K)$</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/remove-boxes/">546. Remove Boxes</a></td><td>$dp[i][j][c]$, with $c$ equal boxes attached</td><td>Which equal box joins the last removal</td><td>$O(n^4)$</td></tr>
+    </tbody>
+  </table>
+  <p>Minimum Cost to Cut a Stick is almost the same code as Burst Balloons. Sort the cuts, add $0$ and the stick length as walls, and the cost of a cut is the length of the piece it splits:</p>
+<pre><span class="k">class</span> Solution {
+    <span class="k">public int</span> minCost(<span class="k">int</span> n, <span class="k">int</span>[] cuts) {
+        <span class="k">int</span> m = cuts.length;
+        <span class="k">int</span>[] c = <span class="k">new int</span>[m + <span class="t">2</span>];
+        c[m + <span class="t">1</span>] = n;                                    <span class="c">// walls: 0 and n</span>
+        java.util.Arrays.sort(cuts);
+        <span class="k">for</span> (<span class="k">int</span> i = <span class="t">0</span>; i &lt; m; i++) c[i + <span class="t">1</span>] = cuts[i];
+        <span class="k">int</span>[][] dp = <span class="k">new int</span>[m + <span class="t">2</span>][m + <span class="t">2</span>];
+        <span class="k">for</span> (<span class="k">int</span> len = <span class="t">2</span>; len &lt;= m + <span class="t">1</span>; len++) {
+            <span class="k">for</span> (<span class="k">int</span> l = <span class="t">0</span>; l + len &lt;= m + <span class="t">1</span>; l++) {
+                <span class="k">int</span> r = l + len, best = Integer.MAX_VALUE;
+                <span class="k">for</span> (<span class="k">int</span> k = l + <span class="t">1</span>; k &lt; r; k++) {
+                    best = Math.min(best, dp[l][k] + dp[k][r]);
+                }
+                dp[l][r] = best + c[r] - c[l];              <span class="c">// the cut costs the piece's length</span>
+            }
+        }
+        <span class="k">return</span> dp[<span class="t">0</span>][m + <span class="t">1</span>];
+    }
+}</pre>
+  <div class="cards">
+    <div class="stat focal"><div class="eyebrow">Signal</div><div class="big">neighbours change</div><p>The value of an action depends on what is adjacent at that moment.</p></div>
+    <div class="stat"><div class="eyebrow">Trick</div><div class="big">think last</div><p>Fix the last action in a range; it becomes the wall that splits the rest.</p></div>
+    <div class="stat"><div class="eyebrow">Order</div><div class="big">by length</div><p>Short intervals first, or loop $l$ downward and $r$ upward.</p></div>
+  </div>
+  <p style="margin-top:16px">For the general method, the fill order and other DP shapes, see <a href="../../dynamic-programming/dynamic-programming.html">Dynamic Programming</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var ORANGE = '#bf4520', BLUE = '#2e5aa8', GREEN = '#23774a', INK = '#2d3142', SOFT = '#5a6580';
+  var PAL = ['#f4b79d', '#dbe8fa', '#e3efe6', '#f3e3b3', '#e4d7f0', '#cfe8ec', '#f6d0dc', '#e2e4e9'];
+  var PALS = ['#bf4520', '#2e5aa8', '#23774a', '#9a6200', '#6a1b9a', '#00838f', '#c2185b', '#4f5d75'];
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, extra) {
+    var a = { x: x, y: y, 'font-size': 12, fill: INK, 'font-family': 'Geist Mono, monospace', 'text-anchor': 'middle' };
+    for (var k in extra) a[k] = extra[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (n) {
+      var nm = (n.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(n);
+    });
+    return el('g', {}, svg);
+  }
+
+  // ---------- shared input and the full DP ----------
+  var nums = [3, 1, 5, 8], v, D, PICK;
+  function solve() {
+    var n = nums.length, N = n + 2;
+    v = [1].concat(nums, [1]);
+    D = []; PICK = [];
+    for (var i = 0; i < N; i++) { D.push(new Array(N).fill(0)); PICK.push(new Array(N).fill(-1)); }
+    for (var len = 2; len <= n + 1; len++) for (var l = 0; l + len <= n + 1; l++) {
+      var r = l + len, best = -1;
+      for (var k = l + 1; k < r; k++) {
+        var c = D[l][k] + v[l] * v[k] * v[r] + D[k][r];
+        if (c > best) { best = c; PICK[l][r] = k; }
+      }
+      D[l][r] = best;
+    }
+  }
+  // post-order of the last-burst tree, as indices into nums
+  function optimalOrder() {
+    var out = [];
+    (function go(l, r) { if (l + 1 >= r) return; var k = PICK[l][r]; go(l, k); go(k, r); out.push(k - 1); })(0, nums.length + 1);
+    return out;
+  }
+
+  // ---------- Fig 1: the game ----------
+  var alive, hist, preview = null, timer = null;
+  function resetGame() { stopPlay(); alive = nums.map(function () { return true; }); hist = []; preview = null; }
+  function nb(i) {
+    var L = i - 1, R = i + 1;
+    while (L >= 0 && !alive[L]) L--;
+    while (R < nums.length && !alive[R]) R++;
+    return { L: L, R: R, lv: L < 0 ? 1 : nums[L], rv: R >= nums.length ? 1 : nums[R] };
+  }
+  function burst(i) {
+    if (!alive[i]) return;
+    var q = nb(i), c = q.lv * nums[i] * q.rv;
+    hist.push({ i: i, c: c, lv: q.lv, rv: q.rv });
+    alive[i] = false;
+    preview = null;
+  }
+  function stratOrder(name) {
+    if (name === 'opt') return optimalOrder();
+    var save = alive.slice(), out = [];
+    alive = nums.map(function () { return true; });
+    for (var s = 0; s < nums.length; s++) {
+      var bi = -1, bv = 0;
+      for (var i = 0; i < nums.length; i++) if (alive[i]) {
+        var q = nb(i), val = name === 'greedy' ? q.lv * nums[i] * q.rv : -nums[i];
+        if (bi < 0 || val > bv) { bi = i; bv = val; }
+      }
+      out.push(bi); alive[bi] = false;
+    }
+    alive = save;
+    return out;
+  }
+  function stopPlay() { if (timer) clearInterval(timer); timer = null; }
+  function play(name) {
+    resetGame();
+    var order = stratOrder(name), k = 0;
+    hist.strategy = name;
+    if (reduce) { order.forEach(burst); hist.strategy = name; renderGame(); return; }
+    renderGame();
+    timer = setInterval(function () {
+      if (k >= order.length) { stopPlay(); return; }
+      burst(order[k++]); hist.strategy = name; renderGame();
+    }, 650);
+  }
+
+  function renderGame() {
+    var svg = $('game'), g = clear(svg), n = nums.length, S = 68, X0 = 46, Y = 100;
+    var W = X0 * 2 + (n + 1) * S;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' 220'); svg.setAttribute('width', W);
+    var px = function (i) { return X0 + (i + 1) * S; }; // i = -1 and n are the virtual walls
+    // preview arcs to the current neighbours
+    if (preview !== null && alive[preview]) {
+      var q = nb(preview);
+      [q.L, q.R].forEach(function (j) {
+        var x1 = px(preview), x2 = px(j), mx = (x1 + x2) / 2;
+        el('path', { d: 'M' + x1 + ' ' + (Y - 34) + ' Q' + mx + ' ' + (Y - 70) + ' ' + x2 + ' ' + (Y - 34), fill: 'none', stroke: ORANGE, 'stroke-width': 1.6, 'stroke-dasharray': '4 3' }, g);
+      });
+      txt(g, px(preview), 24, q.lv + ' × ' + nums[preview] + ' × ' + q.rv + ' = ' + (q.lv * nums[preview] * q.rv), { 'font-size': 14, 'font-weight': 600, fill: ORANGE });
+    }
+    // virtual walls
+    [-1, n].forEach(function (i) {
+      el('ellipse', { cx: px(i), cy: Y, rx: 20, ry: 24, fill: '#fff', stroke: '#aab0bd', 'stroke-dasharray': '4 3', 'stroke-width': 1.4 }, g);
+      txt(g, px(i), Y + 5, '1', { fill: SOFT, 'font-size': 14 });
+      txt(g, px(i), Y + 46, 'edge', { fill: SOFT, 'font-size': 10 });
+    });
+    var coinsOf = {};
+    hist.forEach(function (h, step) { coinsOf[h.i] = { c: h.c, step: step + 1 }; });
+    nums.forEach(function (val, i) {
+      var x = px(i), on = alive[i], b = el('g', on ? { role: 'button', tabindex: 0, 'aria-label': 'Burst balloon ' + (i + 1) + ', value ' + val } : { 'aria-hidden': 'true' }, g);
+      if (on) {
+        el('path', { d: 'M' + x + ' ' + (Y + 28) + ' q-6 14 0 28 q6 14 0 26', fill: 'none', stroke: '#aab0bd', 'stroke-width': 1.2 }, b);
+        el('ellipse', { class: 'bal', cx: x, cy: Y, rx: 26, ry: 30, fill: PAL[i % PAL.length], stroke: preview === i ? ORANGE : PALS[i % PALS.length], 'stroke-width': preview === i ? 3 : 1.6 }, b);
+        el('path', { d: 'M' + (x - 4) + ' ' + (Y + 30) + ' l4 6 l4 -6 z', fill: PALS[i % PALS.length] }, b);
+        el('ellipse', { cx: x - 9, cy: Y - 12, rx: 5, ry: 8, fill: '#fff', 'fill-opacity': 0.6 }, b);
+        txt(b, x, Y + 6, String(val), { 'font-size': 17, 'font-weight': 600, fill: '#1e2230' });
+        b.addEventListener('mouseenter', function () { if (preview !== i) { preview = i; renderGame(); } });
+        b.addEventListener('mouseleave', function () { if (preview === i) { preview = null; renderGame(); } });
+        b.addEventListener('focus', function () { if (preview !== i) { preview = i; renderGame(); var f = $('game').querySelector('[data-i="' + i + '"]'); if (f) f.focus(); } });
+        b.addEventListener('click', function () { stopPlay(); delete hist.strategy; burst(i); renderGame(); });
+        b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopPlay(); delete hist.strategy; burst(i); renderGame(); focusNext(i); } });
+        b.setAttribute('data-i', i);
+      } else {
+        el('ellipse', { cx: x, cy: Y, rx: 26, ry: 30, fill: '#fff', stroke: PALS[i % PALS.length], 'stroke-opacity': 0.5, 'stroke-dasharray': '3 3' }, b);
+        txt(b, x, Y - 2, String(val), { 'font-size': 13, fill: SOFT });
+        txt(b, x, Y + 14, '#' + coinsOf[i].step, { 'font-size': 10, fill: SOFT });
+        txt(b, x, Y + 52, '+' + coinsOf[i].c, { 'font-size': 12, 'font-weight': 600, fill: ORANGE });
+      }
+      txt(g, x, Y + 104, 'i=' + i, { 'font-size': 10, fill: SOFT });
+    });
+
+    var total = hist.reduce(function (s, h) { return s + h.c; }, 0), best = D[0][n + 1], done = hist.length === n;
+    $('score').innerHTML = total + ' <small>of best ' + best + '</small>';
+    $('gLive').textContent = hist.length + ' / ' + n + ' burst';
+    $('moves').textContent = hist.length ? hist.map(function (h, s) { return (s + 1) + '. burst ' + nums[h.i] + ' (i=' + h.i + '): ' + h.lv + ' × ' + nums[h.i] + ' × ' + h.rv + ' = ' + h.c; }).join('\n') : 'No balloons burst yet.';
+    var name = { greedy: 'Greedy (most coins now)', small: 'Smallest first', opt: 'Optimal (DP)' }[hist.strategy];
+    $('verdict').innerHTML = !done ? (name ? name + ' is playing…' : 'Burst every balloon to finish.') :
+      (total === best ? '<b style="color:#23774a">Optimal.</b> ' + (name ? name + ' reaches ' : 'You reached ') + 'the best total, ' + best + '.' :
+        (name ? name : 'Your order') + ' got ' + total + ', <b style="color:#bf4520">' + (best - total) + ' short</b> of ' + best + '.');
+    $('gUndo').disabled = !hist.length;
+  }
+  function focusNext(i) {
+    var next = $('game').querySelector('[data-i]');
+    var all = Array.prototype.slice.call($('game').querySelectorAll('[data-i]'));
+    var after = all.filter(function (e) { return +e.getAttribute('data-i') > i; })[0] || all[0];
+    if (after) after.focus(); else if (next) next.focus();
+  }
+
+  // ---------- Fig 2: the table ----------
+  var T = { order: [], k: 0 };
+  function resetTable() {
+    stopTable();
+    var n = nums.length; T.order = []; T.k = 0;
+    for (var len = 2; len <= n + 1; len++) for (var l = 0; l + len <= n + 1; l++) T.order.push([l, l + len]);
+  }
+  var tTimer = null;
+  function stopTable() { if (tTimer) clearInterval(tTimer); tTimer = null; $('tPlay').textContent = 'Play'; $('tPlay').setAttribute('aria-pressed', 'false'); }
+  function filled(l, r) {
+    if (r - l < 2) return true;
+    for (var q = 0; q < T.k; q++) if (T.order[q][0] === l && T.order[q][1] === r) return true;
+    return false;
+  }
+  function renderTable() {
+    var svg = $('table'), g = clear(svg), N = nums.length + 2, cs = Math.max(34, Math.min(46, Math.floor(460 / N)));
+    var X0 = 44, SY = 26, sh = 44, TY = SY + sh + 46, W = X0 + N * cs + 24, H = TY + N * cs + 10;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W);
+    var cur = T.k > 0 ? T.order[T.k - 1] : null, bk = cur ? PICK[cur[0]][cur[1]] : -1;
+    // balloon strip with walls of the current interval
+    txt(g, X0 - 8, SY + 26, 'v', { 'text-anchor': 'end', fill: SOFT, 'font-weight': 600 });
+    for (var i = 0; i < N; i++) {
+      var cx = X0 + i * cs + cs / 2, inside = cur && i > cur[0] && i < cur[1], wall = cur && (i === cur[0] || i === cur[1]);
+      var edge = i === 0 || i === N - 1;
+      el('circle', { cx: cx, cy: SY + 22, r: cs / 2 - 5, fill: i === bk ? '#f8ddd2' : inside ? '#fff7e8' : '#fff', stroke: wall ? INK : i === bk ? ORANGE : edge ? '#aab0bd' : '#bfc0c0', 'stroke-width': wall ? 2.4 : i === bk ? 2.2 : 1.2, 'stroke-dasharray': edge && !wall ? '3 2' : '' }, g);
+      txt(g, cx, SY + 27, String(v[i]), { 'font-size': 13, 'font-weight': 600, fill: i === bk ? '#8f2f12' : INK });
+      txt(g, cx, SY - 6, String(i), { 'font-size': 10, fill: SOFT });
+      if (wall) txt(g, cx, SY + 56, i === cur[0] ? 'l' : 'r', { 'font-size': 11, 'font-weight': 600 });
+      if (i === bk) txt(g, cx, SY + 56, 'last', { 'font-size': 10, 'font-weight': 600, fill: ORANGE });
+    }
+    // table
+    txt(g, X0 - 8, TY - 8, 'l \\ r', { 'text-anchor': 'end', fill: SOFT, 'font-size': 10 });
+    for (var c = 0; c < N; c++) txt(g, X0 + c * cs + cs / 2, TY - 8, String(c), { fill: SOFT, 'font-size': 11, 'font-weight': 600 });
+    for (var l = 0; l < N; l++) {
+      txt(g, X0 - 10, TY + l * cs + cs / 2 + 4, String(l), { fill: SOFT, 'font-size': 11, 'font-weight': 600, 'text-anchor': 'end' });
+      for (var r = 0; r < N; r++) {
+        var x = X0 + r * cs, y = TY + l * cs;
+        if (r <= l) continue;
+        var isCur = cur && cur[0] === l && cur[1] === r, dep = cur && bk > 0 && ((l === cur[0] && r === bk) || (l === bk && r === cur[1]));
+        var f = filled(l, r), base = r - l < 2;
+        var fill = base ? '#ececec' : f ? '#f8f9fb' : '#fff', stroke = base ? '#d6d8dd' : f ? '#bfc0c0' : '#e1e3e8', sw = 1;
+        if (dep) { fill = '#dbe8fa'; stroke = BLUE; sw = 1.8; }
+        if (isCur) { fill = '#f8ddd2'; stroke = ORANGE; sw = 2.2; }
+        if (l === 0 && r === N - 1 && T.k === T.order.length) { stroke = GREEN; sw = 2.4; }
+        el('rect', { x: x + 1, y: y + 1, width: cs - 2, height: cs - 2, rx: 4, fill: fill, stroke: stroke, 'stroke-width': sw }, g);
+        if (f) txt(g, x + cs / 2, y + cs / 2 + 4, String(D[l][r]), { 'font-size': D[l][r] > 999 ? 10 : 12, 'font-weight': isCur ? 600 : 500, fill: base ? SOFT : isCur ? '#8f2f12' : INK });
+      }
+    }
+    $('tLive').textContent = T.k + ' / ' + T.order.length + ' intervals';
+    if (!cur) $('tRead').textContent = 'Intervals of length 1 hold no balloon, so they are 0.\nPress Step to fill the first real interval.';
+    else {
+      var L = cur[0], R = cur[1], lines = ['dp[' + L + '][' + R + ']: balloons strictly between ' + L + ' and ' + R + ', walls ' + v[L] + ' and ' + v[R]];
+      for (var k = L + 1; k < R; k++) {
+        var t = D[L][k] + v[L] * v[k] * v[R] + D[k][R];
+        lines.push((k === bk ? '▸ ' : '  ') + 'k=' + k + ': ' + D[L][k] + ' + ' + v[L] + '·' + v[k] + '·' + v[R] + ' + ' + D[k][R] + ' = ' + t);
+      }
+      lines.push('= ' + D[L][R] + ', last balloon k=' + bk + ' (value ' + v[bk] + ')');
+      $('tRead').textContent = lines.join('\n');
+    }
+    $('tAns').innerHTML = T.k === T.order.length ? 'dp[0][' + (N - 1) + '] = <b>' + D[0][N - 1] + '</b>, the most coins for ' + JSON.stringify(nums).replace(/,/g, ', ') + '.' : '<span style="color:#5a6580">The answer appears in the top-right cell, dp[0][' + (N - 1) + '], once every interval is filled.</span>';
+  }
+  function stepTable() { if (T.k < T.order.length) { T.k++; return true; } return false; }
+
+  // ---------- Fig 3: tree of last bursts ----------
+  function renderTree() {
+    var svg = $('tree'), g = clear(svg), n = nums.length, S = 68, X0 = 46, DY = 52, nodes = [], maxD = 0;
+    (function go(l, r, d, parent) {
+      if (l + 1 >= r) return;
+      var k = PICK[l][r], node = { l: l, r: r, k: k, d: d, parent: parent };
+      nodes.push(node); maxD = Math.max(maxD, d);
+      go(l, k, d + 1, node); go(k, r, d + 1, node);
+    })(0, n + 1, 0, null);
+    var W = X0 * 2 + (n + 1) * S, rowY = 32 + (maxD + 1) * DY + 10, H = rowY + 46;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W);
+    var px = function (k) { return X0 + k * S; }; // padded index k
+    nodes.forEach(function (nd) {
+      if (nd.parent) el('line', { x1: px(nd.parent.k), y1: 32 + nd.parent.d * DY, x2: px(nd.k), y2: 32 + nd.d * DY, stroke: '#bfc0c0', 'stroke-width': 1.4 }, g);
+      el('line', { x1: px(nd.k), y1: 32 + nd.d * DY + 16, x2: px(nd.k), y2: rowY - 18, stroke: 'rgba(45,49,66,.08)', 'stroke-dasharray': '2 3' }, g);
+    });
+    var order = optimalOrder(), rank = {};
+    order.forEach(function (i, s) { rank[i + 1] = s + 1; });
+    nodes.forEach(function (nd) {
+      var x = px(nd.k), y = 32 + nd.d * DY, i = nd.k - 1;
+      el('circle', { cx: x, cy: y, r: 15, fill: PAL[i % PAL.length], stroke: PALS[i % PALS.length], 'stroke-width': 1.6 }, g);
+      txt(g, x, y + 5, String(v[nd.k]), { 'font-size': 13, 'font-weight': 600 });
+      txt(g, x + 20, y - 8, '#' + rank[nd.k], { 'font-size': 9.5, fill: SOFT, 'text-anchor': 'start' });
+      txt(g, x, y + 30, v[nd.l] + '·' + v[nd.k] + '·' + v[nd.r] + '=' + v[nd.l] * v[nd.k] * v[nd.r], { 'font-size': 9.5, fill: ORANGE, 'font-weight': 600 });
+    });
+    // the balloon row as a reference axis
+    for (var k = 0; k <= n + 1; k++) {
+      var edge = k === 0 || k === n + 1;
+      el('rect', { x: px(k) - 18, y: rowY - 14, width: 36, height: 28, rx: 6, fill: edge ? '#fff' : '#f8f9fb', stroke: edge ? '#aab0bd' : '#bfc0c0', 'stroke-dasharray': edge ? '3 2' : '' }, g);
+      txt(g, px(k), rowY + 5, String(v[k]), { 'font-size': 12, fill: edge ? SOFT : INK, 'font-weight': 600 });
+    }
+    $('trLive').textContent = 'burst order: ' + order.map(function (i) { return nums[i]; }).join(', ') + ' → ' + D[0][n + 1] + ' coins';
+  }
+
+  // ---------- wiring ----------
+  function applyAll() { solve(); resetGame(); renderGame(); resetTable(); renderTable(); renderTree(); }
+  $('numsForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var parts = $('nums').value.split(/[\s,]+/).filter(Boolean).map(Number);
+    if (!parts.length || parts.length > 8 || parts.some(function (x) { return !(x >= 0 && x <= 99 && x % 1 === 0); })) {
+      $('numsErr').textContent = 'Use 1 to 8 whole numbers from 0 to 99.'; return;
+    }
+    $('numsErr').textContent = '';
+    nums = parts; applyAll();
+  });
+  $('gUndo').addEventListener('click', function () { stopPlay(); var h = hist.pop(); if (h) alive[h.i] = true; delete hist.strategy; renderGame(); });
+  $('gReset').addEventListener('click', function () { resetGame(); renderGame(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-strat]'), function (b) { b.addEventListener('click', function () { play(b.getAttribute('data-strat')); }); });
+  $('tStep').addEventListener('click', function () { stopTable(); stepTable(); renderTable(); });
+  $('tAll').addEventListener('click', function () { stopTable(); T.k = T.order.length; renderTable(); });
+  $('tReset').addEventListener('click', function () { resetTable(); renderTable(); });
+  $('tPlay').addEventListener('click', function () {
+    if (tTimer) { stopTable(); return; }
+    if (T.k >= T.order.length) T.k = 0;
+    tTimer = setInterval(function () { if (!stepTable()) stopTable(); renderTable(); }, 700);
+    $('tPlay').textContent = 'Pause'; $('tPlay').setAttribute('aria-pressed', 'true');
+  });
+
+  applyAll();
+  if (window.renderMathInElement) window.renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+</body>
+</html>
