@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algorithm Complexity: how to compute Big O</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+.lab{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:24px}
+.card{margin:0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.stage{padding:0 8px}
+.stage svg{display:block;width:100%;height:auto}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 8px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg.wide button{flex:1 1 45%}
+.seg.tight button{flex:1 1 22%}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.seg button[aria-pressed="true"] .katex{color:var(--paper)}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.seg-label{font-family:var(--mono);font-size:11px;color:var(--soft);margin:0 0 6px;letter-spacing:.08em;text-transform:uppercase}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:grid;grid-template-columns:70px 1fr 80px;gap:12px;align-items:center;margin:10px 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.check{display:flex;gap:8px;align-items:center;font:500 13px var(--sans);color:var(--muted);margin:6px 0 4px}
+.readout{margin:14px 0 0;padding:14px 16px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;min-height:96px}
+.verdict{margin:12px 0 0;padding:12px 14px;border-radius:6px;border:1px solid var(--rule-solid);background:#fff;font-size:14px}
+.verdict.good{border-color:var(--accent);background:var(--accent-tint)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:4px;padding:0 16px 12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block}
+.dash{width:18px;height:0;border-top:2px dashed var(--link);display:inline-block}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+pre.mini{margin:12px 0 0;padding:12px 14px;font-size:12px;background:var(--paper)}
+.k{color:var(--accent)} .c{color:var(--soft);font-style:italic}
+table.ops{border-collapse:collapse;width:100%;max-width:860px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:6px;font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule)}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+.tablewrap{overflow-x:auto}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:26px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+/* budget table */
+table.budget{border-collapse:collapse;width:100%;font-size:14px}
+table.budget th,table.budget td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:middle}
+table.budget th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.budget td.num{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+table.budget tr.over td.num{color:var(--accent);font-weight:600}
+.bar{position:relative;height:12px;background:var(--paper-2);border-radius:3px;min-width:120px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:3px}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--accent)}
+tr.over .bar i{background:var(--accent)}
+
+@media (max-width:860px){.lab{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../index.html#cat=Algorithms">&larr; Back to Algorithms</a>
+
+<header>
+  <div class="eyebrow">Algorithms · Foundations</div>
+  <h1>Algorithm Complexity</h1>
+  <p class="lede">How does the work an algorithm does grow as its input grows? Complexity answers that with one short expression such as $O(n \log n)$. This page shows how to compute it from code, from recursion, and from measurements, with three simulators to check your answers.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../index.html#tag=complexity">#complexity</a><a href="../../../index.html#tag=big%20o">#big o</a><a href="../../../index.html#tag=time%20complexity">#time complexity</a><a href="../../../index.html#tag=space%20complexity">#space complexity</a></nav>
+</header>
+
+<!-- ============ SIM 1 ============ -->
+<section>
+  <h2>1. Try it first: count the steps</h2>
+  <p>Pick an algorithm and an input case. The lab runs real code for a range of input sizes $n$ and counts its basic steps (comparisons, loop iterations or calls). Then pick a guess $f(n)$. If the guess is right, the ratio $\text{steps} / f(n)$ settles to a constant and the dashed curve hugs the dots. If the ratio keeps growing, the algorithm is slower than your guess; if it shrinks toward 0, it is faster.</p>
+
+  <div class="lab">
+    <figure class="card">
+      <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title" id="simTitle">Step counter</span></div>
+      <div class="stage">
+        <svg id="plot" viewBox="0 0 560 380" role="img" aria-labelledby="plot-title plot-desc">
+          <title id="plot-title">Measured step count against input size</title>
+          <desc id="plot-desc">Dots show how many basic steps the selected algorithm took for each input size n. A dashed curve shows the guessed growth function scaled by the best constant. When the curve follows the dots, the guess matches the algorithm's growth rate.</desc>
+        </svg>
+      </div>
+      <div class="legend"><span><i class="dot"></i>measured steps</span><span><i class="dash"></i>c · f(n), best-fit constant</span></div>
+      <div class="card-bottom"><span class="hint">Grow n and watch whether the ratio stays flat</span><span class="live" id="live1" aria-live="polite"></span></div>
+    </figure>
+
+    <div class="panel">
+      <p class="seg-label">Algorithm</p>
+      <div class="seg wide" role="group" aria-label="Algorithm" id="algoSeg"></div>
+      <p class="seg-label">Input case</p>
+      <div class="seg" role="group" aria-label="Input case" id="caseSeg">
+        <button type="button" data-case="avg" aria-pressed="true">Typical</button>
+        <button type="button" data-case="best" aria-pressed="false">Best</button>
+        <button type="button" data-case="worst" aria-pressed="false">Worst</button>
+      </div>
+      <div class="row"><label for="nSlider">max n</label><input type="range" id="nSlider" min="0" max="100" value="60"><output id="nOut" for="nSlider"></output></div>
+      <p class="seg-label">Your guess f(n)</p>
+      <div class="seg tight" role="group" aria-label="Guessed growth function" id="guessSeg"></div>
+      <label class="check"><input type="checkbox" id="logY"> Log scale for steps</label>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <div class="readout" id="readout1" aria-live="polite"></div>
+    </div>
+  </div>
+  <pre class="mini" id="algoCode" aria-label="Code of the selected algorithm"></pre>
+</section>
+
+<section>
+  <h2>2. What complexity measures</h2>
+  <p>Running time in seconds depends on the machine, the language and the cache. Complexity removes all of that. It counts basic steps, each assumed to take constant time, as a function of the input size $n$, and then keeps only how fast that count grows.</p>
+  <ul class="tight">
+    <li><b>Input size $n$:</b> the length of the array, the number of nodes, the number of digits. Graphs use two sizes, $V$ vertices and $E$ edges.</li>
+    <li><b>Basic step:</b> an arithmetic operation, a comparison, an array read or write, a function call. Pick the one inside the innermost loop; it dominates.</li>
+    <li><b>Time complexity:</b> how the number of steps grows. <b>Space complexity:</b> how the extra memory grows, including the recursion stack.</li>
+    <li><b>Growth, not exact count:</b> $3n^2 + 5n + 20$ and $n^2/2$ both grow like $n^2$. For large $n$ the leading term wins, and constants depend on the machine anyway.</li>
+  </ul>
+  <p class="callout">Complexity is about the shape of the curve, not its height.</p>
+</section>
+
+<section>
+  <h2>3. Big O, Big Omega and Big Theta</h2>
+  <p>Three symbols describe the bound. Big O is an upper bound, Big Omega a lower bound, Big Theta both at once (a tight bound).</p>
+  <div class="formula">$$f(n) = O(g(n)) \iff \exists\, c > 0,\ n_0 : \ f(n) \le c\,g(n) \ \text{ for all } n \ge n_0$$</div>
+  <div class="formula">$$f(n) = \Omega(g(n)) \iff \exists\, c > 0,\ n_0 : \ f(n) \ge c\,g(n) \ \text{ for all } n \ge n_0$$</div>
+  <div class="formula">$$f(n) = \Theta(g(n)) \iff f(n) = O(g(n)) \ \text{ and } \ f(n) = \Omega(g(n))$$</div>
+  <p>In words: past some size $n_0$, a constant multiple of $g$ stays above $f$ (for $O$) or below it (for $\Omega$). A quick test uses a limit, which is exactly what the ratio in the simulator approximates:</p>
+  <div class="formula">$$\lim_{n \to \infty} \frac{f(n)}{g(n)} = \begin{cases} 0 & f = o(g):\ f \text{ grows strictly slower} \\ c \in (0, \infty) & f = \Theta(g) \\ \infty & f = \omega(g):\ f \text{ grows strictly faster} \end{cases}$$</div>
+  <p>In everyday use people write $O$ when they mean $\Theta$: "merge sort is $O(n \log n)$" means it is exactly that order. Strictly, $O$ only promises an upper bound, so linear search is also $O(n^2)$, which is true but useless.</p>
+  <p>The common classes, from fastest to slowest:</p>
+  <div class="formula">$$1 \;<\; \log n \;<\; \sqrt{n} \;<\; n \;<\; n \log n \;<\; n^2 \;<\; n^3 \;<\; 2^n \;<\; n! \;<\; n^n$$</div>
+  <p>The base of a logarithm does not matter: $\log_2 n = \log_{10} n / \log_{10} 2$ differs only by a constant, so we just write $\log n$.</p>
+</section>
+
+<section>
+  <h2>4. How to compute it from code</h2>
+  <p>Work from the inside out. Give each line a cost, combine the costs with the rules below, then simplify.</p>
+  <ol class="tight">
+    <li><b>Choose $n$</b> and the basic step.</li>
+    <li><b>Simple statements</b> (assignment, arithmetic, one comparison, array access) cost $O(1)$.</li>
+    <li><b>Sequence:</b> add the costs. $O(f) + O(g) = O(\max(f, g))$.</li>
+    <li><b>Loop:</b> number of iterations times the cost of the body.</li>
+    <li><b>Nested loops:</b> multiply when they are independent. When the inner bound depends on the outer index, sum it.</li>
+    <li><b>Loop variable multiplied or divided</b> by a constant each time ($i \mathrel{*}= 2$, $i \mathrel{/}= 2$): $O(\log n)$ iterations.</li>
+    <li><b>if / else:</b> the test plus the more expensive branch (for the worst case).</li>
+    <li><b>Function call:</b> the cost of the function on its own input size, not $O(1)$.</li>
+    <li><b>Recursion:</b> write a recurrence and solve it (section 5).</li>
+    <li><b>Simplify:</b> drop constant factors and lower-order terms.</li>
+  </ol>
+
+  <h3>Example A: sequence of loops</h3>
+<pre><span class="k">for</span> (i = 0; i &lt; n; i++) sum += a[i];          <span class="c">// n steps</span>
+<span class="k">for</span> (i = 0; i &lt; n; i++)
+  <span class="k">for</span> (j = 0; j &lt; n; j++) c[i][j] = 0;     <span class="c">// n * n steps</span>
+<span class="k">return</span> sum;                                  <span class="c">// 1 step</span></pre>
+  <div class="formula">$$T(n) = n + n^2 + 1 = \Theta(n^2)$$</div>
+
+  <h3>Example B: dependent nested loops</h3>
+<pre><span class="k">for</span> (i = 0; i &lt; n; i++)
+  <span class="k">for</span> (j = i + 1; j &lt; n; j++)                 <span class="c">// n - 1 - i steps</span>
+    <span class="k">if</span> (a[i] === a[j]) count++;</pre>
+  <p>The inner loop runs $n-1$ times, then $n-2$, down to $0$. Sum it with the arithmetic series:</p>
+  <div class="formula">$$T(n) = \sum_{i=0}^{n-1} (n - 1 - i) = \sum_{k=0}^{n-1} k = \frac{n(n-1)}{2} = \Theta(n^2)$$</div>
+  <p>Half of $n^2$ is still $n^2$: halving the work changes the constant, not the class.</p>
+
+  <h3>Example C: halving and doubling loops</h3>
+<pre><span class="k">for</span> (i = 1; i &lt; n; i *= 2) work();           <span class="c">// i = 1, 2, 4, ..., so about log2(n) steps</span>
+<span class="k">while</span> (n &gt; 1) n = Math.floor(n / 2);        <span class="c">// same: log2(n) halvings</span></pre>
+  <p>After $k$ iterations $i = 2^k$. The loop stops when $2^k \ge n$, that is after $k = \lceil \log_2 n \rceil$ iterations, so $\Theta(\log n)$.</p>
+
+  <h3>Example D: a log loop inside a linear loop</h3>
+<pre><span class="k">for</span> (i = 0; i &lt; n; i++)                       <span class="c">// n times</span>
+  <span class="k">for</span> (j = 1; j &lt; n; j *= 2) work();          <span class="c">// log n times</span></pre>
+  <div class="formula">$$T(n) = n \cdot \log_2 n = \Theta(n \log n)$$</div>
+  <p>Careful with the variant where the inner bound is $i$ instead of $n$: $\sum_i \log i = \log(n!) = \Theta(n \log n)$ by Stirling's formula, so the answer is the same.</p>
+
+  <h3>Example E: the harmonic loop</h3>
+<pre><span class="k">for</span> (i = 1; i &lt;= n; i++)
+  <span class="k">for</span> (j = i; j &lt;= n; j += i) work();         <span class="c">// n / i steps</span></pre>
+  <div class="formula">$$T(n) = \sum_{i=1}^{n} \frac{n}{i} = n \, H_n \approx n \ln n = \Theta(n \log n)$$</div>
+  <p>This pattern shows up in the sieve of Eratosthenes and in divisor sums. The step $j \mathrel{+}= i$ makes a quadratic-looking loop much cheaper.</p>
+
+  <h3>Example F: two inputs</h3>
+<pre><span class="k">for</span> (x <span class="k">of</span> A)                                   <span class="c">// |A| = n</span>
+  <span class="k">for</span> (y <span class="k">of</span> B) check(x, y);                     <span class="c">// |B| = m</span></pre>
+  <p>The answer is $\Theta(nm)$, not $\Theta(n^2)$. Keep every size that the work depends on. Graph algorithms are the classic case: BFS and DFS cost $\Theta(V + E)$.</p>
+</section>
+
+<!-- ============ SIM 2 ============ -->
+<section>
+  <h2>5. Recursion: recurrences and the recursion tree</h2>
+  <p>A recursive function's cost is a recurrence: the cost on size $n$ in terms of the cost on smaller sizes. A divide-and-conquer algorithm that splits into $a$ subproblems of size $n/b$ and spends $n^d$ to split and combine has</p>
+  <div class="formula">$$T(n) = a\,T\!\left(\frac{n}{b}\right) + \Theta(n^d)$$</div>
+  <p>Draw the recursion tree. Level $i$ has $a^i$ nodes, each on a problem of size $n/b^i$, so the level does $a^i (n/b^i)^d = n^d (a/b^d)^i$ work. Everything depends on the ratio $q = a/b^d$: whether the work per level shrinks, stays the same or grows as you go down. That is the master theorem.</p>
+
+  <div class="lab">
+    <figure class="card">
+      <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Work per level of the recursion tree</span></div>
+      <div class="stage">
+        <svg id="tree" viewBox="0 0 560 360" role="img" aria-labelledby="tree-title tree-desc">
+          <title id="tree-title">Recursion tree work by level</title>
+          <desc id="tree-desc">One horizontal bar per level of the recursion tree, from the root at the top to the leaves at the bottom. Bar length is the total work done on that level. The label on each bar gives the number of nodes and the size of each subproblem.</desc>
+        </svg>
+      </div>
+      <div class="card-bottom"><span class="hint">Longest bars show where the time goes</span><span class="live" id="live2" aria-live="polite"></span></div>
+    </figure>
+
+    <div class="panel">
+      <p class="seg-label">Preset</p>
+      <div class="seg wide" role="group" aria-label="Recurrence preset" id="presetSeg"></div>
+      <div class="row"><label for="aS">a</label><input type="range" id="aS" min="1" max="8" step="1" value="2"><output id="aO" for="aS"></output></div>
+      <div class="row"><label for="bS">b</label><input type="range" id="bS" min="2" max="4" step="1" value="2"><output id="bO" for="bS"></output></div>
+      <div class="row"><label for="dS">d</label><input type="range" id="dS" min="0" max="3" step="0.5" value="1"><output id="dO" for="dS"></output></div>
+      <div class="row"><label for="kS">levels</label><input type="range" id="kS" min="3" max="8" step="1" value="6"><output id="kO" for="kS"></output></div>
+      <div class="verdict good" id="master" aria-live="polite"></div>
+      <div class="readout" id="readout2" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <h3>The master theorem</h3>
+  <p>For $T(n) = a\,T(n/b) + \Theta(n^d)$ with $a \ge 1$, $b > 1$, $d \ge 0$:</p>
+  <div class="formula">$$T(n) = \begin{cases} \Theta(n^d) & \text{if } a < b^d \quad \text{(root dominates)} \\ \Theta(n^d \log n) & \text{if } a = b^d \quad \text{(all levels equal)} \\ \Theta\!\left(n^{\log_b a}\right) & \text{if } a > b^d \quad \text{(leaves dominate)} \end{cases}$$</div>
+  <p>The middle case is a sum of $\log_b n$ equal levels. In the other two cases the level work is a geometric series, and a geometric series is dominated by its largest term: the root in the first case, the $n^{\log_b a}$ leaves in the third.</p>
+
+  <h3>Other ways to solve a recurrence</h3>
+  <p><b>Unrolling (substitution).</b> Expand the recurrence a few times, spot the pattern, and sum it. For binary search, $T(n) = T(n/2) + 1$:</p>
+  <div class="formula">$$T(n) = T(n/2) + 1 = T(n/4) + 2 = \dots = T(n/2^k) + k = T(1) + \log_2 n = \Theta(\log n)$$</div>
+  <p><b>Subtract-and-conquer.</b> The master theorem does not cover recurrences that shrink by a constant amount. Unroll them instead:</p>
+  <div class="formula">$$T(n) = T(n-1) + n \;\Rightarrow\; T(n) = n + (n-1) + \dots + 1 = \Theta(n^2)$$</div>
+  <div class="formula">$$T(n) = 2\,T(n-1) + 1 \;\Rightarrow\; T(n) = 2^n - 1 = \Theta(2^n)$$</div>
+  <p><b>Count the calls.</b> Naive Fibonacci, $T(n) = T(n-1) + T(n-2) + 1$, makes a call tree whose size grows like the Fibonacci numbers themselves, $\Theta(\varphi^n)$ with $\varphi = \frac{1 + \sqrt 5}{2} \approx 1.618$. Memoization stores each answer once, cutting it to $\Theta(n)$. Run "Naive Fibonacci" in Fig 1 and try both $1.618^n$ and $2^n$: only one ratio stays flat.</p>
+
+  <div class="tablewrap">
+  <table class="ops">
+    <thead><tr><th>Recurrence</th><th>Solution</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>$T(n) = T(n/2) + O(1)$</td><td>$\Theta(\log n)$</td><td>Binary search</td></tr>
+      <tr><td>$T(n) = T(n/2) + O(n)$</td><td>$\Theta(n)$</td><td>Quickselect with a good pivot</td></tr>
+      <tr><td>$T(n) = 2T(n/2) + O(1)$</td><td>$\Theta(n)$</td><td>Tree traversal, build a heap bottom-up</td></tr>
+      <tr><td>$T(n) = 2T(n/2) + O(n)$</td><td>$\Theta(n \log n)$</td><td>Merge sort, quicksort average</td></tr>
+      <tr><td>$T(n) = 3T(n/2) + O(n)$</td><td>$\Theta(n^{\log_2 3}) \approx \Theta(n^{1.585})$</td><td>Karatsuba multiplication</td></tr>
+      <tr><td>$T(n) = 7T(n/2) + O(n^2)$</td><td>$\Theta(n^{\log_2 7}) \approx \Theta(n^{2.807})$</td><td>Strassen matrix multiplication</td></tr>
+      <tr><td>$T(n) = T(n-1) + O(1)$</td><td>$\Theta(n)$</td><td>Recursive sum, linear recursion</td></tr>
+      <tr><td>$T(n) = T(n-1) + O(n)$</td><td>$\Theta(n^2)$</td><td>Quicksort worst case, selection sort</td></tr>
+      <tr><td>$T(n) = 2T(n-1) + O(1)$</td><td>$\Theta(2^n)$</td><td>Tower of Hanoi, all subsets</td></tr>
+      <tr><td>$T(n) = n\,T(n-1)$</td><td>$\Theta(n!)$</td><td>All permutations</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>6. Best, worst, average and amortized</h2>
+  <p>One algorithm can have several complexities, depending on which inputs you look at. Switch the input case in Fig 1 for insertion sort or linear search to see them separate.</p>
+  <div class="cards">
+    <div class="stat"><div class="eyebrow">Best case</div><div class="big">Easiest input</div><p>Insertion sort on sorted data: $\Theta(n)$. Rarely what you should promise.</p></div>
+    <div class="stat focal"><div class="eyebrow">Worst case</div><div class="big">Hardest input</div><p>Insertion sort on reversed data: $\Theta(n^2)$. The usual default, because it is a guarantee.</p></div>
+    <div class="stat"><div class="eyebrow">Average case</div><div class="big">Expected over inputs</div><p>Needs a model of the input, such as a random order. Quicksort: $\Theta(n \log n)$ on average.</p></div>
+  </div>
+  <h3>Amortized cost</h3>
+  <p>Amortized analysis averages over a sequence of operations on the same structure, with no randomness. A dynamic array (JavaScript array, Python list, C++ vector) doubles its capacity when full. One push may copy all $n$ items, but copies happen at sizes $1, 2, 4, \dots$, so $n$ pushes copy at most</p>
+  <div class="formula">$$1 + 2 + 4 + \dots + \frac{n}{2} + n < 2n \quad\Rightarrow\quad \frac{n + 2n}{n} = O(1) \text{ amortized per push}$$</div>
+  <p>Amortized $O(1)$ is a guarantee on the total, not on each call. A latency-sensitive system may still see an occasional slow push.</p>
+</section>
+
+<section>
+  <h2>7. Space complexity</h2>
+  <p>Count the extra memory the algorithm allocates as a function of $n$. Usually only <i>auxiliary</i> space is counted, not the input itself.</p>
+  <ul class="tight">
+    <li>A few variables: $O(1)$. Reversing an array in place is $O(1)$ extra space.</li>
+    <li>A copy of the input, a hash set of seen items, a DP table of length $n$: $O(n)$. A 2-D DP table: $O(nm)$, often reducible to $O(m)$ by keeping only the previous row.</li>
+    <li><b>Recursion uses stack space:</b> one frame per active call. The space is the maximum depth, not the number of calls. Naive Fibonacci makes $\Theta(\varphi^n)$ calls but uses only $O(n)$ stack. Merge sort uses $O(\log n)$ stack plus $O(n)$ for the merge buffer.</li>
+  </ul>
+</section>
+
+<!-- ============ SIM 3 ============ -->
+<section>
+  <h2>8. Why it matters: the one-second budget</h2>
+  <p>A modern core runs roughly $10^8$ to $10^9$ simple steps per second. The table below assumes $10^8$. Slide $n$ and see which classes still finish within one second (the orange tick on each bar).</p>
+  <div class="panel" style="margin-top:16px">
+    <div class="row" style="grid-template-columns:70px 1fr 120px"><label for="budgetN">n</label><input type="range" id="budgetN" min="1" max="9" step="0.05" value="4"><output id="budgetOut" for="budgetN"></output></div>
+    <div class="tablewrap">
+      <table class="budget" aria-describedby="budgetNote">
+        <caption class="hint" id="budgetNote" style="caption-side:bottom;text-align:left;padding-top:10px">Rows in orange take more than one second at 10^8 steps per second.</caption>
+        <thead><tr><th scope="col">Class</th><th scope="col">Steps</th><th scope="col">Time</th><th scope="col" style="width:40%">Steps on a log scale</th></tr></thead>
+        <tbody id="budgetBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <p style="margin-top:16px">Turned around, this gives the rule of thumb competitive programmers use to guess the intended complexity from the input limit:</p>
+  <div class="tablewrap">
+  <table class="ops">
+    <thead><tr><th>Input limit</th><th>Feasible complexity</th><th>Typical technique</th></tr></thead>
+    <tbody>
+      <tr><td>$n \le 10$</td><td>$O(n!)$</td><td>Try all permutations</td></tr>
+      <tr><td>$n \le 20$ to $25$</td><td>$O(2^n)$, $O(2^n n)$</td><td>Subsets, bitmask DP</td></tr>
+      <tr><td>$n \le 500$</td><td>$O(n^3)$</td><td>Floyd-Warshall, interval DP</td></tr>
+      <tr><td>$n \le 5000$</td><td>$O(n^2)$</td><td>Two-dimensional DP, all pairs</td></tr>
+      <tr><td>$n \le 10^6$</td><td>$O(n \log n)$</td><td>Sorting, heaps, segment trees, binary search</td></tr>
+      <tr><td>$n \le 10^8$</td><td>$O(n)$</td><td>One pass, two pointers, hashing</td></tr>
+      <tr><td>$n \ge 10^{9}$</td><td>$O(\log n)$, $O(1)$</td><td>Math formula, binary search on the answer, fast exponentiation</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>9. Cheat sheet</h2>
+  <h3>Data structure operations</h3>
+  <div class="tablewrap">
+  <table class="ops">
+    <thead><tr><th>Structure</th><th>Access</th><th>Search</th><th>Insert</th><th>Delete</th></tr></thead>
+    <tbody>
+      <tr><td>Array</td><td>$O(1)$</td><td>$O(n)$</td><td>$O(n)$; push at end $O(1)$ amortized</td><td>$O(n)$</td></tr>
+      <tr><td>Sorted array</td><td>$O(1)$</td><td>$O(\log n)$</td><td>$O(n)$</td><td>$O(n)$</td></tr>
+      <tr><td>Linked list</td><td>$O(n)$</td><td>$O(n)$</td><td>$O(1)$ at a known node</td><td>$O(1)$ at a known node</td></tr>
+      <tr><td>Hash table</td><td>n/a</td><td>$O(1)$ average, $O(n)$ worst</td><td>$O(1)$ average</td><td>$O(1)$ average</td></tr>
+      <tr><td>Balanced BST (<a href="../avl-tree/avl-tree.html">AVL</a>, <a href="../red-black-tree/red-black-tree.html">red-black</a>)</td><td>$O(\log n)$</td><td>$O(\log n)$</td><td>$O(\log n)$</td><td>$O(\log n)$</td></tr>
+      <tr><td>Binary <a href="../heap/heap.html">heap</a></td><td>min/max $O(1)$</td><td>$O(n)$</td><td>$O(\log n)$</td><td>pop $O(\log n)$</td></tr>
+      <tr><td><a href="../trie/trie.html">Trie</a> (key length $L$)</td><td>n/a</td><td>$O(L)$</td><td>$O(L)$</td><td>$O(L)$</td></tr>
+      <tr><td><a href="../skiplist/skiplist.html">Skip list</a></td><td>$O(\log n)$ expected</td><td>$O(\log n)$ expected</td><td>$O(\log n)$ expected</td><td>$O(\log n)$ expected</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>Sorting</h3>
+  <div class="tablewrap">
+  <table class="ops">
+    <thead><tr><th>Algorithm</th><th>Best</th><th>Average</th><th>Worst</th><th>Extra space</th><th>Stable</th></tr></thead>
+    <tbody>
+      <tr><td>Bubble / insertion sort</td><td>$O(n)$</td><td>$O(n^2)$</td><td>$O(n^2)$</td><td>$O(1)$</td><td>Yes</td></tr>
+      <tr><td>Selection sort</td><td>$O(n^2)$</td><td>$O(n^2)$</td><td>$O(n^2)$</td><td>$O(1)$</td><td>No</td></tr>
+      <tr><td><a href="../merge-sort/merge-sort.html">Merge sort</a></td><td>$O(n \log n)$</td><td>$O(n \log n)$</td><td>$O(n \log n)$</td><td>$O(n)$</td><td>Yes</td></tr>
+      <tr><td><a href="../quicksort/quicksort.html">Quicksort</a></td><td>$O(n \log n)$</td><td>$O(n \log n)$</td><td>$O(n^2)$</td><td>$O(\log n)$</td><td>No</td></tr>
+      <tr><td>Heapsort</td><td>$O(n \log n)$</td><td>$O(n \log n)$</td><td>$O(n \log n)$</td><td>$O(1)$</td><td>No</td></tr>
+      <tr><td>Counting / radix sort</td><td>$O(n + k)$</td><td>$O(n + k)$</td><td>$O(n + k)$</td><td>$O(n + k)$</td><td>Yes</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Any sort that only compares items needs $\Omega(n \log n)$ comparisons in the worst case: there are $n!$ possible orders and each comparison at best halves them, and $\log_2(n!) = \Theta(n \log n)$. Counting and radix sort escape the bound because they do not compare.</p>
+</section>
+
+<section>
+  <h2>10. Common mistakes</h2>
+  <ul class="tight">
+    <li><b>Hidden loops.</b> <code>arr.includes(x)</code>, <code>arr.indexOf(x)</code>, <code>s.slice()</code>, <code>list.remove(x)</code> and <code>arr.shift()</code> are all $O(n)$. Calling one inside a loop makes it $O(n^2)$.</li>
+    <li><b>String building.</b> <code>s += c</code> in a loop can copy the whole string every time in languages with immutable strings, giving $O(n^2)$. Collect parts in an array and join once.</li>
+    <li><b>Counting recursive calls as $O(1)$.</b> A call costs whatever the callee costs on its input.</li>
+    <li><b>Confusing $n$ with the value of $n$.</b> Knapsack DP is $O(nW)$, where $W$ is a number in the input. That is <i>pseudo-polynomial</i>: it is exponential in the number of digits of $W$. Trial-division primality testing in $O(\sqrt{N})$ has the same catch.</li>
+    <li><b>Average versus worst.</b> A hash map is $O(1)$ on average but $O(n)$ when many keys collide, which an attacker can force. Quicksort with a fixed pivot hits $O(n^2)$ on sorted input.</li>
+    <li><b>Dropping a real variable.</b> $O(n + m)$ is not $O(n)$ if $m$ can be much larger than $n$, as with edges in a dense graph.</li>
+    <li><b>Treating Big O as speed.</b> An $O(n \log n)$ algorithm with a large constant can lose to an $O(n^2)$ one for small $n$. That is why library sorts switch to insertion sort below about 16 items.</li>
+  </ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function $(s) { return document.querySelector(s); }
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function tex(s, node) { katex.render(s, node, { throwOnError: false }); }
+  function fmt(x) {
+    if (!isFinite(x)) return '∞';
+    if (Math.abs(x) >= 1e6) { var e = Math.floor(Math.log10(x)); return (x / Math.pow(10, e)).toFixed(2) + 'e' + e; }
+    if (Math.abs(x) >= 100 || Number.isInteger(x)) return Math.round(x).toLocaleString('en-US');
+    if (Math.abs(x) >= 1) return x.toFixed(2);
+    return x.toPrecision(3);
+  }
+  // Seeded RNG so the "typical" case is stable between renders.
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function shuffled(n, r) { var a = []; for (var i = 0; i < n; i++) a.push(i); for (i = n - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function sortedArr(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+  function reversedArr(n) { var a = []; for (var i = 0; i < n; i++) a.push(n - 1 - i); return a; }
+  function avgOf(trials, fn) { var s = 0; for (var t = 0; t < trials; t++) s += fn(rng(1234 + t * 977)); return s / trials; }
+
+  // ---------- Sim 1: step counter ----------
+  var ALGOS = [
+    { id: 'linear', name: 'Linear search', nMin: 10, nMax: 4000, cases: true, expect: { avg: '\\Theta(n)', best: '\\Theta(1)', worst: '\\Theta(n)' },
+      code: 'for (i = 0; i < n; i++)          // stop at the first match\n  if (a[i] === target) return i;   // step = one comparison\nreturn -1;',
+      run: function (n, cs) {
+        function go(a, target) { var ops = 0; for (var i = 0; i < n; i++) { ops++; if (a[i] === target) break; } return ops; }
+        if (cs === 'best') return go(sortedArr(n), 0);
+        if (cs === 'worst') return go(sortedArr(n), -1);
+        return avgOf(30, function (r) { var a = shuffled(n, r); return go(a, Math.floor(r() * n)); });
+      } },
+    { id: 'binary', name: 'Binary search', nMin: 16, nMax: 1000000, cases: true, expect: { avg: '\\Theta(\\log n)', best: '\\Theta(1)', worst: '\\Theta(\\log n)' },
+      code: 'lo = 0; hi = n - 1;               // a is sorted\nwhile (lo <= hi) {                // step = one probe\n  mid = (lo + hi) >> 1;\n  if (a[mid] === t) return mid;\n  if (a[mid] < t) lo = mid + 1; else hi = mid - 1;\n}',
+      run: function (n, cs) {
+        // a[i] = i, so the array never has to be built.
+        function go(t) { var lo = 0, hi = n - 1, ops = 0; while (lo <= hi) { ops++; var mid = (lo + hi) >> 1; if (mid === t) break; if (mid < t) lo = mid + 1; else hi = mid - 1; } return ops; }
+        if (cs === 'best') return go((n - 1) >> 1);
+        if (cs === 'worst') return go(n);
+        return avgOf(40, function (r) { return go(Math.floor(r() * n)); });
+      } },
+    { id: 'pairs', name: 'All pairs (nested loops)', nMin: 10, nMax: 1500, cases: false, expect: { avg: '\\Theta(n^2)' },
+      code: 'for (i = 0; i < n; i++)\n  for (j = i + 1; j < n; j++)     // step = one pair checked\n    if (a[i] === a[j]) count++;   // n(n-1)/2 steps in total',
+      run: function (n) { var ops = 0; for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) ops++; return ops; } },
+    { id: 'triple', name: 'All triples', nMin: 6, nMax: 160, cases: false, expect: { avg: '\\Theta(n^3)' },
+      code: 'for (i = 0; i < n; i++)\n  for (j = i + 1; j < n; j++)\n    for (k = j + 1; k < n; k++)   // step = one triple, C(n,3) total\n      check(a[i], a[j], a[k]);',
+      run: function (n) { var ops = 0; for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) for (var k = j + 1; k < n; k++) ops++; return ops; } },
+    { id: 'insertion', name: 'Insertion sort', nMin: 10, nMax: 900, cases: true, expect: { avg: '\\Theta(n^2)', best: '\\Theta(n)', worst: '\\Theta(n^2)' },
+      code: 'for (i = 1; i < n; i++) {\n  x = a[i]; j = i - 1;\n  while (j >= 0 && a[j] > x) {     // step = one comparison\n    a[j + 1] = a[j]; j--;\n  }\n  a[j + 1] = x;\n}',
+      run: function (n, cs) {
+        function go(a) { var ops = 0; for (var i = 1; i < n; i++) { var x = a[i], j = i - 1; while (j >= 0) { ops++; if (a[j] > x) { a[j + 1] = a[j]; j--; } else break; } a[j + 1] = x; } return ops; }
+        if (cs === 'best') return go(sortedArr(n));
+        if (cs === 'worst') return go(reversedArr(n));
+        return avgOf(3, function (r) { return go(shuffled(n, r)); });
+      } },
+    { id: 'merge', name: 'Merge sort', nMin: 16, nMax: 30000, cases: false, expect: { avg: '\\Theta(n \\log n)' },
+      code: 'function sort(a) {                 // T(n) = 2T(n/2) + n\n  if (a.length <= 1) return a;\n  m = a.length >> 1;\n  return merge(sort(a.slice(0, m)), sort(a.slice(m)));\n}                                  // step = one item written by merge',
+      run: function (n) {
+        var r = rng(7), ops = 0, a = shuffled(n, r), buf = new Array(n);
+        function sort(lo, hi) { if (hi - lo <= 1) return; var m = (lo + hi) >> 1; sort(lo, m); sort(m, hi); var i = lo, j = m, k = lo; while (i < m || j < hi) { ops++; if (j >= hi || (i < m && a[i] <= a[j])) buf[k++] = a[i++]; else buf[k++] = a[j++]; } for (k = lo; k < hi; k++) a[k] = buf[k]; }
+        sort(0, n); return ops;
+      } },
+    { id: 'doubling', name: 'Doubling loop', nMin: 16, nMax: 1000000, cases: false, expect: { avg: '\\Theta(\\log n)' },
+      code: 'for (i = 1; i < n; i *= 2)        // i = 1, 2, 4, 8, ...\n  work();                         // step = one iteration',
+      run: function (n) { var ops = 0; for (var i = 1; i < n; i *= 2) ops++; return ops; } },
+    { id: 'harmonic', name: 'Harmonic loop', nMin: 16, nMax: 200000, cases: false, expect: { avg: '\\Theta(n \\log n)' },
+      code: 'for (i = 1; i <= n; i++)\n  for (j = i; j <= n; j += i)     // n / i steps\n    work();                       // sum is n * H(n) ~ n ln n',
+      run: function (n) { var ops = 0; for (var i = 1; i <= n; i++) for (var j = i; j <= n; j += i) ops++; return ops; } },
+    { id: 'fib', name: 'Naive Fibonacci', nMin: 2, nMax: 27, integer: true, cases: false, expect: { avg: '\\Theta(\\varphi^n),\\ \\varphi \\approx 1.618' },
+      code: 'function fib(n) {                  // step = one call\n  if (n < 2) return n;\n  return fib(n - 1) + fib(n - 2);  // T(n) = T(n-1) + T(n-2) + 1\n}',
+      run: function (n) { var ops = 0; function f(k) { ops++; return k < 2 ? k : f(k - 1) + f(k - 2); } f(n); return ops; } },
+    { id: 'subsets', name: 'All subsets', nMin: 2, nMax: 20, integer: true, cases: false, expect: { avg: '\\Theta(2^n)' },
+      code: 'function gen(i) {                  // step = one call\n  if (i === n) { visit(); return; }\n  gen(i + 1);                      // skip item i\n  gen(i + 1);                      // take item i\n}                                  // 2^(n+1) - 1 calls',
+      run: function (n) { var ops = 0; function g(i) { ops++; if (i === n) return; g(i + 1); g(i + 1); } g(0); return ops; } }
+  ];
+  function lg(n) { return Math.log2(Math.max(n, 2)); }
+  var GUESSES = [
+    { id: '1', t: '1', f: function () { return 1; } },
+    { id: 'log', t: '\\log n', f: lg },
+    { id: 'n', t: 'n', f: function (n) { return n; } },
+    { id: 'nlog', t: 'n \\log n', f: function (n) { return n * lg(n); } },
+    { id: 'n2', t: 'n^2', f: function (n) { return n * n; } },
+    { id: 'n3', t: 'n^3', f: function (n) { return n * n * n; } },
+    { id: 'phi', t: '1.618^n', f: function (n) { return Math.pow(1.6180339887, n); } },
+    { id: 'exp', t: '2^n', f: function (n) { return Math.pow(2, n); } }
+  ];
+  var st = { algo: ALGOS[0], cs: 'avg', guess: GUESSES[2], cache: {} };
+
+  function buildSeg(container, items, label, onPick, isTex) {
+    items.forEach(function (it, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+      if (isTex) { tex(it.t, b); b.setAttribute('aria-label', label + ' ' + it.t.replace(/\\/g, '')); }
+      else b.textContent = it.name;
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(container.children, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        onPick(it);
+      });
+      container.appendChild(b);
+    });
+  }
+  function press(container, idx) { Array.prototype.forEach.call(container.children, function (o, i) { o.setAttribute('aria-pressed', i === idx ? 'true' : 'false'); }); }
+
+  function currentN() {
+    var a = st.algo, v = +$('#nSlider').value / 100;
+    if (a.integer) return Math.round(a.nMin + 6 + v * (a.nMax - a.nMin - 6));
+    // log-scale slider between 8 * nMin and nMax
+    var lo = Math.log(a.nMin * 8), hi = Math.log(a.nMax);
+    return Math.round(Math.exp(lo + v * (hi - lo)));
+  }
+  function samples(n) {
+    var a = st.algo, out = [];
+    if (a.integer) { for (var k = Math.max(a.nMin, n - 12); k <= n; k++) out.push(k); return out; }
+    for (var i = 1; i <= 12; i++) { var x = Math.max(a.nMin, Math.round(n * i / 12)); if (out.indexOf(x) < 0) out.push(x); }
+    return out;
+  }
+  function measure(n) {
+    var key = st.algo.id + '|' + st.cs + '|' + n;
+    if (!(key in st.cache)) st.cache[key] = st.algo.run(n, st.algo.cases ? st.cs : 'avg');
+    return st.cache[key];
+  }
+  // Least-squares constant c for steps ~ c * f(n); spread = max/min ratio over the top half of the samples.
+  function fit(pts, g) {
+    var num = 0, den = 0;
+    pts.forEach(function (p) { var f = g.f(p.n); num += p.y * f; den += f * f; });
+    var c = den > 0 && isFinite(den) ? num / den : 0;
+    var top = pts.slice(Math.floor(pts.length / 2));
+    var rs = pts.map(function (p) { return p.y / g.f(p.n); });
+    var spread = Math.max.apply(null, rs) / Math.min.apply(null, rs);
+    var trend = (pts[pts.length - 1].y / g.f(pts[pts.length - 1].n)) / (top[0].y / g.f(top[0].n));
+    return { c: c, spread: spread, trend: trend };
+  }
+
+  function render1() {
+    var a = st.algo, n = currentN();
+    $('#nOut').textContent = n.toLocaleString('en-US');
+    var pts = samples(n).map(function (x) { return { n: x, y: measure(x) }; });
+    var g = st.guess, F = fit(pts, g);
+    var logY = $('#logY').checked;
+
+    var svg = $('#plot'); while (svg.lastChild && svg.lastChild.nodeName !== 'desc') svg.removeChild(svg.lastChild);
+    var L = 64, Rr = 540, T = 20, B = 340;
+    var xMax = n, yMaxRaw = Math.max.apply(null, pts.map(function (p) { return p.y; }));
+    var curve = [];
+    for (var i = 0; i <= 80; i++) { var xn = pts[0].n + (xMax - pts[0].n) * i / 80; curve.push({ n: xn, y: F.c * g.f(xn) }); }
+    var yMax = Math.max(yMaxRaw, Math.min(Math.max.apply(null, curve.map(function (p) { return p.y; })), yMaxRaw * 3)) * 1.05;
+    var yMin = logY ? Math.max(0.5, Math.min.apply(null, pts.map(function (p) { return p.y; })) / 2) : 0;
+    function X(v) { return L + (v / xMax) * (Rr - L); }
+    function Y(v) {
+      if (logY) { var lv = Math.log10(Math.max(v, yMin)), l0 = Math.log10(yMin), l1 = Math.log10(yMax); return B - (lv - l0) / (l1 - l0) * (B - T); }
+      return B - (v / yMax) * (B - T);
+    }
+    // grid + axes
+    for (i = 0; i <= 4; i++) {
+      var yv = logY ? Math.pow(10, Math.log10(yMin) + (Math.log10(yMax) - Math.log10(yMin)) * i / 4) : yMax * i / 4;
+      var yy = Y(yv);
+      svg.appendChild(el('line', { x1: L, x2: Rr, y1: yy, y2: yy, stroke: 'rgba(45,49,66,.12)' }));
+      svg.appendChild(el('text', { x: L - 8, y: yy + 4, 'text-anchor': 'end', 'font-family': 'Geist Mono, monospace', 'font-size': 10, fill: '#5a6580' }, fmt(yv)));
+      var xv = xMax * i / 4, xx = X(xv);
+      svg.appendChild(el('text', { x: xx, y: B + 18, 'text-anchor': 'middle', 'font-family': 'Geist Mono, monospace', 'font-size': 10, fill: '#5a6580' }, fmt(Math.round(xv))));
+    }
+    svg.appendChild(el('line', { x1: L, x2: Rr, y1: B, y2: B, stroke: '#2d3142' }));
+    svg.appendChild(el('line', { x1: L, x2: L, y1: T, y2: B, stroke: '#2d3142' }));
+    svg.appendChild(el('text', { x: Rr, y: B + 34, 'text-anchor': 'end', 'font-family': 'Geist Mono, monospace', 'font-size': 11, fill: '#2d3142' }, 'input size n'));
+    svg.appendChild(el('text', { x: L, y: 12, 'font-family': 'Geist Mono, monospace', 'font-size': 11, fill: '#2d3142' }, 'steps' + (logY ? ' (log scale)' : '')));
+    // fitted curve, clipped to the plot
+    var d = curve.filter(function (p) { return p.y <= yMax * 1.2; }).map(function (p, k) { return (k ? 'L' : 'M') + X(p.n).toFixed(1) + ' ' + Math.max(T - 6, Y(p.y)).toFixed(1); }).join(' ');
+    if (d) svg.appendChild(el('path', { d: d, fill: 'none', stroke: '#2e5aa8', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
+    pts.forEach(function (p) { svg.appendChild(el('circle', { cx: X(p.n), cy: Y(p.y), r: 4.5, fill: '#bf4520', stroke: '#fff', 'stroke-width': 1.5 })); });
+
+    // best-fit class among guesses
+    var best = null;
+    GUESSES.forEach(function (gg) { var s = fit(pts, gg).spread; if (isFinite(s) && (!best || s < best.s)) best = { g: gg, s: s }; });
+
+    // Verdict: compare the guess with the class whose ratio is flattest over all samples.
+    // (Neighbouring classes such as n and n log n differ by only a few percent over one sweep,
+    // so a single trend number is not reliable on its own.)
+    var gi = GUESSES.indexOf(g), bi = GUESSES.indexOf(best.g);
+    var steady = gi === bi;
+    var v = $('#verdict');
+    v.className = 'verdict' + (steady ? ' good' : '');
+    var guessTex = g.t;
+    var msg = steady ? 'Ratio is steady: steps grow like ' : (bi > gi ? 'Ratio keeps growing: steps grow faster than ' : 'Ratio keeps shrinking: steps grow slower than ');
+    v.innerHTML = '';
+    var s1 = document.createElement('span'); s1.textContent = msg; v.appendChild(s1);
+    var s2 = document.createElement('span'); tex(guessTex, s2); v.appendChild(s2);
+    var s3 = document.createElement('span'); s3.textContent = '. Expected for this case: '; v.appendChild(s3);
+    var s4 = document.createElement('span'); tex(a.cases ? a.expect[st.cs] : a.expect.avg, s4); v.appendChild(s4);
+
+    var lines = [];
+    lines.push('n'.padEnd(10) + 'steps'.padEnd(14) + 'steps / f(n)');
+    pts.slice(-5).forEach(function (p) { lines.push(fmt(p.n).padEnd(10) + fmt(p.y).padEnd(14) + fmt(p.y / g.f(p.n))); });
+    lines.push('');
+    lines.push('best-fit constant c = ' + fmt(F.c));
+    lines.push('closest class: ' + best.g.t.replace(/\\log/g, 'log'));
+    if (st.cs === 'avg' && a.cases) lines.push('(typical = average over random inputs)');
+    $('#readout1').textContent = lines.join('\n');
+    $('#live1').textContent = 'n = ' + fmt(n) + ', steps = ' + fmt(pts[pts.length - 1].y);
+    $('#simTitle').textContent = a.name;
+    $('#algoCode').textContent = a.code;
+  }
+
+  function initSim1() {
+    buildSeg($('#algoSeg'), ALGOS, 'Algorithm', function (a) {
+      st.algo = a;
+      var caseBtns = $('#caseSeg').children;
+      Array.prototype.forEach.call(caseBtns, function (b) { b.disabled = !a.cases && b.dataset.case !== 'avg'; });
+      if (!a.cases) { st.cs = 'avg'; press($('#caseSeg'), 0); }
+      render1();
+    }, false);
+    buildSeg($('#guessSeg'), GUESSES, 'Guess', function (g) { st.guess = g; render1(); }, true);
+    press($('#guessSeg'), 2);
+    Array.prototype.forEach.call($('#caseSeg').children, function (b, i) {
+      b.addEventListener('click', function () { st.cs = b.dataset.case; press($('#caseSeg'), i); render1(); });
+    });
+    $('#nSlider').addEventListener('input', render1);
+    $('#logY').addEventListener('change', render1);
+    render1();
+  }
+
+  // ---------- Sim 2: recursion tree ----------
+  var PRESETS = [
+    { name: 'Binary search', a: 1, b: 2, d: 0 },
+    { name: 'Merge sort', a: 2, b: 2, d: 1 },
+    { name: 'Tree traversal', a: 2, b: 2, d: 0 },
+    { name: 'Karatsuba', a: 3, b: 2, d: 1 },
+    { name: 'Strassen', a: 7, b: 2, d: 2 },
+    { name: 'Quickselect', a: 1, b: 2, d: 1 }
+  ];
+  function render2() {
+    var a = +$('#aS').value, b = +$('#bS').value, d = +$('#dS').value, k = +$('#kS').value;
+    $('#aO').textContent = a; $('#bO').textContent = b; $('#dO').textContent = d; $('#kO').textContent = k;
+    var n = Math.pow(b, k), works = [], total = 0;
+    for (var i = 0; i <= k; i++) { var w = Math.pow(a, i) * Math.pow(n / Math.pow(b, i), d); works.push(w); total += w; }
+    var maxW = Math.max.apply(null, works);
+    var svg = $('#tree'); while (svg.lastChild && svg.lastChild.nodeName !== 'desc') svg.removeChild(svg.lastChild);
+    var top = 16, rowH = (360 - 32) / (k + 1), L = 70, W = 470;
+    for (i = 0; i <= k; i++) {
+      var y = top + i * rowH, h = Math.min(26, rowH - 10), bw = Math.max(2, W * works[i] / maxW);
+      svg.appendChild(el('text', { x: 8, y: y + h / 2 + 4, 'font-family': 'Geist Mono, monospace', 'font-size': 11, fill: '#5a6580' }, i === 0 ? 'root' : (i === k ? 'leaves' : 'level ' + i)));
+      svg.appendChild(el('rect', { x: L, y: y, width: W, height: h, fill: '#ececec', rx: 3 }));
+      svg.appendChild(el('rect', { x: L, y: y, width: bw, height: h, fill: works[i] === maxW ? '#bf4520' : '#2d3142', rx: 3 }));
+      var nodes = Math.pow(a, i), size = n / Math.pow(b, i);
+      var label = fmt(nodes) + (nodes === 1 ? ' node' : ' nodes') + ' × size ' + fmt(size) + '  →  ' + fmt(works[i]);
+      var inside = bw > 300;
+      svg.appendChild(el('text', { x: inside ? L + 8 : L + bw + 8, y: y + h / 2 + 4, 'font-family': 'Geist Mono, monospace', 'font-size': 10.5, fill: inside ? '#f5f5f5' : '#2d3142' }, label));
+    }
+    var q = a / Math.pow(b, d), crit = Math.log(a) / Math.log(b), res, why;
+    var near = Math.abs(q - 1) < 1e-9;
+    var dTex = d === 0 ? '1' : (d === 1 ? 'n' : 'n^{' + d + '}');
+    if (near) { res = '\\Theta(' + (d === 0 ? '' : dTex + ' ') + '\\log n)'; why = 'a = b^d: every level does the same work, and there are log n levels.'; }
+    else if (q < 1) { res = '\\Theta(' + dTex + ')'; why = 'a < b^d: work shrinks going down, so the root level dominates.'; }
+    else { res = '\\Theta(n^{\\log_{' + b + '} ' + a + '}) \\approx \\Theta(n^{' + crit.toFixed(3) + '})'; why = 'a > b^d: work grows going down, so the leaves dominate.'; }
+    var m = $('#master'); m.innerHTML = '';
+    var e1 = document.createElement('div'); tex('T(n) = ' + (a === 1 ? '' : a) + 'T(n/' + b + ') + ' + (d === 0 ? '1' : dTex) + ' \\;\\Rightarrow\\; ' + res, e1); m.appendChild(e1);
+    var e2 = document.createElement('div'); e2.style.marginTop = '6px'; e2.textContent = why; m.appendChild(e2);
+    $('#readout2').textContent =
+      'n = ' + b + '^' + k + ' = ' + fmt(n) + '\n' +
+      'q = a / b^d = ' + fmt(q) + (near ? '  (= 1)' : q < 1 ? '  (< 1)' : '  (> 1)') + '\n' +
+      'log_b a = ' + crit.toFixed(3) + '   vs   d = ' + d + '\n' +
+      'total work = ' + fmt(total) + '\n' +
+      'root share = ' + (100 * works[0] / total).toFixed(1) + '%   leaves share = ' + (100 * works[k] / total).toFixed(1) + '%';
+    $('#live2').textContent = 'q = ' + fmt(q);
+  }
+  function initSim2() {
+    buildSeg($('#presetSeg'), PRESETS, 'Preset', function (p) {
+      $('#aS').value = p.a; $('#bS').value = p.b; $('#dS').value = p.d; render2();
+    }, false);
+    press($('#presetSeg'), 1);
+    ['#aS', '#bS', '#dS', '#kS'].forEach(function (s) {
+      $(s).addEventListener('input', function () { press($('#presetSeg'), -1); render2(); });
+    });
+    render2();
+  }
+
+  // ---------- Sim 3: one-second budget ----------
+  var LN10 = Math.log(10);
+  function log10Fact(n) { if (n < 20) { var s = 0; for (var i = 2; i <= n; i++) s += Math.log10(i); return s; } return (n * Math.log(n) - n + 0.5 * Math.log(2 * Math.PI * n)) / LN10; }
+  var CLASSES = [
+    { t: '1', L: function () { return 0; } },
+    { t: '\\log n', L: function (n) { return Math.log10(Math.max(1, Math.log2(n))); } },
+    { t: '\\sqrt{n}', L: function (n) { return 0.5 * Math.log10(n); } },
+    { t: 'n', L: function (n) { return Math.log10(n); } },
+    { t: 'n \\log n', L: function (n) { return Math.log10(n) + Math.log10(Math.max(1, Math.log2(n))); } },
+    { t: 'n^2', L: function (n) { return 2 * Math.log10(n); } },
+    { t: 'n^3', L: function (n) { return 3 * Math.log10(n); } },
+    { t: '2^n', L: function (n) { return n * Math.log10(2); } },
+    { t: 'n!', L: log10Fact }
+  ];
+  function fmtSteps(L) {
+    if (L < 6) return Math.round(Math.pow(10, L)).toLocaleString('en-US');
+    var e = Math.floor(L), m = Math.pow(10, L - e);
+    if (e > 1e6) return '10^' + fmt(Math.round(L));
+    return m.toFixed(1) + 'e' + e;
+  }
+  function fmtTime(L) {
+    var s = L - 8; // log10 seconds at 1e8 steps/s
+    if (s < -6) return '< 1 µs';
+    var sec = Math.pow(10, s);
+    if (sec < 1e-3) return (sec * 1e6).toFixed(0) + ' µs';
+    if (sec < 1) return (sec * 1e3).toFixed(0) + ' ms';
+    if (sec < 60) return sec.toFixed(1) + ' s';
+    if (sec < 3600) return (sec / 60).toFixed(0) + ' min';
+    if (sec < 86400) return (sec / 3600).toFixed(1) + ' h';
+    if (sec < 3.156e7) return (sec / 86400).toFixed(0) + ' days';
+    var yrs = s - Math.log10(3.156e7);
+    if (yrs > Math.log10(1.38e10)) return 'longer than the age of the universe';
+    return fmt(Math.pow(10, yrs)) + ' years';
+  }
+  function render3() {
+    var v = +$('#budgetN').value, n = Math.max(2, Math.round(Math.pow(10, v)));
+    $('#budgetOut').textContent = n.toLocaleString('en-US');
+    var body = $('#budgetBody'); body.innerHTML = '';
+    var SCALE = 20; // bar covers 10^0 .. 10^20 steps
+    CLASSES.forEach(function (c) {
+      var L = c.L(n), tr = document.createElement('tr');
+      if (L > 8) tr.className = 'over';
+      var td0 = document.createElement('td'); tex('O(' + c.t + ')', td0);
+      var td1 = document.createElement('td'); td1.className = 'num'; td1.textContent = fmtSteps(L);
+      var td2 = document.createElement('td'); td2.className = 'num'; td2.textContent = fmtTime(L);
+      var td3 = document.createElement('td');
+      var bar = document.createElement('div'); bar.className = 'bar';
+      var fill = document.createElement('i'); fill.style.width = Math.max(1, Math.min(100, 100 * L / SCALE)) + '%';
+      var tick = document.createElement('b'); tick.style.left = (100 * 8 / SCALE) + '%';
+      bar.appendChild(fill); bar.appendChild(tick); bar.setAttribute('aria-hidden', 'true');
+      td3.appendChild(bar);
+      tr.appendChild(td0); tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+      body.appendChild(tr);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    renderMathInElement(document.body, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false }
+      ],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+    initSim1();
+    initSim2();
+    $('#budgetN').addEventListener('input', render3);
+    render3();
+  });
+})();
+</script>
+</body>
+</html>
