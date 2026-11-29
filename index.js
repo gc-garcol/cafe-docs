@@ -632,6 +632,21 @@ const DOCS = [
     related: ['Taylor Series', 'Derivatives', 'Integrals'],
   },
   {
+    title: 'Math Notation',
+    path: 'content/math/math-notation/math-notation.html',
+    category: 'Mathematics',
+    topic: 'Reference',
+    order: 39,
+    also: [
+      { category: 'AI', topic: 'Reference', order: 33 },
+      { category: 'Quant', topic: 'Reference', order: 31 },
+    ],
+    level: 'Beginner',
+    tags: ['notation', 'symbols', 'latex', 'cheat sheet', 'reference', 'greek letters', 'calculus', 'linear algebra', 'probability', 'machine learning', 'deep learning', 'reinforcement learning'],
+    summary: 'A searchable reference of the symbols used in calculus, linear algebra, probability, quant finance, machine learning, deep learning and AI, with LaTeX you can copy.',
+    related: ['Limits', 'Matrices', 'Expectation, Variance and Covariance', 'Black-Scholes and the Greeks', 'Backpropagation', 'Sequence Models and Transformers'],
+  },
+  {
     title: 'Binomial Theorem',
     path: 'content/math/binomial-theorem/binomial-theorem.html',
     category: 'Mathematics',
