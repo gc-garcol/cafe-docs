@@ -207,7 +207,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/genetic-algorithm/genetic-algorithm.html',
     category: 'Algorithms',
     topic: 'Optimization',
-    order: 65,
+    order: 66,
     level: 'Beginner',
     tags: ['evolution', 'heuristic', 'crossover', 'mutation', 'selection', 'probabilistic', 'proof', 'convergence', 'schema theorem'],
     summary: 'Search by evolution: select the fittest candidates, cross them over, mutate a little, and repeat. Includes proofs of convergence, the failure without mutation, a running-time bound and the schema theorem.',
@@ -218,7 +218,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/minimax/minimax.html',
     category: 'Algorithms',
     topic: 'Game search',
-    order: 64,
+    order: 65,
     level: 'Intermediate',
     tags: ['game tree', 'adversarial search', 'alpha-beta', 'pruning', 'zero-sum', 'recursion'],
     summary: 'Pick the move whose worst case is best. Assume the opponent plays perfectly, search the game tree, and prune branches that cannot matter.',
@@ -229,7 +229,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/a-star/a-star.html',
     category: 'Algorithms',
     topic: 'Pathfinding',
-    order: 63,
+    order: 64,
     level: 'Intermediate',
     tags: ['shortest path', 'heuristic', 'graph', 'grid', 'priority queue', 'admissible', 'dijkstra'],
     summary: 'Find the shortest path by expanding the node with the lowest cost so far plus a guess of the cost left. A good heuristic skips most of the map.',
@@ -240,7 +240,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/particle-swarm-optimization/particle-swarm-optimization.html',
     category: 'Algorithms',
     topic: 'Optimization',
-    order: 66,
+    order: 67,
     level: 'Beginner',
     tags: ['swarm', 'optimization', 'heuristic', 'population', 'inertia', 'continuous', 'gradient-free'],
     summary: 'A swarm of particles searches a landscape, pulled toward its own best and the swarm best. Tune inertia and pulls and watch it converge or stall.',
@@ -251,7 +251,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/ant-colony-optimization/ant-colony-optimization.html',
     category: 'Algorithms',
     topic: 'Optimization',
-    order: 67,
+    order: 68,
     level: 'Intermediate',
     tags: ['swarm', 'optimization', 'tsp', 'pheromone', 'stigmergy', 'heuristic', 'routing'],
     summary: 'Virtual ants build tours of 5 to 30 cities (you choose) and leave pheromone on short ones. Tune trail, distance and evaporation and beat the greedy tour.',
@@ -262,7 +262,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/raft/raft.html',
     category: 'Algorithms',
     topic: 'Distributed systems',
-    order: 68,
+    order: 69,
     level: 'Advanced',
     tags: ['consensus', 'leader election', 'replication', 'replicated log', 'fault tolerance', 'quorum', 'etcd'],
     summary: 'Servers elect one leader, and the leader replicates an ordered log. An entry is committed once a majority stores it, so the cluster survives crashes.',
@@ -938,6 +938,17 @@ const DOCS = [
     tags: ['dynamic programming', 'bitset', 'leetcode', 'java', 'subset sum', 'sorting'],
     summary: 'LeetCode 3181: collect rewards, each only if it exceeds the running total, to make the total as large as possible. Sort the distinct values, then a reachable-totals DP where value v can only be added to totals below v; the bottom-up version does it with a bitset, the top-down one recurses on the largest total below a bound, with Java code for both.',
     related: ['Number of Ways to Earn Points', 'Split Array With Same Average', 'Dynamic Programming'],
+  },
+  {
+    title: 'Find the Maximum Sequence Value of Array',
+    path: 'content/datastructure-algorithm/interview-practice/find-the-maximum-sequence-value-of-array/find-the-maximum-sequence-value-of-array.html',
+    category: 'Algorithms',
+    topic: 'Interview practice: dynamic programming',
+    order: 63,
+    level: 'Advanced',
+    tags: ['dynamic programming', 'bit manipulation', 'leetcode', 'java', 'prefix suffix', 'subsequence'],
+    summary: 'LeetCode 3287: choose 2k elements in order and maximise (OR of the first k) XOR (OR of the last k). Values are below 128, so for every prefix compute the set of ORs reachable with k picks, do the same for every suffix, and try every split; top-down and bottom-up Java solutions.',
+    related: ['Maximum Value Sum by Placing Three Rooks I', 'Maximum Sum of 3 Non-Overlapping Subarrays', 'Dynamic Programming'],
   },
   {
     title: 'Trie',
@@ -2401,7 +2412,7 @@ const DOCS = [
     category: 'Quant',
     topic: 'Engineering and interviews',
     order: 30,
-    also: [{ category: 'Algorithms', topic: 'Applications', order: 69 }],
+    also: [{ category: 'Algorithms', topic: 'Applications', order: 70 }],
     level: 'Intermediate',
     tags: ['data structures', 'algorithms', 'order book', 'complexity', 'streaming', 'interview', 'latency', 'hash map'],
     summary: 'Run one order stream through four order book designs and count the work each does. Then the streaming statistics, hash maps, ring buffers and interview patterns that trading code is built on.',
@@ -2577,8 +2588,12 @@ function renderControls() {
 }
 
 function renderTags() {
+  // only the tags of docs in the selected category (counts are per category too)
   const tagCount = {};
-  DOCS.forEach(d => d.tags.forEach(t => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+  DOCS.filter(d => state.cat === 'All' || inCat(d, state.cat))
+    .forEach(d => d.tags.forEach(t => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+  // keep the active tag listed so it can still be toggled off after switching category
+  if (state.tag && !(state.tag in tagCount)) tagCount[state.tag] = 0;
   const all = Object.keys(tagCount).sort((a, b) => tagCount[b] - tagCount[a] || a.localeCompare(b));
   const q = norm(state.tagq.trim());
   const shown = all.filter(t => !q || norm(t).includes(q));
