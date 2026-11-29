@@ -456,6 +456,17 @@ const DOCS = [
     related: ['Burst Balloons', 'Minimum Cost to Cut a Stick', 'Strange Printer'],
   },
   {
+    title: 'K Inverse Pairs Array',
+    path: 'content/datastructure-algorithm/interview-practice/k-inverse-pairs-array/k-inverse-pairs-array.html',
+    category: 'Algorithms',
+    topic: 'Interview practice: dynamic programming',
+    order: 19,
+    level: 'Advanced',
+    tags: ['dynamic programming', 'counting', 'leetcode', 'java', 'permutations', 'sliding window', 'prefix sums'],
+    summary: 'LeetCode 629 as a counting DP. Insert the largest number last, see each position add a known number of inversions, fill dp[i][j] as a window sum over the previous row, turn it into an O(nk) sliding window, and build one example permutation from the table. Java solution.',
+    related: ['Distinct Subsequences', 'Minimum Difficulty of a Job Schedule', 'Dynamic Programming'],
+  },
+  {
     title: 'Trie',
     path: 'content/datastructure-algorithm/trie/trie.html',
     category: 'Data structures',
