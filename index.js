@@ -423,6 +423,17 @@ const DOCS = [
     related: ['Distinct Subsequences', 'Regular Expression Matching', 'Dynamic Programming'],
   },
   {
+    title: 'Max Dot Product of Two Subsequences',
+    path: 'content/datastructure-algorithm/interview-practice/max-dot-product-of-two-subsequences/max-dot-product-of-two-subsequences.html',
+    category: 'Algorithms',
+    topic: 'Interview practice: dynamic programming',
+    order: 16,
+    level: 'Advanced',
+    tags: ['dynamic programming', 'two sequences', 'leetcode', 'java', 'subsequence', 'dot product'],
+    summary: 'LeetCode 1458 as a two-sequence DP. Fill dp[i][j] with four candidates (pair alone, pair after earlier pairs, skip either side), see why a zero border breaks the non-empty rule when every product is negative, and read the chosen pairs back. Java solution.',
+    related: ['Shortest Common Supersequence', 'Distinct Subsequences', 'Dynamic Programming'],
+  },
+  {
     title: 'Trie',
     path: 'content/datastructure-algorithm/trie/trie.html',
     category: 'Data structures',
