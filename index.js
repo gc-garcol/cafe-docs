@@ -2027,7 +2027,7 @@ const DOCS = [
     category: 'Quant',
     topic: 'Engineering and interviews',
     order: 30,
-    also: [{ category: 'Algorithms', topic: 'Applications', order: 24 }],
+    also: [{ category: 'Algorithms', topic: 'Applications', order: 35 }],
     level: 'Intermediate',
     tags: ['data structures', 'algorithms', 'order book', 'complexity', 'streaming', 'interview', 'latency', 'hash map'],
     summary: 'Run one order stream through four order book designs and count the work each does. Then the streaming statistics, hash maps, ring buffers and interview patterns that trading code is built on.',
