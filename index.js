@@ -445,6 +445,17 @@ const DOCS = [
     related: ['Palindrome Partitioning II', 'Max Dot Product of Two Subsequences', 'Dynamic Programming'],
   },
   {
+    title: 'Minimum Cost to Merge Stones',
+    path: 'content/datastructure-algorithm/interview-practice/minimum-cost-to-merge-stones/minimum-cost-to-merge-stones.html',
+    category: 'Algorithms',
+    topic: 'Interview practice: dynamic programming',
+    order: 18,
+    level: 'Advanced',
+    tags: ['dynamic programming', 'interval dp', 'leetcode', 'java', 'merge stones', 'prefix sums'],
+    summary: 'LeetCode 1000 as interval DP. Fill dp[i][j], the cheapest way to shrink stones i..j to as few piles as the rules allow, step splits by K - 1, pay for the final merge only when the interval can become one pile, and replay the plan move by move. Java solution and the feasibility check.',
+    related: ['Burst Balloons', 'Minimum Cost to Cut a Stick', 'Strange Printer'],
+  },
+  {
     title: 'Trie',
     path: 'content/datastructure-algorithm/trie/trie.html',
     category: 'Data structures',
