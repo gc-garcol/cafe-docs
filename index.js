@@ -207,7 +207,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/genetic-algorithm/genetic-algorithm.html',
     category: 'Algorithms',
     topic: 'Optimization',
-    order: 44,
+    order: 45,
     level: 'Beginner',
     tags: ['evolution', 'heuristic', 'crossover', 'mutation', 'selection', 'probabilistic', 'proof', 'convergence', 'schema theorem'],
     summary: 'Search by evolution: select the fittest candidates, cross them over, mutate a little, and repeat. Includes proofs of convergence, the failure without mutation, a running-time bound and the schema theorem.',
@@ -218,7 +218,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/minimax/minimax.html',
     category: 'Algorithms',
     topic: 'Game search',
-    order: 43,
+    order: 44,
     level: 'Intermediate',
     tags: ['game tree', 'adversarial search', 'alpha-beta', 'pruning', 'zero-sum', 'recursion'],
     summary: 'Pick the move whose worst case is best. Assume the opponent plays perfectly, search the game tree, and prune branches that cannot matter.',
@@ -229,7 +229,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/a-star/a-star.html',
     category: 'Algorithms',
     topic: 'Pathfinding',
-    order: 42,
+    order: 43,
     level: 'Intermediate',
     tags: ['shortest path', 'heuristic', 'graph', 'grid', 'priority queue', 'admissible', 'dijkstra'],
     summary: 'Find the shortest path by expanding the node with the lowest cost so far plus a guess of the cost left. A good heuristic skips most of the map.',
@@ -240,7 +240,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/particle-swarm-optimization/particle-swarm-optimization.html',
     category: 'Algorithms',
     topic: 'Optimization',
-    order: 45,
+    order: 46,
     level: 'Beginner',
     tags: ['swarm', 'optimization', 'heuristic', 'population', 'inertia', 'continuous', 'gradient-free'],
     summary: 'A swarm of particles searches a landscape, pulled toward its own best and the swarm best. Tune inertia and pulls and watch it converge or stall.',
@@ -251,7 +251,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/ant-colony-optimization/ant-colony-optimization.html',
     category: 'Algorithms',
     topic: 'Optimization',
-    order: 46,
+    order: 47,
     level: 'Intermediate',
     tags: ['swarm', 'optimization', 'tsp', 'pheromone', 'stigmergy', 'heuristic', 'routing'],
     summary: 'Virtual ants build tours of 5 to 30 cities (you choose) and leave pheromone on short ones. Tune trail, distance and evaporation and beat the greedy tour.',
@@ -262,7 +262,7 @@ const DOCS = [
     path: 'content/datastructure-algorithm/raft/raft.html',
     category: 'Algorithms',
     topic: 'Distributed systems',
-    order: 47,
+    order: 48,
     level: 'Advanced',
     tags: ['consensus', 'leader election', 'replication', 'replicated log', 'fault tolerance', 'quorum', 'etcd'],
     summary: 'Servers elect one leader, and the leader replicates an ordered log. An entry is committed once a majority stores it, so the cluster survives crashes.',
@@ -707,6 +707,17 @@ const DOCS = [
     tags: ['dynamic programming', 'counting', 'leetcode', 'java', 'combinatorics', 'stirling numbers'],
     summary: 'LeetCode 1866 by placing the shortest stick last. In front it is visible, anywhere else it is hidden and changes nothing, so dp[i][j] = dp[i-1][j-1] + (i-1) dp[i-1][j]: the Stirling numbers of the first kind. Fill the table, build one arrangement, then top-down and bottom-up Java solutions.',
     related: ['Build Array Where You Can Find The Maximum Exactly K Comparisons', 'K Inverse Pairs Array', 'Dynamic Programming'],
+  },
+  {
+    title: 'Profitable Schemes',
+    path: 'content/datastructure-algorithm/interview-practice/profitable-schemes/profitable-schemes.html',
+    category: 'Algorithms',
+    topic: 'Interview practice: dynamic programming',
+    order: 42,
+    level: 'Advanced',
+    tags: ['dynamic programming', 'knapsack', 'leetcode', 'java', 'counting', 'capped dimension'],
+    summary: 'LeetCode 879 as a two-budget counting knapsack. Track members used and profit so far, but cap profit at minProfit because more is no different, fill dp[i][g][p] crime by crime from skipping or committing crime i, build one scheme, then top-down and bottom-up Java solutions.',
+    related: ['Number of Ways to Earn Points', 'Painting the Walls', 'Dynamic Programming'],
   },
   {
     title: 'Trie',
@@ -2170,7 +2181,7 @@ const DOCS = [
     category: 'Quant',
     topic: 'Engineering and interviews',
     order: 30,
-    also: [{ category: 'Algorithms', topic: 'Applications', order: 48 }],
+    also: [{ category: 'Algorithms', topic: 'Applications', order: 49 }],
     level: 'Intermediate',
     tags: ['data structures', 'algorithms', 'order book', 'complexity', 'streaming', 'interview', 'latency', 'hash map'],
     summary: 'Run one order stream through four order book designs and count the work each does. Then the streaming statistics, hash maps, ring buffers and interview patterns that trading code is built on.',
@@ -2461,22 +2472,25 @@ function tick() {
     for (let j = i + 1; j < nodes.length; j++) {
       const q = nodes[j];
       let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
-      if (d2 > 250000) continue;
+      if (d2 > 422500) continue;
       if (d2 < 1) { dx = hash01(p.id + q.id) - 0.5; dy = 0.5 - hash01(q.id + p.id); d2 = 1; }
-      const s = (p.kind === 'cat' || q.kind === 'cat' ? -260 : -110) * a / d2;
+      let s = (p.kind === 'cat' || q.kind === 'cat' ? -360 : -190) * a / d2;
+      // collision: keep a gap between dots so their labels have room
+      const md = p.r + q.r + 22;
+      if (d2 < md * md) s -= (md - Math.sqrt(d2)) / Math.sqrt(d2) * 0.25 * a;
       p.vx += dx * s; p.vy += dy * s; q.vx -= dx * s; q.vy -= dy * s;
     }
   }
-  // springs along links
+  // springs along links; hub links grow with the hub's size so a big category gets a wider ring
   links.forEach(l => {
-    const { s, t } = l, len = l.hub ? 90 : 46;
+    const { s, t } = l, len = l.hub ? 70 + 9 * Math.sqrt(Math.max(s.deg, t.deg)) : 58;
     let dx = t.x + t.vx - s.x - s.vx, dy = t.y + t.vy - s.y - s.vy, d = Math.hypot(dx, dy) || 1;
     const k = (d - len) / d * a * (l.hub ? 0.12 : 1 / Math.min(s.deg, t.deg)), b = s.deg / (s.deg + t.deg);
     dx *= k; dy *= k;
     t.vx -= dx * b; t.vy -= dy * b; s.vx += dx * (1 - b); s.vy += dy * (1 - b);
   });
   nodes.forEach(n => {
-    n.vx -= n.x * 0.035 * a; n.vy -= n.y * 0.035 * a;  // gentle pull to the centre
+    n.vx -= n.x * 0.025 * a; n.vy -= n.y * 0.025 * a;  // gentle pull to the centre
     if (n.fx != null) { n.x = n.fx; n.y = n.fy; n.vx = n.vy = 0; return; }
     n.vx *= 0.6; n.vy *= 0.6; n.x += n.vx; n.y += n.vy;
   });
@@ -2532,13 +2546,23 @@ function drawGraph() {
   const zoomA = Math.min(1, Math.max(0, (k - 0.85) / 0.6));
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   ctx.lineJoin = 'round';
-  G.nodes.forEach(n => {
+  // Draw labels by priority (hovered, hubs, neighbours, then busiest docs) and skip any label
+  // whose box would overlap one already drawn, so dense clusters stay readable.
+  // Zooming in shrinks the boxes relative to the gaps, so more labels appear.
+  const prio = n => n === f ? 4 : n.kind === 'cat' ? 3 : (f && near.has(n)) ? 2 : 1;
+  const order = G.nodes.slice().sort((p, q) => prio(q) - prio(p) || q.deg - p.deg);
+  const placed = [];
+  order.forEach(n => {
     let a = n.kind === 'cat' ? 1 : zoomA;
     if (f) a = n === f || near.has(n) ? 1 : zoomA * 0.12;
     if (!isLive(n)) a *= 0.2;
     if (a < 0.03) return;
     const fs = n.kind === 'cat' ? 13 : n === f ? 12 : 10.5, sz = Math.max(fs / Math.min(k, 1.6), fs * 0.6);
     ctx.font = `${n.kind === 'cat' || n === f ? 600 : 500} ${sz}px Geist, system-ui, sans-serif`;
+    const w = ctx.measureText(n.label).width, pad = 2 / k;
+    const box = { x0: n.x - w / 2 - pad, x1: n.x + w / 2 + pad, y0: n.y + n.r + 3 - pad, y1: n.y + n.r + 3 + sz + pad };
+    if (prio(n) < 3 && placed.some(b => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1)) return;
+    placed.push(box);
     ctx.globalAlpha = a;
     ctx.lineWidth = 3 / k; ctx.strokeStyle = 'rgba(255,255,255,.9)';
     ctx.strokeText(n.label, n.x, n.y + n.r + 3);
