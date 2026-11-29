@@ -75,6 +75,22 @@ button:focus-visible,input:focus-visible,svg:focus-visible{outline:2px solid var
 #calc>div{padding:4px 0;white-space:nowrap}
 .big-answer{color:#c2185b}
 .q-pH{color:#bf4520}.q-lH{color:#9a6200}.q-lN{color:#7b52ab}
+.mx-top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:0 16px 12px}
+.mx-top .seg{flex:0 1 420px}
+.mx-list{display:grid;gap:6px;padding:0 16px 12px}
+.mx-ev{display:grid;grid-template-columns:150px auto minmax(0,1fr) minmax(0,1fr) 92px 32px;gap:8px 14px;align-items:center;padding:8px 10px;border:1px solid var(--rule);border-left:4px solid var(--evc);border-radius:6px}
+.mx-ev .nm{font:600 12.5px var(--mono);color:var(--evc)}
+.mx-ev .sl{display:grid;grid-template-columns:auto minmax(60px,1fr) 46px;gap:6px;align-items:center;font:500 11px var(--mono);color:var(--muted)}
+.mx-ev .sl input{width:100%;accent-color:var(--evc)}
+.mx-ev .sl output{font-weight:600;color:var(--evc);text-align:right}
+.mx-ev .lr{font:600 11.5px var(--mono);color:var(--evc);text-align:right}
+.mx-ev .seg{margin:0}
+.mx-ev .seg button{flex:0 0 auto;min-height:32px;padding:0 10px;font-size:12px}
+.mx-ev .seg button[aria-pressed="true"]{background:var(--evc)}
+.mx-ev .rm{min-height:32px;width:32px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);font:600 16px var(--sans);cursor:pointer}
+.mx-ev .rm:hover{border-color:var(--ink);color:var(--ink)}
+.mx-sum{margin:0;padding:0 16px 14px;font-family:var(--mono);font-size:12px;color:var(--muted);max-width:none}
+@media (max-width:860px){.mx-ev{grid-template-columns:1fr auto}.mx-ev .sl{grid-column:1/-1}}
 .qbar{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;align-items:center}
 .qbar .hint{flex:1 0 100%;margin-bottom:2px}
 .qchip{--c:#2d3142;display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 10px;border:1px solid var(--c);border-radius:6px;background:#fff;color:var(--muted);font:500 12px var(--mono);cursor:pointer}
@@ -145,7 +161,7 @@ p .katex,td .katex,li .katex{font-size:1.05em}
 
   <div class="controls">
     <div class="panel">
-      <div class="row"><label class="wide" for="prior">Base rate <span class="q-pH">P(H)</span></label><input type="range" id="prior" min="1" max="999" value="350" style="accent-color:#bf4520"><span class="val q-pH" id="v-prior"></span></div>
+      <div class="row"><label class="wide" for="prior">Base rate <span class="q-pH">P(H)</span></label><input type="range" id="prior" min="1" max="999" value="420" style="accent-color:#bf4520"><span class="val q-pH" id="v-prior"></span></div>
       <div class="row"><label class="wide" for="sens">Hit rate <span class="q-lH">P(E | H)</span></label><input type="range" id="sens" min="1" max="999" value="800" style="accent-color:#9a6200"><span class="val q-lH" id="v-sens"></span></div>
       <div class="row"><label class="wide" for="fpr">False alarm <span class="q-lN">P(E | ¬H)</span></label><input type="range" id="fpr" min="1" max="999" value="170" style="accent-color:#7b52ab"><span class="val q-lN" id="v-fpr"></span></div>
       <div class="group-label" id="res-label">Test result</div>
@@ -350,6 +366,29 @@ p .katex,td .katex,li .katex{font-size:1.05em}
   <p>Take the logarithm and the product turns into a sum. Each piece of evidence adds or subtracts a fixed amount of "weight" to the log-odds. This is exactly what a naive Bayes classifier does:</p>
   <div class="formula">$$\ln\frac{P(H \mid E_1,\dots,E_n)}{P(\neg H \mid E_1,\dots,E_n)}=\ln\frac{P(H)}{P(\neg H)}+\sum_{i=1}^{n}\ln\frac{P(E_i \mid H)}{P(E_i \mid \neg H)}$$</div>
   <p>To get the probability back from odds $O$, use $P = \dfrac{O}{1+O}$.</p>
+  <p>Fig 3 shows both forms side by side for several different pieces of evidence, each with its own hit rate, false alarm rate and color. The top part filters 1000 transactions one signal at a time: the bars shrink, but only the share that is fraud matters. The bottom part is the log-odds form: every signal is one arrow of length $\ln \text{LR}_i$, pointing right when it raises the belief and left when it lowers it.</p>
+
+  <figure class="card" id="mx">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Several pieces of evidence, one at a time</span></div>
+    <div class="mx-top">
+      <div class="row" style="margin:0"><label class="wide" for="mxPrior">Base rate <span class="q-pH">P(H)</span></label><input type="range" id="mxPrior" min="1" max="999" value="100" style="accent-color:#bf4520"><span class="val q-pH" id="mxPriorV"></span></div>
+      <div class="seg" role="group" aria-label="Fig 3 presets" style="margin:0">
+        <button type="button" data-mx="fraud">Fraud signals</button>
+        <button type="button" data-mx="repeat">Same test 3 times</button>
+        <button type="button" data-mx="conflict">Two +, one −</button>
+      </div>
+    </div>
+    <div id="mxList" class="mx-list"></div>
+    <div class="btns" style="padding:0 16px 12px"><button type="button" class="btn" id="mxAdd">+ Add evidence</button><button type="button" class="btn" id="mxRev">Reverse order</button></div>
+    <div class="scroll" style="border-top:1px solid var(--rule)">
+      <svg id="mxSvg" viewBox="0 0 880 400" role="img" aria-labelledby="mx-title mx-desc">
+        <title id="mx-title">Updating on several pieces of evidence</title>
+        <desc id="mx-desc">Top: one row per step. The first row is 1000 transactions split into fraud and honest by the base rate. Each later row keeps only the transactions consistent with one more piece of evidence, drawn in that evidence's color, and shows the fraud share of what is left, which is the posterior so far. Bottom: the same update on a log-odds axis, where each piece of evidence is an arrow whose length is the logarithm of its likelihood ratio, from the prior to the final posterior. The text summary below the figure repeats the numbers.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint" id="mxHint">Each row keeps the people consistent with one more signal. Order does not change the end point.</span><span class="live" id="mxLive"></span></div>
+    <p class="mx-sum" id="mxSum" aria-live="polite"></p>
+  </figure>
   <table class="ops">
     <thead><tr><th>Positive tests $n$</th><th>Posterior odds</th><th>Posterior</th></tr></thead>
     <tbody>
@@ -481,7 +520,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function post(p, lh, ln) { var pe = lh * p + ln * (1 - p); return pe > 0 ? lh * p / pe : 0; }
 
-  var result = 'pos', view = 'dots', seqResults = [], focus = null;
+  // the posterior chip starts selected, so the first view already shows P(H | E) as a ratio
+  var result = 'pos', view = 'dots', seqResults = [], focus = 'post';
   function values() { return { p: +$('prior').value / 1000, h: +$('sens').value / 1000, f: +$('fpr').value / 1000 }; }
 
   // Named quantities. Groups: a = has it & this result, b = has it & other result,
@@ -867,6 +907,191 @@ document.addEventListener('DOMContentLoaded', function () {
       throwOnError: false
     });
   }
+});
+</script>
+<script>
+// Fig 3: several different pieces of evidence, each with its own color.
+// Top: a filter, one row per piece. Bottom: the same update as arrows on a log-odds axis.
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg', TOTAL = 1000, MAX = 6;
+  var ORANGE = '#bf4520', BLUE = '#2e5aa8', INK = '#2d3142', SOFT = '#5a6580', POST = '#c2185b';
+  var EVC = ['#00838f', '#827717', '#6a1b9a', '#0277bd', '#c62828', '#4e342e'];
+  var SUB = '₀₁₂₃₄₅₆₇₈₉';
+  // pool of fraud signals used by "Add evidence": name, hit rate, false alarm (per mille)
+  var POOL = [['unusual IP', 800, 50], ['new country', 600, 100], ['new device', 700, 200], ['large amount', 500, 150], ['night-time', 400, 250], ['many in 1 hour', 300, 30]];
+  var PRESETS = {
+    fraud: { p: 100, evs: [[0, true], [1, true], [2, false], [3, true]] },
+    repeat: { p: 10, evs: [['test', 900, 90, true], ['test', 900, 90, true], ['test', 900, 90, true]] },
+    conflict: { p: 10, evs: [['test', 900, 90, true], ['test', 900, 90, true], ['test', 900, 90, false]] }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var evs = [];
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, extra) {
+    var a = { x: x, y: y, 'font-size': 11, fill: INK, 'font-family': 'Geist Mono, monospace' };
+    for (var k in extra) a[k] = extra[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  function pct(x) { var v = x * 100; return (v < 1 ? v.toFixed(2) : v.toFixed(1)) + '%'; }
+  function cnt(x) { return x >= 10 ? x.toFixed(0) : x >= 0.1 ? x.toFixed(1) : x > 0 ? '<0.1' : '0'; }
+  // each piece keeps its own id, so its color and symbol survive reordering and removal
+  function sym(e) { return 'E' + SUB[e.id + 1]; }
+  function col(e) { return EVC[e.id]; }
+  function freeId() { for (var k = 0; k < MAX; k++) if (!evs.some(function (e) { return e.id === k; })) return k; return 0; }
+
+  function load(name) {
+    var pr = PRESETS[name];
+    $('mxPrior').value = pr.p;
+    evs = pr.evs.map(function (e, k) {
+      return typeof e[0] === 'number' ? { id: k, name: POOL[e[0]][0], h: POOL[e[0]][1], f: POOL[e[0]][2], pos: e[1] } : { id: k, name: e[0], h: e[1], f: e[2], pos: e[3] };
+    });
+    build(); render();
+  }
+
+  function build() {
+    var box = $('mxList');
+    box.innerHTML = '';
+    evs.forEach(function (e, i) {
+      var c = col(e), d = document.createElement('div');
+      d.className = 'mx-ev'; d.style.setProperty('--evc', c);
+      d.innerHTML =
+        '<span class="nm" id="mxn' + i + '">' + sym(e) + ' · ' + e.name + '</span>' +
+        '<div class="seg" role="group" aria-labelledby="mxn' + i + '"><button type="button" data-v="1" aria-pressed="' + e.pos + '">Seen</button><button type="button" data-v="0" aria-pressed="' + !e.pos + '">Not seen</button></div>' +
+        '<label class="sl">hit <input type="range" min="1" max="999" value="' + e.h + '" data-k="h" aria-label="' + sym(e) + ' hit rate, P(' + sym(e) + ' | H)"><output></output></label>' +
+        '<label class="sl">false alarm <input type="range" min="1" max="999" value="' + e.f + '" data-k="f" aria-label="' + sym(e) + ' false alarm rate, P(' + sym(e) + ' | ¬H)"><output></output></label>' +
+        '<span class="lr"></span>' +
+        '<button type="button" class="rm" aria-label="Remove ' + sym(e) + '"' + (evs.length < 2 ? ' disabled' : '') + '>×</button>';
+      box.appendChild(d);
+      Array.prototype.forEach.call(d.querySelectorAll('[data-v]'), function (b, _, all) {
+        b.addEventListener('click', function () {
+          e.pos = b.getAttribute('data-v') === '1';
+          Array.prototype.forEach.call(d.querySelectorAll('[data-v]'), function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+          render();
+        });
+      });
+      Array.prototype.forEach.call(d.querySelectorAll('input'), function (inp) {
+        inp.addEventListener('input', function () { e[inp.getAttribute('data-k')] = +inp.value; render(); });
+      });
+      d.querySelector('.rm').addEventListener('click', function () { if (evs.length > 1) { evs.splice(i, 1); build(); render(); } });
+    });
+    $('mxAdd').disabled = evs.length >= MAX;
+  }
+
+  function steps() {
+    var p = +$('mxPrior').value / 1000, H = TOTAL * p, N = TOTAL * (1 - p), lo = Math.log(p / (1 - p));
+    var out = [{ H: H, N: N, post: p, lo: lo }];
+    evs.forEach(function (e) {
+      var h = e.h / 1000, f = e.f / 1000, li = e.pos ? h : 1 - h, ni = e.pos ? f : 1 - f;
+      H *= li; N *= ni; lo += Math.log(li / ni);
+      out.push({ H: H, N: N, post: H / (H + N), lo: lo, li: li, ni: ni, lr: li / ni });
+    });
+    return out;
+  }
+
+  function render() {
+    var p = +$('mxPrior').value / 1000, S = steps(), n = evs.length, last = S[n];
+    $('mxPriorV').textContent = pct(p);
+    // per-row text in the editor
+    Array.prototype.forEach.call($('mxList').children, function (d, i) {
+      var outs = d.querySelectorAll('output'), s = S[i + 1];
+      outs[0].textContent = pct(evs[i].h / 1000); outs[1].textContent = pct(evs[i].f / 1000);
+      d.querySelector('.lr').textContent = 'LR ' + (s.lr >= 10 ? s.lr.toFixed(1) : s.lr.toFixed(2));
+    });
+
+    var svg = $('mxSvg');
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) { var nm = (c.localName || '').toLowerCase(); if (nm !== 'title' && nm !== 'desc') svg.removeChild(c); });
+    var g = el('g', {}, svg), W = 880, RH = 36, T1 = 34;
+    var LBL = 16, BX = 196, BW = 330, CX = 540, SX = 640, SW = 170;
+
+    // ---- top: filter rows ----
+    txt(g, LBL, 18, 'step', { fill: SOFT, 'font-size': 10 });
+    txt(g, BX, 18, 'transactions left, per 1000 (fraud | honest)', { fill: SOFT, 'font-size': 10 });
+    txt(g, CX, 18, 'fraud : honest', { fill: SOFT, 'font-size': 10 });
+    txt(g, SX, 18, 'fraud share = P(H | so far)', { fill: SOFT, 'font-size': 10 });
+    S.forEach(function (s, k) {
+      var y = T1 + k * RH, c = k ? col(evs[k - 1]) : INK;
+      if (k) {
+        el('rect', { x: 4, y: y - 4, width: 4, height: RH - 8, rx: 2, fill: c }, g);
+        txt(g, LBL, y + 9, sym(evs[k - 1]) + ' ' + evs[k - 1].name, { fill: c, 'font-weight': 600 });
+        txt(g, LBL, y + 23, evs[k - 1].pos ? 'seen · keep ×' + s.li.toFixed(2) + ' | ×' + s.ni.toFixed(2) : 'not seen · keep ×' + s.li.toFixed(2) + ' | ×' + s.ni.toFixed(2), { fill: SOFT, 'font-size': 9.5 });
+        // ghost of the previous row's total, so the cut is visible
+        var pv = S[k - 1];
+        el('rect', { x: BX, y: y + 2, width: (pv.H + pv.N) / TOTAL * BW, height: 16, rx: 2, fill: 'none', stroke: c, 'stroke-dasharray': '3 2', 'stroke-opacity': 0.7 }, g);
+      } else {
+        txt(g, LBL, y + 9, 'start', { 'font-weight': 600 });
+        txt(g, LBL, y + 23, 'base rate ' + pct(p), { fill: SOFT, 'font-size': 9.5 });
+      }
+      var wH = s.H / TOTAL * BW, wN = s.N / TOTAL * BW;
+      el('rect', { x: BX, y: y + 2, width: Math.max(wH, s.H > 0 ? 0.6 : 0), height: 16, fill: ORANGE }, g);
+      el('rect', { x: BX + wH, y: y + 2, width: Math.max(wN, s.N > 0 ? 0.6 : 0), height: 16, fill: BLUE, 'fill-opacity': 0.75 }, g);
+      txt(g, CX, y + 14, cnt(s.H) + ' : ' + cnt(s.N), { 'font-size': 11 });
+      // normalised share bar: this is the posterior after k pieces
+      el('rect', { x: SX, y: y + 2, width: SW, height: 16, fill: '#fff', stroke: 'rgba(45,49,66,.2)' }, g);
+      el('rect', { x: SX, y: y + 2, width: s.post * SW, height: 16, fill: ORANGE }, g);
+      el('rect', { x: SX + s.post * SW, y: y + 2, width: (1 - s.post) * SW, height: 16, fill: BLUE, 'fill-opacity': 0.25 }, g);
+      txt(g, SX + SW + 10, y + 15, pct(s.post), { 'font-size': k === n ? 13 : 11.5, 'font-weight': 600, fill: k === n ? POST : (k ? c : INK) });
+      if (k) el('line', { x1: 2, x2: W - 4, y1: y - 6, y2: y - 6, stroke: 'rgba(45,49,66,.07)' }, g);
+    });
+
+    // ---- bottom: log-odds arrows ----
+    var T2 = T1 + S.length * RH + 30, AR = 24, L = BX, R = W - 70;
+    var los = S.map(function (s) { return s.lo; }), lo0 = Math.min.apply(null, los), lo1 = Math.max.apply(null, los);
+    var a = Math.min(lo0 - 0.6, -2.2), b = Math.max(lo1 + 0.6, 2.2);
+    var X = function (v) { return L + (v - a) / (b - a) * (R - L); };
+    var H2 = S.length * AR;
+    txt(g, LBL, T2 - 10, 'log-odds ln(P(H) / P(¬H)), each arrow adds ln LR', { fill: SOFT, 'font-size': 10 });
+    [0.001, 0.01, 0.1, 0.5, 0.9, 0.99, 0.999].forEach(function (q) {
+      var v = Math.log(q / (1 - q));
+      if (v < a || v > b) return;
+      el('line', { x1: X(v), x2: X(v), y1: T2, y2: T2 + H2, stroke: q === 0.5 ? 'rgba(45,49,66,.35)' : 'rgba(45,49,66,.1)', 'stroke-dasharray': q === 0.5 ? '4 3' : '' }, g);
+      txt(g, X(v), T2 + H2 + 14, (q * 100) + '%', { 'font-size': 9.5, fill: SOFT, 'text-anchor': 'middle' });
+    });
+    txt(g, R + 8, T2 + H2 + 14, 'P(H)', { 'font-size': 9.5, fill: SOFT });
+    S.forEach(function (s, k) {
+      var y = T2 + k * AR + AR / 2;
+      if (!k) {
+        txt(g, LBL, y + 4, 'prior', { 'font-weight': 600 });
+        el('circle', { cx: X(s.lo), cy: y, r: 5, fill: ORANGE, stroke: '#fff', 'stroke-width': 1.5 }, g);
+        txt(g, X(s.lo) + 9, y + 4, s.lo.toFixed(2), { 'font-size': 10, fill: SOFT });
+        return;
+      }
+      var c = col(evs[k - 1]), x0 = X(S[k - 1].lo), x1 = X(s.lo), dir = x1 >= x0 ? 1 : -1, w = Math.log(s.lr);
+      txt(g, LBL, y + 4, sym(evs[k - 1]) + ' ' + evs[k - 1].name, { fill: c, 'font-weight': 600 });
+      el('line', { x1: x0, x2: x0, y1: y - AR + 6, y2: y + 6, stroke: c, 'stroke-opacity': 0.35 }, g);
+      if (Math.abs(x1 - x0) > 7) el('line', { x1: x0, x2: x1 - dir * 7, y1: y, y2: y, stroke: c, 'stroke-width': 6, 'stroke-linecap': 'butt' }, g);
+      el('path', { d: 'M' + x1 + ' ' + y + ' L' + (x1 - dir * 9) + ' ' + (y - 7) + ' L' + (x1 - dir * 9) + ' ' + (y + 7) + ' Z', fill: c }, g);
+      var lab = (w >= 0 ? '+' : '−') + Math.abs(w).toFixed(2) + '  (×' + (s.lr >= 10 ? s.lr.toFixed(1) : s.lr.toFixed(2)) + ')';
+      var lx = dir > 0 ? Math.max(x0, x1) + 8 : Math.min(x0, x1) - 8;
+      txt(g, lx, y + 4, lab, { 'font-size': 10, fill: c, 'font-weight': 600, 'text-anchor': dir > 0 ? 'start' : 'end' });
+    });
+    var yEnd = T2 + n * AR + AR / 2;
+    el('circle', { cx: X(last.lo), cy: yEnd, r: 6, fill: POST, stroke: '#fff', 'stroke-width': 1.5 }, g);
+    var H = T2 + H2 + 24;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('width', W); svg.setAttribute('height', H);
+
+    var odds = last.post / (1 - last.post), lrAll = S.slice(1).reduce(function (m, s) { return m * s.lr; }, 1);
+    $('mxLive').textContent = 'posterior ' + pct(last.post) + ' · combined LR ×' + (lrAll >= 10 ? lrAll.toFixed(1) : lrAll.toFixed(3));
+    $('mxSum').textContent = 'Start at ' + pct(p) + '. ' + evs.map(function (e, i) {
+      return sym(e) + ' ' + e.name + ' ' + (e.pos ? 'seen' : 'not seen') + ', LR ' + S[i + 1].lr.toFixed(2) + ' → ' + pct(S[i + 1].post);
+    }).join('; ') + '. Final odds ' + odds.toFixed(3) + ' : 1.';
+  }
+
+  $('mxPrior').addEventListener('input', render);
+  $('mxAdd').addEventListener('click', function () {
+    if (evs.length >= MAX) return;
+    var used = evs.map(function (e) { return e.name; }), pick = POOL.filter(function (q) { return used.indexOf(q[0]) < 0; })[0] || POOL[evs.length % POOL.length];
+    evs.push({ id: freeId(), name: pick[0], h: pick[1], f: pick[2], pos: true });
+    build(); render();
+  });
+  $('mxRev').addEventListener('click', function () { evs.reverse(); build(); render(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mx]'), function (b) { b.addEventListener('click', function () { load(b.getAttribute('data-mx')); }); });
+  load('fraud');
 });
 </script>
 </body>
