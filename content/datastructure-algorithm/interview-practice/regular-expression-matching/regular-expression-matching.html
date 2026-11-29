@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regular Expression Matching: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8; --ok:#23774a;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:28px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.badge{display:inline-block;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:#f8ddd2;color:#8f2f12;vertical-align:middle}
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+.problem{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;max-width:760px}
+.problem p{margin:0 0 8px}.problem p:last-child{margin:0}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink)}
+.toolbar{padding:0 16px 12px;border-bottom:1px solid var(--rule);display:grid;gap:10px}
+.inputs{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.inputs label{font-family:var(--mono);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.inputs input[type=text]{font:500 13px var(--mono);min-height:36px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);width:190px}
+.inputs input.short{width:90px}
+.err{font-family:var(--mono);font-size:11.5px;color:var(--accent)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btns .lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin-right:4px}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btns.pre .btn{min-height:34px;font-size:13px;border-color:var(--rule-solid)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rec{padding:10px 16px 0;overflow-x:auto;text-align:center;min-height:54px}
+.stage{padding:8px;overflow-x:auto}
+.stage svg{display:block;height:auto;margin:0 auto;max-width:100%}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px;margin-top:16px;display:grid;grid-template-columns:1.2fr 1fr;gap:0 24px}
+.res-label{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:0 0 6px}
+.readout{margin:0;padding:14px 16px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;font-family:var(--mono);font-size:12px;line-height:1.7;white-space:pre-wrap;color:var(--ink);overflow-x:auto;min-height:110px}
+.result{font-size:14px;line-height:1.6}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--ink);display:inline-block}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+pre.readout{background:var(--paper);border:1px solid var(--rule);padding:14px 16px;margin:0;font-size:12px}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+table.ops{border-collapse:collapse;width:100%;max-width:880px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.2em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+@media (max-width:860px){.panel{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Algorithms">&larr; Back to Algorithms</a>
+
+<header>
+  <div class="eyebrow">Algorithms · Interview practice · Dynamic programming</div>
+  <h1>Regular Expression Matching</h1>
+  <p class="lede"><a href="https://leetcode.com/problems/regular-expression-matching/">LeetCode 10</a> <span class="badge">Hard</span> Match a whole string against a pattern with <code>.</code> and <code>*</code>. The star is what makes it hard: it can eat zero characters or many, and a greedy guess goes wrong. A table over prefixes of both strings tries every choice exactly once.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=dynamic%20programming">#dynamic programming</a><a href="../../../../index.html#tag=string%20matching">#string matching</a><a href="../../../../index.html#tag=leetcode">#leetcode</a><a href="../../../../index.html#tag=java">#java</a></nav>
+</header>
+
+<section>
+  <h2>The problem</h2>
+  <div class="problem"><p>Given a string $s$ and a pattern $p$, return whether $p$ matches <b>all</b> of $s$. The pattern uses two special characters:</p>
+<ul class="tight"><li><code>.</code> matches any single character.</li><li><code>*</code> matches zero or more of the element right before it, so <code>a*</code> is "", "a", "aa", and so on.</li></ul>
+<p>Examples: <code>s = "aa", p = "a"</code> is false. <code>s = "aa", p = "a*"</code> is true. <code>s = "ab", p = ".*"</code> is true, because <code>.*</code> is any string. <code>s = "aab", p = "c*a*b"</code> is true: <code>c*</code> matches nothing, <code>a*</code> matches "aa".</p>
+<p class="hint">Constraints: $1 \le |s| \le 20$, $1 \le |p| \le 20$, lowercase letters plus <code>.</code> and <code>*</code>, and every <code>*</code> follows a real character.</p></div>
+</section>
+
+<section>
+  <h2>Match prefix by prefix</h2>
+  <p>Cell $dp[i][j]$ answers one small question: does the first $j$ characters of the pattern match the first $i$ characters of the string? Rows are prefixes of $s$, columns are prefixes of $p$, and $\varepsilon$ is the empty prefix. The strips above the table show which characters the current cell compares.</p>
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol><li>Press <b>Step</b> to fill one cell. The orange characters are the ones being compared, and the blue cells are the smaller answers this cell reuses.</li><li>Watch a column whose pattern character is <code>*</code>. It reads two cells: two columns to the left (use <code>x*</code> zero times) and one row up (let <code>x*</code> absorb one more character).</li><li>Press <b>Fill all</b>. If the bottom-right cell is T, the green path shows how the pattern consumed the string.</li><li>Try the examples, or type your own string and pattern and press <b>Apply</b>.</li></ol>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">dp[i][j]: does p[0..j) match s[0..i)?</span></div>
+    <div class="toolbar">
+      <form class="inputs" id="inputs" autocomplete="off"></form>
+      <div class="btns pre"><span class="lbl">Examples</span><button type="button" class="btn" data-pre="0">"aa" vs "a"</button><button type="button" class="btn" data-pre="1">"aa" vs "a*"</button><button type="button" class="btn" data-pre="2">"ab" vs ".*"</button><button type="button" class="btn" data-pre="3">"aab" vs "c*a*b"</button><button type="button" class="btn" data-pre="4">"mississippi" vs "mis*is*p*."</button></div>
+      <div class="btns">
+        <button type="button" class="btn" id="bStep">Step</button>
+        <button type="button" class="btn" id="bPlay" aria-pressed="false">Play</button>
+        <button type="button" class="btn" id="bAll">Fill all</button>
+        <button type="button" class="btn" id="bReset">Reset</button>
+      </div>
+    </div>
+    <div class="rec" id="rec" aria-label="Recurrence"></div>
+    <div class="stage">
+      <svg id="grid" viewBox="0 0 600 200" role="img" aria-labelledby="g-title g-desc">
+        <title id="g-title">Regular expression matching table</title>
+        <desc id="g-desc">Top strips show the string s and the pattern p with the characters under comparison highlighted. Below, a grid with one row per prefix of s and one column per prefix of p; each cell is T or F. The cell being computed is outlined in orange, the cells it reads are blue, and once the table is full the cells that make up the answer are green. The readout below the figure repeats the current computation in text.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint" id="hint"></span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="panel">
+    <div><div class="res-label">Current cell</div><pre class="readout" id="readout" aria-live="polite"></pre></div>
+    <div><div class="res-label">Answer</div><div class="result" id="result" aria-live="polite"></div>
+      <div class="legend" aria-label="Legend">
+        <span><i class="sw" style="background:#f8ddd2;border-color:#bf4520"></i>computing</span>
+        <span><i class="sw" style="background:#dbe8fa;border-color:#2e5aa8"></i>read by it</span>
+        <span><i class="sw" style="background:#e3efe6;border-color:#23774a"></i>how the match goes</span>
+        <span><i class="sw" style="background:#fff;border-color:#bfc0c0"></i>not filled yet</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. Why a greedy match fails</h2>
+  <p>Without stars this is a character-by-character comparison. The star breaks that: <code>a*</code> may match zero, one or many <code>a</code>s, and the right count depends on what comes after. In <code>s = "aaa", p = "a*a"</code> a greedy <code>a*</code> eats all three <code>a</code>s and leaves nothing for the final <code>a</code>. Backtracking tries every count, but the same "does the rest match" question comes up again and again, and the search becomes exponential on inputs like <code>"aaaaaaaaab"</code> against <code>"a*a*a*a*a*c"</code>.</p>
+  <p>Those repeated questions all have the same shape: does a prefix of the pattern match a prefix of the string? There are only $(m+1)(n+1)$ of them.</p>
+
+  <h3>The state and the two star cases</h3>
+  <p>Let $dp[i][j]$ be true when $p[0..j)$ matches $s[0..i)$ exactly. Write $\text{eq}(a, b)$ for "$b$ is <code>.</code> or $a = b$". For an ordinary pattern character, the last characters must match and so must everything before them:</p>
+  <div class="formula">$$dp[i][j] = \text{eq}(s_i, p_j) \ \text{and}\ dp[i-1][j-1]$$</div>
+  <p>For <code>x*</code> at positions $j-1, j$ there are exactly two options. Use it <b>zero</b> times, and the pattern without it must match: $dp[i][j-2]$. Or let it absorb the last character $s_i$, which must fit <code>x</code>, and keep the star available for more: $dp[i-1][j]$. Reading the same column one row up is what lets one star cover any number of characters.</p>
+  <div class="formula">$$dp[i][j] = dp[i][j-2] \ \ \text{or}\ \ \bigl(\text{eq}(s_i, p_{j-1}) \ \text{and}\ dp[i-1][j]\bigr)$$</div>
+  <p class="callout">A star either ends now, or eats one character and stays. Those two choices, tried for every prefix pair, cover every possible count.</p>
+
+  <h3>Base cases and order</h3>
+  <p>$dp[0][0]$ is true. A non-empty string never matches an empty pattern, so the rest of column 0 is false. Row 0 is not all false: an empty string matches <code>a*</code>, <code>a*b*</code> and any chain of starred elements, and the star rule $dp[0][j] = dp[0][j-2]$ handles that. Fill row by row, left to right; every cell reads left or up.</p>
+  <p>Time and memory are $O(mn)$. Only the previous row is ever read, so memory can drop to $O(n)$.</p>
+</section>
+
+<section>
+  <h2>2. Mistakes that are easy to make</h2>
+  <ul class="tight">
+    <li>Treating <code>*</code> as a standalone wildcard. It always belongs to the element before it, which is why the star cell reads column $j-2$.</li>
+    <li>Leaving row 0 false. Then <code>s = "", p = "a*"</code> and <code>s = "aab", p = "c*a*b"</code> both fail.</li>
+    <li>Checking $\text{eq}(s_i, p_j)$ in the star case. The character to compare is the one before the star, $p_{j-1}$.</li>
+    <li>Using <code>s.matches(p)</code> in Java. It works for these inputs, but the interviewer wants the DP.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Java solution</h2>
+<h3>Bottom-up</h3>
+<pre><span class="k">class</span> Solution {
+    <span class="k">public</span> <span class="k">boolean</span> isMatch(String s, String p) {
+        <span class="k">int</span> m = s.length(), n = p.length();
+        <span class="c">// dp[i][j]: does p[0..j) match s[0..i)?</span>
+        <span class="k">boolean</span>[][] dp = <span class="k">new</span> <span class="k">boolean</span>[m + <span class="t">1</span>][n + <span class="t">1</span>];
+        dp[<span class="t">0</span>][<span class="t">0</span>] = <span class="k">true</span>;
+        <span class="k">for</span> (<span class="k">int</span> i = <span class="t">0</span>; i &lt;= m; i++) {
+            <span class="k">for</span> (<span class="k">int</span> j = <span class="t">1</span>; j &lt;= n; j++) {
+                <span class="k">char</span> pc = p.charAt(j - <span class="t">1</span>);
+                <span class="k">if</span> (pc == <span class="t">'*'</span>) {
+                    <span class="c">// use "x*" zero times, or let it absorb s[i-1] and stay</span>
+                    dp[i][j] = dp[i][j - <span class="t">2</span>]
+                        || (i &gt; <span class="t">0</span> &amp;&amp; eq(s.charAt(i - <span class="t">1</span>), p.charAt(j - <span class="t">2</span>)) &amp;&amp; dp[i - <span class="t">1</span>][j]);
+                } <span class="k">else</span> {
+                    dp[i][j] = i &gt; <span class="t">0</span> &amp;&amp; eq(s.charAt(i - <span class="t">1</span>), pc) &amp;&amp; dp[i - <span class="t">1</span>][j - <span class="t">1</span>];
+                }
+            }
+        }
+        <span class="k">return</span> dp[m][n];
+    }
+
+    <span class="k">private</span> <span class="k">static</span> <span class="k">boolean</span> eq(<span class="k">char</span> a, <span class="k">char</span> b) {
+        <span class="k">return</span> b == <span class="t">'.'</span> || a == b;
+    }
+}</pre>
+<p>Time $O(mn)$, memory $O(mn)$. The loop starts at $i = 0$ on purpose, so the empty-string row is filled by the star rule.</p>
+<h3>Top-down, with memoization</h3>
+<p>The recursion follows the pattern from the front. It is how most people first write the backtracking, plus a cache.</p>
+<pre><span class="k">class</span> Memo {
+    <span class="k">private</span> Boolean[][] memo;
+    <span class="k">private</span> String s, p;
+
+    <span class="k">public</span> <span class="k">boolean</span> isMatch(String s, String p) {
+        <span class="k">this</span>.s = s;
+        <span class="k">this</span>.p = p;
+        memo = <span class="k">new</span> Boolean[s.length() + <span class="t">1</span>][p.length() + <span class="t">1</span>];
+        <span class="k">return</span> match(<span class="t">0</span>, <span class="t">0</span>);
+    }
+
+    <span class="c">// does p[j..] match s[i..]?</span>
+    <span class="k">private</span> <span class="k">boolean</span> match(<span class="k">int</span> i, <span class="k">int</span> j) {
+        <span class="k">if</span> (memo[i][j] != <span class="k">null</span>) <span class="k">return</span> memo[i][j];
+        <span class="k">boolean</span> res;
+        <span class="k">if</span> (j == p.length()) {
+            res = i == s.length();
+        } <span class="k">else</span> {
+            <span class="k">boolean</span> first = i &lt; s.length() &amp;&amp; (p.charAt(j) == <span class="t">'.'</span> || p.charAt(j) == s.charAt(i));
+            <span class="k">if</span> (j + <span class="t">1</span> &lt; p.length() &amp;&amp; p.charAt(j + <span class="t">1</span>) == <span class="t">'*'</span>) {
+                res = match(i, j + <span class="t">2</span>) || (first &amp;&amp; match(i + <span class="t">1</span>, j));   <span class="c">// skip "x*", or eat one char</span>
+            } <span class="k">else</span> {
+                res = first &amp;&amp; match(i + <span class="t">1</span>, j + <span class="t">1</span>);
+            }
+        }
+        <span class="k">return</span> memo[i][j] = res;
+    }
+}</pre>
+</section>
+
+<section>
+  <h2>Related problems</h2>
+  <table class="ops">
+    <thead><tr><th>Problem</th><th>How it relates</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://leetcode.com/problems/wildcard-matching/">44. Wildcard Matching</a> <span class="badge">Hard</span></td><td>Same table; <code>*</code> stands alone and matches any sequence, <code>?</code> is one character.</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/edit-distance/">72. Edit Distance</a></td><td>Same two-prefix state with min cost instead of true/false.</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/distinct-subsequences/">115. Distinct Subsequences</a> <span class="badge">Hard</span></td><td>Counts the ways instead of asking whether one exists.</td></tr>
+      <tr><td><a href="https://leetcode.com/problems/interleaving-string/">97. Interleaving String</a></td><td>A boolean table over prefixes of two strings against a third.</td></tr>
+    </tbody>
+  </table>
+  <p>For the general method see <a href="../../dynamic-programming/dynamic-programming.html">Dynamic Programming</a>. Other worked problems: <a href="../burst-balloons/burst-balloons.html">Burst Balloons</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg', INF = Infinity;
+  var ORANGE = '#bf4520', BLUE = '#2e5aa8', GREEN = '#23774a', INK = '#2d3142', SOFT = '#5a6580';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, extra) {
+    var a = { x: x, y: y, 'font-size': 12, fill: INK, 'font-family': 'Geist Mono, monospace', 'text-anchor': 'middle' };
+    for (var k in extra) a[k] = extra[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (n) {
+      var nm = (n.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(n);
+    });
+    return el('g', {}, svg);
+  }
+  function tex(target, s) {
+    if (window.katex) window.katex.render(s, target, { throwOnError: false, displayMode: true });
+    else target.textContent = s;
+  }
+  function show(v) { return v === INF ? '∞' : v === -INF ? '−∞' : v === true ? 'T' : v === false ? 'F' : String(v); }
+
+  // ---------- problem definition ----------
+
+  var PROB = {
+    rec: 'dp[i][j] = \\begin{cases} dp[i-1][j-1] \\ \\text{and}\\ \\text{eq}(s_i, p_j) & p_j \\ne \\texttt{*} \\\\ dp[i][j-2] \\ \\text{or}\\ \\bigl(\\text{eq}(s_i, p_{j-1}) \\ \\text{and}\\ dp[i-1][j]\\bigr) & p_j = \\texttt{*} \\end{cases}',
+    parse: function (v) {
+      var s = v.s.trim(), p = v.p.trim();
+      if (s.length > 12 || p.length < 1 || p.length > 12) return 's needs 0 to 12 characters and p 1 to 12.';
+      if (!/^[a-z]*$/.test(s)) return 's may only contain lowercase letters.';
+      if (!/^[a-z.*]+$/.test(p)) return 'p may only contain lowercase letters, "." and "*".';
+      if (p[0] === '*' || p.indexOf('**') >= 0) return 'Every "*" must follow a letter or ".".';
+      return { s: s, p: p };
+    },
+    build: function (q) {
+      var s = q.s, p = q.p, m = s.length, n = p.length;
+      var eq = function (a, b) { return b === '.' || a === b; };
+      return {
+        rows: m + 1, cols: n + 1, rowLab: ['ε'].concat(s.split('')), colLab: ['ε'].concat(p.split('')), labW: 30,
+        hint: 'Rows: prefixes of s. Columns: prefixes of p. T means the pattern prefix matches the string prefix exactly.',
+        tone: function (v) { return v ? ['#eef7f1', '#9cc9ab'] : null; },
+        ink: function (v) { return v ? '#174f31' : '#aab0bd'; },
+        strip: function (at, mark, done) {
+          var i = at ? at[0] : -1, j = at ? at[1] : -1;
+          var sRow = s.split('').map(function (c, k) { return { t: c, sub: k + 1, hl: k + 1 === i ? 'cur' : (at && k + 1 > i ? 'dim' : null) }; });
+          var pRow = p.split('').map(function (c, k) {
+            var hl = k + 1 === j ? 'cur' : (j > 0 && p[j - 1] === '*' && k + 2 === j ? 'cur' : (at && k + 1 > j ? 'dim' : null));
+            return { t: c, sub: k + 1, hl: hl };
+          });
+          return [{ label: 's', items: sRow.length ? sRow : [{ t: 'ε', hl: 'dim' }] }, { label: 'p', items: pRow }];
+        },
+        cell: function (i, j, dp) {
+          if (i === 0 && j === 0) return { v: true, expr: 'dp[0][0] = T\n  the empty pattern matches the empty string' };
+          if (j === 0) return { v: false, expr: 'dp[' + i + '][0] = F\n  the empty pattern cannot match "' + s.slice(0, i) + '"' };
+          var pc = p[j - 1], head = 'dp[' + i + '][' + j + ']: does "' + p.slice(0, j) + '" match "' + s.slice(0, i) + '"?\n';
+          if (pc === '*') {
+            var x = p[j - 2], zero = dp[i][j - 2], one = i > 0 && eq(s[i - 1], x) && dp[i - 1][j];
+            var deps = [[i, j - 2]]; if (i > 0) deps.push([i - 1, j]);
+            var e = head + '  "' + x + '*" used zero times: dp[' + i + '][' + (j - 2) + '] = ' + show(zero) + '\n';
+            e += i === 0 ? '  absorb one more: no characters left\n' :
+              '  absorb s' + i + '="' + s[i - 1] + '": ' + (eq(s[i - 1], x) ? '"' + s[i - 1] + '" fits "' + x + '", dp[' + (i - 1) + '][' + j + '] = ' + show(dp[i - 1][j]) : '"' + s[i - 1] + '" does not fit "' + x + '"') + '\n';
+            return { v: zero || one, deps: deps, pick: zero ? 'z' : one ? 'u' : null, expr: e + '= ' + show(zero || one) };
+          }
+          if (i === 0) return { v: false, expr: head + '  "' + pc + '" needs a character, the string prefix is empty\n= F' };
+          var ok = eq(s[i - 1], pc), v = ok && dp[i - 1][j - 1];
+          return { v: v, deps: [[i - 1, j - 1]], pick: v ? 'd' : null,
+            expr: head + '  compare s' + i + '="' + s[i - 1] + '" with p' + j + '="' + pc + '": ' + (ok ? 'match' : 'no match') + (ok ? '\n  then the rest: dp[' + (i - 1) + '][' + (j - 1) + '] = ' + show(dp[i - 1][j - 1]) : '') + '\n= ' + show(v) };
+        },
+        trace: function (dp, picks) {
+          if (!dp[m][n]) return { path: [[m, n]], html: '<b style="color:#bf4520">false</b>. The bottom-right cell is F, so no way of using the stars makes "' + p + '" cover all of "' + s + '".' };
+          var i = m, j = n, path = [], parts = [], absorbed = {};
+          while (i > 0 || j > 0) {
+            path.push([i, j]);
+            var k = picks[i][j];
+            if (k === 'd') { parts.unshift(['"' + p[j - 1] + '"', '"' + s[i - 1] + '"']); i--; j--; }
+            else if (k === 'u') { absorbed[j] = s[i - 1] + (absorbed[j] || ''); i--; }
+            else if (k === 'z') { parts.unshift(['"' + p[j - 2] + '*"', '"' + (absorbed[j] || '') + '"']); j -= 2; }
+            else break;
+          }
+          path.push([i, j]);
+          return { path: path, html: '<b style="color:#23774a">true</b>. ' + parts.map(function (x) { return '<code>' + x[0].replace(/"/g, '') + '</code> → ' + (x[1] === '""' ? 'nothing' : x[1]); }).join(', ') + '.<br>Up moves are a star absorbing a character, two-column jumps are a star finishing.' };
+        }
+      };
+    }
+  };
+
+  // ---------- engine: fill the table one cell at a time ----------
+  var INPUTS = [{"id":"s","label":"s","value":"aab"},{"id":"p","label":"p","value":"c*a*b"}], PRESETS = [{"label":"\"aa\" vs \"a\"","v":{"s":"aa","p":"a"}},{"label":"\"aa\" vs \"a*\"","v":{"s":"aa","p":"a*"}},{"label":"\"ab\" vs \".*\"","v":{"s":"ab","p":".*"}},{"label":"\"aab\" vs \"c*a*b\"","v":{"s":"aab","p":"c*a*b"}},{"label":"\"mississippi\" vs \"mis*is*p*.\"","v":{"s":"mississippi","p":"mis*is*p*."}}];
+  var st = { vals: {}, P: null, order: [], k: 0, dp: null, picks: null, info: null }, timer = null;
+  INPUTS.forEach(function (f) { st.vals[f.id] = f.value; });
+
+  function buildInputs() {
+    var form = $('inputs');
+    form.innerHTML = '';
+    INPUTS.forEach(function (f) {
+      var lab = document.createElement('label'), inp = document.createElement('input');
+      lab.textContent = f.label;
+      inp.type = 'text'; inp.id = 'in-' + f.id; inp.value = st.vals[f.id];
+      if (f.short) inp.className = 'short';
+      inp.setAttribute('spellcheck', 'false');
+      lab.appendChild(inp); form.appendChild(lab);
+    });
+    var b = document.createElement('button');
+    b.type = 'submit'; b.className = 'btn'; b.textContent = 'Apply';
+    form.appendChild(b);
+    var e = document.createElement('span'); e.className = 'err'; e.id = 'err'; e.setAttribute('role', 'status');
+    form.appendChild(e);
+  }
+  function apply(next) {
+    var parsed = PROB.parse(next);
+    if (typeof parsed === 'string') { $('err').textContent = parsed; return false; }
+    st.vals = next; $('err').textContent = '';
+    setup(parsed); return true;
+  }
+  $('inputs').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var next = {};
+    INPUTS.forEach(function (f) { next[f.id] = $('in-' + f.id).value; });
+    apply(next);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pre]'), function (b) {
+    b.addEventListener('click', function () {
+      var pr = PRESETS[+b.getAttribute('data-pre')], next = {};
+      INPUTS.forEach(function (f) { next[f.id] = pr.v[f.id]; });
+      buildInputs(); INPUTS.forEach(function (f) { $('in-' + f.id).value = next[f.id]; });
+      apply(next);
+    });
+  });
+
+  function setup(parsed) {
+    stop();
+    st.P = PROB.build(parsed || PROB.parse(st.vals));
+    var P = st.P;
+    st.used = function (i, j) { return P.used ? P.used(i, j) : true; };
+    st.order = P.order ? P.order() : [];
+    if (!P.order) for (var i = 0; i < P.rows; i++) for (var j = 0; j < P.cols; j++) if (st.used(i, j)) st.order.push([i, j]);
+    st.k = 0; st.info = null; st.dp = []; st.picks = [];
+    for (var r = 0; r < P.rows; r++) { st.dp.push(new Array(P.cols).fill(null)); st.picks.push(new Array(P.cols).fill(null)); }
+    tex($('rec'), PROB.rec);
+    $('hint').textContent = P.hint;
+    render();
+  }
+  function stepCell() {
+    if (st.k >= st.order.length) return false;
+    var c = st.order[st.k], r = st.P.cell(c[0], c[1], st.dp);
+    st.dp[c[0]][c[1]] = r.v; st.picks[c[0]][c[1]] = r.pick;
+    st.info = { at: c, deps: r.deps || [], expr: r.expr, mark: r.mark };
+    st.k++;
+    return true;
+  }
+  function render() {
+    var P = st.P, svg = $('grid'), g = clear(svg), done = st.k >= st.order.length;
+    var labW = P.labW || 34, cs = Math.max(28, Math.min(44, Math.floor((780 - labW) / P.cols)));
+    var cur = st.info && !done ? st.info : null;
+    var strip = P.strip ? P.strip(cur ? cur.at : null, cur ? cur.mark : null, done) : [];
+    var SY = 14, sh = strip.length * 42, X0 = labW + 10, Y0 = SY + sh + (strip.length ? 30 : 26);
+    var bw = Math.max(26, Math.min(34, cs));
+    var W = Math.max(X0 + P.cols * cs + 10, strip.reduce(function (m, r) { return Math.max(m, X0 + r.items.length * (bw + 4) + 10); }, 0));
+    var H = Y0 + P.rows * cs + 8;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', W);
+    // input strips: the strings or arrays, with the characters this cell looks at
+    strip.forEach(function (row, s) {
+      var y = SY + s * 42;
+      txt(g, X0 - 10, y + 20, row.label, { 'text-anchor': 'end', fill: SOFT, 'font-weight': 600, 'font-size': 11 });
+      row.items.forEach(function (it, i) {
+        var x = X0 + i * (bw + 4), f = '#f8f9fb', sc = '#bfc0c0', sw = 1;
+        if (it.hl === 'cur') { f = '#f8ddd2'; sc = ORANGE; sw = 2; }
+        else if (it.hl === 'dep') { f = '#dbe8fa'; sc = BLUE; sw = 1.6; }
+        else if (it.hl === 'ok') { f = '#e3efe6'; sc = GREEN; sw = 1.6; }
+        else if (it.hl === 'dim') { f = '#fff'; sc = '#e1e3e8'; }
+        el('rect', { x: x, y: y, width: bw, height: 28, rx: 4, fill: f, stroke: sc, 'stroke-width': sw }, g);
+        txt(g, x + bw / 2, y + 19, it.t, { 'font-size': 13, 'font-weight': 600, fill: it.hl === 'dim' ? '#aab0bd' : INK });
+        if (it.sub !== undefined) txt(g, x + bw / 2, y - 2, String(it.sub), { 'font-size': 8.5, fill: SOFT });
+      });
+    });
+    var onPath = {}, tr = done ? P.trace(st.dp, st.picks) : null;
+    if (tr) (tr.path || []).forEach(function (c) { onPath[c[0] + ',' + c[1]] = 1; });
+    var isDep = {};
+    if (cur) cur.deps.forEach(function (c) { isDep[c[0] + ',' + c[1]] = 1; });
+    P.colLab.forEach(function (s, j) { txt(g, X0 + j * cs + cs / 2, Y0 - 8, s, { fill: SOFT, 'font-weight': 600, 'font-size': 11 }); });
+    P.rowLab.forEach(function (s, i) { txt(g, X0 - 8, Y0 + i * cs + cs / 2 + 4, s, { fill: SOFT, 'font-weight': 600, 'text-anchor': 'end', 'font-size': 11 }); });
+    var labels = [];
+    for (var i = 0; i < P.rows; i++) for (var j = 0; j < P.cols; j++) {
+      if (!st.used(i, j)) continue;
+      var key = i + ',' + j, v = st.dp[i][j], filled = v !== null, isCur = cur && cur.at[0] === i && cur.at[1] === j;
+      var fill = '#fff', stroke = '#d6d8dd', sw = 1;
+      if (filled) { fill = '#f8f9fb'; stroke = '#bfc0c0'; }
+      if (filled && P.tone) { var tn = P.tone(v); if (tn) { fill = tn[0]; stroke = tn[1]; } }
+      if (isDep[key]) { fill = '#dbe8fa'; stroke = BLUE; sw = 1.8; }
+      if (onPath[key]) { fill = '#e3efe6'; stroke = GREEN; sw = 2; }
+      if (isCur) { fill = '#f8ddd2'; stroke = ORANGE; sw = 2.4; }
+      el('rect', { x: X0 + j * cs + 1, y: Y0 + i * cs + 1, width: cs - 2, height: cs - 2, rx: 4, fill: fill, stroke: stroke, 'stroke-width': sw }, g);
+      if (filled) {
+        var s = P.fmt ? P.fmt(v) : show(v);
+        labels.push([X0 + j * cs + cs / 2, Y0 + i * cs + cs / 2 + 4, s, { 'font-size': s.length > 3 ? 10 : cs > 36 ? 13 : 12, 'font-weight': isCur || onPath[key] ? 600 : 500, fill: isCur ? '#8f2f12' : onPath[key] ? '#174f31' : (P.ink ? P.ink(v) : INK) }]);
+      }
+    }
+    if (tr && tr.path && tr.link !== false) for (var p = 0; p + 1 < tr.path.length; p++) {
+      var a = tr.path[p], b = tr.path[p + 1];
+      el('line', { x1: X0 + a[1] * cs + cs / 2, y1: Y0 + a[0] * cs + cs / 2, x2: X0 + b[1] * cs + cs / 2, y2: Y0 + b[0] * cs + cs / 2, stroke: GREEN, 'stroke-width': 2, 'stroke-opacity': 0.35, 'stroke-linecap': 'round' }, g);
+    }
+    labels.forEach(function (l) { var t = txt(g, l[0], l[1], l[2], l[3]); t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#fff'); t.setAttribute('stroke-width', 3); });
+    $('readout').textContent = st.info ? st.info.expr : (P.start || 'Press Step to compute the first cell.');
+    $('live').textContent = st.k + ' / ' + st.order.length + ' cells filled';
+    $('result').innerHTML = tr ? tr.html : '<span style="color:#5a6580">Fill the whole table to read the answer.</span>';
+  }
+  function stop() { if (timer) clearInterval(timer); timer = null; $('bPlay').textContent = 'Play'; $('bPlay').setAttribute('aria-pressed', 'false'); }
+  $('bStep').addEventListener('click', function () { stop(); stepCell(); render(); });
+  $('bAll').addEventListener('click', function () { stop(); while (stepCell()); render(); });
+  $('bReset').addEventListener('click', function () { setup(); });
+  $('bPlay').addEventListener('click', function () {
+    if (timer) { stop(); return; }
+    if (st.k >= st.order.length) setup();
+    timer = setInterval(function () { if (!stepCell()) stop(); render(); }, 380);
+    $('bPlay').textContent = 'Pause'; $('bPlay').setAttribute('aria-pressed', 'true');
+  });
+  window.__dp = { st: st, stepCell: stepCell, render: render, apply: apply };
+
+  buildInputs(); setup();
+  if (window.renderMathInElement) window.renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+</body>
+</html>
