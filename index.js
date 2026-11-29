@@ -434,6 +434,17 @@ const DOCS = [
     related: ['Shortest Common Supersequence', 'Distinct Subsequences', 'Dynamic Programming'],
   },
   {
+    title: 'Minimum Difficulty of a Job Schedule',
+    path: 'content/datastructure-algorithm/interview-practice/minimum-difficulty-of-a-job-schedule/minimum-difficulty-of-a-job-schedule.html',
+    category: 'Algorithms',
+    topic: 'Interview practice: dynamic programming',
+    order: 17,
+    level: 'Advanced',
+    tags: ['dynamic programming', 'partition dp', 'leetcode', 'java', 'scheduling', 'k groups'],
+    summary: 'LeetCode 1335 as a partition DP. Fill dp[t][i], the least difficulty for the first i jobs in t days, by trying every start of the last day with a running maximum, read the day-by-day schedule back, and see the bounds that keep every day non-empty. Java solution.',
+    related: ['Palindrome Partitioning II', 'Max Dot Product of Two Subsequences', 'Dynamic Programming'],
+  },
+  {
     title: 'Trie',
     path: 'content/datastructure-algorithm/trie/trie.html',
     category: 'Data structures',
