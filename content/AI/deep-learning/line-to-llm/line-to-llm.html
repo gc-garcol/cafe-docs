@@ -48,6 +48,12 @@ a{color:var(--link)}
 .steps button:hover{border-color:var(--ink);color:var(--ink)}
 .steps button[aria-current="step"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .steps .sep{flex:1}
+.steps button.tour{border-color:var(--accent);color:var(--accent)}
+.steps button.tour[aria-pressed="true"]{background:var(--accent);color:#fff}
+.steps button:disabled{opacity:.4;cursor:default}
+#ladder{transition:opacity .25s ease;user-select:none;-webkit-user-select:none}
+#ladder.grab{cursor:grab}
+#ladder.dragging{cursor:grabbing}
 .controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
 .panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
 .move{font-family:var(--serif);font-size:26px;line-height:1.15;margin:4px 0 8px}
@@ -101,7 +107,7 @@ ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
 
 <section>
   <h2>Try it first</h2>
-  <p>Each rung below is a live model. Pick a rung, play with its controls and read what changed. Use the arrow keys on the rung buttons, or <b>Next</b>, to climb one step at a time.</p>
+  <p>Each rung below is a live model. Press a <b>&#9654;</b> button to watch it train, bend, fold or write, and drag the dots in the figure to change the model by hand. Use the arrow keys on the rung buttons, or <b>Next</b>, to climb one step at a time, or press <b>Tour</b> to watch the whole climb.</p>
 
   <figure class="card">
     <div class="card-top"><span class="eyebrow" id="fig-step">Rung 0</span><span class="card-title" id="fig-title"></span></div>
@@ -208,13 +214,14 @@ ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
   <p>Stack attention and feed-forward layers into a transformer, then add one last linear layer that gives a score (a logit) to every token in the vocabulary. A softmax turns the scores into probabilities. That is rung 2 again, with tens of thousands of classes instead of two.</p>
   <div class="formula">$$P(w_{t+1} = j \mid w_{\le t}) = \frac{e^{z_j / T}}{\sum_{k=1}^{V} e^{z_k / T}}$$</div>
   <p>Training minimizes the cross-entropy $-\log P(\text{true next token})$, averaged over every position in the text. To generate, pick a token from the distribution, append it, and repeat. The temperature $T$ sharpens the distribution when it is low and flattens it when it is high.</p>
+  <p>The demo's scores come from a small hand-written table keyed by the last one or two words, so you can watch the generate loop run. A real model computes the scores from the whole context with attention. Perplexity, $\exp(-\tfrac1n\sum\log p)$, is the average number of words the model was choosing between.</p>
 </section>
 
 <section>
   <h2><span class="rung-n">9</span>Train on a mountain of text &rarr; an LLM</h2>
   <p>Nothing new is added to the architecture. The model gets bigger and reads far more text. Loss falls smoothly and predictably as parameters $N$ and training tokens $D$ grow. The demo uses the fit from the Chinchilla paper (Hoffmann et al., 2022):</p>
   <div class="formula">$$L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}},\qquad E = 1.69,\ A = 406.4,\ B = 410.7,\ \alpha = 0.34,\ \beta = 0.28$$</div>
-  <p>$E$ is the loss no model can beat, because text itself is uncertain. Training compute is about $C \approx 6ND$ floating point operations. For a fixed compute budget, the fit says to grow $N$ and $D$ together, roughly 20 tokens per parameter. Newer models often train well past that, because a smaller model trained longer is cheaper to run.</p>
+  <p>$E$ is the loss no model can beat, because text itself is uncertain. Training compute is about $C \approx 6ND$ floating point operations. For a fixed compute budget, the fit says to grow $N$ and $D$ together, roughly 20 tokens per parameter. Newer models often train well past that, because a smaller model trained longer is cheaper to run. The mountain in the demo converts tokens to books at about 130K tokens per book, a rough average for a novel.</p>
   <table class="ops">
     <thead><tr><th>Model</th><th>Parameters</th><th>Training tokens</th><th>Tokens per parameter</th></tr></thead>
     <tbody>
@@ -253,8 +260,11 @@ document.addEventListener('DOMContentLoaded', function () {
   var NS = 'http://www.w3.org/2000/svg';
   var $ = function (id) { return document.getElementById(id); };
   var svg = $('ladder');
-  var PL = 56, PR = 616, PT = 24, PB = 290;
+  var BOX = { l: 56, r: 616, t: 24, b: 290 };
+  var PL = BOX.l, PR = BOX.r, PT = BOX.t, PB = BOX.b;
   var INK = '#2d3142', MUTED = '#5a6580', ACC = '#bf4520', LINK = '#2e5aa8', RULE = '#bfc0c0';
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var CLIP = null;
 
   // ---------- small helpers ----------
   function el(n, a, p) {
@@ -274,6 +284,9 @@ document.addEventListener('DOMContentLoaded', function () {
   function sg(v) { return (v < 0 ? '− ' : '+ ') + f2(Math.abs(v)); }
   function relu(z) { return z > 0 ? z : 0; }
   function sigm(z) { return 1 / (1 + Math.exp(-z)); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function snap(v, st) { return Math.round(v / st) * st; }
+  function ease(t) { t = clamp(t, 0, 1); return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
   function pct(p) { return (100 * p).toFixed(p < 0.1 ? 1 : 0) + '%'; }
   function big(v) {
     var u = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
@@ -317,30 +330,36 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     var d = el('defs', {});
     var cp = el('clipPath', { id: 'plotclip' }, d);
-    el('rect', { x: PL, y: PT, width: PR - PL, height: PB - PT }, cp);
+    CLIP = el('rect', { x: PL, y: PT, width: PR - PL, height: PB - PT }, cp);
     var mk = el('marker', { id: 'arrowhead', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, d);
     el('path', { d: 'M0,0 L10,5 L0,10 z', fill: ACC }, mk);
+    return d;
   }
-  function frame(x0, x1, y0, y1, xt, yt, xf, yf) {
-    var span = y1 - y0;
+  function frame(x0, x1, y0, y1, xt, yt, xf, yf, box) {
+    box = box || BOX;
+    var L = box.l, Rr = box.r, T = box.t, Bt = box.b, span = y1 - y0;
+    CLIP.setAttribute('x', L); CLIP.setAttribute('y', T); CLIP.setAttribute('width', Rr - L); CLIP.setAttribute('height', Bt - T);
     var m = {
-      x0: x0, x1: x1, y0: y0, y1: y1,
-      sx: function (x) { return PL + (x - x0) / (x1 - x0) * (PR - PL); },
-      sy: function (y) { var c = Math.max(y0 - 5 * span, Math.min(y1 + 5 * span, y)); return PB - (c - y0) / span * (PB - PT); }
+      x0: x0, x1: x1, y0: y0, y1: y1, box: box,
+      sx: function (x) { return L + (x - x0) / (x1 - x0) * (Rr - L); },
+      sy: function (y) { var c = Math.max(y0 - 5 * span, Math.min(y1 + 5 * span, y)); return Bt - (c - y0) / span * (Bt - T); },
+      ix: function (px) { return x0 + (px - L) / (Rr - L) * (x1 - x0); },
+      iy: function (py) { return y0 + (Bt - py) / (Bt - T) * span; },
+      inside: function (px, py) { return px >= L && px <= Rr && py >= T && py <= Bt; }
     };
-    el('rect', { x: PL, y: PT, width: PR - PL, height: PB - PT, fill: '#fff', stroke: RULE });
+    el('rect', { x: L, y: T, width: Rr - L, height: Bt - T, fill: '#fff', stroke: RULE });
     (xt || []).forEach(function (v) {
       var X = m.sx(v);
-      el('line', { x1: X, x2: X, y1: PT, y2: PB, stroke: 'rgba(45,49,66,.07)' });
-      tx(X, PB + 16, xf ? xf(v) : String(v), { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
+      el('line', { x1: X, x2: X, y1: T, y2: Bt, stroke: 'rgba(45,49,66,.07)' });
+      tx(X, Bt + 16, xf ? xf(v) : String(v), { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
     });
     (yt || []).forEach(function (v) {
       var Y = m.sy(v);
-      el('line', { x1: PL, x2: PR, y1: Y, y2: Y, stroke: 'rgba(45,49,66,.07)' });
-      tx(PL - 8, Y + 3, yf ? yf(v) : String(v), { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+      el('line', { x1: L, x2: Rr, y1: Y, y2: Y, stroke: 'rgba(45,49,66,.07)' });
+      tx(L - 8, Y + 3, yf ? yf(v) : String(v), { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
     });
-    if (y0 < 0 && y1 > 0) el('line', { x1: PL, x2: PR, y1: m.sy(0), y2: m.sy(0), stroke: RULE });
-    if (x0 < 0 && x1 > 0) el('line', { x1: m.sx(0), x2: m.sx(0), y1: PT, y2: PB, stroke: RULE });
+    if (y0 < 0 && y1 > 0) el('line', { x1: L, x2: Rr, y1: m.sy(0), y2: m.sy(0), stroke: RULE });
+    if (x0 < 0 && x1 > 0) el('line', { x1: m.sx(0), x2: m.sx(0), y1: T, y2: Bt, stroke: RULE });
     return m;
   }
   function plot(m, f, a, n, xa, xb) {
@@ -352,50 +371,97 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!a['stroke-width']) a['stroke-width'] = 2.5;
     return el('path', a);
   }
+  function handle(x, y, col) {
+    el('circle', { cx: x, cy: y, r: 11, fill: col, 'fill-opacity': 0.14 });
+    el('circle', { cx: x, cy: y, r: 6.5, fill: col, stroke: '#fff', 'stroke-width': 2 });
+  }
+  function spark(x, y, w, h, hist, label) {
+    el('rect', { x: x, y: y, width: w, height: h, rx: 4, fill: '#fff', stroke: RULE });
+    var v = hist.length ? hist[hist.length - 1] : null;
+    tx(x + 8, y + 14, label + (v == null ? '' : '  ' + f3(v)), { fill: MUTED, 'font-size': 10 });
+    if (hist.length < 2) { tx(x + 8, y + h - 10, 'press ▶ Train', { fill: MUTED, 'font-size': 9 }); return; }
+    var data = hist.length > 240 ? hist.filter(function (_, i) { return i % Math.ceil(hist.length / 240) === 0 || i === hist.length - 1; }) : hist;
+    var mx = Math.max.apply(null, data), mn = Math.min.apply(null, data), rg = Math.max(1e-6, mx - mn), d = '';
+    data.forEach(function (q, i) { d += (i ? 'L' : 'M') + (x + 8 + (w - 16) * i / (data.length - 1)).toFixed(1) + ',' + (y + h - 8 - (h - 28) * (q - mn) / rg).toFixed(1); });
+    el('path', { d: d, fill: 'none', stroke: ACC, 'stroke-width': 1.6 });
+  }
   function R(id, label, min, max, step, fmt) { return { type: 'range', id: id, label: label, min: min, max: max, step: step, fmt: fmt || f2 }; }
   function SEL(id, label, opts) { return { type: 'select', id: id, label: label, opts: opts }; }
-  function B(label, run, primary) { return { type: 'button', label: label, run: run, primary: !!primary }; }
+  function B(label, run) { return { type: 'button', label: label, run: run }; }
+  function P(label, anim) { return { type: 'button', label: label, anim: anim, primary: true }; }
+
+  // ---------- animation engine ----------
+  var A = null, raf = 0, last = 0;
+  function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+  function startAnim(tick, onDone) {
+    stopAnim();
+    if (!tick) { if (onDone) onDone(); return; }
+    if (REDUCED) {
+      var g = 0; while (tick(1 / 30) !== false && g++ < 20000) {}
+      syncControls(); render();
+      if (onDone) onDone();
+      return;
+    }
+    A = { tick: tick, onDone: onDone }; kick();
+  }
+  function stopAnim() { A = null; }
+  function loop(ts) {
+    raf = 0;
+    var dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+    var r = RUNGS[cur], s = STATE[cur], dirty = false;
+    if (A) {
+      var a = A, go2 = a.tick(dt); dirty = true;
+      if (go2 === false && A === a) { A = null; if (a.onDone) a.onDone(); }
+    }
+    r = RUNGS[cur]; s = STATE[cur];
+    if (r.ambient && !REDUCED) { r.ambient(s, dt); dirty = true; }
+    if (dirty) { syncControls(); render(); }
+    if (!raf && (A || (RUNGS[cur].ambient && !REDUCED))) { raf = requestAnimationFrame(loop); }
+  }
 
   // ---------- data ----------
   var X1 = [-2.6, -2.1, -1.7, -1.2, -0.8, -0.3, 0.2, 0.6, 1.1, 1.5, 2.0, 2.5];
   var N1 = [0.35, -0.4, 0.2, -0.1, 0.45, -0.3, 0.1, -0.45, 0.3, -0.2, 0.4, -0.25];
   var D1 = X1.map(function (x, i) { return [x, 0.7 * x + 0.4 + N1[i]]; });
-  function mse1(w, b) { var s = 0; D1.forEach(function (p) { var e = w * p[0] + b - p[1]; s += e * e; }); return s / D1.length; }
-  function best1() {
-    var mx = 0, my = 0, n = D1.length, sxy = 0, sxx = 0;
-    D1.forEach(function (p) { mx += p[0] / n; my += p[1] / n; });
-    D1.forEach(function (p) { sxy += (p[0] - mx) * (p[1] - my); sxx += (p[0] - mx) * (p[0] - mx); });
-    var w = sxy / sxx; return { w: w, b: my - w * mx };
+  function mse(pts, w, b) { var s = 0; pts.forEach(function (p) { var e = w * p[0] + b - p[1]; s += e * e; }); return s / pts.length; }
+  function bestFit(pts) {
+    var mx = 0, my = 0, n = pts.length, sxy = 0, sxx = 0;
+    pts.forEach(function (p) { mx += p[0] / n; my += p[1] / n; });
+    pts.forEach(function (p) { sxy += (p[0] - mx) * (p[1] - my); sxx += (p[0] - mx) * (p[0] - mx); });
+    var w = sxx > 1e-9 ? sxy / sxx : 0; return { w: w, b: my - w * mx };
   }
-  var BEST1 = best1();
 
   var D2 = [[-2.6, 0], [-2.2, 0], [-1.8, 0], [-1.4, 0], [-1.0, 0], [-0.7, 1], [-0.4, 0], [-0.1, 0], [0.2, 1], [0.5, 0], [0.8, 1], [1.1, 1], [1.5, 1], [1.9, 1], [2.3, 1], [2.7, 1]];
   function logloss2(w, b) {
     var s = 0;
-    D2.forEach(function (p) { var q = Math.min(1 - 1e-9, Math.max(1e-9, sigm(w * p[0] + b))); s -= p[1] ? Math.log(q) : Math.log(1 - q); });
+    D2.forEach(function (p) { var q = clamp(sigm(w * p[0] + b), 1e-9, 1 - 1e-9); s -= p[1] ? Math.log(q) : Math.log(1 - q); });
     return s / D2.length;
   }
   function acc2(w, b) { var c = 0; D2.forEach(function (p) { if ((sigm(w * p[0] + b) >= 0.5 ? 1 : 0) === p[1]) c++; }); return c; }
 
   function target4(x) { return 1.2 * Math.sin(1.3 * x) + 0.25 * x; }
+  var FIT4 = {};
   function fit4(n) {
+    if (FIT4[n]) return FIT4[n];
     var cs = [], k, i, j;
     for (k = 0; k < n; k++) cs.push(-3 + 6 * k / n);
-    var m = n + 1, A = [], r = [];
-    for (i = 0; i < m; i++) { A.push(new Array(m).fill(0)); r.push(0); }
+    var m = n + 1, Am = [], r = [];
+    for (i = 0; i < m; i++) { Am.push(new Array(m).fill(0)); r.push(0); }
     for (i = 0; i <= 120; i++) {
       var x = -3 + 6 * i / 120, y = target4(x);
       var phi = [1].concat(cs.map(function (c) { return relu(x - c); }));
-      for (j = 0; j < m; j++) { r[j] += phi[j] * y; for (k = 0; k < m; k++) A[j][k] += phi[j] * phi[k]; }
+      for (j = 0; j < m; j++) { r[j] += phi[j] * y; for (k = 0; k < m; k++) Am[j][k] += phi[j] * phi[k]; }
     }
-    for (j = 0; j < m; j++) A[j][j] += 1e-8;
-    var a = solve(A, r);
+    for (j = 0; j < m; j++) Am[j][j] += 1e-8;
+    var a = solve(Am, r);
     var f = function (x) { var s = a[0]; for (var q = 0; q < n; q++) s += a[q + 1] * relu(x - cs[q]); return s; };
     var e = 0; for (i = 0; i <= 120; i++) { var xx = -3 + 6 * i / 120, d = f(xx) - target4(xx); e += d * d; }
-    return { cs: cs, a: a, f: f, mse: e / 121 };
+    FIT4[n] = { cs: cs, a: a, f: f, mse: e / 121 };
+    return FIT4[n];
   }
 
   function tent(x) { return 2 * relu(x) - 4 * relu(x - 0.5); }
+  function deep(x, d) { for (var i = 0; i < d; i++) x = tent(x); return x; }
 
   var WORDS = {
     king: [0.70, 0.60], queen: [0.72, -0.50], prince: [0.42, 0.78], princess: [0.46, -0.74],
@@ -403,16 +469,20 @@ document.addEventListener('DOMContentLoaded', function () {
     apple: [-0.86, 0.08], banana: [-0.74, -0.12], bread: [-0.92, -0.26]
   };
   var WLIST = Object.keys(WORDS);
+  var WSTART = {};
+  WLIST.forEach(function (w, i) { var a = i * 2.39996 + 0.7, r = 0.25 + 0.55 * ((i * 37) % 11) / 11; WSTART[w] = [r * Math.cos(a), r * Math.sin(a)]; });
+  function copyWords() { var o = {}; WLIST.forEach(function (w) { o[w] = WORDS[w].slice(); }); return o; }
+  function wpos(s, w) { var e = ease(s.learn), a = WSTART[w], b = s.pos[w]; return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
-  function nearest(v, exclude) {
+  function nearest(s, v, exclude) {
     return WLIST.filter(function (w) { return exclude.indexOf(w) < 0; })
-      .map(function (w) { return { w: w, d: dist(v, WORDS[w]) }; })
+      .map(function (w) { return { w: w, d: dist(v, wpos(s, w)) }; })
       .sort(function (a, b) { return a.d - b.d; });
   }
 
   var TOK = ['The', 'animal', "didn't", 'cross', 'the', 'street', 'because', 'it', 'was', 'END'];
   var AFF = { 1: { 0: 1.5 }, 2: { 1: 2 }, 3: { 1: 2, 2: 1 }, 4: { 3: 1.5 }, 5: { 3: 2, 4: 1.5 }, 6: { 3: 1.5, 2: 1 }, 7: { 1: 2.2, 5: 2.2 }, 8: { 7: 2.2 } };
-  function attnScores(q, end, mask) {
+  function attnW(q, end, mask) {
     var z = [];
     for (var j = 0; j < TOK.length; j++) {
       if (mask === 'causal' && j > q) { z.push(-Infinity); continue; }
@@ -422,40 +492,147 @@ document.addEventListener('DOMContentLoaded', function () {
       if (q === 7 && mask !== 'causal') { if (j === 9) s += 1.5; if (j === (end === 'tired' ? 1 : 5)) s += 1.8; }
       z.push(s);
     }
-    return z;
+    return softmax(z);
   }
   function tokName(i, end) { return i === 9 ? end : TOK[i]; }
+  function attnShown(s) {
+    var w = attnW(+s.q, s.end, s.mask);
+    if (!s.prevW || s.e >= 1) return w;
+    var e = ease(s.e);
+    return w.map(function (v, i) { return s.prevW[i] + (v - s.prevW[i]) * e; });
+  }
+  function setQuery(s, patch) {
+    s.prevW = attnShown(s); s.e = REDUCED ? 1 : 0;
+    for (var k in patch) s[k] = patch[k];
+  }
 
-  var CTX = [
-    { text: 'The cat sat on the', truth: 'mat', z: { mat: 3.1, floor: 2.4, sofa: 2.2, table: 1.8, roof: 1.2, dog: 0.4, moon: -0.6, ran: -1.8 } },
-    { text: 'I drink my coffee with', truth: 'milk', z: { milk: 3.0, sugar: 2.7, cream: 2.3, friends: 1.9, a: 1.0, ice: 0.8, cat: -1.0, ran: -2.0 } }
-  ];
-  function lmProbs(s) {
-    var c = CTX[+s.ctx], ws = Object.keys(c.z);
-    var p = softmax(ws.map(function (w) { return c.z[w] / s.T; }));
-    return { c: c, ws: ws, p: p };
+  var PROMPT = ['The', 'cat', 'sat', 'on', 'the'];
+  var NOUN = { '.': 2.2, and: 1.9, because: 1.5, was: 1.0 };
+  var ADJ = { '.': 2.8, and: 1.4 };
+  var VERB = { '.': 2.4, happily: 1.8, again: 1.4, because: 1.2 };
+  var NEXT2 = {
+    'on the': { mat: 3.1, floor: 2.4, sofa: 2.2, table: 1.8, roof: 1.4, moon: -0.6 },
+    'because the': { sun: 2.4, floor: 1.8, room: 1.7, cat: 1.2 }
+  };
+  var NEXT1 = {
+    mat: NOUN, floor: NOUN, sofa: NOUN, table: NOUN, roof: NOUN, moon: NOUN, sun: NOUN, room: NOUN,
+    cat: { purred: 2.4, slept: 2.2, was: 1.6, '.': 1.2 },
+    and: { purred: 2.4, slept: 2.3, yawned: 1.7, looked: 1.5, ran: 0.6 },
+    because: { it: 3.0, the: 1.3 },
+    it: { was: 3.0, felt: 1.9, looked: 1.4 },
+    was: { warm: 2.5, tired: 2.4, soft: 2.0, sunny: 1.6 },
+    felt: { warm: 2.5, safe: 2.2, soft: 1.9, tired: 1.8 },
+    looked: { happy: 2.3, tired: 2.0, warm: 1.2 },
+    warm: ADJ, tired: ADJ, soft: ADJ, sunny: ADJ, safe: ADJ, happy: ADJ,
+    purred: VERB, slept: VERB, yawned: VERB, ran: VERB,
+    happily: { '.': 3.0, and: 0.8 }, again: { '.': 3.0, and: 0.8 }
+  };
+  function lmDist(s) {
+    var w = s.words, last1 = w[w.length - 1].toLowerCase();
+    if (last1 === '.') return null;
+    var two = w[w.length - 2].toLowerCase() + ' ' + last1;
+    var tbl = w.length >= 18 ? { '.': 1 } : (NEXT2[two] || NEXT1[last1] || { '.': 1 });
+    var ws = Object.keys(tbl).sort(function (a, b) { return tbl[b] - tbl[a]; });
+    var z = ws.map(function (k) { return tbl[k]; });
+    return { ws: ws, z: z, p: softmax(z.map(function (v) { return v / s.T; })), key: NEXT2[two] ? two : last1 };
+  }
+  function sentence(words) { return words.join(' ').replace(/ \./g, '.'); }
+  function nextWordAnim(s) {
+    var D = lmDist(s); if (!D) return null;
+    var r = rand(), acc = 0, k = D.ws.length - 1, i;
+    for (i = 0; i < D.ws.length; i++) { acc += D.p[i]; if (r <= acc) { k = i; break; } }
+    var n = D.ws.length, K = 2 * n + k, dur = 1.0, t = 0, landed = false;
+    s.showDist = D; s.spin = 0;
+    return function (dt) {
+      t += dt;
+      if (t < dur) { var u = 1 - Math.pow(1 - t / dur, 3); s.spin = Math.min(K, Math.floor(u * (K + 1))) % n; return true; }
+      if (!landed) {
+        landed = true; s.spin = k;
+        s.words.push(D.ws[k]); s.logp += Math.log(D.p[k]); s.steps++; s.fresh = 1; s.last = { w: D.ws[k], p: D.p[k] };
+      }
+      s.fresh = Math.max(0, 1 - (t - dur) / 0.6);
+      if (t > dur + 0.6) { s.showDist = null; s.spin = -1; s.fresh = 0; return false; }
+      return true;
+    };
+  }
+  function autoWrite(s) {
+    var curA = null, pause = 0;
+    return function (dt) {
+      if (curA) { if (curA(dt) === false) { curA = null; pause = 0.25; } return true; }
+      if (pause > 0) { pause -= dt; return true; }
+      if (!lmDist(s)) return false;
+      curA = nextWordAnim(s); return true;
+    };
   }
 
   var CH = { E: 1.69, A: 406.4, B: 410.7, a: 0.34, b: 0.28 };
   function chLoss(N, D) { return CH.E + CH.A / Math.pow(N, CH.a) + CH.B / Math.pow(D, CH.b); }
 
+  // ---------- training steps ----------
+  function gd1(s) {
+    var gw = 0, gb = 0, n = s.pts.length;
+    s.pts.forEach(function (p) { var e = s.w * p[0] + s.b - p[1]; gw += 2 * e * p[0] / n; gb += 2 * e / n; });
+    s.w -= 0.05 * gw; s.b -= 0.05 * gb; s.steps++;
+    s.hist.push(mse(s.pts, s.w, s.b));
+    return Math.abs(gw) + Math.abs(gb);
+  }
+  function train1(s) {
+    return function () {
+      var g = 1;
+      for (var k = 0; k < 2; k++) g = gd1(s);
+      if (s.hist.length > 2000) s.hist = s.hist.slice(-1000);
+      return g > 1e-3 && s.steps < 4000;
+    };
+  }
+  function gd2(s) {
+    var gw = 0, gb = 0;
+    D2.forEach(function (p) { var e = sigm(s.w * p[0] + s.b) - p[1]; gw += e * p[0] / D2.length; gb += e / D2.length; });
+    s.w = clamp(s.w - 0.5 * gw, -6, 6); s.b = clamp(s.b - 0.5 * gb, -6, 6); s.steps++;
+    s.hist.push(logloss2(s.w, s.b));
+    return Math.abs(gw) + Math.abs(gb);
+  }
+  function tween(s, key, from, to, dur) {
+    var t = 0; s[key] = from;
+    return function (dt) { t += dt; s[key] = from + (to - from) * ease(t / dur); return t < dur; };
+  }
+
   // ---------- rungs ----------
   var RUNGS = [
     {
-      nav: 'Line', move: 'Draw a line', gets: 'y = wx + b', hint: 'Drag w to tilt the line, b to slide it',
+      nav: 'Line', move: 'Draw a line', gets: 'y = wx + b', hint: 'Drag the orange dot to slide the line, the blue dot to tilt it',
       tex: 'y = w\\,x + b', init: { w: 0.8, b: 0.5 },
-      controls: [R('w', 'w', -2, 2, 0.05), R('b', 'b', -2, 2, 0.05)],
-      desc: function (s) { return 'A straight line y = ' + f2(s.w) + ' x ' + sg(s.b) + ' on axes from minus 3 to 3. A circle marks the intercept b on the y axis and a dashed triangle shows the rise over one unit of run, which is the slope w.'; },
+      controls: [R('w', 'w', -2, 2, 0.05), R('b', 'b', -2, 2, 0.05),
+        P('▶ Turn the knobs', function (s) {
+          var w0 = s.w, b0 = s.b, t = 0;
+          return function (dt) {
+            t += dt; var k = Math.min(1, t / 4), amp = Math.sin(Math.PI * k);
+            s.w = clamp(w0 + 1.4 * amp * Math.sin(t * 2.4), -2, 2); s.b = clamp(b0 + 1.3 * amp * Math.sin(t * 1.7 + 1), -2, 2);
+            if (k >= 1) { s.w = w0; s.b = b0; return false; }
+            return true;
+          };
+        })],
+      desc: function (s) { return 'A straight line y = ' + f2(s.w) + ' x ' + sg(s.b) + ' on axes from minus 3 to 3. An orange handle sits on the intercept b and a blue handle at x = 2; a dashed triangle shows the rise over one unit of run, which is the slope w.'; },
       draw: function (s) {
-        var m = frame(-3, 3, -3, 3, [-3, -2, -1, 0, 1, 2, 3], [-3, -2, -1, 0, 1, 2, 3]);
+        var m = this._m = frame(-3, 3, -3, 3, [-3, -2, -1, 0, 1, 2, 3], [-3, -2, -1, 0, 1, 2, 3]);
         plot(m, function (x) { return s.w * x + s.b; });
-        var y1 = s.w + s.b, y2 = 2 * s.w + s.b, cl = { 'clip-path': 'url(#plotclip)' };
-        el('path', { d: 'M' + m.sx(1) + ',' + m.sy(y1) + 'L' + m.sx(2) + ',' + m.sy(y1) + 'L' + m.sx(2) + ',' + m.sy(y2), fill: 'none', stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3', 'clip-path': 'url(#plotclip)' });
-        var g = el('g', cl);
+        var y1 = s.w + s.b, y2 = 2 * s.w + s.b, g = el('g', { 'clip-path': 'url(#plotclip)' });
+        el('path', { d: 'M' + m.sx(1) + ',' + m.sy(y1) + 'L' + m.sx(2) + ',' + m.sy(y1) + 'L' + m.sx(2) + ',' + m.sy(y2), fill: 'none', stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, g);
         tx(m.sx(1.5), m.sy(y1) + (s.w >= 0 ? 14 : -6), 'run 1', { 'text-anchor': 'middle', fill: LINK, 'font-size': 10 }, g);
-        tx(m.sx(2) + 6, m.sy((y1 + y2) / 2) + 3, 'rise ' + f2(s.w), { fill: LINK, 'font-size': 10 }, g);
-        el('circle', { cx: m.sx(0), cy: m.sy(s.b), r: 5, fill: '#fff', stroke: ACC, 'stroke-width': 2 }, g);
-        tx(m.sx(0) - 10, m.sy(s.b) - 8, 'b = ' + f2(s.b), { fill: ACC, 'text-anchor': 'end' }, g);
+        tx(m.sx(2) + 14, m.sy((y1 + y2) / 2) + 3, 'rise ' + f2(s.w), { fill: LINK, 'font-size': 10 }, g);
+        tx(m.sx(0) - 14, m.sy(s.b) - 10, 'b = ' + f2(s.b), { fill: ACC, 'text-anchor': 'end' }, g);
+        handle(m.sx(0), m.sy(s.b), ACC);
+        if (Math.abs(y2) < 3) handle(m.sx(2), m.sy(y2), LINK);
+      },
+      hit: function (s, px, py) {
+        var m = this._m;
+        if (Math.hypot(px - m.sx(0), py - m.sy(s.b)) < 14) return 'b';
+        if (Math.hypot(px - m.sx(2), py - m.sy(2 * s.w + s.b)) < 14) return 'w';
+        return null;
+      },
+      drag: function (s, h, px, py) {
+        var y = this._m.iy(py);
+        if (h === 'b') s.b = clamp(snap(y, 0.05), -2, 2);
+        else s.w = clamp(snap((y - s.b) / 2, 0.05), -2, 2);
       },
       read: function (s) {
         return { label: 'The model', big: 'y = ' + f2(s.w) + 'x ' + sg(s.b),
@@ -463,85 +640,141 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     },
     {
-      nav: 'Linear regression', move: 'Let data choose w and b', gets: 'linear regression', hint: 'Orange gaps are the errors that get squared',
-      tex: '\\min_{w,b}\\ \\tfrac{1}{n}\\textstyle\\sum_i (w x_i + b - y_i)^2', init: { w: 0, b: 0, steps: 0 },
+      nav: 'Linear regression', move: 'Let data choose w and b', gets: 'linear regression', hint: 'Orange squares are the squared errors. Drag a point and the line retrains',
+      tex: '\\min_{w,b}\\ \\tfrac{1}{n}\\textstyle\\sum_i (w x_i + b - y_i)^2',
+      init: { w: -0.6, b: 1.4, steps: 0, hist: [], pts: D1.map(function (p) { return p.slice(); }) },
       controls: [R('w', 'w', -2, 2, 0.01), R('b', 'b', -2, 2, 0.01),
-        B('Gradient step ×10', function (s) {
-          for (var k = 0; k < 10; k++) {
-            var gw = 0, gb = 0;
-            D1.forEach(function (p) { var e = s.w * p[0] + s.b - p[1]; gw += 2 * e * p[0] / D1.length; gb += 2 * e / D1.length; });
-            s.w -= 0.05 * gw; s.b -= 0.05 * gb; s.steps++;
-          }
-        }, true),
-        B('Jump to least squares', function (s) { s.w = BEST1.w; s.b = BEST1.b; }),
-        B('Reset', function (s) { s.w = 0; s.b = 0; s.steps = 0; })],
-      desc: function (s) { return 'Twelve data points with a line y = ' + f2(s.w) + ' x ' + sg(s.b) + '. Vertical orange segments join each point to the line; their squared lengths average to the mean squared error ' + f3(mse1(s.w, s.b)) + '.'; },
+        P('▶ Train', function (s) { if (!s.hist.length) s.hist.push(mse(s.pts, s.w, s.b)); return train1(s); }),
+        B('Jump to least squares', function (s) { var f = bestFit(s.pts); s.w = f.w; s.b = f.b; s.hist.push(mse(s.pts, s.w, s.b)); }),
+        B('Scramble the line', function (s) { s.w = snap(rand() * 3.6 - 1.8, 0.01); s.b = snap(rand() * 3.6 - 1.8, 0.01); s.hist = []; s.steps = 0; }),
+        B('Reset data', function (s) { s.pts = D1.map(function (p) { return p.slice(); }); s.hist = []; s.steps = 0; })],
+      desc: function (s) { return 'Twelve draggable data points with a line y = ' + f2(s.w) + ' x ' + sg(s.b) + '. Each point has an orange square whose side is its vertical gap to the line; the squares average to the mean squared error ' + f3(mse(s.pts, s.w, s.b)) + '. A small inset plots the error during training.'; },
       draw: function (s) {
-        var m = frame(-3, 3, -3, 3, [-3, -2, -1, 0, 1, 2, 3], [-3, -2, -1, 0, 1, 2, 3]);
-        D1.forEach(function (p) { el('line', { x1: m.sx(p[0]), x2: m.sx(p[0]), y1: m.sy(p[1]), y2: m.sy(s.w * p[0] + s.b), stroke: ACC, 'stroke-width': 1.5, 'stroke-opacity': 0.7, 'clip-path': 'url(#plotclip)' }); });
+        var m = this._m = frame(-3, 3, -3, 3, [-3, -2, -1, 0, 1, 2, 3], [-3, -2, -1, 0, 1, 2, 3]);
+        var g = el('g', { 'clip-path': 'url(#plotclip)' });
+        s.pts.forEach(function (p) {
+          var a = m.sy(p[1]), c = m.sy(s.w * p[0] + s.b), L = Math.abs(a - c);
+          el('rect', { x: m.sx(p[0]), y: Math.min(a, c), width: L, height: L, fill: ACC, 'fill-opacity': 0.1, stroke: ACC, 'stroke-opacity': 0.4 }, g);
+          el('line', { x1: m.sx(p[0]), x2: m.sx(p[0]), y1: a, y2: c, stroke: ACC, 'stroke-width': 1.5 }, g);
+        });
         plot(m, function (x) { return s.w * x + s.b; });
-        D1.forEach(function (p) { el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: 4.5, fill: INK }); });
+        s.pts.forEach(function (p) { el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: 5, fill: INK, stroke: '#fff', 'stroke-width': 1.5 }); });
+        spark(PL + 10, PT + 10, 150, 58, s.hist, 'MSE');
+      },
+      hit: function (s, px, py) {
+        var m = this._m, best = null, bd = 14;
+        s.pts.forEach(function (p, i) { var d = Math.hypot(px - m.sx(p[0]), py - m.sy(p[1])); if (d < bd) { bd = d; best = i; } });
+        return best;
+      },
+      drag: function (s, i, px, py) {
+        var m = this._m;
+        s.pts[i] = [clamp(m.ix(px), -2.9, 2.9), clamp(m.iy(py), -2.9, 2.9)];
+        if (!A) { if (!s.hist.length) s.hist.push(mse(s.pts, s.w, s.b)); startAnim(train1(s)); }
       },
       read: function (s) {
-        var e = mse1(s.w, s.b), be = mse1(BEST1.w, BEST1.b);
+        var e = mse(s.pts, s.w, s.b), f = bestFit(s.pts), be = mse(s.pts, f.w, f.b);
         return { label: 'Mean squared error', big: f3(e),
-          text: 'w = ' + f2(s.w) + '   b = ' + f2(s.b) + '\ngradient steps taken = ' + s.steps + '\n\nleast squares: w = ' + f2(BEST1.w) + ', b = ' + f2(BEST1.b) + '\nlowest possible MSE  = ' + f3(be) +
+          text: 'w = ' + f2(s.w) + '   b = ' + f2(s.b) + '\ngradient steps taken = ' + s.steps + '\n\nleast squares: w = ' + f2(f.w) + ', b = ' + f2(f.b) + '\nlowest possible MSE  = ' + f3(be) +
             (e - be < 1e-3 ? '\nThe data has chosen its line.' : '\nGap to the best line = ' + f3(e - be)) };
       }
     },
     {
-      nav: 'Logistic regression', move: 'Squeeze it between 0 and 1', gets: 'logistic regression', hint: 'Filled dots are class 1, hollow dots class 0',
-      tex: 'p = \\sigma(wx+b) = \\dfrac{1}{1+e^{-(wx+b)}}', init: { w: 0.5, b: 0 },
-      controls: [R('w', 'w', -6, 6, 0.1), R('b', 'b', -6, 6, 0.1),
-        B('Fit by gradient descent', function (s) {
-          for (var k = 0; k < 3000; k++) {
-            var gw = 0, gb = 0;
-            D2.forEach(function (p) { var e = sigm(s.w * p[0] + s.b) - p[1]; gw += e * p[0] / D2.length; gb += e / D2.length; });
-            s.w -= 0.5 * gw; s.b -= 0.5 * gb;
-          }
-          s.w = Math.max(-6, Math.min(6, s.w)); s.b = Math.max(-6, Math.min(6, s.b));
-        }, true)],
-      desc: function (s) { return 'Sixteen points at height 0 or 1. A dashed grey line shows the raw score w x plus b, and the orange S-shaped curve shows the sigmoid of it, which stays between 0 and 1. A dashed blue vertical line marks the decision boundary where the probability is one half.'; },
+      nav: 'Logistic regression', move: 'Squeeze it between 0 and 1', gets: 'logistic regression', hint: 'Drag the blue knob to move the boundary. Orange ticks are each point’s error',
+      tex: 'p = \\sigma(wx+b) = \\dfrac{1}{1+e^{-(wx+b)}}', init: { w: 0.6, b: -0.4, sq: 1, hist: [], steps: 0 },
+      controls: [R('w', 'w', -6, 6, 0.1), R('b', 'b', -6, 6, 0.1), R('sq', 'Squeeze', 0, 1, 0.01),
+        P('▶ Squeeze', function (s) { return tween(s, 'sq', 0, 1, 1.8); }),
+        P('▶ Train', function (s) {
+          s.sq = 1; if (!s.hist.length) s.hist.push(logloss2(s.w, s.b));
+          var n = 0;
+          return function () { var g = 1; for (var k = 0; k < 4; k++) g = gd2(s); n += 4; return g > 5e-4 && n < 2500; };
+        }),
+        B('Reset', function (s) { s.w = 0.6; s.b = -0.4; s.sq = 1; s.hist = []; s.steps = 0; })],
+      desc: function (s) { return 'Sixteen points at height 0 or 1. A dashed grey line shows the raw score w x plus b; the orange curve is that line squeezed by ' + Math.round(s.sq * 100) + ' percent toward the sigmoid, which stays between 0 and 1. A blue vertical line marks the decision boundary where the probability is one half.'; },
       draw: function (s) {
-        var m = frame(-3, 3, -0.15, 1.15, [-3, -2, -1, 0, 1, 2, 3], [0, 0.5, 1]);
+        var m = this._m = frame(-3, 3, -0.15, 1.15, [-3, -2, -1, 0, 1, 2, 3], [0, 0.5, 1]);
+        var g = function (x) { var z = s.w * x + s.b; return (1 - s.sq) * z + s.sq * sigm(z); };
         el('line', { x1: PL, x2: PR, y1: m.sy(0.5), y2: m.sy(0.5), stroke: RULE, 'stroke-dasharray': '3 3' });
-        plot(m, function (x) { return s.w * x + s.b; }, { stroke: MUTED, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
-        plot(m, function (x) { return sigm(s.w * x + s.b); });
+        plot(m, function (x) { return s.w * x + s.b; }, { stroke: MUTED, 'stroke-width': 1.3, 'stroke-dasharray': '5 4', 'stroke-opacity': 0.7 });
+        D2.forEach(function (p) { el('line', { x1: m.sx(p[0]), x2: m.sx(p[0]), y1: m.sy(p[1]), y2: m.sy(g(p[0])), stroke: ACC, 'stroke-width': 2, 'stroke-opacity': 0.35, 'clip-path': 'url(#plotclip)' }); });
+        plot(m, g, { 'stroke-width': 3 });
         if (Math.abs(s.w) > 1e-6) {
           var xb = -s.b / s.w;
           if (xb > -3 && xb < 3) {
             el('line', { x1: m.sx(xb), x2: m.sx(xb), y1: PT, y2: PB, stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
-            tx(m.sx(xb) + 6, PT + 14, 'p = 0.5 at x = ' + f2(xb), { fill: LINK, 'font-size': 10 });
+            tx(m.sx(xb) + 14, m.sy(0.5) - 10, 'p = 0.5', { fill: LINK, 'font-size': 10 });
+            handle(m.sx(xb), m.sy(0.5), LINK);
           }
         }
         D2.forEach(function (p) { el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: 5, fill: p[1] ? ACC : '#fff', stroke: p[1] ? ACC : INK, 'stroke-width': 1.8 }); });
-        tx(PR - 6, m.sy(1.08), 'raw line wx + b (dashed)', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        spark(PL + 10, PT + 30, 150, 58, s.hist, 'log loss');
       },
+      hit: function (s, px, py) {
+        if (Math.abs(s.w) < 1e-6) return null;
+        var m = this._m, xb = -s.b / s.w;
+        return Math.hypot(px - m.sx(xb), py - m.sy(0.5)) < 16 ? 'bnd' : null;
+      },
+      drag: function (s, h, px) { var x = clamp(this._m.ix(px), -2.9, 2.9); s.b = clamp(snap(-s.w * x, 0.1), -6, 6); },
       read: function (s) {
         var bnd = Math.abs(s.w) > 1e-6 ? f2(-s.b / s.w) : 'none';
         return { label: 'Log loss', big: f3(logloss2(s.w, s.b)),
-          text: 'w = ' + f2(s.w) + '   b = ' + f2(s.b) + '\nboundary  x = ' + bnd + '\naccuracy  = ' + acc2(s.w, s.b) + ' / ' + D2.length + '\np(x = 1)  = ' + f3(sigm(s.w + s.b)) + '\n\nThe line is the same; the sigmoid squeezes it into a probability.' };
+          text: 'w = ' + f2(s.w) + '   b = ' + f2(s.b) + '   squeeze ' + Math.round(100 * s.sq) + '%\nboundary  x = ' + bnd + '\naccuracy  = ' + acc2(s.w, s.b) + ' / ' + D2.length + '\np(x = 1)  = ' + f3(sigm(s.w + s.b)) + '\n\n' +
+            (s.sq < 0.99 ? 'Half squeezed: the line still escapes 0 and 1.' : 'The line is the same; the sigmoid squeezes it\ninto a probability.') };
       }
     },
     {
-      nav: 'Neuron', move: 'Bend it at one point', gets: 'a neuron', hint: 'Dashed: the line. Orange: the line after ReLU',
-      tex: 'a = \\max(0,\\ wx + b)', init: { w: 1, b: 0.5 },
-      controls: [R('w', 'w', -2, 2, 0.05), R('b', 'b', -2, 2, 0.05)],
-      desc: function (s) { return 'The dashed line w x plus b and, in orange, the ReLU of it: equal to the line where it is positive and flat at zero elsewhere. A circle marks the bend at x = ' + (Math.abs(s.w) > 1e-6 ? f2(-s.b / s.w) : 'none') + '.'; },
+      nav: 'Neuron', move: 'Bend it at one point', gets: 'a neuron', hint: 'Drag the bend. Hover the plot to send an input through the neuron',
+      tex: 'a = \\max(0,\\ wx + b)', init: { w: 1, b: 0.5, bend: 1, probe: null, phase: 0 },
+      controls: [R('w', 'w', -2, 2, 0.05), R('b', 'b', -2, 2, 0.05), R('bend', 'Bend', 0, 1, 0.01),
+        P('▶ Bend it', function (s) { return tween(s, 'bend', 0, 1, 1.6); })],
+      box: { l: 56, r: 430, t: 24, b: 290 },
+      ambient: function (s, dt) { s.phase = (s.phase + dt) % 1000; },
+      desc: function (s) { return 'Left: the dashed line w x plus b and, in orange, the same line bent at zero by ReLU, ' + Math.round(s.bend * 100) + ' percent of the way. A handle marks the bend at x = ' + (Math.abs(s.w) > 1e-6 ? f2(-s.b / s.w) : 'none') + '. Right: a diagram of one neuron, input x, weighted sum z, ReLU, output a, with the values for the probed input.'; },
       draw: function (s) {
-        var m = frame(-3, 3, -1.5, 3.5, [-3, -2, -1, 0, 1, 2, 3], [-1, 0, 1, 2, 3]);
+        var bx = this.box, m = this._m = frame(-3, 3, -1.5, 3.5, [-3, -2, -1, 0, 1, 2, 3], [-1, 0, 1, 2, 3], null, null, bx);
+        var out = function (x) { var z = s.w * x + s.b; return (1 - s.bend) * z + s.bend * relu(z); };
         plot(m, function (x) { return s.w * x + s.b; }, { stroke: MUTED, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
-        plot(m, function (x) { return relu(s.w * x + s.b); }, { 'stroke-width': 3 }, 600);
+        plot(m, out, { 'stroke-width': 3 }, 600);
+        var px = s.probe == null ? 1.5 : s.probe, z = s.w * px + s.b, a = out(px);
+        el('line', { x1: m.sx(px), x2: m.sx(px), y1: PT, y2: PB, stroke: INK, 'stroke-opacity': 0.25, 'stroke-dasharray': '2 3' });
+        el('circle', { cx: m.sx(px), cy: m.sy(z), r: 3.5, fill: MUTED, 'clip-path': 'url(#plotclip)' });
+        el('circle', { cx: m.sx(px), cy: m.sy(a), r: 5, fill: ACC, stroke: '#fff', 'stroke-width': 1.5, 'clip-path': 'url(#plotclip)' });
         if (Math.abs(s.w) > 1e-6) {
           var k = -s.b / s.w;
-          if (k > -3 && k < 3) {
-            el('circle', { cx: m.sx(k), cy: m.sy(0), r: 6, fill: '#fff', stroke: ACC, 'stroke-width': 2 });
-            tx(m.sx(k), m.sy(0) + 22, 'bend at x = ' + f2(k), { 'text-anchor': 'middle', fill: ACC });
-          }
-          var offX = s.w > 0 ? Math.max(-2.6, Math.min(k - 0.9, 2.2)) : Math.min(2.6, Math.max(k + 0.9, -2.2));
-          if ((s.w > 0 && k > -2.4) || (s.w < 0 && k < 2.4)) tx(m.sx(offX), m.sy(0) - 8, 'off: output 0', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
+          if (k > -3 && k < 3) { handle(m.sx(k), m.sy(0), ACC); tx(m.sx(k), m.sy(0) + 24, 'bend x = ' + f2(k), { 'text-anchor': 'middle', fill: ACC, 'font-size': 10 }); }
         }
+        // neuron diagram
+        var cx = 532, on = a > 1e-9;
+        tx(cx, 26, 'one neuron', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
+        var segs = [[66, 98], [138, 168], [208, 238]];
+        segs.forEach(function (sgm, i) {
+          var live = i < 2 || on;
+          el('line', { x1: cx, x2: cx, y1: sgm[0], y2: sgm[1], stroke: live ? INK : RULE, 'stroke-width': 1.5, 'marker-end': 'url(#arrowhead)' });
+          if (!REDUCED && live) for (var q = 0; q < 3; q++) {
+            var u = (s.phase * 0.9 + q / 3) % 1;
+            el('circle', { cx: cx, cy: sgm[0] + (sgm[1] - sgm[0]) * u, r: 2.6, fill: ACC, 'fill-opacity': Math.sin(Math.PI * u) });
+          }
+        });
+        el('circle', { cx: cx, cy: 48, r: 18, fill: '#fff', stroke: INK, 'stroke-width': 1.5 });
+        tx(cx, 46, 'x', { 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600 });
+        tx(cx, 59, f2(px), { 'text-anchor': 'middle', 'font-size': 9, fill: MUTED });
+        el('rect', { x: cx - 64, y: 100, width: 128, height: 36, rx: 6, fill: '#fff', stroke: INK, 'stroke-width': 1.5 });
+        tx(cx, 115, 'z = wx + b', { 'text-anchor': 'middle', 'font-size': 10, fill: MUTED });
+        tx(cx, 129, 'z = ' + f2(z), { 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600 });
+        el('rect', { x: cx - 64, y: 170, width: 128, height: 36, rx: 6, fill: on ? ACC : '#fff', 'fill-opacity': on ? 0.12 : 1, stroke: on ? ACC : RULE, 'stroke-width': 1.5 });
+        el('path', { d: 'M' + (cx - 52) + ',196 L' + (cx - 40) + ',196 L' + (cx - 30) + ',180', fill: 'none', stroke: on ? ACC : MUTED, 'stroke-width': 2 });
+        tx(cx + 10, 186, 'max(0, z)', { 'text-anchor': 'middle', 'font-size': 10, fill: INK });
+        tx(cx + 10, 199, on ? 'firing' : 'silent', { 'text-anchor': 'middle', 'font-size': 9, fill: on ? ACC : MUTED, 'font-weight': 600 });
+        el('circle', { cx: cx, cy: 260, r: 20, fill: on ? ACC : '#fff', 'fill-opacity': on ? 0.9 : 1, stroke: on ? ACC : INK, 'stroke-width': 1.5 });
+        tx(cx, 258, 'a', { 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: on ? '#fff' : INK });
+        tx(cx, 271, f2(a), { 'text-anchor': 'middle', 'font-size': 9, fill: on ? '#fff' : MUTED });
       },
+      hit: function (s, px, py) {
+        if (Math.abs(s.w) < 1e-6) return null;
+        var m = this._m, k = -s.b / s.w;
+        return Math.hypot(px - m.sx(k), py - m.sy(0)) < 16 ? 'k' : null;
+      },
+      drag: function (s, h, px) { var x = clamp(this._m.ix(px), -2.9, 2.9); s.b = clamp(snap(-s.w * x, 0.05), -2, 2); s.probe = null; },
+      hover: function (s, px, py) { var m = this._m; s.probe = px != null && m.inside(px, py) ? clamp(m.ix(px), -3, 3) : null; },
       read: function (s) {
         var k = Math.abs(s.w) > 1e-6 ? -s.b / s.w : null;
         var side = s.w > 0 ? 'left of' : 'right of';
@@ -553,16 +786,42 @@ document.addEventListener('DOMContentLoaded', function () {
     },
     {
       nav: 'Neural network', move: 'Add many bent lines', gets: 'a neural network', hint: 'Blue: each neuron’s bent line. Orange: their weighted sum',
-      tex: '\\hat y = c + \\textstyle\\sum_{k=1}^{n} v_k \\max(0,\\ w_k x + b_k)', init: { n: 4 },
-      controls: [R('n', 'Units', 1, 16, 1, function (v) { return String(v); })],
-      desc: function (s) { return 'A dashed target curve, ' + s.n + ' thin blue bent lines, one per hidden neuron, and their orange weighted sum, which follows the target more closely as neurons are added.'; },
+      tex: '\\hat y = c + \\textstyle\\sum_{k=1}^{n} v_k \\max(0,\\ w_k x + b_k)', init: { n: 4, fromN: 4, e: 1 },
+      controls: [R('n', 'Units', 1, 16, 1, function (v) { return String(v); }),
+        P('▶ Build up', function (s) {
+          var t = 0; s.fromN = 1; s.n = 1; s.e = 1;
+          return function (dt) {
+            t += dt;
+            if (t > 0.55) { if (s.n >= 16) return false; s.fromN = s.n; s.n++; s.e = 0; t = 0; }
+            s.e = ease(t / 0.5); return true;
+          };
+        })],
+      onChange: function (s, id, old) { if (id === 'n') { s.fromN = old; startAnim(tween(s, 'e', 0, 1, 0.5)); } },
+      desc: function (s) { return 'A dashed target curve, ' + s.n + ' thin blue bent lines, one per hidden neuron, and their orange weighted sum, which follows the target more closely as neurons are added. An inset draws the network with ' + s.n + ' hidden nodes.'; },
       draw: function (s) {
         var m = frame(-3, 3, -2.4, 2.4, [-3, -2, -1, 0, 1, 2, 3], [-2, -1, 0, 1, 2]);
-        var F = fit4(s.n);
-        F.cs.forEach(function (c, k) { plot(m, function (x) { return F.a[k + 1] * relu(x - c); }, { stroke: LINK, 'stroke-width': 1, 'stroke-opacity': 0.45 }, 120); });
+        var F = fit4(s.n), F0 = fit4(s.fromN), e = s.e;
+        var f = function (x) { return F0.f(x) + (F.f(x) - F0.f(x)) * e; };
+        F.cs.forEach(function (c, k) { plot(m, function (x) { return F.a[k + 1] * relu(x - c); }, { stroke: LINK, 'stroke-width': 1, 'stroke-opacity': 0.45 * (k >= s.fromN ? e : 1) }, 120); });
         plot(m, target4, { stroke: INK, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
-        plot(m, F.f, { 'stroke-width': 3 }, 600);
-        F.cs.forEach(function (c) { if (c > -3) el('circle', { cx: m.sx(c), cy: m.sy(F.f(c)), r: 3.5, fill: '#fff', stroke: ACC, 'stroke-width': 1.5 }); });
+        plot(m, f, { 'stroke-width': 3 }, 600);
+        F.cs.forEach(function (c, k) { if (c > -3) el('circle', { cx: m.sx(c), cy: m.sy(f(c)), r: 3.5 * (k >= s.fromN ? e : 1), fill: '#fff', stroke: ACC, 'stroke-width': 1.5 }); });
+        // network inset
+        var x0 = PL + 8, y0 = PT + 8, W = 132, H = 104, cyc = y0 + H / 2 + 6;
+        el('rect', { x: x0, y: y0, width: W, height: H, rx: 4, fill: '#fff', stroke: RULE });
+        tx(x0 + 8, y0 + 13, 'network: 1 → ' + s.n + ' → 1', { fill: MUTED, 'font-size': 9 });
+        var hx = x0 + W / 2, ix = x0 + 16, ox = x0 + W - 16, rr = Math.max(2.2, Math.min(4.5, 38 / s.n));
+        var ys = []; for (var k = 0; k < s.n; k++) ys.push(s.n === 1 ? cyc : y0 + 22 + (H - 30) * k / (s.n - 1));
+        ys.forEach(function (y, k) {
+          var g = k >= s.fromN ? e : 1, col = F.a[k + 1] >= 0 ? ACC : LINK;
+          el('line', { x1: ix, y1: cyc, x2: hx, y2: y, stroke: INK, 'stroke-opacity': 0.25 * g });
+          el('line', { x1: hx, y1: y, x2: ox, y2: cyc, stroke: col, 'stroke-opacity': 0.6 * g, 'stroke-width': 0.6 + Math.min(2.5, Math.abs(F.a[k + 1]) * 0.6) });
+          el('circle', { cx: hx, cy: y, r: rr * (0.3 + 0.7 * g), fill: col, 'fill-opacity': g });
+        });
+        el('circle', { cx: ix, cy: cyc, r: 6, fill: '#fff', stroke: INK, 'stroke-width': 1.2 });
+        tx(ix, cyc + 3, 'x', { 'text-anchor': 'middle', 'font-size': 8 });
+        el('circle', { cx: ox, cy: cyc, r: 6, fill: '#fff', stroke: ACC, 'stroke-width': 1.5 });
+        tx(ox, cyc + 3, 'ŷ', { 'text-anchor': 'middle', 'font-size': 8 });
       },
       read: function (s) {
         var F = fit4(s.n);
@@ -573,153 +832,258 @@ document.addEventListener('DOMContentLoaded', function () {
     },
     {
       nav: 'Deep learning', move: 'Stack layers', gets: 'deep learning', hint: 'Each layer folds the output of the one below',
-      tex: '\\hat{\\mathbf y} = f_d(\\cdots f_2(f_1(\\mathbf x)))', init: { d: 1 },
-      controls: [R('d', 'Layers', 1, 6, 1, function (v) { return String(v); })],
-      desc: function (s) { return 'The output of ' + s.d + ' stacked tent layers on the interval 0 to 1, a zigzag with ' + Math.pow(2, s.d) + ' straight pieces. A faint grey curve shows a single tent layer for comparison.'; },
+      tex: '\\hat{\\mathbf y} = f_d(\\cdots f_2(f_1(\\mathbf x)))', init: { d: 1, fromD: 1, e: 1 },
+      controls: [R('d', 'Layers', 1, 6, 1, function (v) { return String(v); }),
+        P('▶ Fold', function (s) {
+          var t = 0; s.fromD = 0; s.d = 1; s.e = 0;
+          return function (dt) {
+            t += dt;
+            if (t > 1.0) { if (s.d >= 6) { s.e = 1; return false; } s.fromD = s.d; s.d++; s.e = 0; t = 0; }
+            s.e = ease(t / 0.85); return true;
+          };
+        })],
+      onChange: function (s, id, old) { if (id === 'd') { s.fromD = old; startAnim(tween(s, 'e', 0, 1, 0.7)); } },
+      desc: function (s) { return 'A chain of ' + s.d + ' layer blocks across the top, and below it the output of the stacked tent layers on the interval 0 to 1: a zigzag with ' + Math.pow(2, s.d) + ' straight pieces.'; },
       draw: function (s) {
-        var m = frame(0, 1, 0, 1.1, [0, 0.25, 0.5, 0.75, 1], [0, 0.5, 1]);
-        if (s.d > 1) plot(m, tent, { stroke: MUTED, 'stroke-width': 1.2, 'stroke-opacity': 0.5 }, 64);
-        plot(m, function (x) { var y = x; for (var i = 0; i < s.d; i++) y = tent(y); return y; }, { 'stroke-width': 2.5 }, 1024);
-        tx(PR - 6, PT + 14, 'layer: g(h) = 2·max(0, h) − 4·max(0, h − 0.5)', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        var m = frame(0, 1, 0, 1.5, [0, 0.25, 0.5, 0.75, 1], [0, 0.5, 1]);
+        var e = s.e, f = function (x) { var a = deep(x, s.fromD), b = deep(x, s.d); return a + (b - a) * e; };
+        if (s.d > 1) plot(m, tent, { stroke: MUTED, 'stroke-width': 1.2, 'stroke-opacity': 0.4 }, 64);
+        plot(m, f, { 'stroke-width': 2.5 }, 1024);
+        // layer chain
+        var y = PT + 12, bw = 50, gap = 20, x = PL + 14;
+        tx(x, y + 17, 'x', { 'font-size': 12, 'font-weight': 600 }); x += 18;
+        for (var i = 1; i <= 6; i++) {
+          var built = i <= s.d, isNew = i === s.d && i > s.fromD, g = isNew ? e : 1;
+          el('line', { x1: x, x2: x + gap - 4, y1: y + 13, y2: y + 13, stroke: built ? INK : RULE, 'marker-end': built ? 'url(#arrowhead)' : '' });
+          x += gap;
+          el('rect', { x: x, y: y + 13 - 12 * (built ? (0.4 + 0.6 * g) : 1), width: bw, height: 24 * (built ? (0.4 + 0.6 * g) : 1), rx: 5, fill: built ? ACC : '#fff', 'fill-opacity': built ? 0.15 + 0.75 * g : 1, stroke: built ? ACC : RULE, 'stroke-dasharray': built ? 'none' : '3 2' });
+          tx(x + bw / 2, y + 17, 'layer ' + i, { 'text-anchor': 'middle', 'font-size': 9, fill: built && g > 0.5 ? '#fff' : MUTED });
+          x += bw;
+        }
+        el('line', { x1: x, x2: x + gap - 4, y1: y + 13, y2: y + 13, stroke: INK, 'marker-end': 'url(#arrowhead)' });
+        tx(x + gap + 2, y + 17, 'ŷ', { 'font-size': 12, 'font-weight': 600 });
       },
       read: function (s) {
-        var deep = Math.pow(2, s.d), wide = 2 * s.d + 1;
-        return { label: 'Linear pieces', big: deep + ' pieces',
-          text: 'layers           = ' + s.d + '\nReLU units used  = ' + (2 * s.d) + '\ndeep (stacked)   = ' + deep + ' pieces\none wide layer   ≤ ' + wide + ' pieces\n\n' +
+        var dp = Math.pow(2, s.d), wide = 2 * s.d + 1;
+        return { label: 'Linear pieces', big: dp + ' pieces',
+          text: 'layers           = ' + s.d + '\nReLU units used  = ' + (2 * s.d) + '\ndeep (stacked)   = ' + dp + ' pieces\none wide layer   ≤ ' + wide + ' pieces\n\n' +
             (s.d >= 3 ? 'Depth multiplies pieces; width only adds them.' : 'Add layers and watch the pieces double.') };
       }
     },
     {
-      nav: 'Embeddings', move: 'Turn words into numbers', gets: 'embeddings', hint: 'Dashed lines join a word to its three nearest neighbours',
-      tex: '\\mathbf e_{\\text{word}} = E[\\text{id}],\\quad E \\in \\mathbb R^{V\\times d}', init: { word: 'king', analogy: false },
+      nav: 'Embeddings', move: 'Turn words into numbers', gets: 'embeddings', hint: 'Drag any word. Dashed lines join the selected word to its nearest neighbours',
+      tex: '\\mathbf e_{\\text{word}} = E[\\text{id}],\\quad E \\in \\mathbb R^{V\\times d}', init: { word: 'king', analogy: false, an: 0, learn: 1, pos: copyWords() },
       controls: [SEL('word', 'Word', WLIST.map(function (w) { return [w, w]; })),
-        B(function (s) { return (s.analogy ? 'Hide' : 'Show') + ' king − man + woman'; }, function (s) { s.analogy = !s.analogy; }, true)],
+        P('▶ Watch it learn', function (s) { s.analogy = false; return tween(s, 'learn', 0, 1, 2.8); }),
+        P(function (s) { return (s.analogy ? 'Hide' : '▶ Show') + ' king − man + woman'; }, function (s) {
+          if (s.analogy) { s.analogy = false; return null; }
+          s.analogy = true; s.learn = 1; return tween(s, 'an', 0, 1, 1.6);
+        }),
+        B('Reset positions', function (s) { s.pos = copyWords(); s.learn = 1; })],
       desc: function (s) { return 'Eleven words placed as points on a 2D plane: royalty on the right, food on the left, male words above and female words below. The selected word, ' + s.word + ', is joined to its nearest neighbours.' + (s.analogy ? ' Arrows show king minus man plus woman landing next to queen.' : ''); },
       draw: function (s) {
-        var m = frame(-1.15, 1.15, -1.05, 1.05);
+        var m = this._m = frame(-1.15, 1.15, -1.05, 1.05);
         tx(PR - 6, PB - 8, 'dimension 1 →', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
         tx(PL + 6, PT + 14, '↑ dimension 2', { fill: MUTED, 'font-size': 10 });
-        var v = WORDS[s.word];
-        nearest(v, [s.word]).slice(0, 3).forEach(function (n) {
-          el('line', { x1: m.sx(v[0]), y1: m.sy(v[1]), x2: m.sx(WORDS[n.w][0]), y2: m.sy(WORDS[n.w][1]), stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+        if (s.learn < 1) tx(320, PT + 14, 'training… ' + Math.round(100 * s.learn) + '%', { 'text-anchor': 'middle', fill: ACC, 'font-size': 11, 'font-weight': 600 });
+        var v = wpos(s, s.word);
+        nearest(s, v, [s.word]).slice(0, 3).forEach(function (n) {
+          var q = wpos(s, n.w);
+          el('line', { x1: m.sx(v[0]), y1: m.sy(v[1]), x2: m.sx(q[0]), y2: m.sy(q[1]), stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
         });
         if (s.analogy) {
-          var K = WORDS.king, M = WORDS.man, W = WORDS.woman;
+          var K = wpos(s, 'king'), M = wpos(s, 'man'), W = wpos(s, 'woman');
           var p1 = [K[0] - M[0], K[1] - M[1]], p2 = [p1[0] + W[0], p1[1] + W[1]];
-          el('path', { d: 'M' + m.sx(K[0]) + ',' + m.sy(K[1]) + 'L' + m.sx(p1[0]) + ',' + m.sy(p1[1]), stroke: ACC, 'stroke-width': 2, fill: 'none', 'marker-end': 'url(#arrowhead)' });
-          el('path', { d: 'M' + m.sx(p1[0]) + ',' + m.sy(p1[1]) + 'L' + m.sx(p2[0]) + ',' + m.sy(p2[1]), stroke: ACC, 'stroke-width': 2, fill: 'none', 'marker-end': 'url(#arrowhead)' });
-          tx(m.sx(p1[0]) + 8, m.sy(p1[1]) + 4, '− man', { fill: ACC, 'font-size': 10 });
-          tx(m.sx((p1[0] + p2[0]) / 2) + 8, m.sy((p1[1] + p2[1]) / 2), '+ woman', { fill: ACC, 'font-size': 10 });
-          el('circle', { cx: m.sx(p2[0]), cy: m.sy(p2[1]), r: 9, fill: 'none', stroke: ACC, 'stroke-width': 1.5, 'stroke-dasharray': '3 2' });
+          var a1 = Math.min(1, s.an * 2), a2 = clamp(s.an * 2 - 1, 0, 1);
+          var e1 = [K[0] + (p1[0] - K[0]) * a1, K[1] + (p1[1] - K[1]) * a1], e2 = [p1[0] + (p2[0] - p1[0]) * a2, p1[1] + (p2[1] - p1[1]) * a2];
+          el('path', { d: 'M' + m.sx(K[0]) + ',' + m.sy(K[1]) + 'L' + m.sx(e1[0]) + ',' + m.sy(e1[1]), stroke: ACC, 'stroke-width': 2, fill: 'none', 'marker-end': 'url(#arrowhead)' });
+          tx(m.sx(e1[0]) + 8, m.sy(e1[1]) + 4, '− man', { fill: ACC, 'font-size': 10 });
+          if (a2 > 0) {
+            el('path', { d: 'M' + m.sx(p1[0]) + ',' + m.sy(p1[1]) + 'L' + m.sx(e2[0]) + ',' + m.sy(e2[1]), stroke: ACC, 'stroke-width': 2, fill: 'none', 'marker-end': 'url(#arrowhead)' });
+            tx(m.sx((p1[0] + e2[0]) / 2) + 8, m.sy((p1[1] + e2[1]) / 2), '+ woman', { fill: ACC, 'font-size': 10 });
+          }
+          if (a2 >= 1) el('circle', { cx: m.sx(p2[0]), cy: m.sy(p2[1]), r: 9, fill: 'none', stroke: ACC, 'stroke-width': 1.5, 'stroke-dasharray': '3 2' });
         }
         WLIST.forEach(function (w) {
-          var p = WORDS[w], on = w === s.word;
-          el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: on ? 6.5 : 4.5, fill: on ? ACC : INK });
-          tx(m.sx(p[0]) + 9, m.sy(p[1]) + 4, w, { fill: on ? ACC : INK, 'font-size': 11, 'font-weight': on ? 600 : 400 });
+          var p = wpos(s, w), on = w === s.word;
+          el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: on ? 7 : 5, fill: on ? ACC : INK, stroke: '#fff', 'stroke-width': 1.5 });
+          tx(m.sx(p[0]) + 10, m.sy(p[1]) + 4, w, { fill: on ? ACC : INK, 'font-size': 11, 'font-weight': on ? 600 : 400 });
         });
       },
+      hit: function (s, px, py) {
+        if (s.learn < 1) return null;
+        var m = this._m, best = null, bd = 14;
+        WLIST.forEach(function (w) { var p = s.pos[w], d = Math.hypot(px - m.sx(p[0]), py - m.sy(p[1])); if (d < bd) { bd = d; best = w; } });
+        return best;
+      },
+      drag: function (s, w, px, py) { var m = this._m; s.word = w; s.pos[w] = [clamp(m.ix(px), -1.1, 1.1), clamp(m.iy(py), -1.0, 1.0)]; },
       read: function (s) {
-        var v = WORDS[s.word], nn = nearest(v, [s.word]).slice(0, 3);
+        var v = wpos(s, s.word), nn = nearest(s, v, [s.word]).slice(0, 3);
         var t = 'id ' + WLIST.indexOf(s.word) + ' → vector [' + f2(v[0]) + ', ' + f2(v[1]) + ']\n\nnearest words:\n' +
           nn.map(function (n) { return '  ' + (n.w + '         ').slice(0, 9) + ' distance ' + f2(n.d); }).join('\n');
         if (s.analogy) {
-          var K = WORDS.king, M = WORDS.man, W = WORDS.woman, r = [K[0] - M[0] + W[0], K[1] - M[1] + W[1]];
-          t += '\n\nking − man + woman = [' + f2(r[0]) + ', ' + f2(r[1]) + ']\nnearest: ' + nearest(r, ['king', 'man', 'woman'])[0].w;
+          var K = wpos(s, 'king'), M = wpos(s, 'man'), W = wpos(s, 'woman'), r = [K[0] - M[0] + W[0], K[1] - M[1] + W[1]];
+          t += '\n\nking − man + woman = [' + f2(r[0]) + ', ' + f2(r[1]) + ']\nnearest: ' + nearest(s, r, ['king', 'man', 'woman'])[0].w;
         }
         return { label: 'Embedding of “' + s.word + '”', big: '[' + f2(v[0]) + ', ' + f2(v[1]) + ']', text: t };
       }
     },
     {
-      nav: 'Attention', move: 'Let words borrow from earlier words', gets: 'attention', hint: 'Bar height: how much the query borrows from each word',
-      tex: '\\operatorname{softmax}\\!\\Big(\\tfrac{QK^{\\mathsf T}}{\\sqrt{d_k}} + M\\Big)V', init: { q: '9', end: 'tired', mask: 'causal' },
+      nav: 'Attention', move: 'Let words borrow from earlier words', gets: 'attention', hint: 'Click a word to make it the query. Dots flow from the words it borrows from',
+      tex: '\\operatorname{softmax}\\!\\Big(\\tfrac{QK^{\\mathsf T}}{\\sqrt{d_k}} + M\\Big)V', init: { q: '9', end: 'tired', mask: 'causal', prevW: null, e: 1, phase: 0 },
       controls: [
         SEL('q', 'Query', function (s) { return TOK.map(function (t, i) { return [String(i), i + ' · ' + tokName(i, s.end)]; }); }),
         SEL('end', 'Ending', [['tired', '… was tired'], ['wide', '… was wide']]),
-        SEL('mask', 'Mask', [['causal', 'causal (only earlier words)'], ['none', 'none (sees the whole sentence)']])],
+        SEL('mask', 'Mask', [['causal', 'causal (only earlier words)'], ['none', 'none (sees the whole sentence)']]),
+        P('▶ Read the sentence', function (s) {
+          var t = 0; setQuery(s, { q: '0' });
+          return function (dt) { t += dt; if (t > 1.1) { if (+s.q >= 9) return false; setQuery(s, { q: String(+s.q + 1) }); t = 0; } return true; };
+        })],
+      beforeChange: function (s) { s.prevW = attnShown(s); s.e = REDUCED ? 1 : 0; },
+      ambient: function (s, dt) { s.phase = (s.phase + dt) % 1000; if (s.e < 1) s.e = Math.min(1, s.e + dt / 0.45); },
       desc: function (s) {
-        var q = +s.q, w = softmax(attnScores(q, s.end, s.mask)), top = 0;
+        var q = +s.q, w = attnW(q, s.end, s.mask), top = 0;
         w.forEach(function (v, i) { if (v > w[top]) top = i; });
-        return 'The sentence The animal didn\'t cross the street because it was ' + s.end + ', one box per token. The query token is ' + tokName(q, s.end) + '. Bars above each token show its attention weight; the largest goes to ' + tokName(top, s.end) + ' at ' + pct(w[top]) + '.' + (s.mask === 'causal' ? ' Later tokens are masked.' : '');
+        return 'The sentence The animal didn\'t cross the street because it was ' + s.end + ', one box per token. The query token is ' + tokName(q, s.end) + '. Bars above each token show its attention weight and arcs below carry flowing dots from each token to the query; the largest weight goes to ' + tokName(top, s.end) + ' at ' + pct(w[top]) + '.' + (s.mask === 'causal' ? ' Later tokens are masked.' : '');
       },
       draw: function (s) {
-        var q = +s.q, w = softmax(attnScores(q, s.end, s.mask)), slot = 58, x0 = 30, base = 236, yb = 250;
-        tx(320, 22, 'query: “' + tokName(q, s.end) + '” borrows from…', { 'text-anchor': 'middle', fill: INK, 'font-size': 12, 'font-weight': 600 });
+        var q = +s.q, w = attnShown(s), slot = 58, x0 = 30, base = 150, yb = 160, mx = Math.max.apply(null, w);
+        this._slot = { slot: slot, x0: x0, yb: yb };
+        tx(320, 20, 'query: “' + tokName(q, s.end) + '” borrows from…', { 'text-anchor': 'middle', fill: INK, 'font-size': 12, 'font-weight': 600 });
         el('line', { x1: 24, x2: 616, y1: base, y2: base, stroke: RULE });
+        var cxq = x0 + slot * q + slot / 2;
         TOK.forEach(function (t, i) {
-          var cx = x0 + slot * i + slot / 2, masked = s.mask === 'causal' && i > q, name = tokName(i, s.end);
-          if (!masked) {
-            var h = Math.max(1, w[i] * 180);
+          var cx = x0 + slot * i + slot / 2, masked = s.mask === 'causal' && i > q, name = tokName(i, s.end), wi = w[i];
+          if (!masked && wi > 0.0005) {
+            var h = Math.max(1, 100 * wi / Math.max(0.2, mx));
             el('rect', { x: cx - 18, y: base - h, width: 36, height: h, fill: i === q ? INK : ACC, 'fill-opacity': i === q ? 0.75 : 0.85, rx: 2 });
-            tx(cx, base - h - 6, pct(w[i]), { 'text-anchor': 'middle', fill: INK, 'font-size': 10 });
-          } else {
+            tx(cx, base - h - 6, pct(wi), { 'text-anchor': 'middle', fill: INK, 'font-size': 10 });
+            if (i !== q) {
+              var dx = Math.abs(cx - cxq), cy = yb + 34 + Math.min(110, 18 + 0.3 * dx), ax = cx, ay = yb + 30, bx = cxq, by = yb + 30, kx = (cx + cxq) / 2;
+              el('path', { d: 'M' + ax + ',' + ay + ' Q' + kx + ',' + cy + ' ' + bx + ',' + by, fill: 'none', stroke: ACC, 'stroke-width': (0.8 + 7 * wi).toFixed(2), 'stroke-opacity': (0.12 + 0.5 * wi).toFixed(2) });
+              if (!REDUCED) {
+                var cnt = Math.max(1, Math.round(wi * 9));
+                for (var k = 0; k < cnt; k++) {
+                  var u = (s.phase * 0.55 + k / cnt) % 1, om = 1 - u;
+                  var px = om * om * ax + 2 * om * u * kx + u * u * bx, py = om * om * ay + 2 * om * u * cy + u * u * by;
+                  el('circle', { cx: px.toFixed(1), cy: py.toFixed(1), r: (1.6 + 2.6 * wi).toFixed(2), fill: ACC, 'fill-opacity': (0.35 + 0.65 * Math.sin(Math.PI * u)).toFixed(2) });
+                }
+              }
+            }
+          } else if (masked) {
             tx(cx, base - 8, 'masked', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 9 });
           }
           el('rect', { x: cx - slot / 2 + 3, y: yb, width: slot - 6, height: 28, rx: 4, fill: i === q ? INK : '#fff', stroke: masked ? RULE : INK, 'stroke-dasharray': masked ? '3 2' : 'none' });
           tx(cx, yb + 18, name, { 'text-anchor': 'middle', fill: i === q ? '#f5f5f5' : masked ? MUTED : INK, 'font-size': name.length > 6 ? 10 : 11 });
-          tx(cx, yb + 44, String(i), { 'text-anchor': 'middle', fill: MUTED, 'font-size': 9 });
         });
+        el('ellipse', { cx: cxq, cy: yb + 40, rx: 9, ry: 7, fill: 'none', stroke: INK, 'stroke-opacity': 0.4, 'stroke-width': 1 + 5 * w[q] });
       },
+      hit: function (s, px, py) {
+        var L = this._slot; if (!L || py < L.yb - 4 || py > L.yb + 32) return null;
+        var i = Math.floor((px - L.x0) / L.slot);
+        return i >= 0 && i < TOK.length ? i : null;
+      },
+      drag: function (s, i) { if (String(i) !== s.q) setQuery(s, { q: String(i) }); },
       read: function (s) {
-        var q = +s.q, w = softmax(attnScores(q, s.end, s.mask));
+        var q = +s.q, w = attnW(q, s.end, s.mask);
         var order = w.map(function (v, i) { return [v, i]; }).filter(function (p) { return p[0] > 0; }).sort(function (a, b) { return b[0] - a[0]; });
         var top = order.slice(0, 3);
         var t = 'new vector for “' + tokName(q, s.end) + '” ≈\n' + top.map(function (p) { return '  ' + p[0].toFixed(2) + ' · v(' + tokName(p[1], s.end) + ')'; }).join('\n') + '\n  + the rest\n\n';
         if (q === 7) t += s.mask === 'causal' ? 'At “it”, the ending is not visible yet:\nanimal and street tie.' : 'Without a mask “it” can peek at the ending.\nLanguage models keep the mask so they\ncannot read the word they must predict.';
         else if (q === 9) t += 'The ending resolves “it”: “' + s.end + '” borrows\nmost from “' + (s.end === 'tired' ? 'animal' : 'street') + '”.';
-        else t += 'Pick query 9 or 7 to see “it” get resolved.';
+        else t += 'Click “it” or the last word to see “it”\nget resolved.';
         return { label: 'Top weight', big: tokName(top[0][1], s.end) + ' ' + pct(top[0][0]), text: t };
       }
     },
     {
-      nav: 'Language model', move: 'Score every next word', gets: 'a language model', hint: 'Score (logit) → softmax probability for each candidate',
-      tex: 'P(w_{t+1}=j \\mid w_{\\le t}) = \\dfrac{e^{z_j/T}}{\\sum_k e^{z_k/T}}', init: { ctx: '0', T: 1, sample: null },
-      controls: [SEL('ctx', 'Context', CTX.map(function (c, i) { return [String(i), c.text + ' …']; })),
-        R('T', 'Temp', 0.1, 2, 0.05),
-        B('Sample next word', function (s) {
-          var L = lmProbs(s), r = rand(), acc = 0;
-          for (var i = 0; i < L.ws.length; i++) { acc += L.p[i]; if (r <= acc) { s.sample = L.ws[i]; break; } }
-          if (!s.sample) s.sample = L.ws[L.ws.length - 1];
-        }, true)],
-      onChange: function (s, id) { if (id === 'ctx') s.sample = null; },
-      desc: function (s) { var L = lmProbs(s); return 'Horizontal bars give the probability of each candidate next word after "' + L.c.text + '" at temperature ' + f2(s.T) + '. The most likely is ' + L.ws[0] + ' at ' + pct(L.p[0]) + '.'; },
+      nav: 'Language model', move: 'Score every next word', gets: 'a language model', hint: 'Scores → softmax → pick one word → append → repeat',
+      tex: 'P(w_{t+1}=j \\mid w_{\\le t}) = \\dfrac{e^{z_j/T}}{\\sum_k e^{z_k/T}}',
+      init: { T: 1, words: PROMPT.slice(), logp: 0, steps: 0, spin: -1, showDist: null, fresh: 0, last: null },
+      controls: [R('T', 'Temp', 0.1, 2, 0.05),
+        P('▶ Next word', function (s) { return nextWordAnim(s); }),
+        P('▶ Auto-write', function (s) { return autoWrite(s); }),
+        B('Reset', function (s) { s.words = PROMPT.slice(); s.logp = 0; s.steps = 0; s.last = null; s.showDist = null; s.spin = -1; s.fresh = 0; })],
+      desc: function (s) {
+        var D = lmDist(s);
+        return 'The text so far: "' + sentence(s.words) + '". ' + (D ? 'Horizontal bars give the probability of each candidate next word at temperature ' + f2(s.T) + '; the most likely is ' + D.ws[0] + ' at ' + pct(D.p[0]) + '.' : 'The sentence is finished.');
+      },
       draw: function (s) {
-        var L = lmProbs(s);
-        tx(320, 26, '“' + L.c.text + ' ' + (s.sample ? s.sample : '___') + '”', { 'text-anchor': 'middle', fill: s.sample ? ACC : INK, 'font-size': 14, 'font-weight': 600 });
-        L.ws.forEach(function (w, i) {
-          var y = 52 + i * 30, bw = L.p[i] * 380;
-          tx(150, y + 15, w, { 'text-anchor': 'end', fill: INK, 'font-size': 12, 'font-weight': w === L.c.truth ? 600 : 400 });
-          el('rect', { x: 160, y: y, width: 380, height: 20, fill: '#f5f5f5', rx: 2 });
-          el('rect', { x: 160, y: y, width: Math.max(1, bw), height: 20, fill: w === s.sample ? INK : ACC, rx: 2 });
-          tx(160 + Math.max(1, bw) + 6, y + 14, pct(L.p[i]), { fill: INK, 'font-size': 10 });
-          tx(612, y + 14, 'z ' + L.c.z[w].toFixed(1), { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        var live = A && s.showDist, D = live || lmDist(s), spin = live ? s.spin : -1, words = s.words, start = 0;
+        while (sentence(words.slice(start)).length > 62) start++;
+        var t = el('text', { x: 320, y: 28, 'text-anchor': 'middle', 'font-size': 14, fill: INK });
+        if (start > 0) { var e0 = el('tspan', { fill: MUTED }, t); e0.textContent = '… '; }
+        for (var i = start; i < words.length; i++) {
+          var isNew = i >= PROMPT.length, isLast = i === words.length - 1, ts = el('tspan', { fill: isNew ? ACC : INK, 'font-weight': isNew ? 600 : 400 }, t);
+          if (isLast && s.fresh > 0) ts.setAttribute('fill-opacity', (1 - 0.7 * s.fresh).toFixed(2));
+          ts.textContent = (i > start && words[i] !== '.' ? ' ' : '') + words[i];
+        }
+        if (D && spin < 0) { var cr = el('tspan', { fill: ACC }, t); cr.textContent = ' ▁'; }
+        if (!D) { tx(320, 150, 'Sentence finished. Press Reset to write another.', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 12 }); return; }
+        tx(24, 56, 'next-word scores after “' + D.key + '”', { fill: MUTED, 'font-size': 10 });
+        tx(612, 56, 'logit z', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        D.ws.forEach(function (w, i) {
+          var y = 66 + i * 36, bw = D.p[i] * 340, hl = i === spin;
+          if (hl) el('rect', { x: 20, y: y - 5, width: 600, height: 32, rx: 6, fill: ACC, 'fill-opacity': 0.08, stroke: ACC, 'stroke-opacity': 0.5 });
+          tx(150, y + 16, w === '.' ? '. (end)' : w, { 'text-anchor': 'end', fill: INK, 'font-size': 13, 'font-weight': hl ? 600 : 400 });
+          el('rect', { x: 160, y: y, width: 340, height: 22, fill: '#f5f5f5', rx: 2 });
+          el('rect', { x: 160, y: y, width: Math.max(1, bw), height: 22, fill: hl ? INK : ACC, rx: 2 });
+          tx(160 + Math.max(1, bw) + 6, y + 15, pct(D.p[i]), { fill: INK, 'font-size': 11 });
+          tx(612, y + 15, D.z[i].toFixed(1), { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
         });
       },
       read: function (s) {
-        var L = lmProbs(s), pt = L.p[L.ws.indexOf(L.c.truth)];
-        var H = 0; L.p.forEach(function (p) { if (p > 0) H -= p * Math.log(p); });
-        return { label: 'P(“' + L.c.truth + '”)', big: pct(pt),
-          text: 'temperature T  = ' + f2(s.T) + '\ntop choice     = ' + L.ws[0] + ' (' + pct(L.p[0]) + ')\nentropy        = ' + f2(H) + ' nats\n\nif the true next word is “' + L.c.truth + '”:\nloss = −ln P = ' + f3(-Math.log(pt)) +
-            (s.sample ? '\n\nsampled: “' + s.sample + '”. Append it and repeat\nto generate text.' : '\n\nPress Sample to pick a word.') };
+        var D = lmDist(s), ppl = s.steps ? Math.exp(-s.logp / s.steps) : null;
+        return { label: 'Words written', big: String(s.steps),
+          text: 'temperature T  = ' + f2(s.T) + '\n' +
+            (s.last ? 'last pick      = “' + s.last.w + '” (p = ' + pct(s.last.p) + ')\n' : '') +
+            (D ? 'top choice now = ' + D.ws[0] + ' (' + pct(D.p[0]) + ')\n' : 'sentence done\n') +
+            'log-prob       = ' + f2(s.logp) + '\n' + 'perplexity     = ' + (ppl ? f2(ppl) : '–') +
+            '\n\nLow T: safe, repetitive picks.\nHigh T: surprising picks, higher perplexity.' };
       }
     },
     {
       nav: 'LLM', move: 'Train on a mountain of text', gets: 'an LLM', hint: 'Orange: loss vs size at your token count. Dashed: 20 tokens per parameter',
-      tex: 'L(N,D) = E + \\dfrac{A}{N^{\\alpha}} + \\dfrac{B}{D^{\\beta}}', init: { n: 9, d: 11.3 },
+      tex: 'L(N,D) = E + \\dfrac{A}{N^{\\alpha}} + \\dfrac{B}{D^{\\beta}}', init: { n: 9, d: 11.3, trail: [] },
       controls: [R('n', 'Params', 7, 12, 0.05, function (v) { return big(Math.pow(10, v)); }),
         R('d', 'Tokens', 9, 14, 0.05, function (v) { return big(Math.pow(10, v)); }),
-        B('Use 20 tokens per parameter', function (s) { s.d = Math.min(14, Math.round((s.n + Math.log10(20)) * 20) / 20); }, true)],
-      desc: function (s) { var N = Math.pow(10, s.n), D = Math.pow(10, s.d); return 'A log scale plot of predicted loss against model size from 10 million to 1 trillion parameters. The orange curve holds training tokens at ' + big(D) + '; the dashed curve trains on 20 tokens per parameter. The point marks ' + big(N) + ' parameters with predicted loss ' + f3(chLoss(N, D)) + '.'; },
+        P('▶ Scale up', function (s) {
+          var t = 0, dur = 6, acc = 0; s.trail = [];
+          return function (dt) {
+            t += dt; acc += dt;
+            var k = ease(Math.min(1, t / dur)); s.n = 7 + 5 * k; s.d = Math.min(14, s.n + Math.log10(20));
+            if (acc > 0.1) { acc = 0; s.trail.push([s.n, s.d]); }
+            return t < dur;
+          };
+        }),
+        B('Use 20 tokens per parameter', function (s) { s.d = Math.min(14, Math.round((s.n + Math.log10(20)) * 20) / 20); })],
+      desc: function (s) { var N = Math.pow(10, s.n), D = Math.pow(10, s.d); return 'Left: a log scale plot of predicted loss against model size from 10 million to 1 trillion parameters. The orange curve holds training tokens at ' + big(D) + '; the dashed curve trains on 20 tokens per parameter; the point marks ' + big(N) + ' parameters with predicted loss ' + f3(chLoss(N, D)) + '. Right: a mountain of text whose height grows with the number of training tokens, about ' + big(D / 1.3e5) + ' books.'; },
       draw: function (s) {
         var lbl = function (v) { return ['10M', '100M', '1B', '10B', '100B', '1T'][v - 7]; };
-        var m = frame(7, 12, 1.5, 5, [7, 8, 9, 10, 11, 12], [2, 3, 4, 5], lbl);
+        var bx = { l: 56, r: 436, t: 24, b: 290 };
+        var m = frame(7, 12, 1.5, 5, [7, 8, 9, 10, 11, 12], [2, 3, 4, 5], lbl, null, bx);
         var D = Math.pow(10, s.d), N = Math.pow(10, s.n);
-        el('line', { x1: PL, x2: PR, y1: m.sy(CH.E), y2: m.sy(CH.E), stroke: MUTED, 'stroke-dasharray': '2 3' });
-        tx(PL + 8, m.sy(CH.E) - 6, 'irreducible loss E = 1.69', { fill: MUTED, 'font-size': 10 });
+        el('line', { x1: bx.l, x2: bx.r, y1: m.sy(CH.E), y2: m.sy(CH.E), stroke: MUTED, 'stroke-dasharray': '2 3' });
+        tx(bx.l + 8, m.sy(CH.E) - 6, 'irreducible loss E = 1.69', { fill: MUTED, 'font-size': 10 });
         plot(m, function (x) { var n = Math.pow(10, x); return chLoss(n, 20 * n); }, { stroke: INK, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
         plot(m, function (x) { return chLoss(Math.pow(10, x), D); });
-        el('circle', { cx: m.sx(s.n), cy: m.sy(chLoss(N, D)), r: 6, fill: ACC, stroke: '#fff', 'stroke-width': 2 });
-        tx(PL + 8, PT + 14, 'loss', { fill: MUTED, 'font-size': 10 });
-        tx(PR - 6, PT + 14, 'parameters N →', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        s.trail.forEach(function (p, i) { el('circle', { cx: m.sx(p[0]), cy: m.sy(chLoss(Math.pow(10, p[0]), Math.pow(10, p[1]))), r: 2.2, fill: ACC, 'fill-opacity': 0.15 + 0.5 * i / s.trail.length, 'clip-path': 'url(#plotclip)' }); });
+        el('circle', { cx: m.sx(s.n), cy: m.sy(chLoss(N, D)), r: 6.5, fill: ACC, stroke: '#fff', 'stroke-width': 2 });
+        tx(bx.l + 8, bx.t + 14, 'loss', { fill: MUTED, 'font-size': 10 });
+        tx(bx.r - 6, bx.t + 14, 'parameters N →', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        // mountain of text
+        var base = 282, cx = 538, H = 24 + 200 * (s.d - 9) / 5, half = 30 + 0.35 * H;
+        var defs = svg.querySelector('defs'), cp = el('clipPath', { id: 'mtn' }, defs);
+        var tri = 'M' + (cx - half) + ',' + base + ' L' + cx + ',' + (base - H) + ' L' + (cx + half) + ',' + base + ' Z';
+        el('path', { d: tri }, cp);
+        el('path', { d: tri, fill: '#f5f5f5' });
+        var g = el('g', { 'clip-path': 'url(#mtn)' });
+        for (var y = base - 3, r = 0; y > base - H; y -= 6, r++) {
+          el('line', { x1: cx - half, x2: cx + half, y1: y, y2: y, stroke: r % 3 === 0 ? ACC : MUTED, 'stroke-opacity': r % 3 === 0 ? 0.55 : 0.4, 'stroke-width': 2.4, 'stroke-dasharray': '11 3 6 3 15 3 4 3 8 3', 'stroke-dashoffset': (r * 13) % 50 });
+        }
+        el('path', { d: tri, fill: 'none', stroke: INK, 'stroke-width': 1.2 });
+        tx(cx, base - H - 22, big(D) + ' tokens', { 'text-anchor': 'middle', fill: ACC, 'font-size': 12, 'font-weight': 600 });
+        tx(cx, base - H - 8, '≈ ' + big(D / 1.3e5) + ' books', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
+        tx(cx, base + 16, 'the training text', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
       },
       read: function (s) {
         var N = Math.pow(10, s.n), D = Math.pow(10, s.d), L = chLoss(N, D);
@@ -732,7 +1096,7 @@ document.addEventListener('DOMContentLoaded', function () {
   ];
 
   var STATE = RUNGS.map(function (r) { return JSON.parse(JSON.stringify(r.init)); });
-  var cur = 0;
+  var cur = 0, tour = false, tourTimer = 0;
 
   // ---------- stepper ----------
   var stepsEl = $('steps');
@@ -743,11 +1107,13 @@ document.addEventListener('DOMContentLoaded', function () {
     stepsEl.appendChild(b);
   });
   var sep = document.createElement('span'); sep.className = 'sep'; stepsEl.appendChild(sep);
-  var prev = document.createElement('button'); prev.type = 'button'; prev.textContent = '← Prev'; prev.id = 'prev';
-  var next = document.createElement('button'); next.type = 'button'; next.textContent = 'Next →'; next.id = 'next';
+  var tourBtn = document.createElement('button'); tourBtn.type = 'button'; tourBtn.className = 'tour'; tourBtn.setAttribute('aria-pressed', 'false'); tourBtn.textContent = '▶ Tour';
+  var prev = document.createElement('button'); prev.type = 'button'; prev.textContent = '← Prev';
+  var next = document.createElement('button'); next.type = 'button'; next.textContent = 'Next →';
+  tourBtn.addEventListener('click', function () { if (tour) endTour(); else startTour(); });
   prev.addEventListener('click', function () { go(cur - 1); });
   next.addEventListener('click', function () { go(cur + 1); });
-  stepsEl.appendChild(prev); stepsEl.appendChild(next);
+  stepsEl.appendChild(tourBtn); stepsEl.appendChild(prev); stepsEl.appendChild(next);
   stepsEl.addEventListener('keydown', function (e) {
     var t = e.target; if (t.dataset.i == null) return;
     var i = +t.dataset.i;
@@ -760,24 +1126,68 @@ document.addEventListener('DOMContentLoaded', function () {
     stepsEl.querySelector('[data-i="' + i + '"]').focus();
   });
 
-  function go(i) {
+  function mainAnim(i) {
+    var c = RUNGS[i].controls.filter(function (c) { return c.anim; })[0];
+    return c ? c.anim(STATE[i]) : null;
+  }
+  function startTour() {
+    tour = true; tourBtn.setAttribute('aria-pressed', 'true'); tourBtn.textContent = '■ Stop tour';
+    tourStep(0);
+  }
+  function tourStep(i) {
+    if (!tour) return;
+    go(i, true);
+    startAnim(mainAnim(i), function () {
+      if (!tour) return;
+      tourTimer = setTimeout(function () { if (!tour) return; if (i < RUNGS.length - 1) tourStep(i + 1); else endTour(); }, REDUCED ? 3000 : 1300);
+    });
+  }
+  function endTour() { tour = false; clearTimeout(tourTimer); tourBtn.setAttribute('aria-pressed', 'false'); tourBtn.textContent = '▶ Tour'; }
+
+  function go(i, fromTour) {
     if (i < 0 || i >= RUNGS.length) return;
-    cur = i; buildControls(); render();
+    if (!fromTour && tour) endTour();
+    stopAnim();
+    var changed = i !== cur;
+    cur = i; buildControls();
+    var r = RUNGS[cur];
+    $('fig-step').textContent = 'Rung ' + cur + ' of 9';
+    $('fig-title').textContent = r.move + ' → ' + r.gets;
+    $('fig-hint').textContent = r.hint;
+    $('p-step').textContent = 'Rung ' + cur;
+    $('p-move').innerHTML = '';
+    $('p-move').appendChild(document.createTextNode(r.move + ' '));
+    var ar = document.createElement('span'); ar.className = 'arrow'; ar.textContent = '→ ' + r.gets; $('p-move').appendChild(ar);
+    texInto($('p-formula'), r.tex);
+    $('live').textContent = cur < RUNGS.length - 1 ? 'next: ' + RUNGS[cur + 1].move.toLowerCase() : 'top of the ladder';
+    Array.prototype.forEach.call(stepsEl.querySelectorAll('[data-i]'), function (b) {
+      if (+b.dataset.i === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    prev.disabled = cur === 0; next.disabled = cur === RUNGS.length - 1;
+    svg.style.touchAction = r.hit ? 'none' : 'auto';
+    if (changed && !REDUCED) { svg.style.opacity = '0'; requestAnimationFrame(function () { requestAnimationFrame(function () { svg.style.opacity = '1'; }); }); }
+    render();
+    if (r.ambient) kick();
   }
 
   function opts(c, s) { return typeof c.opts === 'function' ? c.opts(s) : c.opts; }
+  function label(c, s) { return typeof c.label === 'function' ? c.label(s) : c.label; }
 
   function buildControls(focusId) {
     var r = RUNGS[cur], s = STATE[cur], box = $('p-controls');
     box.innerHTML = '';
     var btns = null;
-    r.controls.forEach(function (c) {
+    r.controls.forEach(function (c, ci) {
       if (c.type === 'button') {
         if (!btns) { btns = document.createElement('div'); btns.className = 'btns'; }
         var b = document.createElement('button');
-        var label = function () { return typeof c.label === 'function' ? c.label(s) : c.label; };
-        b.type = 'button'; b.className = 'btn' + (c.primary ? ' primary' : ''); b.textContent = label();
-        b.addEventListener('click', function () { c.run(s); b.textContent = label(); syncControls(); render(); });
+        b.type = 'button'; b.className = 'btn' + (c.primary ? ' primary' : ''); b.textContent = label(c, s); b.dataset.ci = ci;
+        b.addEventListener('click', function () {
+          if (tour) endTour();
+          if (c.anim) startAnim(c.anim(s));
+          else { stopAnim(); c.run(s); }
+          syncControls(); render();
+        });
         btns.appendChild(b);
         return;
       }
@@ -788,13 +1198,26 @@ document.addEventListener('DOMContentLoaded', function () {
         var inp = document.createElement('input');
         inp.type = 'range'; inp.id = id; inp.min = c.min; inp.max = c.max; inp.step = c.step; inp.value = s[c.id];
         var out = document.createElement('output'); out.id = 'o-' + c.id; out.htmlFor = id; out.textContent = c.fmt(+s[c.id]);
-        inp.addEventListener('input', function () { s[c.id] = +inp.value; out.textContent = c.fmt(s[c.id]); if (r.onChange) r.onChange(s, c.id); render(); });
+        inp.addEventListener('input', function () {
+          if (tour) endTour();
+          var old = s[c.id]; stopAnim();
+          s[c.id] = +inp.value; out.textContent = c.fmt(s[c.id]);
+          if (r.onChange) r.onChange(s, c.id, old);
+          render();
+        });
         row.appendChild(inp); row.appendChild(out);
       } else {
         var sel = document.createElement('select'); sel.id = id;
         opts(c, s).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
         sel.value = s[c.id];
-        sel.addEventListener('change', function () { s[c.id] = sel.value; if (r.onChange) r.onChange(s, c.id); buildControls(id); render(); });
+        sel.addEventListener('change', function () {
+          if (tour) endTour();
+          stopAnim();
+          if (r.beforeChange) r.beforeChange(s);
+          s[c.id] = sel.value;
+          if (r.onChange) r.onChange(s, c.id);
+          buildControls(id); render();
+        });
         row.appendChild(sel);
       }
       box.appendChild(row);
@@ -805,10 +1228,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function syncControls() {
     var r = RUNGS[cur], s = STATE[cur];
-    r.controls.forEach(function (c) {
-      if (c.type !== 'range') return;
-      $('c-' + c.id).value = s[c.id];
-      $('o-' + c.id).textContent = c.fmt(+s[c.id]);
+    r.controls.forEach(function (c, ci) {
+      if (c.type === 'range') {
+        var inp = $('c-' + c.id);
+        if (inp && document.activeElement !== inp) inp.value = s[c.id];
+        $('o-' + c.id).textContent = c.fmt(+s[c.id]);
+      } else if (c.type === 'select') {
+        var sel = $('c-' + c.id); if (sel && sel.value !== String(s[c.id])) sel.value = s[c.id];
+      } else {
+        var b = $('p-controls').querySelector('[data-ci="' + ci + '"]'); if (b) { var l = label(c, s); if (b.textContent !== l) b.textContent = l; }
+      }
     });
   }
 
@@ -817,32 +1246,52 @@ document.addEventListener('DOMContentLoaded', function () {
     else node.textContent = src;
   }
 
+  var lastDesc = '', lastRead = '';
   function render() {
     var r = RUNGS[cur], s = STATE[cur];
-    Array.prototype.forEach.call(stepsEl.querySelectorAll('[data-i]'), function (b) {
-      if (+b.dataset.i === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-    });
-    prev.disabled = cur === 0; next.disabled = cur === RUNGS.length - 1;
-    $('fig-step').textContent = 'Rung ' + cur + ' of 9';
-    $('fig-title').textContent = r.move + ' → ' + r.gets;
-    $('fig-hint').textContent = r.hint;
-    $('p-step').textContent = 'Rung ' + cur;
-    $('p-move').innerHTML = '';
-    $('p-move').appendChild(document.createTextNode(r.move + ' '));
-    var ar = document.createElement('span'); ar.className = 'arrow'; ar.textContent = '→ ' + r.gets; $('p-move').appendChild(ar);
-    texInto($('p-formula'), r.tex);
     clearSvg();
     r.draw(s);
-    $('l-desc').textContent = r.desc(s);
-    var out = r.read(s);
-    $('r-label').textContent = out.label;
-    $('answer').textContent = out.big;
-    $('readout').textContent = out.text;
-    $('live').textContent = cur < RUNGS.length - 1 ? 'next: ' + RUNGS[cur + 1].move.toLowerCase() : 'top of the ladder';
+    var busy = !!A;
+    $('readout').setAttribute('aria-busy', busy ? 'true' : 'false');
+    var out = r.read(s), key = out.label + '|' + out.big + '|' + out.text;
+    if (key !== lastRead) {
+      lastRead = key;
+      $('r-label').textContent = out.label;
+      $('answer').textContent = out.big;
+      $('readout').textContent = out.text;
+    }
+    if (!busy) { var d = r.desc(s); if (d !== lastDesc) { lastDesc = d; $('l-desc').textContent = d; } }
   }
 
-  buildControls();
-  render();
+  // ---------- pointer: drag and hover ----------
+  var dragH = null;
+  function svgPt(e) {
+    var p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    var ctm = svg.getScreenCTM(); return ctm ? p.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+  }
+  svg.addEventListener('pointerdown', function (e) {
+    var r = RUNGS[cur], s = STATE[cur]; if (!r.hit) return;
+    var p = svgPt(e), h = r.hit(s, p.x, p.y); if (h == null) return;
+    if (tour) endTour();
+    if (A && cur !== 1) stopAnim();
+    dragH = h; svg.setPointerCapture(e.pointerId); svg.classList.add('dragging'); e.preventDefault();
+    r.drag(s, h, p.x, p.y); syncControls(); render();
+  });
+  svg.addEventListener('pointermove', function (e) {
+    var r = RUNGS[cur], s = STATE[cur], p = svgPt(e);
+    if (dragH != null) { r.drag(s, dragH, p.x, p.y); syncControls(); render(); return; }
+    if (r.hit) svg.classList.toggle('grab', r.hit(s, p.x, p.y) != null);
+    if (r.hover) { r.hover(s, p.x, p.y); if (!raf) render(); }
+  });
+  function endDrag() { if (dragH == null) return; dragH = null; svg.classList.remove('dragging'); }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('pointerleave', function () {
+    var r = RUNGS[cur]; svg.classList.remove('grab');
+    if (r.hover && dragH == null) { r.hover(STATE[cur], null, null); if (!raf) render(); }
+  });
+
+  cur = -1; go(0);
 });
 </script>
 </body>
