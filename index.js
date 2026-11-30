@@ -1605,6 +1605,17 @@ const DOCS = [
     related: ['Backpropagation', 'Convolution and CNNs', 'Deep Learning Overview', 'Walk-Forward and Purged Cross-Validation', 'Feature Engineering and Leakage'],
   },
   {
+    title: 'From a Line to an LLM',
+    path: 'content/AI/deep-learning/line-to-llm/line-to-llm.html',
+    category: 'AI',
+    topic: 'Language models',
+    order: 34,
+    level: 'Beginner',
+    tags: ['llm', 'neural network', 'embeddings', 'attention', 'linear regression', 'logistic regression', 'neuron', 'deep learning', 'language model', 'scaling laws', 'overview'],
+    summary: 'Climb nine small steps from y = wx + b to a large language model. Fit a line, squeeze it into a probability, bend it into a neuron, add and stack neurons, embed words, let them attend to earlier words, score the next word, and scale it all up.',
+    related: ['Linear Regression', 'Logistic Regression', 'Activation Functions', 'Deep Learning Overview', 'Backpropagation', 'Sequence Models and Transformers'],
+  },
+  {
     title: 'Network Protocols',
     path: 'content/engineering/protocols/network-protocols/network-protocols.html',
     category: 'Engineering',

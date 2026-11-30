@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From a Line to an LLM: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+#ladder{display:block;width:100%;height:auto;background:#fff}
+#ladder text{font-family:var(--mono)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px;border-top:1px solid var(--rule)}
+.steps button{font:500 12px var(--mono);min-height:34px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer}
+.steps button:hover{border-color:var(--ink);color:var(--ink)}
+.steps button[aria-current="step"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.steps .sep{flex:1}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.move{font-family:var(--serif);font-size:26px;line-height:1.15;margin:4px 0 8px}
+.move .arrow{color:var(--accent)}
+.panel-formula{margin:8px 0 4px;padding:10px 12px;border:1px solid var(--rule);border-radius:6px;text-align:center;overflow-x:auto;min-height:44px}
+.panel-formula .katex{font-size:1.1em}
+.row{display:grid;grid-template-columns:72px 1fr 60px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+.row select{grid-column:2 / span 2;min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.primary:hover{background:var(--accent);border-color:var(--accent)}
+.big-answer{font-family:var(--serif);font-size:36px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:880px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+.rung-n{font-family:var(--mono);font-size:13px;color:var(--accent);margin-right:8px;vertical-align:middle}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Language models</div>
+  <h1>From a Line to an LLM</h1>
+  <p class="lede">A large language model is not one giant leap. It is a ladder of small moves, each one adding a single idea to the one before. Start with a straight line and climb nine rungs to a model that writes text.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=llm">#llm</a><a href="../../../../index.html#tag=neural%20network">#neural network</a><a href="../../../../index.html#tag=embeddings">#embeddings</a><a href="../../../../index.html#tag=attention">#attention</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>Each rung below is a live model. Pick a rung, play with its controls and read what changed. Use the arrow keys on the rung buttons, or <b>Next</b>, to climb one step at a time.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow" id="fig-step">Rung 0</span><span class="card-title" id="fig-title"></span></div>
+    <svg id="ladder" viewBox="0 0 640 320" role="img" aria-labelledby="l-title l-desc">
+      <title id="l-title">The ladder from a line to a large language model</title>
+      <desc id="l-desc"></desc>
+    </svg>
+    <div class="steps" id="steps" role="group" aria-label="Rungs of the ladder"></div>
+    <div class="card-bottom"><span class="hint" id="fig-hint"></span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="group-label" id="p-step">Rung 0</div>
+      <div class="move" id="p-move"></div>
+      <div class="panel-formula" id="p-formula"></div>
+      <div id="p-controls"></div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow" id="r-label">Result</div>
+      <div class="big-answer" id="answer"></div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>The ladder at a glance</h2>
+  <table class="ops">
+    <thead><tr><th>Rung</th><th>The move</th><th>What you get</th><th>The one new idea</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Draw a line</td><td>$y = wx + b$</td><td>A model is a formula with knobs</td></tr>
+      <tr><td>1</td><td>Let data choose $w$ and $b$</td><td>Linear regression</td><td>A loss, and minimizing it</td></tr>
+      <tr><td>2</td><td>Squeeze it between 0 and 1</td><td>Logistic regression</td><td>Outputs can be probabilities</td></tr>
+      <tr><td>3</td><td>Bend it at one point</td><td>A neuron</td><td>A nonlinearity</td></tr>
+      <tr><td>4</td><td>Add many bent lines</td><td>A neural network</td><td>Sums of bends draw any curve</td></tr>
+      <tr><td>5</td><td>Stack layers</td><td>Deep learning</td><td>Depth reuses earlier features</td></tr>
+      <tr><td>6</td><td>Turn words into numbers</td><td>Embeddings</td><td>Meaning becomes position</td></tr>
+      <tr><td>7</td><td>Let words borrow from earlier words</td><td>Attention</td><td>Context changes a word's vector</td></tr>
+      <tr><td>8</td><td>Score every next word</td><td>A language model</td><td>Predicting text is classification</td></tr>
+      <tr><td>9</td><td>Train on a mountain of text</td><td>An LLM</td><td>Scale</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">Every rung keeps the same engine: weighted sums, a bend, a loss, and gradient descent. Only the shape around the engine changes.</div>
+</section>
+
+<section>
+  <h2><span class="rung-n">0</span>Draw a line</h2>
+  <p>The smallest model there is. Two numbers, the slope $w$ and the intercept $b$, turn an input $x$ into a prediction $y$. Change them and the line tilts and slides. Nothing has been learned yet: you are turning the knobs by hand.</p>
+  <div class="formula">$$y = w\,x + b$$</div>
+</section>
+
+<section>
+  <h2><span class="rung-n">1</span>Let data choose $w$ and $b$ &rarr; linear regression</h2>
+  <p>Give the line some points and a way to score itself. The usual score is the mean squared error: the average of the squared vertical gaps between the points and the line. Learning means finding the $w$ and $b$ that make it smallest.</p>
+  <div class="formula">$$\min_{w,\,b}\ \frac{1}{n}\sum_{i=1}^{n}\big(w x_i + b - y_i\big)^2$$</div>
+  <p>For a line there is an exact answer, $w = \operatorname{cov}(x,y)/\operatorname{var}(x)$ and $b = \bar y - w\bar x$. For everything later on the ladder there is not, so we take small steps downhill with <a href="../../machine-learning/gradient-descent/gradient-descent.html">gradient descent</a>. The rung 1 demo has both buttons. More in <a href="../../machine-learning/linear-regression/linear-regression.html">Linear Regression</a>.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">2</span>Squeeze it between 0 and 1 &rarr; logistic regression</h2>
+  <p>A line runs off to infinity, which is useless for a yes or no question. Pass it through the sigmoid and every output lands between 0 and 1, so it can be read as a probability. The point where the line crosses zero becomes the decision boundary, where $p = 0.5$.</p>
+  <div class="formula">$$p = \sigma(wx + b) = \frac{1}{1 + e^{-(wx+b)}}$$</div>
+  <p>Squared error is a poor fit for probabilities, so the loss changes to log loss, $-\big[y\log p + (1-y)\log(1-p)\big]$. It punishes a confident wrong answer hard. See <a href="../../machine-learning/logistic-regression/logistic-regression.html">Logistic Regression</a>.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">3</span>Bend it at one point &rarr; a neuron</h2>
+  <p>Keep the line, but flatten everything below zero. That is the ReLU activation, and a line followed by an activation is a neuron. The sigmoid of rung 2 is also an activation, so logistic regression was already a single neuron.</p>
+  <div class="formula">$$a = \max(0,\ wx + b)$$</div>
+  <p>The bend sits at $x = -b/w$. The weight sets the slope and the direction, the bias moves the bend left or right. One bend on its own is not much, but it is the piece every later rung is built from. More in <a href="../activation-functions/activation-functions.html">Activation Functions</a> and <a href="../../machine-learning/perceptron-learning-algorithm/perceptron-learning-algorithm.html">Perceptron Learning Algorithm</a>.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">4</span>Add many bent lines &rarr; a neural network</h2>
+  <p>Put many neurons side by side, each with its own bend, and add up their outputs with weights. Each new neuron can change the slope at one more place, so the sum is a piecewise-linear curve that can follow any shape you like, given enough pieces. This is the universal approximation idea in its simplest form.</p>
+  <div class="formula">$$\hat y = c + \sum_{k=1}^{n} v_k \max(0,\ w_k x + b_k)$$</div>
+  <p>The neurons form a hidden layer. In the demo, the bends are spaced evenly and only the output weights $v_k$ are fitted, so the fit is exact least squares. A real network learns the bend positions too, by <a href="../backpropagation/backpropagation.html">backpropagation</a>.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">5</span>Stack layers &rarr; deep learning</h2>
+  <p>Feed the output of one layer into another. Each layer now bends shapes that are already bent, so pieces multiply instead of adding. The demo layer has just two ReLU units and folds $[0,1]$ into a tent. Stack $d$ of them and you get $2^d$ linear pieces from only $2d$ units. One wide layer with the same $2d$ units can make at most $2d+1$ pieces.</p>
+  <div class="formula">$$\hat{\mathbf y} = f_d\big(\cdots f_2(f_1(\mathbf x))\big),\qquad f_l(\mathbf h) = \max\!\big(0,\ W_l\mathbf h + \mathbf b_l\big)$$</div>
+  <p>That is the practical reason depth helps: later layers reuse features that earlier layers already found, such as edges, then shapes, then objects. Deep networks need care to train, with good <a href="../activation-functions/activation-functions.html">activations</a>, initialization and <a href="../overfitting-regularization/overfitting-regularization.html">regularization</a>. See <a href="../deep-learning-overview/deep-learning-overview.html">Deep Learning Overview</a>.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">6</span>Turn words into numbers &rarr; embeddings</h2>
+  <p>Networks eat numbers, not words. Split text into tokens, give each token an id, and use the id to pick a row of a learned matrix $E$. That row is the token's embedding, a vector of a few hundred to a few thousand numbers.</p>
+  <div class="formula">$$\mathbf e_{\text{token}} = E[\,\text{id}\,],\qquad E \in \mathbb R^{V \times d}$$</div>
+  <p>$V$ is the vocabulary size and $d$ the embedding width. Training pushes words used in similar places close together, so directions start to carry meaning. The classic example is $\mathbf e_{\text{king}} - \mathbf e_{\text{man}} + \mathbf e_{\text{woman}} \approx \mathbf e_{\text{queen}}$. The demo uses hand-placed 2D vectors so you can see the idea; real embeddings live in far more dimensions.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">7</span>Let words borrow from earlier words &rarr; attention</h2>
+  <p>An embedding is the same for "it" in every sentence. Attention fixes that. Each token asks a question (a query $\mathbf q$), every earlier token offers a label (a key $\mathbf k$) and some content (a value $\mathbf v$). Query-key dot products become weights through a softmax, and the token's new vector is the weighted average of the values.</p>
+  <div class="formula">$$\operatorname{Attention}(Q,K,V) = \operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d_k}} + M\right)V$$</div>
+  <p>The mask $M$ puts $-\infty$ on future positions, so a token can only borrow from itself and the words before it. In the demo, "it" is still ambiguous when it is read, because "tired" or "wide" comes later. The last word resolves it: "tired" borrows from "animal", "wide" from "street". The scores are set by hand to show the mechanism; a trained model computes them from learned $W_Q$ and $W_K$. Full detail in <a href="../sequence-models-transformers/sequence-models-transformers.html">Sequence Models and Transformers</a>.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">8</span>Score every next word &rarr; a language model</h2>
+  <p>Stack attention and feed-forward layers into a transformer, then add one last linear layer that gives a score (a logit) to every token in the vocabulary. A softmax turns the scores into probabilities. That is rung 2 again, with tens of thousands of classes instead of two.</p>
+  <div class="formula">$$P(w_{t+1} = j \mid w_{\le t}) = \frac{e^{z_j / T}}{\sum_{k=1}^{V} e^{z_k / T}}$$</div>
+  <p>Training minimizes the cross-entropy $-\log P(\text{true next token})$, averaged over every position in the text. To generate, pick a token from the distribution, append it, and repeat. The temperature $T$ sharpens the distribution when it is low and flattens it when it is high.</p>
+</section>
+
+<section>
+  <h2><span class="rung-n">9</span>Train on a mountain of text &rarr; an LLM</h2>
+  <p>Nothing new is added to the architecture. The model gets bigger and reads far more text. Loss falls smoothly and predictably as parameters $N$ and training tokens $D$ grow. The demo uses the fit from the Chinchilla paper (Hoffmann et al., 2022):</p>
+  <div class="formula">$$L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}},\qquad E = 1.69,\ A = 406.4,\ B = 410.7,\ \alpha = 0.34,\ \beta = 0.28$$</div>
+  <p>$E$ is the loss no model can beat, because text itself is uncertain. Training compute is about $C \approx 6ND$ floating point operations. For a fixed compute budget, the fit says to grow $N$ and $D$ together, roughly 20 tokens per parameter. Newer models often train well past that, because a smaller model trained longer is cheaper to run.</p>
+  <table class="ops">
+    <thead><tr><th>Model</th><th>Parameters</th><th>Training tokens</th><th>Tokens per parameter</th></tr></thead>
+    <tbody>
+      <tr><td>GPT-2 (2019)</td><td>1.5B</td><td>about 40 GB of web text</td><td>n/a</td></tr>
+      <tr><td>GPT-3 (2020)</td><td>175B</td><td>300B</td><td>about 1.7</td></tr>
+      <tr><td>Chinchilla (2022)</td><td>70B</td><td>1.4T</td><td>20</td></tr>
+      <tr><td>Llama 3 8B (2024)</td><td>8B</td><td>over 15T</td><td>over 1,800</td></tr>
+    </tbody>
+  </table>
+  <p>A pretrained LLM only continues text. Turning it into an assistant takes further training on example conversations (instruction tuning) and on human or automated preference feedback, for example RLHF. Those steps reuse the same engine with different data and losses.</p>
+</section>
+
+<section>
+  <h2>What stays the same</h2>
+  <ul class="tight">
+    <li><b>Weighted sums.</b> $wx + b$ at rung 0 is $W\mathbf h + \mathbf b$ at rung 9, just with billions of entries.</li>
+    <li><b>A bend.</b> Without the nonlinearity of rung 3, any stack of layers collapses back into one line.</li>
+    <li><b>A loss.</b> Squared error, log loss and next-token cross-entropy all measure how wrong the prediction is.</li>
+    <li><b>Gradient descent.</b> Every rung after 1 is trained by computing gradients with backpropagation and stepping downhill, usually with Adam. See <a href="../../machine-learning/optimizers-sgd-adam-newton/optimizers-sgd-adam-newton.html">Optimizers</a>.</li>
+  </ul>
+  <p>Related: <a href="../deep-learning-overview/deep-learning-overview.html">Deep Learning Overview</a>, <a href="../backpropagation/backpropagation.html">Backpropagation</a> and <a href="../sequence-models-transformers/sequence-models-transformers.html">Sequence Models and Transformers</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  var svg = $('ladder');
+  var PL = 56, PR = 616, PT = 24, PB = 290;
+  var INK = '#2d3142', MUTED = '#5a6580', ACC = '#bf4520', LINK = '#2e5aa8', RULE = '#bfc0c0';
+
+  // ---------- small helpers ----------
+  function el(n, a, p) {
+    var e = document.createElementNS(NS, n);
+    for (var k in a) e.setAttribute(k, a[k]);
+    (p || svg).appendChild(e);
+    return e;
+  }
+  function tx(x, y, s, a, p) {
+    a = a || {}; a.x = x; a.y = y;
+    if (!a['font-size']) a['font-size'] = 11;
+    if (!a.fill) a.fill = INK;
+    var t = el('text', a, p); t.textContent = s; return t;
+  }
+  function f2(v) { var s = v.toFixed(2); return s === '-0.00' ? '0.00' : s; }
+  function f3(v) { var s = v.toFixed(3); return s === '-0.000' ? '0.000' : s; }
+  function sg(v) { return (v < 0 ? '− ' : '+ ') + f2(Math.abs(v)); }
+  function relu(z) { return z > 0 ? z : 0; }
+  function sigm(z) { return 1 / (1 + Math.exp(-z)); }
+  function pct(p) { return (100 * p).toFixed(p < 0.1 ? 1 : 0) + '%'; }
+  function big(v) {
+    var u = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+    for (var i = 0; i < u.length; i++) if (v >= u[i][0]) { var x = v / u[i][0]; return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)) + u[i][1]; }
+    return v.toFixed(0);
+  }
+  function softmax(z) {
+    var m = -Infinity, i, s = 0, out = [];
+    for (i = 0; i < z.length; i++) if (z[i] > m) m = z[i];
+    for (i = 0; i < z.length; i++) { out[i] = z[i] === -Infinity ? 0 : Math.exp(z[i] - m); s += out[i]; }
+    return out.map(function (v) { return v / s; });
+  }
+  function solve(A, b) {
+    var n = b.length, i, j, k;
+    A = A.map(function (r) { return r.slice(); }); b = b.slice();
+    for (i = 0; i < n; i++) {
+      var p = i;
+      for (k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      var t = A[i]; A[i] = A[p]; A[p] = t; var tb = b[i]; b[i] = b[p]; b[p] = tb;
+      for (k = i + 1; k < n; k++) {
+        var f = A[k][i] / A[i][i];
+        for (j = i; j < n; j++) A[k][j] -= f * A[i][j];
+        b[k] -= f * b[i];
+      }
+    }
+    var x = new Array(n);
+    for (i = n - 1; i >= 0; i--) {
+      var s = b[i];
+      for (j = i + 1; j < n; j++) s -= A[i][j] * x[j];
+      x[i] = s / A[i][i];
+    }
+    return x;
+  }
+  var seed = 7;
+  function rand() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+
+  function clearSvg() {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var n = (c.localName || '').toLowerCase();
+      if (n !== 'title' && n !== 'desc') svg.removeChild(c);
+    });
+    var d = el('defs', {});
+    var cp = el('clipPath', { id: 'plotclip' }, d);
+    el('rect', { x: PL, y: PT, width: PR - PL, height: PB - PT }, cp);
+    var mk = el('marker', { id: 'arrowhead', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, d);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: ACC }, mk);
+  }
+  function frame(x0, x1, y0, y1, xt, yt, xf, yf) {
+    var span = y1 - y0;
+    var m = {
+      x0: x0, x1: x1, y0: y0, y1: y1,
+      sx: function (x) { return PL + (x - x0) / (x1 - x0) * (PR - PL); },
+      sy: function (y) { var c = Math.max(y0 - 5 * span, Math.min(y1 + 5 * span, y)); return PB - (c - y0) / span * (PB - PT); }
+    };
+    el('rect', { x: PL, y: PT, width: PR - PL, height: PB - PT, fill: '#fff', stroke: RULE });
+    (xt || []).forEach(function (v) {
+      var X = m.sx(v);
+      el('line', { x1: X, x2: X, y1: PT, y2: PB, stroke: 'rgba(45,49,66,.07)' });
+      tx(X, PB + 16, xf ? xf(v) : String(v), { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
+    });
+    (yt || []).forEach(function (v) {
+      var Y = m.sy(v);
+      el('line', { x1: PL, x2: PR, y1: Y, y2: Y, stroke: 'rgba(45,49,66,.07)' });
+      tx(PL - 8, Y + 3, yf ? yf(v) : String(v), { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+    });
+    if (y0 < 0 && y1 > 0) el('line', { x1: PL, x2: PR, y1: m.sy(0), y2: m.sy(0), stroke: RULE });
+    if (x0 < 0 && x1 > 0) el('line', { x1: m.sx(0), x2: m.sx(0), y1: PT, y2: PB, stroke: RULE });
+    return m;
+  }
+  function plot(m, f, a, n, xa, xb) {
+    n = n || 300; xa = xa == null ? m.x0 : xa; xb = xb == null ? m.x1 : xb;
+    var d = '';
+    for (var i = 0; i <= n; i++) { var x = xa + (xb - xa) * i / n; d += (i ? 'L' : 'M') + m.sx(x).toFixed(1) + ',' + m.sy(f(x)).toFixed(1); }
+    a = a || {}; a.d = d; a.fill = 'none'; a['clip-path'] = 'url(#plotclip)';
+    if (!a.stroke) a.stroke = ACC;
+    if (!a['stroke-width']) a['stroke-width'] = 2.5;
+    return el('path', a);
+  }
+  function R(id, label, min, max, step, fmt) { return { type: 'range', id: id, label: label, min: min, max: max, step: step, fmt: fmt || f2 }; }
+  function SEL(id, label, opts) { return { type: 'select', id: id, label: label, opts: opts }; }
+  function B(label, run, primary) { return { type: 'button', label: label, run: run, primary: !!primary }; }
+
+  // ---------- data ----------
+  var X1 = [-2.6, -2.1, -1.7, -1.2, -0.8, -0.3, 0.2, 0.6, 1.1, 1.5, 2.0, 2.5];
+  var N1 = [0.35, -0.4, 0.2, -0.1, 0.45, -0.3, 0.1, -0.45, 0.3, -0.2, 0.4, -0.25];
+  var D1 = X1.map(function (x, i) { return [x, 0.7 * x + 0.4 + N1[i]]; });
+  function mse1(w, b) { var s = 0; D1.forEach(function (p) { var e = w * p[0] + b - p[1]; s += e * e; }); return s / D1.length; }
+  function best1() {
+    var mx = 0, my = 0, n = D1.length, sxy = 0, sxx = 0;
+    D1.forEach(function (p) { mx += p[0] / n; my += p[1] / n; });
+    D1.forEach(function (p) { sxy += (p[0] - mx) * (p[1] - my); sxx += (p[0] - mx) * (p[0] - mx); });
+    var w = sxy / sxx; return { w: w, b: my - w * mx };
+  }
+  var BEST1 = best1();
+
+  var D2 = [[-2.6, 0], [-2.2, 0], [-1.8, 0], [-1.4, 0], [-1.0, 0], [-0.7, 1], [-0.4, 0], [-0.1, 0], [0.2, 1], [0.5, 0], [0.8, 1], [1.1, 1], [1.5, 1], [1.9, 1], [2.3, 1], [2.7, 1]];
+  function logloss2(w, b) {
+    var s = 0;
+    D2.forEach(function (p) { var q = Math.min(1 - 1e-9, Math.max(1e-9, sigm(w * p[0] + b))); s -= p[1] ? Math.log(q) : Math.log(1 - q); });
+    return s / D2.length;
+  }
+  function acc2(w, b) { var c = 0; D2.forEach(function (p) { if ((sigm(w * p[0] + b) >= 0.5 ? 1 : 0) === p[1]) c++; }); return c; }
+
+  function target4(x) { return 1.2 * Math.sin(1.3 * x) + 0.25 * x; }
+  function fit4(n) {
+    var cs = [], k, i, j;
+    for (k = 0; k < n; k++) cs.push(-3 + 6 * k / n);
+    var m = n + 1, A = [], r = [];
+    for (i = 0; i < m; i++) { A.push(new Array(m).fill(0)); r.push(0); }
+    for (i = 0; i <= 120; i++) {
+      var x = -3 + 6 * i / 120, y = target4(x);
+      var phi = [1].concat(cs.map(function (c) { return relu(x - c); }));
+      for (j = 0; j < m; j++) { r[j] += phi[j] * y; for (k = 0; k < m; k++) A[j][k] += phi[j] * phi[k]; }
+    }
+    for (j = 0; j < m; j++) A[j][j] += 1e-8;
+    var a = solve(A, r);
+    var f = function (x) { var s = a[0]; for (var q = 0; q < n; q++) s += a[q + 1] * relu(x - cs[q]); return s; };
+    var e = 0; for (i = 0; i <= 120; i++) { var xx = -3 + 6 * i / 120, d = f(xx) - target4(xx); e += d * d; }
+    return { cs: cs, a: a, f: f, mse: e / 121 };
+  }
+
+  function tent(x) { return 2 * relu(x) - 4 * relu(x - 0.5); }
+
+  var WORDS = {
+    king: [0.70, 0.60], queen: [0.72, -0.50], prince: [0.42, 0.78], princess: [0.46, -0.74],
+    man: [-0.20, 0.62], woman: [-0.18, -0.58], boy: [-0.48, 0.70], girl: [-0.46, -0.66],
+    apple: [-0.86, 0.08], banana: [-0.74, -0.12], bread: [-0.92, -0.26]
+  };
+  var WLIST = Object.keys(WORDS);
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function nearest(v, exclude) {
+    return WLIST.filter(function (w) { return exclude.indexOf(w) < 0; })
+      .map(function (w) { return { w: w, d: dist(v, WORDS[w]) }; })
+      .sort(function (a, b) { return a.d - b.d; });
+  }
+
+  var TOK = ['The', 'animal', "didn't", 'cross', 'the', 'street', 'because', 'it', 'was', 'END'];
+  var AFF = { 1: { 0: 1.5 }, 2: { 1: 2 }, 3: { 1: 2, 2: 1 }, 4: { 3: 1.5 }, 5: { 3: 2, 4: 1.5 }, 6: { 3: 1.5, 2: 1 }, 7: { 1: 2.2, 5: 2.2 }, 8: { 7: 2.2 } };
+  function attnScores(q, end, mask) {
+    var z = [];
+    for (var j = 0; j < TOK.length; j++) {
+      if (mask === 'causal' && j > q) { z.push(-Infinity); continue; }
+      var s = j === q ? 1 : 0;
+      if (AFF[q] && AFF[q][j] != null) s += AFF[q][j];
+      if (q === 9) { if (j === (end === 'tired' ? 1 : 5)) s += 3.2; if (j === 7) s += 2; }
+      if (q === 7 && mask !== 'causal') { if (j === 9) s += 1.5; if (j === (end === 'tired' ? 1 : 5)) s += 1.8; }
+      z.push(s);
+    }
+    return z;
+  }
+  function tokName(i, end) { return i === 9 ? end : TOK[i]; }
+
+  var CTX = [
+    { text: 'The cat sat on the', truth: 'mat', z: { mat: 3.1, floor: 2.4, sofa: 2.2, table: 1.8, roof: 1.2, dog: 0.4, moon: -0.6, ran: -1.8 } },
+    { text: 'I drink my coffee with', truth: 'milk', z: { milk: 3.0, sugar: 2.7, cream: 2.3, friends: 1.9, a: 1.0, ice: 0.8, cat: -1.0, ran: -2.0 } }
+  ];
+  function lmProbs(s) {
+    var c = CTX[+s.ctx], ws = Object.keys(c.z);
+    var p = softmax(ws.map(function (w) { return c.z[w] / s.T; }));
+    return { c: c, ws: ws, p: p };
+  }
+
+  var CH = { E: 1.69, A: 406.4, B: 410.7, a: 0.34, b: 0.28 };
+  function chLoss(N, D) { return CH.E + CH.A / Math.pow(N, CH.a) + CH.B / Math.pow(D, CH.b); }
+
+  // ---------- rungs ----------
+  var RUNGS = [
+    {
+      nav: 'Line', move: 'Draw a line', gets: 'y = wx + b', hint: 'Drag w to tilt the line, b to slide it',
+      tex: 'y = w\\,x + b', init: { w: 0.8, b: 0.5 },
+      controls: [R('w', 'w', -2, 2, 0.05), R('b', 'b', -2, 2, 0.05)],
+      desc: function (s) { return 'A straight line y = ' + f2(s.w) + ' x ' + sg(s.b) + ' on axes from minus 3 to 3. A circle marks the intercept b on the y axis and a dashed triangle shows the rise over one unit of run, which is the slope w.'; },
+      draw: function (s) {
+        var m = frame(-3, 3, -3, 3, [-3, -2, -1, 0, 1, 2, 3], [-3, -2, -1, 0, 1, 2, 3]);
+        plot(m, function (x) { return s.w * x + s.b; });
+        var y1 = s.w + s.b, y2 = 2 * s.w + s.b, cl = { 'clip-path': 'url(#plotclip)' };
+        el('path', { d: 'M' + m.sx(1) + ',' + m.sy(y1) + 'L' + m.sx(2) + ',' + m.sy(y1) + 'L' + m.sx(2) + ',' + m.sy(y2), fill: 'none', stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3', 'clip-path': 'url(#plotclip)' });
+        var g = el('g', cl);
+        tx(m.sx(1.5), m.sy(y1) + (s.w >= 0 ? 14 : -6), 'run 1', { 'text-anchor': 'middle', fill: LINK, 'font-size': 10 }, g);
+        tx(m.sx(2) + 6, m.sy((y1 + y2) / 2) + 3, 'rise ' + f2(s.w), { fill: LINK, 'font-size': 10 }, g);
+        el('circle', { cx: m.sx(0), cy: m.sy(s.b), r: 5, fill: '#fff', stroke: ACC, 'stroke-width': 2 }, g);
+        tx(m.sx(0) - 10, m.sy(s.b) - 8, 'b = ' + f2(s.b), { fill: ACC, 'text-anchor': 'end' }, g);
+      },
+      read: function (s) {
+        return { label: 'The model', big: 'y = ' + f2(s.w) + 'x ' + sg(s.b),
+          text: 'slope w      = ' + f2(s.w) + '\nintercept b  = ' + f2(s.b) + '\nat x = 2     → y = ' + f2(2 * s.w + s.b) + '\n\nTwo knobs, set by hand. Nothing is learned yet.' };
+      }
+    },
+    {
+      nav: 'Linear regression', move: 'Let data choose w and b', gets: 'linear regression', hint: 'Orange gaps are the errors that get squared',
+      tex: '\\min_{w,b}\\ \\tfrac{1}{n}\\textstyle\\sum_i (w x_i + b - y_i)^2', init: { w: 0, b: 0, steps: 0 },
+      controls: [R('w', 'w', -2, 2, 0.01), R('b', 'b', -2, 2, 0.01),
+        B('Gradient step ×10', function (s) {
+          for (var k = 0; k < 10; k++) {
+            var gw = 0, gb = 0;
+            D1.forEach(function (p) { var e = s.w * p[0] + s.b - p[1]; gw += 2 * e * p[0] / D1.length; gb += 2 * e / D1.length; });
+            s.w -= 0.05 * gw; s.b -= 0.05 * gb; s.steps++;
+          }
+        }, true),
+        B('Jump to least squares', function (s) { s.w = BEST1.w; s.b = BEST1.b; }),
+        B('Reset', function (s) { s.w = 0; s.b = 0; s.steps = 0; })],
+      desc: function (s) { return 'Twelve data points with a line y = ' + f2(s.w) + ' x ' + sg(s.b) + '. Vertical orange segments join each point to the line; their squared lengths average to the mean squared error ' + f3(mse1(s.w, s.b)) + '.'; },
+      draw: function (s) {
+        var m = frame(-3, 3, -3, 3, [-3, -2, -1, 0, 1, 2, 3], [-3, -2, -1, 0, 1, 2, 3]);
+        D1.forEach(function (p) { el('line', { x1: m.sx(p[0]), x2: m.sx(p[0]), y1: m.sy(p[1]), y2: m.sy(s.w * p[0] + s.b), stroke: ACC, 'stroke-width': 1.5, 'stroke-opacity': 0.7, 'clip-path': 'url(#plotclip)' }); });
+        plot(m, function (x) { return s.w * x + s.b; });
+        D1.forEach(function (p) { el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: 4.5, fill: INK }); });
+      },
+      read: function (s) {
+        var e = mse1(s.w, s.b), be = mse1(BEST1.w, BEST1.b);
+        return { label: 'Mean squared error', big: f3(e),
+          text: 'w = ' + f2(s.w) + '   b = ' + f2(s.b) + '\ngradient steps taken = ' + s.steps + '\n\nleast squares: w = ' + f2(BEST1.w) + ', b = ' + f2(BEST1.b) + '\nlowest possible MSE  = ' + f3(be) +
+            (e - be < 1e-3 ? '\nThe data has chosen its line.' : '\nGap to the best line = ' + f3(e - be)) };
+      }
+    },
+    {
+      nav: 'Logistic regression', move: 'Squeeze it between 0 and 1', gets: 'logistic regression', hint: 'Filled dots are class 1, hollow dots class 0',
+      tex: 'p = \\sigma(wx+b) = \\dfrac{1}{1+e^{-(wx+b)}}', init: { w: 0.5, b: 0 },
+      controls: [R('w', 'w', -6, 6, 0.1), R('b', 'b', -6, 6, 0.1),
+        B('Fit by gradient descent', function (s) {
+          for (var k = 0; k < 3000; k++) {
+            var gw = 0, gb = 0;
+            D2.forEach(function (p) { var e = sigm(s.w * p[0] + s.b) - p[1]; gw += e * p[0] / D2.length; gb += e / D2.length; });
+            s.w -= 0.5 * gw; s.b -= 0.5 * gb;
+          }
+          s.w = Math.max(-6, Math.min(6, s.w)); s.b = Math.max(-6, Math.min(6, s.b));
+        }, true)],
+      desc: function (s) { return 'Sixteen points at height 0 or 1. A dashed grey line shows the raw score w x plus b, and the orange S-shaped curve shows the sigmoid of it, which stays between 0 and 1. A dashed blue vertical line marks the decision boundary where the probability is one half.'; },
+      draw: function (s) {
+        var m = frame(-3, 3, -0.15, 1.15, [-3, -2, -1, 0, 1, 2, 3], [0, 0.5, 1]);
+        el('line', { x1: PL, x2: PR, y1: m.sy(0.5), y2: m.sy(0.5), stroke: RULE, 'stroke-dasharray': '3 3' });
+        plot(m, function (x) { return s.w * x + s.b; }, { stroke: MUTED, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
+        plot(m, function (x) { return sigm(s.w * x + s.b); });
+        if (Math.abs(s.w) > 1e-6) {
+          var xb = -s.b / s.w;
+          if (xb > -3 && xb < 3) {
+            el('line', { x1: m.sx(xb), x2: m.sx(xb), y1: PT, y2: PB, stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+            tx(m.sx(xb) + 6, PT + 14, 'p = 0.5 at x = ' + f2(xb), { fill: LINK, 'font-size': 10 });
+          }
+        }
+        D2.forEach(function (p) { el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: 5, fill: p[1] ? ACC : '#fff', stroke: p[1] ? ACC : INK, 'stroke-width': 1.8 }); });
+        tx(PR - 6, m.sy(1.08), 'raw line wx + b (dashed)', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+      },
+      read: function (s) {
+        var bnd = Math.abs(s.w) > 1e-6 ? f2(-s.b / s.w) : 'none';
+        return { label: 'Log loss', big: f3(logloss2(s.w, s.b)),
+          text: 'w = ' + f2(s.w) + '   b = ' + f2(s.b) + '\nboundary  x = ' + bnd + '\naccuracy  = ' + acc2(s.w, s.b) + ' / ' + D2.length + '\np(x = 1)  = ' + f3(sigm(s.w + s.b)) + '\n\nThe line is the same; the sigmoid squeezes it into a probability.' };
+      }
+    },
+    {
+      nav: 'Neuron', move: 'Bend it at one point', gets: 'a neuron', hint: 'Dashed: the line. Orange: the line after ReLU',
+      tex: 'a = \\max(0,\\ wx + b)', init: { w: 1, b: 0.5 },
+      controls: [R('w', 'w', -2, 2, 0.05), R('b', 'b', -2, 2, 0.05)],
+      desc: function (s) { return 'The dashed line w x plus b and, in orange, the ReLU of it: equal to the line where it is positive and flat at zero elsewhere. A circle marks the bend at x = ' + (Math.abs(s.w) > 1e-6 ? f2(-s.b / s.w) : 'none') + '.'; },
+      draw: function (s) {
+        var m = frame(-3, 3, -1.5, 3.5, [-3, -2, -1, 0, 1, 2, 3], [-1, 0, 1, 2, 3]);
+        plot(m, function (x) { return s.w * x + s.b; }, { stroke: MUTED, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
+        plot(m, function (x) { return relu(s.w * x + s.b); }, { 'stroke-width': 3 }, 600);
+        if (Math.abs(s.w) > 1e-6) {
+          var k = -s.b / s.w;
+          if (k > -3 && k < 3) {
+            el('circle', { cx: m.sx(k), cy: m.sy(0), r: 6, fill: '#fff', stroke: ACC, 'stroke-width': 2 });
+            tx(m.sx(k), m.sy(0) + 22, 'bend at x = ' + f2(k), { 'text-anchor': 'middle', fill: ACC });
+          }
+          var offX = s.w > 0 ? Math.max(-2.6, Math.min(k - 0.9, 2.2)) : Math.min(2.6, Math.max(k + 0.9, -2.2));
+          if ((s.w > 0 && k > -2.4) || (s.w < 0 && k < 2.4)) tx(m.sx(offX), m.sy(0) - 8, 'off: output 0', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 10 });
+        }
+      },
+      read: function (s) {
+        var k = Math.abs(s.w) > 1e-6 ? -s.b / s.w : null;
+        var side = s.w > 0 ? 'left of' : 'right of';
+        return { label: 'Where it bends', big: k === null ? 'no bend' : 'x = ' + f2(k),
+          text: 'z = ' + f2(s.w) + 'x ' + sg(s.b) + '\na = max(0, z)\n\n' +
+            (k === null ? 'With w = 0 the neuron is a constant.' : 'The neuron is silent ' + side + ' x = ' + f2(k) + '\nand follows the line on the other side.') +
+            '\nw sets the slope, b moves the bend.' };
+      }
+    },
+    {
+      nav: 'Neural network', move: 'Add many bent lines', gets: 'a neural network', hint: 'Blue: each neuron’s bent line. Orange: their weighted sum',
+      tex: '\\hat y = c + \\textstyle\\sum_{k=1}^{n} v_k \\max(0,\\ w_k x + b_k)', init: { n: 4 },
+      controls: [R('n', 'Units', 1, 16, 1, function (v) { return String(v); })],
+      desc: function (s) { return 'A dashed target curve, ' + s.n + ' thin blue bent lines, one per hidden neuron, and their orange weighted sum, which follows the target more closely as neurons are added.'; },
+      draw: function (s) {
+        var m = frame(-3, 3, -2.4, 2.4, [-3, -2, -1, 0, 1, 2, 3], [-2, -1, 0, 1, 2]);
+        var F = fit4(s.n);
+        F.cs.forEach(function (c, k) { plot(m, function (x) { return F.a[k + 1] * relu(x - c); }, { stroke: LINK, 'stroke-width': 1, 'stroke-opacity': 0.45 }, 120); });
+        plot(m, target4, { stroke: INK, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
+        plot(m, F.f, { 'stroke-width': 3 }, 600);
+        F.cs.forEach(function (c) { if (c > -3) el('circle', { cx: m.sx(c), cy: m.sy(F.f(c)), r: 3.5, fill: '#fff', stroke: ACC, 'stroke-width': 1.5 }); });
+      },
+      read: function (s) {
+        var F = fit4(s.n);
+        return { label: 'Fit error (MSE)', big: F.mse < 0.001 ? F.mse.toExponential(1) : f3(F.mse),
+          text: 'hidden neurons  = ' + s.n + '\nparameters      = ' + (3 * s.n + 1) + '  (w, b, v per neuron + c)\nlinear pieces   = ' + s.n + '\n\n' +
+            (s.n === 1 ? 'One neuron on this range is just a line.' : 'Each neuron adds one bend where the slope can change.') };
+      }
+    },
+    {
+      nav: 'Deep learning', move: 'Stack layers', gets: 'deep learning', hint: 'Each layer folds the output of the one below',
+      tex: '\\hat{\\mathbf y} = f_d(\\cdots f_2(f_1(\\mathbf x)))', init: { d: 1 },
+      controls: [R('d', 'Layers', 1, 6, 1, function (v) { return String(v); })],
+      desc: function (s) { return 'The output of ' + s.d + ' stacked tent layers on the interval 0 to 1, a zigzag with ' + Math.pow(2, s.d) + ' straight pieces. A faint grey curve shows a single tent layer for comparison.'; },
+      draw: function (s) {
+        var m = frame(0, 1, 0, 1.1, [0, 0.25, 0.5, 0.75, 1], [0, 0.5, 1]);
+        if (s.d > 1) plot(m, tent, { stroke: MUTED, 'stroke-width': 1.2, 'stroke-opacity': 0.5 }, 64);
+        plot(m, function (x) { var y = x; for (var i = 0; i < s.d; i++) y = tent(y); return y; }, { 'stroke-width': 2.5 }, 1024);
+        tx(PR - 6, PT + 14, 'layer: g(h) = 2·max(0, h) − 4·max(0, h − 0.5)', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+      },
+      read: function (s) {
+        var deep = Math.pow(2, s.d), wide = 2 * s.d + 1;
+        return { label: 'Linear pieces', big: deep + ' pieces',
+          text: 'layers           = ' + s.d + '\nReLU units used  = ' + (2 * s.d) + '\ndeep (stacked)   = ' + deep + ' pieces\none wide layer   ≤ ' + wide + ' pieces\n\n' +
+            (s.d >= 3 ? 'Depth multiplies pieces; width only adds them.' : 'Add layers and watch the pieces double.') };
+      }
+    },
+    {
+      nav: 'Embeddings', move: 'Turn words into numbers', gets: 'embeddings', hint: 'Dashed lines join a word to its three nearest neighbours',
+      tex: '\\mathbf e_{\\text{word}} = E[\\text{id}],\\quad E \\in \\mathbb R^{V\\times d}', init: { word: 'king', analogy: false },
+      controls: [SEL('word', 'Word', WLIST.map(function (w) { return [w, w]; })),
+        B(function (s) { return (s.analogy ? 'Hide' : 'Show') + ' king − man + woman'; }, function (s) { s.analogy = !s.analogy; }, true)],
+      desc: function (s) { return 'Eleven words placed as points on a 2D plane: royalty on the right, food on the left, male words above and female words below. The selected word, ' + s.word + ', is joined to its nearest neighbours.' + (s.analogy ? ' Arrows show king minus man plus woman landing next to queen.' : ''); },
+      draw: function (s) {
+        var m = frame(-1.15, 1.15, -1.05, 1.05);
+        tx(PR - 6, PB - 8, 'dimension 1 →', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        tx(PL + 6, PT + 14, '↑ dimension 2', { fill: MUTED, 'font-size': 10 });
+        var v = WORDS[s.word];
+        nearest(v, [s.word]).slice(0, 3).forEach(function (n) {
+          el('line', { x1: m.sx(v[0]), y1: m.sy(v[1]), x2: m.sx(WORDS[n.w][0]), y2: m.sy(WORDS[n.w][1]), stroke: LINK, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+        });
+        if (s.analogy) {
+          var K = WORDS.king, M = WORDS.man, W = WORDS.woman;
+          var p1 = [K[0] - M[0], K[1] - M[1]], p2 = [p1[0] + W[0], p1[1] + W[1]];
+          el('path', { d: 'M' + m.sx(K[0]) + ',' + m.sy(K[1]) + 'L' + m.sx(p1[0]) + ',' + m.sy(p1[1]), stroke: ACC, 'stroke-width': 2, fill: 'none', 'marker-end': 'url(#arrowhead)' });
+          el('path', { d: 'M' + m.sx(p1[0]) + ',' + m.sy(p1[1]) + 'L' + m.sx(p2[0]) + ',' + m.sy(p2[1]), stroke: ACC, 'stroke-width': 2, fill: 'none', 'marker-end': 'url(#arrowhead)' });
+          tx(m.sx(p1[0]) + 8, m.sy(p1[1]) + 4, '− man', { fill: ACC, 'font-size': 10 });
+          tx(m.sx((p1[0] + p2[0]) / 2) + 8, m.sy((p1[1] + p2[1]) / 2), '+ woman', { fill: ACC, 'font-size': 10 });
+          el('circle', { cx: m.sx(p2[0]), cy: m.sy(p2[1]), r: 9, fill: 'none', stroke: ACC, 'stroke-width': 1.5, 'stroke-dasharray': '3 2' });
+        }
+        WLIST.forEach(function (w) {
+          var p = WORDS[w], on = w === s.word;
+          el('circle', { cx: m.sx(p[0]), cy: m.sy(p[1]), r: on ? 6.5 : 4.5, fill: on ? ACC : INK });
+          tx(m.sx(p[0]) + 9, m.sy(p[1]) + 4, w, { fill: on ? ACC : INK, 'font-size': 11, 'font-weight': on ? 600 : 400 });
+        });
+      },
+      read: function (s) {
+        var v = WORDS[s.word], nn = nearest(v, [s.word]).slice(0, 3);
+        var t = 'id ' + WLIST.indexOf(s.word) + ' → vector [' + f2(v[0]) + ', ' + f2(v[1]) + ']\n\nnearest words:\n' +
+          nn.map(function (n) { return '  ' + (n.w + '         ').slice(0, 9) + ' distance ' + f2(n.d); }).join('\n');
+        if (s.analogy) {
+          var K = WORDS.king, M = WORDS.man, W = WORDS.woman, r = [K[0] - M[0] + W[0], K[1] - M[1] + W[1]];
+          t += '\n\nking − man + woman = [' + f2(r[0]) + ', ' + f2(r[1]) + ']\nnearest: ' + nearest(r, ['king', 'man', 'woman'])[0].w;
+        }
+        return { label: 'Embedding of “' + s.word + '”', big: '[' + f2(v[0]) + ', ' + f2(v[1]) + ']', text: t };
+      }
+    },
+    {
+      nav: 'Attention', move: 'Let words borrow from earlier words', gets: 'attention', hint: 'Bar height: how much the query borrows from each word',
+      tex: '\\operatorname{softmax}\\!\\Big(\\tfrac{QK^{\\mathsf T}}{\\sqrt{d_k}} + M\\Big)V', init: { q: '9', end: 'tired', mask: 'causal' },
+      controls: [
+        SEL('q', 'Query', function (s) { return TOK.map(function (t, i) { return [String(i), i + ' · ' + tokName(i, s.end)]; }); }),
+        SEL('end', 'Ending', [['tired', '… was tired'], ['wide', '… was wide']]),
+        SEL('mask', 'Mask', [['causal', 'causal (only earlier words)'], ['none', 'none (sees the whole sentence)']])],
+      desc: function (s) {
+        var q = +s.q, w = softmax(attnScores(q, s.end, s.mask)), top = 0;
+        w.forEach(function (v, i) { if (v > w[top]) top = i; });
+        return 'The sentence The animal didn\'t cross the street because it was ' + s.end + ', one box per token. The query token is ' + tokName(q, s.end) + '. Bars above each token show its attention weight; the largest goes to ' + tokName(top, s.end) + ' at ' + pct(w[top]) + '.' + (s.mask === 'causal' ? ' Later tokens are masked.' : '');
+      },
+      draw: function (s) {
+        var q = +s.q, w = softmax(attnScores(q, s.end, s.mask)), slot = 58, x0 = 30, base = 236, yb = 250;
+        tx(320, 22, 'query: “' + tokName(q, s.end) + '” borrows from…', { 'text-anchor': 'middle', fill: INK, 'font-size': 12, 'font-weight': 600 });
+        el('line', { x1: 24, x2: 616, y1: base, y2: base, stroke: RULE });
+        TOK.forEach(function (t, i) {
+          var cx = x0 + slot * i + slot / 2, masked = s.mask === 'causal' && i > q, name = tokName(i, s.end);
+          if (!masked) {
+            var h = Math.max(1, w[i] * 180);
+            el('rect', { x: cx - 18, y: base - h, width: 36, height: h, fill: i === q ? INK : ACC, 'fill-opacity': i === q ? 0.75 : 0.85, rx: 2 });
+            tx(cx, base - h - 6, pct(w[i]), { 'text-anchor': 'middle', fill: INK, 'font-size': 10 });
+          } else {
+            tx(cx, base - 8, 'masked', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 9 });
+          }
+          el('rect', { x: cx - slot / 2 + 3, y: yb, width: slot - 6, height: 28, rx: 4, fill: i === q ? INK : '#fff', stroke: masked ? RULE : INK, 'stroke-dasharray': masked ? '3 2' : 'none' });
+          tx(cx, yb + 18, name, { 'text-anchor': 'middle', fill: i === q ? '#f5f5f5' : masked ? MUTED : INK, 'font-size': name.length > 6 ? 10 : 11 });
+          tx(cx, yb + 44, String(i), { 'text-anchor': 'middle', fill: MUTED, 'font-size': 9 });
+        });
+      },
+      read: function (s) {
+        var q = +s.q, w = softmax(attnScores(q, s.end, s.mask));
+        var order = w.map(function (v, i) { return [v, i]; }).filter(function (p) { return p[0] > 0; }).sort(function (a, b) { return b[0] - a[0]; });
+        var top = order.slice(0, 3);
+        var t = 'new vector for “' + tokName(q, s.end) + '” ≈\n' + top.map(function (p) { return '  ' + p[0].toFixed(2) + ' · v(' + tokName(p[1], s.end) + ')'; }).join('\n') + '\n  + the rest\n\n';
+        if (q === 7) t += s.mask === 'causal' ? 'At “it”, the ending is not visible yet:\nanimal and street tie.' : 'Without a mask “it” can peek at the ending.\nLanguage models keep the mask so they\ncannot read the word they must predict.';
+        else if (q === 9) t += 'The ending resolves “it”: “' + s.end + '” borrows\nmost from “' + (s.end === 'tired' ? 'animal' : 'street') + '”.';
+        else t += 'Pick query 9 or 7 to see “it” get resolved.';
+        return { label: 'Top weight', big: tokName(top[0][1], s.end) + ' ' + pct(top[0][0]), text: t };
+      }
+    },
+    {
+      nav: 'Language model', move: 'Score every next word', gets: 'a language model', hint: 'Score (logit) → softmax probability for each candidate',
+      tex: 'P(w_{t+1}=j \\mid w_{\\le t}) = \\dfrac{e^{z_j/T}}{\\sum_k e^{z_k/T}}', init: { ctx: '0', T: 1, sample: null },
+      controls: [SEL('ctx', 'Context', CTX.map(function (c, i) { return [String(i), c.text + ' …']; })),
+        R('T', 'Temp', 0.1, 2, 0.05),
+        B('Sample next word', function (s) {
+          var L = lmProbs(s), r = rand(), acc = 0;
+          for (var i = 0; i < L.ws.length; i++) { acc += L.p[i]; if (r <= acc) { s.sample = L.ws[i]; break; } }
+          if (!s.sample) s.sample = L.ws[L.ws.length - 1];
+        }, true)],
+      onChange: function (s, id) { if (id === 'ctx') s.sample = null; },
+      desc: function (s) { var L = lmProbs(s); return 'Horizontal bars give the probability of each candidate next word after "' + L.c.text + '" at temperature ' + f2(s.T) + '. The most likely is ' + L.ws[0] + ' at ' + pct(L.p[0]) + '.'; },
+      draw: function (s) {
+        var L = lmProbs(s);
+        tx(320, 26, '“' + L.c.text + ' ' + (s.sample ? s.sample : '___') + '”', { 'text-anchor': 'middle', fill: s.sample ? ACC : INK, 'font-size': 14, 'font-weight': 600 });
+        L.ws.forEach(function (w, i) {
+          var y = 52 + i * 30, bw = L.p[i] * 380;
+          tx(150, y + 15, w, { 'text-anchor': 'end', fill: INK, 'font-size': 12, 'font-weight': w === L.c.truth ? 600 : 400 });
+          el('rect', { x: 160, y: y, width: 380, height: 20, fill: '#f5f5f5', rx: 2 });
+          el('rect', { x: 160, y: y, width: Math.max(1, bw), height: 20, fill: w === s.sample ? INK : ACC, rx: 2 });
+          tx(160 + Math.max(1, bw) + 6, y + 14, pct(L.p[i]), { fill: INK, 'font-size': 10 });
+          tx(612, y + 14, 'z ' + L.c.z[w].toFixed(1), { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+        });
+      },
+      read: function (s) {
+        var L = lmProbs(s), pt = L.p[L.ws.indexOf(L.c.truth)];
+        var H = 0; L.p.forEach(function (p) { if (p > 0) H -= p * Math.log(p); });
+        return { label: 'P(“' + L.c.truth + '”)', big: pct(pt),
+          text: 'temperature T  = ' + f2(s.T) + '\ntop choice     = ' + L.ws[0] + ' (' + pct(L.p[0]) + ')\nentropy        = ' + f2(H) + ' nats\n\nif the true next word is “' + L.c.truth + '”:\nloss = −ln P = ' + f3(-Math.log(pt)) +
+            (s.sample ? '\n\nsampled: “' + s.sample + '”. Append it and repeat\nto generate text.' : '\n\nPress Sample to pick a word.') };
+      }
+    },
+    {
+      nav: 'LLM', move: 'Train on a mountain of text', gets: 'an LLM', hint: 'Orange: loss vs size at your token count. Dashed: 20 tokens per parameter',
+      tex: 'L(N,D) = E + \\dfrac{A}{N^{\\alpha}} + \\dfrac{B}{D^{\\beta}}', init: { n: 9, d: 11.3 },
+      controls: [R('n', 'Params', 7, 12, 0.05, function (v) { return big(Math.pow(10, v)); }),
+        R('d', 'Tokens', 9, 14, 0.05, function (v) { return big(Math.pow(10, v)); }),
+        B('Use 20 tokens per parameter', function (s) { s.d = Math.min(14, Math.round((s.n + Math.log10(20)) * 20) / 20); }, true)],
+      desc: function (s) { var N = Math.pow(10, s.n), D = Math.pow(10, s.d); return 'A log scale plot of predicted loss against model size from 10 million to 1 trillion parameters. The orange curve holds training tokens at ' + big(D) + '; the dashed curve trains on 20 tokens per parameter. The point marks ' + big(N) + ' parameters with predicted loss ' + f3(chLoss(N, D)) + '.'; },
+      draw: function (s) {
+        var lbl = function (v) { return ['10M', '100M', '1B', '10B', '100B', '1T'][v - 7]; };
+        var m = frame(7, 12, 1.5, 5, [7, 8, 9, 10, 11, 12], [2, 3, 4, 5], lbl);
+        var D = Math.pow(10, s.d), N = Math.pow(10, s.n);
+        el('line', { x1: PL, x2: PR, y1: m.sy(CH.E), y2: m.sy(CH.E), stroke: MUTED, 'stroke-dasharray': '2 3' });
+        tx(PL + 8, m.sy(CH.E) - 6, 'irreducible loss E = 1.69', { fill: MUTED, 'font-size': 10 });
+        plot(m, function (x) { var n = Math.pow(10, x); return chLoss(n, 20 * n); }, { stroke: INK, 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
+        plot(m, function (x) { return chLoss(Math.pow(10, x), D); });
+        el('circle', { cx: m.sx(s.n), cy: m.sy(chLoss(N, D)), r: 6, fill: ACC, stroke: '#fff', 'stroke-width': 2 });
+        tx(PL + 8, PT + 14, 'loss', { fill: MUTED, 'font-size': 10 });
+        tx(PR - 6, PT + 14, 'parameters N →', { 'text-anchor': 'end', fill: MUTED, 'font-size': 10 });
+      },
+      read: function (s) {
+        var N = Math.pow(10, s.n), D = Math.pow(10, s.d), L = chLoss(N, D);
+        var pN = CH.A / Math.pow(N, CH.a), pD = CH.B / Math.pow(D, CH.b);
+        return { label: 'Predicted loss', big: f3(L),
+          text: 'parameters N    = ' + big(N) + '\ntraining tokens = ' + big(D) + '\ntokens / param  = ' + (D / N >= 10 ? (D / N).toFixed(0) : (D / N).toFixed(2)) + '\ncompute ≈ 6ND   = ' + (6 * N * D).toExponential(1) + ' FLOPs\n\nloss = 1.69 + ' + f3(pN) + ' (size) + ' + f3(pD) + ' (data)\n' +
+            (pN > 1.5 * pD ? 'The model is too small for its data.' : pD > 1.5 * pN ? 'The model is starved of data.' : 'Size and data are roughly balanced.') };
+      }
+    }
+  ];
+
+  var STATE = RUNGS.map(function (r) { return JSON.parse(JSON.stringify(r.init)); });
+  var cur = 0;
+
+  // ---------- stepper ----------
+  var stepsEl = $('steps');
+  RUNGS.forEach(function (r, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = i + ' · ' + r.nav; b.dataset.i = i;
+    b.addEventListener('click', function () { go(i); });
+    stepsEl.appendChild(b);
+  });
+  var sep = document.createElement('span'); sep.className = 'sep'; stepsEl.appendChild(sep);
+  var prev = document.createElement('button'); prev.type = 'button'; prev.textContent = '← Prev'; prev.id = 'prev';
+  var next = document.createElement('button'); next.type = 'button'; next.textContent = 'Next →'; next.id = 'next';
+  prev.addEventListener('click', function () { go(cur - 1); });
+  next.addEventListener('click', function () { go(cur + 1); });
+  stepsEl.appendChild(prev); stepsEl.appendChild(next);
+  stepsEl.addEventListener('keydown', function (e) {
+    var t = e.target; if (t.dataset.i == null) return;
+    var i = +t.dataset.i;
+    if (e.key === 'ArrowRight') i = Math.min(RUNGS.length - 1, i + 1);
+    else if (e.key === 'ArrowLeft') i = Math.max(0, i - 1);
+    else if (e.key === 'Home') i = 0;
+    else if (e.key === 'End') i = RUNGS.length - 1;
+    else return;
+    e.preventDefault(); go(i);
+    stepsEl.querySelector('[data-i="' + i + '"]').focus();
+  });
+
+  function go(i) {
+    if (i < 0 || i >= RUNGS.length) return;
+    cur = i; buildControls(); render();
+  }
+
+  function opts(c, s) { return typeof c.opts === 'function' ? c.opts(s) : c.opts; }
+
+  function buildControls(focusId) {
+    var r = RUNGS[cur], s = STATE[cur], box = $('p-controls');
+    box.innerHTML = '';
+    var btns = null;
+    r.controls.forEach(function (c) {
+      if (c.type === 'button') {
+        if (!btns) { btns = document.createElement('div'); btns.className = 'btns'; }
+        var b = document.createElement('button');
+        var label = function () { return typeof c.label === 'function' ? c.label(s) : c.label; };
+        b.type = 'button'; b.className = 'btn' + (c.primary ? ' primary' : ''); b.textContent = label();
+        b.addEventListener('click', function () { c.run(s); b.textContent = label(); syncControls(); render(); });
+        btns.appendChild(b);
+        return;
+      }
+      var row = document.createElement('div'); row.className = 'row';
+      var id = 'c-' + c.id;
+      var lab = document.createElement('label'); lab.htmlFor = id; lab.textContent = c.label; row.appendChild(lab);
+      if (c.type === 'range') {
+        var inp = document.createElement('input');
+        inp.type = 'range'; inp.id = id; inp.min = c.min; inp.max = c.max; inp.step = c.step; inp.value = s[c.id];
+        var out = document.createElement('output'); out.id = 'o-' + c.id; out.htmlFor = id; out.textContent = c.fmt(+s[c.id]);
+        inp.addEventListener('input', function () { s[c.id] = +inp.value; out.textContent = c.fmt(s[c.id]); if (r.onChange) r.onChange(s, c.id); render(); });
+        row.appendChild(inp); row.appendChild(out);
+      } else {
+        var sel = document.createElement('select'); sel.id = id;
+        opts(c, s).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+        sel.value = s[c.id];
+        sel.addEventListener('change', function () { s[c.id] = sel.value; if (r.onChange) r.onChange(s, c.id); buildControls(id); render(); });
+        row.appendChild(sel);
+      }
+      box.appendChild(row);
+    });
+    if (btns) box.appendChild(btns);
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+
+  function syncControls() {
+    var r = RUNGS[cur], s = STATE[cur];
+    r.controls.forEach(function (c) {
+      if (c.type !== 'range') return;
+      $('c-' + c.id).value = s[c.id];
+      $('o-' + c.id).textContent = c.fmt(+s[c.id]);
+    });
+  }
+
+  function texInto(node, src) {
+    if (window.katex) window.katex.render(src, node, { throwOnError: false, displayMode: false });
+    else node.textContent = src;
+  }
+
+  function render() {
+    var r = RUNGS[cur], s = STATE[cur];
+    Array.prototype.forEach.call(stepsEl.querySelectorAll('[data-i]'), function (b) {
+      if (+b.dataset.i === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    prev.disabled = cur === 0; next.disabled = cur === RUNGS.length - 1;
+    $('fig-step').textContent = 'Rung ' + cur + ' of 9';
+    $('fig-title').textContent = r.move + ' → ' + r.gets;
+    $('fig-hint').textContent = r.hint;
+    $('p-step').textContent = 'Rung ' + cur;
+    $('p-move').innerHTML = '';
+    $('p-move').appendChild(document.createTextNode(r.move + ' '));
+    var ar = document.createElement('span'); ar.className = 'arrow'; ar.textContent = '→ ' + r.gets; $('p-move').appendChild(ar);
+    texInto($('p-formula'), r.tex);
+    clearSvg();
+    r.draw(s);
+    $('l-desc').textContent = r.desc(s);
+    var out = r.read(s);
+    $('r-label').textContent = out.label;
+    $('answer').textContent = out.big;
+    $('readout').textContent = out.text;
+    $('live').textContent = cur < RUNGS.length - 1 ? 'next: ' + RUNGS[cur + 1].move.toLowerCase() : 'top of the ladder';
+  }
+
+  buildControls();
+  render();
+});
+</script>
+</body>
+</html>
