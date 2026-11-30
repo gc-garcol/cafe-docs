@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constrained Extrema: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:23px;margin:24px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.planes{display:grid;grid-template-columns:1fr 1fr}
+.planes svg{display:block;width:100%;height:auto;touch-action:none}
+.planes svg+svg{border-left:1px solid var(--rule)}
+.single{max-width:560px;margin:0 auto}
+.single svg{display:block;width:100%;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:64px 1fr 56px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 auto;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible,svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.big-answer{font-family:var(--serif);font-size:40px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.fx{font-size:15px;margin:2px 0 10px;min-height:24px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;padding:0 16px 4px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+.ln{width:18px;height:0;border-top:3px solid var(--ink);display:inline-block}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:820px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+.tablewrap{overflow-x:auto}
+ul.tight,ol.tight{padding-left:22px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+.example{background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--link);border-radius:6px;padding:14px 18px;margin:16px 0;max-width:760px}
+.example .eyebrow{margin-bottom:6px}
+.example p{margin:0 0 8px}
+.example p:last-child{margin-bottom:0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:560px){.planes{grid-template-columns:1fr}.planes svg+svg{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../index.html#cat=Mathematics">&larr; Back to Mathematics</a>
+
+<header>
+  <div class="eyebrow">Mathematics · Multivariable calculus</div>
+  <h1>Constrained Extrema</h1>
+  <p class="lede">Real optimization problems come with rules: a fixed budget, a fixed perimeter, a point that must stay on a surface. The best point under a constraint is usually not a critical point of the function at all. It is where the level curve of the function just touches the constraint.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../index.html#tag=lagrange%20multiplier">#lagrange multiplier</a><a href="../../../index.html#tag=constrained%20optimization">#constrained optimization</a><a href="../../../index.html#tag=constraint">#constraint</a><a href="../../../index.html#tag=gradient">#gradient</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>The thick black curve is the constraint $g(x, y) = 0$. Slide the point along it. The orange arrow is $\nabla f$, the blue arrow is $\nabla g$. Wherever $f$ reaches a maximum or minimum along the curve, the two arrows line up, and the level curve of $f$ through the point touches the constraint without crossing it.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Moving along a constraint</span></div>
+    <div class="planes">
+      <svg id="map" role="img" aria-labelledby="mT mD"><title id="mT">Level curves of f and the constraint</title><desc id="mD">Contour map of f with the constraint curve in black. A point on the curve shows the gradient of f in orange and the gradient of g in blue. Triangles mark the constrained maximum and minimum.</desc></svg>
+      <svg id="along" role="img" aria-labelledby="aT aD"><title id="aT">f along the constraint</title><desc id="aD">Graph of f evaluated on the constraint curve against the curve parameter t. Its highest and lowest points are the constrained extrema, and a dot marks the current point.</desc></svg>
+    </div>
+    <div class="legend"><span><span class="ln" style="border-width:4px"></span>constraint g = 0</span><span><span class="ln" style="border-color:#bf4520"></span>∇f</span><span><span class="ln" style="border-color:#2e5aa8"></span>∇g</span><span style="color:#bf4520">▲ constrained max</span><span style="color:#2e5aa8">▼ constrained min</span></div>
+    <div class="card-bottom"><span class="hint">at an extremum ∇f = λ ∇g</span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="group-label" id="fnL">Problem</div>
+      <div class="seg" role="group" aria-labelledby="fnL">
+        <button type="button" data-fn="lin">x + y on a circle</button>
+        <button type="button" data-fn="prod">xy on an ellipse</button>
+        <button type="button" data-fn="dist">closest point on a line</button>
+        <button type="button" data-fn="sad">x² − y² on a circle</button>
+      </div>
+      <div class="group-label">Point on the constraint</div>
+      <div class="row"><label for="t">t</label><input type="range" id="t" min="0" max="1" step="0.002" value="0.3"><output id="tOut"></output></div>
+      <div class="btns"><button type="button" class="btn" id="toMax">Jump to max</button><button type="button" class="btn" id="toMin">Jump to min</button></div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">the problem</div>
+      <div class="fx" id="fx"></div>
+      <div class="eyebrow">∇f along the curve</div>
+      <div class="big-answer" id="answer"></div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. The problem</h2>
+  <p>Find the largest or smallest value of $f(x, y)$ among the points that satisfy a constraint $g(x, y) = 0$:</p>
+  <div class="formula">$$\text{extremize } f(x,y) \quad \text{subject to} \quad g(x,y) = 0$$</div>
+  <p>A <b>conditional</b> (constrained) local maximum at $\mathbf{a}$ means $f(\mathbf{x}) \le f(\mathbf{a})$ for the points $\mathbf{x}$ near $\mathbf{a}$ <i>that lie on the curve</i>. The free critical points of $f$ are usually not on the curve, and the constrained extrema are usually not free critical points.</p>
+  <p>If the constraint can be solved for one variable, substitute and you are back to one variable calculus.</p>
+  <div class="example">
+    <div class="eyebrow">Example: elimination</div>
+    <p>Maximize the area $xy$ of a rectangle with perimeter $2x + 2y = 20$. From the constraint $y = 10 - x$, so $A(x) = x(10 - x)$, $A'(x) = 10 - 2x = 0$ at $x = 5$: the square, with area $25$.</p>
+  </div>
+</section>
+
+<section>
+  <h2>2. Why the gradients line up</h2>
+  <p>Move along the constraint curve with unit tangent $\mathbf{T}$. The rate of change of $f$ is the <a href="../directional-derivatives/directional-derivatives.html">directional derivative</a> $\nabla f \cdot \mathbf{T}$. At a constrained extremum this rate is zero, so $\nabla f \perp \mathbf{T}$. But $\nabla g$ is also perpendicular to the curve, because the curve is a level curve of $g$. Two vectors perpendicular to the same tangent line in the plane are parallel:</p>
+  <div class="formula">$$\nabla f(\mathbf{a}) = \lambda\, \nabla g(\mathbf{a}) \qquad \text{for some number } \lambda$$</div>
+  <p>Seen on the contour map: if the level curve of $f$ crossed the constraint, you could move along the constraint into higher values. At the extremum the level curve only touches it.</p>
+  <div class="callout">At the best point on the curve, the level curve of f and the constraint are tangent.</div>
+</section>
+
+<section>
+  <h2>3. Lagrange's method</h2>
+  <p>Build the <b>Lagrangian</b> with one extra unknown $\lambda$, the multiplier, and look for its free critical points:</p>
+  <div class="formula">$$L(x, y, \lambda) = f(x, y) - \lambda\, g(x, y), \qquad \begin{cases} L_x = f_x - \lambda g_x = 0 \\ L_y = f_y - \lambda g_y = 0 \\ L_\lambda = -g(x,y) = 0 \end{cases}$$</div>
+  <p>Three equations, three unknowns. The theorem needs $\nabla g \ne \mathbf{0}$ at the point (the constraint must be a genuine curve there). Solve, then evaluate $f$ at every solution and compare.</p>
+  <div class="example">
+    <div class="eyebrow">Example</div>
+    <p>Extremize $f = x + y$ on the circle $x^2 + y^2 = 2$. The conditions are $1 = 2\lambda x$, $1 = 2\lambda y$, $x^2 + y^2 = 2$. The first two give $x = y = \frac{1}{2\lambda}$, and then $2x^2 = 2$, so $x = \pm 1$.</p>
+    <div class="formula">$$(1, 1): f = 2 \ (\max), \qquad (-1, -1): f = -2 \ (\min)$$</div>
+    <p>The circle is closed and bounded, so by the extreme value theorem these really are the global maximum and minimum on it.</p>
+  </div>
+</section>
+
+<section>
+  <h2>4. What λ means</h2>
+  <p>The multiplier is not just a helper. If the constraint is $g(x, y) = c$ and $M(c)$ is the optimal value, then</p>
+  <div class="formula">$$\frac{dM}{dc} = \lambda$$</div>
+  <p>$\lambda$ measures how much the best value improves when the constraint is relaxed by one unit. In economics it is the <b>shadow price</b> of the constrained resource: the marginal value of one more unit of budget. In the circle example $\lambda = \frac{1}{2}$ at the maximum; with $x^2 + y^2 = c$ the maximum is $\sqrt{2c}$, whose derivative at $c = 2$ is indeed $\frac{1}{2}$.</p>
+</section>
+
+<section>
+  <h2>5. More variables and more constraints</h2>
+  <p>With $n$ variables and $m$ constraints $g_1 = 0, \dots, g_m = 0$, use one multiplier per constraint:</p>
+  <div class="formula">$$\nabla f = \lambda_1 \nabla g_1 + \lambda_2 \nabla g_2 + \cdots + \lambda_m \nabla g_m, \qquad g_1 = \cdots = g_m = 0$$</div>
+  <p>The gradients $\nabla g_i$ must be linearly independent at the point. For example, the extreme values of $f(x,y,z)$ on the curve where a sphere meets a plane need two multipliers.</p>
+  <p>To tell maximum from minimum without comparing values, one can use the second differential of $L$ restricted to the tangent directions of the constraint, often packaged as the <b>bordered Hessian</b>. For two variables and one constraint:</p>
+  <div class="formula">$$\bar{H} = \begin{vmatrix} 0 & g_x & g_y \\ g_x & L_{xx} & L_{xy} \\ g_y & L_{xy} & L_{yy} \end{vmatrix}, \qquad \bar{H} &gt; 0 \Rightarrow \text{local max}, \quad \bar{H} &lt; 0 \Rightarrow \text{local min}$$</div>
+</section>
+
+<section>
+  <h2>6. The same thing in code</h2>
+  <p>For a curve you can parametrize, the simplest check is to scan $f$ along it, which is what the lab's right panel does. The multiplier at a found point is the ratio of the gradients.</p>
+  <pre class="code"><span class="k">const</span> f  = (x, y) =&gt; x + y;
+<span class="k">const</span> gf = (x, y) =&gt; [<span class="t">1</span>, <span class="t">1</span>];
+<span class="k">const</span> gg = (x, y) =&gt; [<span class="t">2</span> * x, <span class="t">2</span> * y];                  <span class="c">// g = x^2 + y^2 - 2</span>
+<span class="k">const</span> curve = t =&gt; [Math.SQRT2 * Math.cos(t), Math.SQRT2 * Math.sin(t)];
+
+<span class="k">let</span> best = { v: -Infinity };
+<span class="k">for</span> (<span class="k">let</span> i = <span class="t">0</span>; i &lt; <span class="t">10000</span>; i++) {
+  <span class="k">const</span> [x, y] = curve(<span class="t">2</span> * Math.PI * i / <span class="t">10000</span>);
+  <span class="k">if</span> (f(x, y) &gt; best.v) best = { v: f(x, y), x, y };
+}
+<span class="k">const</span> [a, b] = gf(best.x, best.y), [c, d] = gg(best.x, best.y);
+<span class="k">const</span> lambda = (a * c + b * d) / (c * c + d * d);   <span class="c">// ≈ 0.5</span></pre>
+</section>
+
+<section>
+  <h2>7. Where it shows up</h2>
+  <div class="cards">
+    <div class="stat focal"><div class="eyebrow">Economics</div><div class="big">budget constraints</div><p>Maximize utility subject to spending, and λ is the marginal utility of money.</p></div>
+    <div class="stat"><div class="eyebrow">Machine learning</div><div class="big">SVMs</div><p>Support vector machines are a constrained optimization solved through its Lagrangian dual.</p></div>
+    <div class="stat"><div class="eyebrow">Physics</div><div class="big">equilibrium</div><p>Maximum entropy with fixed energy gives the Boltzmann distribution, with λ as 1/kT.</p></div>
+  </div>
+  <p style="margin-top:20px">Previous: <a href="../multivariable-extrema/multivariable-extrema.html">Extrema of Multivariable Functions</a>. Next: <a href="../jacobian-determinant/jacobian-determinant.html">Jacobian Determinant</a>, then <a href="../multiple-integrals/multiple-integrals.html">Multiple Integrals</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // ---------- shared helpers ----------
+  var NS = 'http://www.w3.org/2000/svg';
+  var INK = '#2d3142', ACC = '#bf4520', BLUE = '#2e5aa8', GREEN = '#2f7d4f', SOFT = '#5a6580';
+  var $ = function (id) { return document.getElementById(id); };
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function num(id) { var v = parseFloat($(id).value); return isFinite(v) ? v : 0; }
+  // short number: no trailing zeros, no "-0"
+  function f(x, d) {
+    d = d === undefined ? 3 : d;
+    if (x === Infinity) return '∞';
+    if (x === -Infinity) return '−∞';
+    if (!isFinite(x)) return 'undefined';
+    var s = (Math.abs(x) < 0.5 * Math.pow(10, -d) ? 0 : x).toFixed(d);
+    if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s === '-0' ? '0' : s;
+  }
+  function tex(id, s) {
+    var n = $(id);
+    if (window.katex) window.katex.render(s, n, { throwOnError: false, displayMode: false });
+    else n.textContent = s;
+  }
+  function reset(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (n) {
+      var nm = (n.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(n);
+    });
+    return el('g', {}, svg);
+  }
+  function listen(selector, ev, fn) {
+    Array.prototype.forEach.call(document.querySelectorAll(selector), function (n) { n.addEventListener(ev, fn); });
+  }
+  function pick(selector, attr, value) {
+    Array.prototype.forEach.call(document.querySelectorAll(selector), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(value)));
+    });
+  }
+  function bindRange(id, fn) {
+    var r = $(id), o = $(id + 'Out');
+    function up() { if (o) o.textContent = r.dataset.fmt === 'deg' ? Math.round(+r.value) + '°' : f(+r.value, 2); fn(); }
+    r.addEventListener('input', up);
+    if (o) o.textContent = r.dataset.fmt === 'deg' ? Math.round(+r.value) + '°' : f(+r.value, 2);
+  }
+  var clipN = 0;
+  // 2D axes. o = {x:[a,b], y:[c,d], w, h, step:[sx,sy], xl, yl}
+  function plane(id, o) {
+    var svg = $(id), W = o.w || 360, H = o.h || 360, ML = 40, MR = 12, MT = 12, MB = 26;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var g = reset(svg);
+    var X = function (v) { return ML + (v - o.x[0]) / (o.x[1] - o.x[0]) * (W - ML - MR); };
+    var Y = function (v) { return H - MB - (v - o.y[0]) / (o.y[1] - o.y[0]) * (H - MT - MB); };
+    var IX = function (px) { return o.x[0] + (px - ML) / (W - ML - MR) * (o.x[1] - o.x[0]); };
+    var IY = function (py) { return o.y[0] + (H - MB - py) / (H - MT - MB) * (o.y[1] - o.y[0]); };
+    el('rect', { x: ML, y: MT, width: W - ML - MR, height: H - MT - MB, fill: '#fff', stroke: 'rgba(45,49,66,.25)' }, g);
+    var st = o.step || [1, 1];
+    var under = el('g', {}, g);
+    var t, lab;
+    for (t = Math.ceil(o.x[0] / st[0] - 1e-9) * st[0]; t <= o.x[1] + 1e-9; t += st[0]) {
+      el('line', { x1: X(t), x2: X(t), y1: MT, y2: H - MB, stroke: 'rgba(45,49,66,.07)' }, g);
+      lab = el('text', { x: X(t), y: H - MB + 14, 'text-anchor': 'middle', 'font-size': 10, fill: SOFT, 'font-family': 'Geist Mono, monospace' }, g);
+      lab.textContent = f(t, 2);
+    }
+    for (t = Math.ceil(o.y[0] / st[1] - 1e-9) * st[1]; t <= o.y[1] + 1e-9; t += st[1]) {
+      el('line', { x1: ML, x2: W - MR, y1: Y(t), y2: Y(t), stroke: 'rgba(45,49,66,.07)' }, g);
+      lab = el('text', { x: ML - 5, y: Y(t) + 3.5, 'text-anchor': 'end', 'font-size': 10, fill: SOFT, 'font-family': 'Geist Mono, monospace' }, g);
+      lab.textContent = f(t, 2);
+    }
+    var cid = 'clip' + (++clipN);
+    var cp = el('clipPath', { id: cid }, g);
+    el('rect', { x: ML, y: MT, width: W - ML - MR, height: H - MT - MB }, cp);
+    var c = el('g', { 'clip-path': 'url(#' + cid + ')' }, g);
+    var axes = el('g', {}, c);
+    if (o.x[0] <= 0 && o.x[1] >= 0) el('line', { x1: X(0), x2: X(0), y1: MT, y2: H - MB, stroke: INK, 'stroke-width': 0.8 }, axes);
+    if (o.y[0] <= 0 && o.y[1] >= 0) el('line', { x1: ML, x2: W - MR, y1: Y(0), y2: Y(0), stroke: INK, 'stroke-width': 0.8 }, axes);
+    if (o.xl) { lab = el('text', { x: W - MR - 4, y: H - MB - 6, 'text-anchor': 'end', 'font-size': 11, 'font-style': 'italic', fill: INK, 'font-family': 'Geist Mono, monospace' }, g); lab.textContent = o.xl; }
+    if (o.yl) { lab = el('text', { x: ML + 6, y: MT + 14, 'font-size': 11, 'font-style': 'italic', fill: INK, 'font-family': 'Geist Mono, monospace' }, g); lab.textContent = o.yl; }
+    svg._P = { svg: svg, g: g, c: c, axes: axes, X: X, Y: Y, IX: IX, IY: IY, x: o.x, y: o.y, W: W, H: H };
+    return svg._P;
+  }
+  function line(P, x1, y1, x2, y2, color, w, dash) {
+    var a = { x1: P.X(x1), y1: P.Y(y1), x2: P.X(x2), y2: P.Y(y2), stroke: color, 'stroke-width': w || 1.5, 'stroke-linecap': 'round' };
+    if (dash) a['stroke-dasharray'] = dash;
+    return el('line', a, P.c);
+  }
+  function arrowPx(parent, ax, ay, bx, by, color, w) {
+    var dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+    if (L < 1) return;
+    var ux = dx / L, uy = dy / L, h = Math.min(9, L * 0.6);
+    el('line', { x1: ax, y1: ay, x2: bx - ux * h * 0.7, y2: by - uy * h * 0.7, stroke: color, 'stroke-width': w || 2.2, 'stroke-linecap': 'round' }, parent);
+    el('polygon', { points: bx + ',' + by + ' ' + (bx - ux * h - uy * h * 0.5) + ',' + (by - uy * h + ux * h * 0.5) + ' ' + (bx - ux * h + uy * h * 0.5) + ',' + (by - uy * h - ux * h * 0.5), fill: color }, parent);
+  }
+  function arrow(P, x0, y0, x1, y1, color, w) { arrowPx(P.c, P.X(x0), P.Y(y0), P.X(x1), P.Y(y1), color, w); }
+  function dot(P, x, y, r, fill, stroke) {
+    return el('circle', { cx: P.X(x), cy: P.Y(y), r: r, fill: fill, stroke: stroke || '#fff', 'stroke-width': 1.4 }, P.c);
+  }
+  function label(P, x, y, s, color, dx, dy, anchor) {
+    var t = el('text', { x: P.X(x) + (dx === undefined ? 6 : dx), y: P.Y(y) + (dy === undefined ? -6 : dy), 'font-size': 12, fill: color || INK, 'font-family': 'Geist Mono, monospace', 'font-weight': 600, 'text-anchor': anchor || 'start', 'paint-order': 'stroke', stroke: '#fff', 'stroke-width': 3 }, P.c);
+    t.textContent = s;
+    return t;
+  }
+  function path(P, pts, color, w, dash, parent) {
+    var d = '', pen = false;
+    pts.forEach(function (p) {
+      if (!p || !isFinite(p[0]) || !isFinite(p[1]) || Math.abs(p[1]) > 1e6) { pen = false; return; }
+      d += (pen ? ' L' : ' M') + P.X(p[0]).toFixed(1) + ' ' + P.Y(p[1]).toFixed(1); pen = true;
+    });
+    var a = { d: d, fill: 'none', stroke: color, 'stroke-width': w || 1.8, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+    if (dash) a['stroke-dasharray'] = dash;
+    if (d) return el('path', a, parent || P.c);
+  }
+  function plot(P, fn, color, w, dash, a, b, n) {
+    a = a === undefined ? P.x[0] : a; b = b === undefined ? P.x[1] : b; n = n || 240;
+    var pts = [];
+    for (var i = 0; i <= n; i++) { var x = a + (b - a) * i / n; pts.push([x, fn(x)]); }
+    return path(P, pts, color, w, dash);
+  }
+  function poly(P, pts, fill, stroke, w) {
+    var s = pts.map(function (p) { return P.X(p[0]).toFixed(1) + ',' + P.Y(p[1]).toFixed(1); }).join(' ');
+    return el('polygon', { points: s, fill: fill, stroke: stroke || 'none', 'stroke-width': w || 1.5, 'stroke-linejoin': 'round' }, P.c);
+  }
+  // color ramp: blue (low) -> paper (middle) -> orange (high)
+  function ramp(t) {
+    t = Math.max(0, Math.min(1, t));
+    var A = [70, 110, 185], M = [247, 244, 238], B = [200, 85, 45], c;
+    if (t < 0.5) { var s = t / 0.5; c = A.map(function (v, i) { return Math.round(v + (M[i] - v) * s); }); }
+    else { var u = (t - 0.5) / 0.5; c = M.map(function (v, i) { return Math.round(v + (B[i] - v) * u); }); }
+    return 'rgb(' + c.join(',') + ')';
+  }
+  // heat map of fn over the plane, n x n cells, values mapped from [lo, hi]
+  function heat(P, fn, n, lo, hi, opacity) {
+    var g = el('g', { opacity: opacity === undefined ? 0.75 : opacity }, P.c);
+    P.c.insertBefore(g, P.axes);
+    var dx = (P.x[1] - P.x[0]) / n, dy = (P.y[1] - P.y[0]) / n;
+    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) {
+      var x = P.x[0] + (i + 0.5) * dx, y = P.y[0] + (j + 0.5) * dy, v = fn(x, y);
+      var x0 = P.X(P.x[0] + i * dx), x1 = P.X(P.x[0] + (i + 1) * dx), y0 = P.Y(P.y[0] + (j + 1) * dy), y1 = P.Y(P.y[0] + j * dy);
+      el('rect', { x: x0.toFixed(2), y: y0.toFixed(2), width: (x1 - x0 + 0.6).toFixed(2), height: (y1 - y0 + 0.6).toFixed(2), fill: isFinite(v) ? ramp((v - lo) / (hi - lo)) : '#d9d9d9' }, g);
+    }
+    return g;
+  }
+  // level curves by marching squares
+  function contours(P, fn, levels, n, color, w) {
+    var nx = n, ny = n, dx = (P.x[1] - P.x[0]) / nx, dy = (P.y[1] - P.y[0]) / ny, V = [], i, j;
+    for (i = 0; i <= nx; i++) { V[i] = []; for (j = 0; j <= ny; j++) V[i][j] = fn(P.x[0] + i * dx, P.y[0] + j * dy); }
+    var g = el('g', {}, P.c);
+    levels.forEach(function (L) {
+      var d = '';
+      for (i = 0; i < nx; i++) for (j = 0; j < ny; j++) {
+        var c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], pts = [];
+        for (var k = 0; k < 4; k++) {
+          var a = c[k], b = c[(k + 1) % 4], va = V[a[0]][a[1]] - L, vb = V[b[0]][b[1]] - L;
+          if (!isFinite(va) || !isFinite(vb)) continue;
+          if ((va < 0) !== (vb < 0)) {
+            var t = va / (va - vb);
+            var px = P.x[0] + (a[0] + (b[0] - a[0]) * t) * dx, py = P.y[0] + (a[1] + (b[1] - a[1]) * t) * dy;
+            pts.push(P.X(px).toFixed(1) + ' ' + P.Y(py).toFixed(1));
+          }
+        }
+        if (pts.length >= 2) d += ' M' + pts[0] + ' L' + pts[1];
+        if (pts.length === 4) d += ' M' + pts[2] + ' L' + pts[3];
+      }
+      if (d) el('path', { d: d, fill: 'none', stroke: color || 'rgba(45,49,66,.55)', 'stroke-width': w || 1, 'stroke-linecap': 'round' }, g);
+    });
+    return g;
+  }
+  function levelsBetween(lo, hi, k) { var a = []; for (var i = 1; i < k; i++) a.push(lo + (hi - lo) * i / k); return a; }
+  // 3D view. o = {x:[a,b], y:[c,d], z:[lo,hi], az (deg), el (deg), w, h}
+  function view3(id, o) {
+    var svg = $(id), W = o.w || 360, H = o.h || 330;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var g = reset(svg);
+    el('rect', { x: 0, y: 0, width: W, height: H, fill: '#fff' }, g);
+    var az = (o.az === undefined ? 35 : o.az) * Math.PI / 180, elv = (o.el === undefined ? 28 : o.el) * Math.PI / 180;
+    var ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(elv), se = Math.sin(elv);
+    var zs = o.zscale || 0.7, S = Math.min(W, H) * (o.scale || 0.34);
+    function norm(x, y, z) {
+      return [2 * (x - o.x[0]) / (o.x[1] - o.x[0]) - 1, 2 * (y - o.y[0]) / (o.y[1] - o.y[0]) - 1, (2 * (z - o.z[0]) / (o.z[1] - o.z[0]) - 1) * zs];
+    }
+    function P3(x, y, z) {
+      var n = norm(x, y, z), u = ca * n[0] - sa * n[1], v = sa * n[0] + ca * n[1];
+      return [W / 2 + S * u, H / 2 + S * 0.08 - S * (n[2] * ce + v * se), v * ce - n[2] * se];
+    }
+    return { svg: svg, g: g, P3: P3, o: o, W: W, H: H };
+  }
+  function seg3(V, a, b, color, w, dash, parent) {
+    var p = V.P3(a[0], a[1], a[2]), q = V.P3(b[0], b[1], b[2]);
+    var at = { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: color, 'stroke-width': w || 1, 'stroke-linecap': 'round' };
+    if (dash) at['stroke-dasharray'] = dash;
+    return el('line', at, parent || V.g);
+  }
+  function path3(V, pts, color, w, dash, parent) {
+    var d = '', pen = false;
+    pts.forEach(function (p) {
+      if (!p || !isFinite(p[2])) { pen = false; return; }
+      var s = V.P3(p[0], p[1], p[2]);
+      d += (pen ? ' L' : ' M') + s[0].toFixed(1) + ' ' + s[1].toFixed(1); pen = true;
+    });
+    var at = { d: d, fill: 'none', stroke: color, 'stroke-width': w || 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+    if (dash) at['stroke-dasharray'] = dash;
+    if (d) return el('path', at, parent || V.g);
+  }
+  function dot3(V, x, y, z, r, fill) {
+    var s = V.P3(x, y, z);
+    return el('circle', { cx: s[0], cy: s[1], r: r || 4, fill: fill || ACC, stroke: '#fff', 'stroke-width': 1.4 }, V.g);
+  }
+  function box3(V) {
+    var o = V.o, x = o.x, y = o.y, z0 = o.z[0];
+    var c = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
+    for (var i = 0; i < 4; i++) seg3(V, [c[i][0], c[i][1], z0], [c[(i + 1) % 4][0], c[(i + 1) % 4][1], z0], 'rgba(45,49,66,.3)', 1);
+    var ax = [[x[1], 0, z0, 'x'], [0, y[1], z0, 'y']];
+    if (x[0] <= 0 && x[1] >= 0 && y[0] <= 0 && y[1] >= 0) {
+      seg3(V, [x[0], 0, z0], [x[1], 0, z0], 'rgba(45,49,66,.45)', 1);
+      seg3(V, [0, y[0], z0], [0, y[1], z0], 'rgba(45,49,66,.45)', 1);
+      ax.forEach(function (a) {
+        var s = V.P3(a[0], a[1], a[2]);
+        var t = el('text', { x: s[0] + 4, y: s[1] + 12, 'font-size': 11, 'font-style': 'italic', fill: INK, 'font-family': 'Geist Mono, monospace' }, V.g);
+        t.textContent = a[3];
+      });
+    }
+  }
+  // surface z = fn(x, y) as shaded quads in painter's order
+  function surface(V, fn, n, opacity, domainOnly) {
+    var o = V.o, quads = [], i, j;
+    var dx = (o.x[1] - o.x[0]) / n, dy = (o.y[1] - o.y[0]) / n;
+    for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
+      var xs = [o.x[0] + i * dx, o.x[0] + (i + 1) * dx], ys = [o.y[0] + j * dy, o.y[0] + (j + 1) * dy];
+      var c = [[xs[0], ys[0]], [xs[1], ys[0]], [xs[1], ys[1]], [xs[0], ys[1]]], ok = true, zsum = 0, pts = [], depth = 0;
+      for (var k = 0; k < 4; k++) {
+        var z = fn(c[k][0], c[k][1]);
+        if (!isFinite(z)) { ok = false; break; }
+        z = Math.max(o.z[0], Math.min(o.z[1], z));
+        var s = V.P3(c[k][0], c[k][1], z);
+        pts.push(s[0].toFixed(1) + ',' + s[1].toFixed(1)); zsum += z; depth += s[2];
+      }
+      if (!ok) continue;
+      quads.push({ pts: pts.join(' '), z: zsum / 4, d: depth / 4 });
+    }
+    quads.sort(function (a, b) { return b.d - a.d; });
+    var g = el('g', { opacity: opacity || 1 }, V.g);
+    quads.forEach(function (q) {
+      el('polygon', { points: q.pts, fill: ramp((q.z - o.z[0]) / (o.z[1] - o.z[0])), stroke: 'rgba(45,49,66,.28)', 'stroke-width': 0.6, 'stroke-linejoin': 'round' }, g);
+    });
+    return g;
+  }
+  // numeric partial derivatives
+  function dX(fn, x, y, h) { h = h || 1e-4; return (fn(x + h, y) - fn(x - h, y)) / (2 * h); }
+  function dY(fn, x, y, h) { h = h || 1e-4; return (fn(x, y + h) - fn(x, y - h)) / (2 * h); }
+  // drag a point on the plane drawn in svg id: cb(x, y) in data coordinates (attach once)
+  function dragOn(id, cb) {
+    var svg = $(id), down = false;
+    function at(ev) {
+      var P = svg._P; if (!P) return;
+      var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+      var px = (ev.clientX - r.left) / r.width * vb.width, py = (ev.clientY - r.top) / r.height * vb.height;
+      cb(P.IX(px), P.IY(py));
+    }
+    svg.addEventListener('pointerdown', function (ev) { down = true; svg.setPointerCapture(ev.pointerId); at(ev); });
+    svg.addEventListener('pointermove', function (ev) { if (down) at(ev); });
+    svg.addEventListener('pointerup', function () { down = false; });
+    svg.style.cursor = 'crosshair';
+  }
+  // ---------- page script ----------
+
+
+  var TAU = 2 * Math.PI, R2 = Math.SQRT2;
+  var PB = {
+    lin:  { f: function (x, y) { return x + y; }, gf: function () { return [1, 1]; }, gg: function (x, y) { return [2 * x, 2 * y]; },
+            c: function (s) { var t = TAU * s; return [R2 * Math.cos(t), R2 * Math.sin(t)]; }, lo: -3, hi: 3,
+            tex: '\\text{extremize } x + y \\ \\text{ on } \\ x^2 + y^2 = 2' },
+    prod: { f: function (x, y) { return x * y; }, gf: function (x, y) { return [y, x]; }, gg: function (x, y) { return [x / 2, 2 * y]; },
+            c: function (s) { var t = TAU * s; return [2 * Math.cos(t), Math.sin(t)]; }, lo: -2, hi: 2,
+            tex: '\\text{extremize } xy \\ \\text{ on } \\ \\tfrac{x^2}{4} + y^2 = 1' },
+    dist: { f: function (x, y) { return x * x + y * y; }, gf: function (x, y) { return [2 * x, 2 * y]; }, gg: function () { return [1, 2]; },
+            c: function (s) { var t = -2 + 4 * s; return [t, 1 - t / 2]; }, lo: 0, hi: 5, open: true,
+            tex: '\\text{minimize } x^2 + y^2 \\ \\text{ on } \\ x + 2y = 2' },
+    sad:  { f: function (x, y) { return x * x - y * y; }, gf: function (x, y) { return [2 * x, -2 * y]; }, gg: function (x, y) { return [2 * x, 2 * y]; },
+            c: function (s) { var t = TAU * s; return [1.5 * Math.cos(t), 1.5 * Math.sin(t)]; }, lo: -3, hi: 3,
+            tex: '\\text{extremize } x^2 - y^2 \\ \\text{ on } \\ x^2 + y^2 = 2.25' }
+  };
+  var key = 'lin';
+  function scan(F) {
+    var N = 2000, best = { v: -Infinity }, worst = { v: Infinity };
+    for (var i = 0; i <= N; i++) {
+      var s = i / N, p = F.c(s), v = F.f(p[0], p[1]);
+      if (v > best.v) best = { v: v, s: s, p: p };
+      if (v < worst.v) worst = { v: v, s: s, p: p };
+    }
+    return { max: best, min: worst };
+  }
+  function marker(P, p, up) {
+    var sx = P.X(p[0]), sy = P.Y(p[1]), s = 8;
+    var pts = up ? (sx - s) + ',' + (sy + s * 0.6) + ' ' + (sx + s) + ',' + (sy + s * 0.6) + ' ' + sx + ',' + (sy - s * 0.9)
+                 : (sx - s) + ',' + (sy - s * 0.6) + ' ' + (sx + s) + ',' + (sy - s * 0.6) + ' ' + sx + ',' + (sy + s * 0.9);
+    el('polygon', { points: pts, fill: up ? ACC : BLUE, stroke: '#fff', 'stroke-width': 1.4 }, P.c);
+  }
+  function render() {
+    var F = PB[key], s = num('t'), p = F.c(s), x = p[0], y = p[1], ext = scan(F);
+    var P = plane('map', { x: [-2.5, 2.5], y: [-2.5, 2.5], step: [1, 1], xl: 'x', yl: 'y' });
+    heat(P, F.f, 56, F.lo, F.hi, 0.55);
+    contours(P, F.f, levelsBetween(F.lo, F.hi, 14), 90);
+    contours(P, F.f, [F.f(x, y)], 140, ACC, 1.6);
+    var pts = []; for (var i = 0; i <= 300; i++) pts.push(F.c(i / 300));
+    path(P, pts, INK, 3.6);
+    var Gf = F.gf(x, y), Gg = F.gg(x, y), nf = Math.hypot(Gf[0], Gf[1]), ng = Math.hypot(Gg[0], Gg[1]);
+    if (nf > 1e-9) arrow(P, x, y, x + 0.8 * Gf[0] / nf, y + 0.8 * Gf[1] / nf, ACC, 2.8);
+    if (ng > 1e-9) arrow(P, x, y, x + 0.8 * Gg[0] / ng, y + 0.8 * Gg[1] / ng, BLUE, 2.8);
+    if (!F.open || ext.max.s > 0.001 && ext.max.s < 0.999) marker(P, ext.max.p, true);
+    marker(P, ext.min.p, false);
+    dot(P, x, y, 6, '#fff', INK);
+    // f along the curve
+    var vals = []; for (i = 0; i <= 300; i++) { var q = F.c(i / 300); vals.push([i / 300, F.f(q[0], q[1])]); }
+    var lo = ext.min.v, hi = ext.max.v, pad = (hi - lo) * 0.15 + 0.1;
+    var Q = plane('along', { x: [0, 1], y: [lo - pad, hi + pad], step: [0.25, Math.max(0.25, Math.round((hi - lo) / 4 * 4) / 4)], xl: 't', yl: 'f on the curve' });
+    path(Q, vals, INK, 2.6);
+    line(Q, s, lo - pad, s, hi + pad, SOFT, 1, '3 3');
+    if (!F.open || ext.max.s > 0.001 && ext.max.s < 0.999) dot(Q, ext.max.s, ext.max.v, 5, ACC);
+    dot(Q, ext.min.s, ext.min.v, 5, BLUE);
+    dot(Q, s, F.f(x, y), 6, '#fff', INK);
+    // tangent component of grad f
+    var T = F.open ? [1, -0.5] : [-Gg[1], Gg[0]], nt = Math.hypot(T[0], T[1]);
+    var tang = (Gf[0] * T[0] + Gf[1] * T[1]) / nt;
+    var lam = ng > 1e-12 ? (Gf[0] * Gg[0] + Gf[1] * Gg[1]) / (ng * ng) : NaN;
+    var cross = nf > 1e-9 && ng > 1e-9 ? Math.abs(Gf[0] * Gg[1] - Gf[1] * Gg[0]) / (nf * ng) : 0;
+    var ang = Math.asin(Math.min(1, cross)) * 180 / Math.PI;
+    tex('fx', F.tex);
+    $('answer').textContent = Math.abs(tang) < 0.02 ? 'parallel' : 'slope ' + f(tang, 3);
+    $('live').textContent = 'angle between ∇f and ∇g line: ' + f(ang, 1) + '°';
+    $('readout').textContent =
+      'point (x, y)      = (' + f(x, 3) + ', ' + f(y, 3) + ')\n' +
+      'f(x, y)           = ' + f(F.f(x, y), 4) + '\n' +
+      '∇f                = (' + f(Gf[0], 3) + ', ' + f(Gf[1], 3) + ')\n' +
+      '∇g                = (' + f(Gg[0], 3) + ', ' + f(Gg[1], 3) + ')\n' +
+      'best λ fit        = ' + f(lam, 4) + '\n' +
+      'constrained max   = ' + (F.open ? 'none (the line is unbounded)' : f(ext.max.v, 4) + ' at (' + f(ext.max.p[0], 3) + ', ' + f(ext.max.p[1], 3) + ')') + '\n' +
+      'constrained min   = ' + f(ext.min.v, 4) + ' at (' + f(ext.min.p[0], 3) + ', ' + f(ext.min.p[1], 3) + ')';
+  }
+  function setT(v) { $('t').value = v; $('tOut').textContent = f(num('t'), 2); render(); }
+  $('toMax').addEventListener('click', function () { var e = scan(PB[key]); setT(e.max.s); });
+  $('toMin').addEventListener('click', function () { var e = scan(PB[key]); setT(e.min.s); });
+  bindRange('t', render);
+  listen('[data-fn]', 'click', function () { key = this.getAttribute('data-fn'); pick('[data-fn]', 'data-fn', key); render(); });
+  pick('[data-fn]', 'data-fn', key);
+  render();
+
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+</body>
+</html>
