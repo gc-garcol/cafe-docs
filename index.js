@@ -2673,7 +2673,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const NS = 'http://www.w3.org/2000/svg';
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-const state = { tagq: '', q: '', cat: 'All', tag: '', level: 'All', sort: 'order' };
+const state = { tagq: '', q: '', cat: 'All', topic: '', tag: '', level: 'All', sort: 'order' };
 
 // every (category, topic, order) a doc is listed under; the first one is its home category
 const placements = d => [{ category: d.category, topic: d.topic, order: d.order }, ...(d.also || [])];
@@ -2689,6 +2689,7 @@ function haystack(d) {
 }
 function matches(d) {
   if (state.cat !== 'All' && !inCat(d, state.cat)) return false;
+  if (state.topic && !placements(d).some(p => p.category === state.cat && p.topic === state.topic)) return false;
   if (state.level !== 'All' && d.level !== state.level) return false;
   if (state.tag && !d.tags.includes(state.tag)) return false;
   const terms = norm(state.q).split(/\s+/).filter(Boolean);
@@ -2733,6 +2734,7 @@ function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   state.q = p.get('q') || '';
   state.cat = p.get('cat') || 'All';
+  state.topic = state.cat !== 'All' ? p.get('topic') || '' : '';
   state.tag = p.get('tag') || '';
   state.level = p.get('level') || 'All';
   state.sort = p.get('sort') || 'order';
@@ -2741,6 +2743,7 @@ function writeHash() {
   const p = new URLSearchParams();
   if (state.q) p.set('q', state.q);
   if (state.cat !== 'All') p.set('cat', state.cat);
+  if (state.topic) p.set('topic', state.topic);
   if (state.tag) p.set('tag', state.tag);
   if (state.level !== 'All') p.set('level', state.level);
   if (state.sort !== 'order') p.set('sort', state.sort);
@@ -2776,10 +2779,12 @@ function renderTags() {
   $('#tagTotal').textContent = q ? `${shown.length}/${all.length}` : `(${all.length})`;
   $('#clearTag').hidden = !state.tag;
   const at = $('#activeTags');
-  at.hidden = !state.tag;
-  at.innerHTML = state.tag
+  at.hidden = !state.tag && !state.topic;
+  at.innerHTML = (state.topic
+    ? `<span class="lbl">Topic:</span><button type="button" class="tag" data-topic-clear aria-pressed="true" aria-label="Remove topic filter ${esc(state.topic)}">${esc(state.cat)} › ${esc(state.topic)}<span class="x" aria-hidden="true">×</span></button>`
+    : '') + (state.tag
     ? `<span class="lbl">Filtering by tag:</span><button type="button" class="tag" data-tag="${esc(state.tag)}" aria-pressed="true" aria-label="Remove tag filter ${esc(state.tag)}">#${esc(state.tag)}<span class="x" aria-hidden="true">×</span></button>`
-    : '';
+    : '');
   $('#tags').innerHTML = shown.map(t =>
     `<button type="button" class="tag" data-tag="${esc(t)}" aria-pressed="${state.tag === t}">#${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join('')
     || '<span class="tag-none">No tag matches.</span>';
@@ -2835,7 +2840,8 @@ function renderToc() {
 
 // ---------- graph view (Obsidian-style force-directed graph) ----------
 // Every doc is a node, every `related` link is an edge, colours follow the home category.
-// Optional category hubs connect each doc to the categories it is listed under.
+// Optional hubs form a tree: each category links to its topics (sub-categories, e.g.
+// Mathematics → Calculus), and each doc links to the topic it is listed under in every category.
 const CAT_COLORS = ['#bf4520', '#2e5aa8', '#3d8b5f', '#7a4fb0', '#2a8a8a', '#b8860b', '#b04a7a', '#5a6580'];
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const G = {
@@ -2844,6 +2850,8 @@ const G = {
   hover: null, live: new Set(), hubs: true, built: '',
 };
 const catColor = c => CAT_COLORS[allCats().indexOf(c) % CAT_COLORS.length];
+const topicId = (c, t) => 't:' + c + '\u0001' + t;
+const isHub = n => n.kind !== 'doc';
 const hash01 = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
 
 function buildGraph() {
@@ -2867,11 +2875,18 @@ function buildGraph() {
   DOCS.forEach(d => (d.related || []).filter(r => titles.has(r)).forEach(r => link('d:' + d.title, 'd:' + r, false)));
   if (G.hubs) {
     cats.forEach(c => add({ id: 'c:' + c, kind: 'cat', label: c, cat: c }));
-    DOCS.forEach(d => placements(d).forEach(p => link('d:' + d.title, 'c:' + p.category, true)));
+    DOCS.forEach(d => placements(d).forEach(p => {
+      const tid = topicId(p.category, p.topic);
+      if (!byId.has(tid)) {
+        add({ id: tid, kind: 'topic', label: p.topic, cat: p.category, topic: p.topic });
+        link('c:' + p.category, tid, 'cat');
+      }
+      link('d:' + d.title, tid, 'topic');
+    }));
   }
   const adj = new Map(nodes.map(n => [n, new Set()]));
   links.forEach(l => { l.s.deg++; l.t.deg++; adj.get(l.s).add(l.t); adj.get(l.t).add(l.s); });
-  nodes.forEach(n => { n.r = n.kind === 'cat' ? 11 : 3.2 + Math.sqrt(n.deg) * 1.25; });
+  nodes.forEach(n => { n.r = n.kind === 'cat' ? 12 : n.kind === 'topic' ? 6.5 : 3.2 + Math.sqrt(n.deg) * 1.25; });
   Object.assign(G, { nodes, links, byId, adj });
 }
 
@@ -2885,18 +2900,19 @@ function tick() {
       let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
       if (d2 > 422500) continue;
       if (d2 < 1) { dx = hash01(p.id + q.id) - 0.5; dy = 0.5 - hash01(q.id + p.id); d2 = 1; }
-      let s = (p.kind === 'cat' || q.kind === 'cat' ? -360 : -190) * a / d2;
+      let s = (p.kind === 'cat' || q.kind === 'cat' ? -360 : p.kind === 'topic' || q.kind === 'topic' ? -260 : -190) * a / d2;
       // collision: keep a gap between dots so their labels have room
       const md = p.r + q.r + 22;
       if (d2 < md * md) s -= (md - Math.sqrt(d2)) / Math.sqrt(d2) * 0.25 * a;
       p.vx += dx * s; p.vy += dy * s; q.vx -= dx * s; q.vy -= dy * s;
     }
   }
-  // springs along links; hub links grow with the hub's size so a big category gets a wider ring
+  // springs along links; hub links grow with the hub's size so a big category or topic gets a wider ring
   links.forEach(l => {
-    const { s, t } = l, len = l.hub ? 70 + 9 * Math.sqrt(Math.max(s.deg, t.deg)) : 58;
+    const { s, t } = l, big = Math.sqrt(Math.max(s.deg, t.deg));
+    const len = l.hub === 'cat' ? 80 + 10 * big : l.hub === 'topic' ? 34 + 7 * big : 58;
     let dx = t.x + t.vx - s.x - s.vx, dy = t.y + t.vy - s.y - s.vy, d = Math.hypot(dx, dy) || 1;
-    const k = (d - len) / d * a * (l.hub ? 0.12 : 1 / Math.min(s.deg, t.deg)), b = s.deg / (s.deg + t.deg);
+    const k = (d - len) / d * a * (l.hub === 'cat' ? 0.2 : l.hub ? 0.14 : 1 / Math.min(s.deg, t.deg)), b = s.deg / (s.deg + t.deg);
     dx *= k; dy *= k;
     t.vx -= dx * b; t.vy -= dy * b; s.vx += dx * (1 - b); s.vy += dy * (1 - b);
   });
@@ -2928,7 +2944,9 @@ function drawGraph() {
   ctx.setTransform(d * k, 0, 0, d * k, d * x, d * y);
 
   const f = G.hover, near = f ? G.adj.get(f) : null;
-  const isLive = n => n.kind === 'cat' ? (state.cat === 'All' || state.cat === n.cat) : G.live.has(n.doc.title);
+  const isLive = n => n.kind === 'cat' ? (state.cat === 'All' || state.cat === n.cat)
+    : n.kind === 'topic' ? (state.cat === 'All' || state.cat === n.cat) && (!state.topic || state.topic === n.topic)
+    : G.live.has(n.doc.title);
   const filtered = G.live.size !== DOCS.length;
   const lit = n => (!f || n === f || near.has(n)) && isLive(n);
 
@@ -2937,7 +2955,9 @@ function drawGraph() {
   G.links.forEach(l => {
     const on = f ? (l.s === f || l.t === f) : true, live = isLive(l.s) && isLive(l.t);
     ctx.strokeStyle = on && f ? catColor(f.cat) : '#4f5d75';
-    ctx.globalAlpha = f ? (on ? 0.9 : 0.05) : live ? (l.hub ? 0.18 : 0.32) : 0.05;
+    ctx.globalAlpha = f ? (on ? 0.9 : 0.05) : live ? (l.hub === 'cat' ? 0.45 : l.hub ? 0.18 : 0.32) : 0.05;
+    if (l.hub === 'cat' && !(f && on)) ctx.strokeStyle = catColor(l.s.cat);
+    ctx.lineWidth = (l.hub === 'cat' ? 2 : 1) / Math.sqrt(k);
     ctx.beginPath(); ctx.moveTo(l.s.x, l.s.y); ctx.lineTo(l.t.x, l.t.y); ctx.stroke();
   });
 
@@ -2947,6 +2967,11 @@ function drawGraph() {
     ctx.fillStyle = catColor(n.cat);
     ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2); ctx.fill();
     if (n.kind === 'cat') { ctx.lineWidth = 2 / k; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    if (n.kind === 'topic') {
+      // topic hubs: a white core inside a ring of the category colour, so they read as sub-hubs
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(n.x, n.y, n.r * 0.5, 0, Math.PI * 2); ctx.fill();
+      if (state.topic === n.topic && state.cat === n.cat) { ctx.lineWidth = 2 / k; ctx.strokeStyle = '#2d3142'; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 2.5 / k, 0, Math.PI * 2); ctx.stroke(); }
+    }
     if (n === f || (filtered && isLive(n) && n.kind === 'doc' && !f)) {
       ctx.lineWidth = 1.5 / k; ctx.strokeStyle = '#2d3142';
       ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 2.5 / k, 0, Math.PI * 2); ctx.stroke();
@@ -2960,16 +2985,18 @@ function drawGraph() {
   // Draw labels by priority (hovered, hubs, neighbours, then busiest docs) and skip any label
   // whose box would overlap one already drawn, so dense clusters stay readable.
   // Zooming in shrinks the boxes relative to the gaps, so more labels appear.
-  const prio = n => n === f ? 4 : n.kind === 'cat' ? 3 : (f && near.has(n)) ? 2 : 1;
+  // topic labels show from a lower zoom than doc labels
+  const prio = n => n === f ? 4 : n.kind === 'cat' ? 3 : n.kind === 'topic' ? 2.5 : (f && near.has(n)) ? 2 : 1;
   const order = G.nodes.slice().sort((p, q) => prio(q) - prio(p) || q.deg - p.deg);
   const placed = [];
+  const topicA = Math.min(1, Math.max(0.55, (k - 0.4) / 0.5));
   order.forEach(n => {
-    let a = n.kind === 'cat' ? 1 : zoomA;
-    if (f) a = n === f || near.has(n) ? 1 : zoomA * 0.12;
+    let a = n.kind === 'cat' ? 1 : n.kind === 'topic' ? topicA : zoomA;
+    if (f) a = n === f || near.has(n) ? 1 : n.kind === 'cat' ? 0.5 : zoomA * 0.12;
     if (!isLive(n)) a *= 0.2;
     if (a < 0.03) return;
-    const fs = n.kind === 'cat' ? 13 : n === f ? 12 : 10.5, sz = Math.max(fs / Math.min(k, 1.6), fs * 0.6);
-    ctx.font = `${n.kind === 'cat' || n === f ? 600 : 500} ${sz}px Geist, system-ui, sans-serif`;
+    const fs = n.kind === 'cat' ? 13 : n === f ? 12 : n.kind === 'topic' ? 11.5 : 10.5, sz = Math.max(fs / Math.min(k, 1.6), fs * 0.6);
+    ctx.font = `${n.kind === 'cat' || n === f ? 600 : n.kind === 'topic' ? 600 : 500} ${sz}px Geist, system-ui, sans-serif`;
     const w = ctx.measureText(n.label).width, pad = 2 / k;
     const box = { x0: n.x - w / 2 - pad, x1: n.x + w / 2 + pad, y0: n.y + n.r + 3 - pad, y1: n.y + n.r + 3 + sz + pad };
     if (prio(n) < 3 && placed.some(b => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1)) return;
@@ -2977,7 +3004,7 @@ function drawGraph() {
     ctx.globalAlpha = a;
     ctx.lineWidth = 3 / k; ctx.strokeStyle = 'rgba(255,255,255,.9)';
     ctx.strokeText(n.label, n.x, n.y + n.r + 3);
-    ctx.fillStyle = '#2d3142';
+    ctx.fillStyle = n.kind === 'topic' ? catColor(n.cat) : '#2d3142';
     ctx.fillText(n.label, n.x, n.y + n.r + 3);
   });
   ctx.globalAlpha = 1;
@@ -3047,7 +3074,7 @@ function initMapControls() {
     const [x, y] = pt(e);
     if (!drag) {
       const n = nodeAt(x, y);
-      if (n !== G.hover) { G.hover = n; cv.style.cursor = n ? 'pointer' : ''; cv.title = n ? (n.doc ? n.doc.summary : `Filter by ${n.label}`) : ''; drawGraph(); }
+      if (n !== G.hover) { G.hover = n; cv.style.cursor = n ? 'pointer' : ''; cv.title = n ? (n.doc ? n.doc.summary : n.kind === 'topic' ? `Filter by ${n.cat} › ${n.topic}` : `Filter by ${n.label}`) : ''; drawGraph(); }
       return;
     }
     if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) < 4) return;
@@ -3068,7 +3095,10 @@ function initMapControls() {
     if (n) { n.fx = n.fy = null; G.alphaTarget = 0; }
     if (!n || moved || e.type === 'pointercancel') return;
     if (n.kind === 'doc') { if (e.metaKey || e.ctrlKey) window.open(n.doc.path, '_blank'); else location.href = n.doc.path; }
-    else { state.cat = state.cat === n.cat ? 'All' : n.cat; render(false); }
+    else if (n.kind === 'topic') {
+      const same = state.cat === n.cat && state.topic === n.topic;
+      state.cat = n.cat; state.topic = same ? '' : n.topic; render(false);
+    } else { state.cat = state.cat === n.cat && !state.topic ? 'All' : n.cat; state.topic = ''; render(false); }
   };
   cv.addEventListener('pointerup', end);
   cv.addEventListener('pointercancel', end);
@@ -3110,7 +3140,7 @@ function render(full) {
     document.querySelectorAll('[data-cat].chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === state.cat));
     renderTags();
   }
-  $('#clear').hidden = !(state.q || state.tag || state.cat !== 'All' || state.level !== 'All');
+  $('#clear').hidden = !(state.q || state.tag || state.topic || state.cat !== 'All' || state.level !== 'All');
   renderList();
   renderToc();
   renderMap();
@@ -3138,13 +3168,14 @@ function init() {
   $('#level').addEventListener('change', e => { state.level = e.target.value; render(false); });
   $('#sort').addEventListener('change', e => { state.sort = e.target.value; render(false); });
   $('#clear').addEventListener('click', () => {
-    Object.assign(state, { q: '', cat: 'All', tag: '', level: 'All' });
+    Object.assign(state, { q: '', cat: 'All', topic: '', tag: '', level: 'All' });
     $('#q').value = ''; $('#level').value = 'All'; render(false);
   });
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-cat]'), t = e.target.closest('button[data-tag]'), v = e.target.closest('[data-view]');
     if (v) return setView(v.dataset.view);
-    if (c) { state.cat = state.cat === c.dataset.cat && c.tagName !== 'BUTTON' ? 'All' : c.dataset.cat; render(false); }
+    if (e.target.closest('[data-topic-clear]')) { state.topic = ''; render(false); return; }
+    if (c) { state.cat = state.cat === c.dataset.cat && c.tagName !== 'BUTTON' ? 'All' : c.dataset.cat; state.topic = ''; render(false); }
     if (t) { state.tag = state.tag === t.dataset.tag ? '' : t.dataset.tag; render(false); }
   });
   document.addEventListener('keydown', e => {
