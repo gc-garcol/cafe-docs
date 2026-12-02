@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transaction isolation levels: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8; --link-tint:rgba(46,90,168,.08);
+  --amber:#8a6100; --amber-tint:rgba(181,128,0,.1);
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;margin:0 auto;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 16px 12px}
+
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px;margin-top:16px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden;margin-bottom:6px}
+.seg button{flex:1 1 18%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.selects{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.4fr);gap:20px}
+.desc{font-size:14px;color:var(--muted);margin:6px 0 0}
+
+.tl{padding:4px 16px 8px}
+.tl-head,.tl-row{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,1fr);gap:12px}
+.tl-head{font:600 12px var(--mono);letter-spacing:.08em;padding:6px 0;border-bottom:1px solid var(--rule)}
+.tl-head .a{color:var(--link)} .tl-head .b{color:var(--accent)}
+.tl-row{padding:6px 0;border-bottom:1px solid var(--rule);align-items:start}
+.tl-row:last-child{border-bottom:0}
+.tl-n{font:12px var(--mono);color:var(--soft);padding-top:5px}
+.op{font:12px/1.5 var(--mono);border-radius:6px;padding:5px 9px;border:1px solid var(--rule-solid);background:var(--paper);overflow-wrap:anywhere}
+.op.t1{border-color:rgba(46,90,168,.45)} .op.t2{border-color:rgba(191,69,32,.45)}
+.note{display:block;margin-top:4px;font:600 11.5px var(--mono)}
+.note.ok{color:var(--link)} .note.bad{color:var(--accent)} .note.wait{color:var(--amber)}
+.verdict{margin:8px 16px 16px;border-radius:8px;padding:14px 16px;border:1px solid}
+.verdict b{display:block;font:600 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.verdict p{margin:0;font-size:14.5px;max-width:none}
+.v-happens{border-color:var(--accent);background:var(--accent-tint)} .v-happens b{color:var(--accent)}
+.v-prevented{border-color:var(--link);background:var(--link-tint)} .v-prevented b{color:var(--link)}
+.v-error{border-color:var(--amber);background:var(--amber-tint)} .v-error b{color:var(--amber)}
+.v-blocks{border-color:var(--amber);background:var(--amber-tint)} .v-blocks b{color:var(--amber)}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic} .t{color:var(--link)}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:26px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{font-weight:600}
+table.mx{border-collapse:collapse;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font:12.5px var(--mono);width:100%}
+table.mx th,table.mx td{padding:8px 10px;text-align:center;border:1px solid var(--rule)}
+table.mx th{font-weight:600;color:var(--muted);background:var(--paper)}
+table.mx th[scope=row]{text-align:left}
+table.mx td.happens{color:var(--accent);background:var(--accent-tint)}
+table.mx td.prevented{color:var(--link);background:var(--link-tint)}
+table.mx td.error,table.mx td.blocks{color:var(--amber);background:var(--amber-tint)}
+table.mx td button{all:unset;cursor:pointer;display:block;width:100%}
+table.mx td button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font:12px var(--mono);color:var(--soft);margin:4px 0 0}
+.legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend .l1::before{background:var(--accent)} .legend .l2::before{background:var(--link)} .legend .l3::before{background:var(--amber)}
+.tw{overflow-x:auto}
+ul.tight{padding-left:22px;max-width:68ch}ul.tight li{margin:6px 0}
+
+
+.check{list-style:none;padding:0;margin:12px 0 0;max-width:640px}
+.check li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.check li.done a{color:var(--soft);text-decoration:line-through}
+.prog{font-family:var(--mono);font-size:12px;color:var(--soft)}
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+@media (max-width:860px){.cards,.selects{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Databases</div>
+  <h1>Transaction isolation levels</h1>
+  <p class="lede">"Isolation" is the I in ACID: how much one running transaction may see of, and be disturbed by, another. Every database offers a few levels with the same four names, and they mean different things in PostgreSQL, MySQL and MongoDB. This page runs each classic anomaly against each engine and level, step by step, so you can see exactly what each one lets through.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=isolation%20level">#isolation level</a><a href="../../../../index.html#tag=transactions">#transactions</a><a href="../../../../index.html#tag=snapshot%20isolation">#snapshot isolation</a><a href="../../../../index.html#tag=serializable">#serializable</a></nav>
+</header>
+
+<section>
+  <h2>Run an anomaly</h2>
+  <p>Pick an anomaly, an engine and a level. The timeline shows two sessions, T1 and T2, running statements in the order given. Each step says what that engine really returns at that level, and the box underneath says whether the anomaly got through, was prevented, made one transaction wait, or turned into an error you must retry. The grid in <a href="#matrix">section 8</a> shows every combination at once.</p>
+
+  <div class="panel">
+    <div class="selects">
+      <div>
+        <div class="group-label">Anomaly</div>
+        <div class="seg" role="group" aria-label="Anomaly" id="anoSeg"></div>
+      </div>
+      <div>
+        <div class="group-label">Engine</div>
+        <div class="seg" role="group" aria-label="Engine" id="engSeg"></div>
+      </div>
+      <div>
+        <div class="group-label">Level</div>
+        <div class="seg" role="group" aria-label="Isolation level" id="lvlSeg"></div>
+      </div>
+    </div>
+    <p class="desc" id="anoDesc"></p>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title" id="tlTitle"></span></div>
+    <div class="tl" role="table" aria-label="Interleaved statements of two transactions" id="tl"></div>
+    <div class="verdict" id="verdict" aria-live="polite"><b></b><p></p></div>
+    <div class="card-bottom"><span class="hint" id="tlSetup"></span><span class="hint">Statements run top to bottom, one session at a time</span></div>
+  </figure>
+</section>
+
+<section>
+  <h2>Contents</h2>
+  <div class="prog" id="prog" aria-live="polite"></div>
+  <ol class="check">
+    <li><input type="checkbox" id="c-what" aria-label="Mark What isolation promises as done"><a href="#what">What isolation promises</a></li>
+    <li><input type="checkbox" id="c-ano" aria-label="Mark The anomalies as done"><a href="#anomalies">The anomalies, one by one</a></li>
+    <li><input type="checkbox" id="c-ansi" aria-label="Mark The four standard levels as done"><a href="#ansi">The four standard levels, and their gaps</a></li>
+    <li><input type="checkbox" id="c-impl" aria-label="Mark How engines implement isolation as done"><a href="#impl">How engines implement isolation</a></li>
+    <li><input type="checkbox" id="c-pg" aria-label="Mark PostgreSQL as done"><a href="#pg">PostgreSQL</a></li>
+    <li><input type="checkbox" id="c-my" aria-label="Mark MySQL InnoDB as done"><a href="#my">MySQL InnoDB</a></li>
+    <li><input type="checkbox" id="c-mg" aria-label="Mark MongoDB as done"><a href="#mg">MongoDB</a></li>
+    <li><input type="checkbox" id="c-mx" aria-label="Mark Side by side as done"><a href="#matrix">Side by side</a></li>
+    <li><input type="checkbox" id="c-choose" aria-label="Mark Choosing a level as done"><a href="#choose">Choosing a level, and retrying</a></li>
+    <li><input type="checkbox" id="c-myth" aria-label="Mark Misconceptions as done"><a href="#myths">Misconceptions</a></li>
+  </ol>
+</section>
+
+<section id="what">
+  <h2>1. What isolation promises</h2>
+  <p>The strongest promise is <b>serializability</b>: the result of running transactions concurrently is the same as running them one after another in <i>some</i> order. If every transaction is correct on its own, a serializable database keeps the data correct no matter how they overlap. You can reason about each transaction as if it were alone.</p>
+  <p>Serializability costs throughput, because the database must either make transactions wait (locks) or abort some of them (validation). So databases offer <b>weaker levels</b> that allow particular kinds of interference, the <b>anomalies</b>, in exchange for speed. Choosing a level means choosing which anomalies your code is prepared to handle itself.</p>
+  <div class="cards">
+    <div class="stat"><div class="eyebrow">Atomicity</div><div class="big">all or nothing</div><p>About failures: a transaction's writes all happen or none do.</p></div>
+    <div class="stat focal"><div class="eyebrow">Isolation</div><div class="big">as if alone</div><p>About concurrency: how much other running transactions can leak in.</p></div>
+    <div class="stat"><div class="eyebrow">Durability</div><div class="big">survives crash</div><p>About persistence: once committed, it stays committed.</p></div>
+  </div>
+  <p style="margin-top:20px">Isolation is a different axis from replica <b>consistency</b> in the <a href="../cap-theorem/cap-theorem.html">CAP theorem</a>. A single-node PostgreSQL at <code>READ COMMITTED</code> is perfectly linearizable yet allows lost updates; a serializable database can still serve a stale read from an async replica.</p>
+</section>
+
+<section id="anomalies">
+  <h2>2. The anomalies, one by one</h2>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Anomaly</th><th>Shape</th><th>Why it hurts</th></tr></thead>
+    <tbody>
+      <tr><td>Dirty read</td><td>T2 reads a row T1 wrote but has not committed; T1 then rolls back.</td><td>T2 acted on data that never existed.</td></tr>
+      <tr><td>Non-repeatable read</td><td>T1 reads a row, T2 updates and commits it, T1 reads it again and gets a different value.</td><td>Checks done on the first read no longer hold; reports become internally inconsistent.</td></tr>
+      <tr><td>Phantom</td><td>T1 runs a query with a condition, T2 inserts a matching row and commits, T1's same query now returns more rows.</td><td>"There is no booking at 10:00" stops being true between check and insert.</td></tr>
+      <tr><td>Lost update</td><td>Both read the same row, both write a value computed from what they read; the second write erases the first.</td><td>A deposit or a stock decrement silently disappears.</td></tr>
+      <tr><td>Write skew</td><td>Both read an overlapping set of rows, then each updates a <i>different</i> row based on what it read.</td><td>A rule across rows ("at least one doctor on call", "no double booking") breaks although no row was written twice.</td></tr>
+      <tr><td>Read skew</td><td>T1 reads row X, T2 updates X and Y and commits, T1 reads Y: it sees old X with new Y.</td><td>A transfer looks like money appeared or vanished. Same root as non-repeatable read, across two rows.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Lost update and write skew are the dangerous pair in practice: they happen at the default levels of most databases, they need no unusual timing, and they leave no error behind. The <a href="../database-locking/database-locking.html">Database Locking</a> page shows the fixes that do not depend on the level: <code>SELECT … FOR UPDATE</code>, atomic updates and version columns.</p>
+</section>
+
+<section id="ansi">
+  <h2>3. The four standard levels, and their gaps</h2>
+  <p>SQL-92 defines four levels by which of three phenomena they forbid:</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Level</th><th>Dirty read</th><th>Non-repeatable read</th><th>Phantom</th></tr></thead>
+    <tbody>
+      <tr><td>READ UNCOMMITTED</td><td>allowed</td><td>allowed</td><td>allowed</td></tr>
+      <tr><td>READ COMMITTED</td><td>forbidden</td><td>allowed</td><td>allowed</td></tr>
+      <tr><td>REPEATABLE READ</td><td>forbidden</td><td>forbidden</td><td>allowed</td></tr>
+      <tr><td>SERIALIZABLE</td><td>forbidden</td><td>forbidden</td><td>forbidden</td></tr>
+    </tbody>
+  </table></div>
+  <p>In 1995, Berenson, Bernstein, Gray and others published "A Critique of ANSI SQL Isolation Levels" and showed the definitions are too loose. Forbidding those three phenomena does not give serializability: lost update and write skew are not on the list. They also described <b>snapshot isolation</b>, which most MVCC databases actually implement and which fits none of the four rows: it prevents all three phenomena yet still allows write skew.</p>
+  <p class="callout">The level names are a minimum. Each engine maps them to whatever its machinery does, and that is what you get.</p>
+  <ul class="tight">
+    <li>PostgreSQL's <code>REPEATABLE READ</code> is snapshot isolation, stronger than the standard (no phantoms).</li>
+    <li>Oracle's <code>SERIALIZABLE</code> is also snapshot isolation, weaker than the standard (write skew passes).</li>
+    <li>MySQL's <code>REPEATABLE READ</code> is snapshot reads plus locking writes, which still allows lost updates.</li>
+    <li>MongoDB does not use the names at all: it has read concerns and snapshot transactions.</li>
+  </ul>
+</section>
+
+<section id="impl">
+  <h2>4. How engines implement isolation</h2>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Mechanism</th><th>How it isolates</th><th>Cost</th><th>Used by</th></tr></thead>
+    <tbody>
+      <tr><td>Locking (strict 2PL)</td><td>Readers take shared locks, writers exclusive ones, held to commit; range locks stop phantoms.</td><td>Readers and writers wait for each other; deadlocks.</td><td>MySQL <code>SERIALIZABLE</code>, SQL Server without snapshots, DB2</td></tr>
+      <tr><td>MVCC snapshot</td><td>Each row keeps versions; a reader sees the versions committed before its snapshot was taken. Writers still lock rows.</td><td>Old versions to store and clean up (VACUUM, undo logs, history).</td><td>PostgreSQL, InnoDB, Oracle, MongoDB WiredTiger</td></tr>
+      <tr><td>Serializable snapshot (SSI)</td><td>Snapshot reads, plus tracking of read/write dependencies; abort a transaction that would close a dangerous cycle.</td><td>Aborts and retries, some false positives.</td><td>PostgreSQL <code>SERIALIZABLE</code>, CockroachDB</td></tr>
+    </tbody>
+  </table></div>
+  <h3>When is the snapshot taken?</h3>
+  <p>With MVCC, the difference between <code>READ COMMITTED</code> and <code>REPEATABLE READ</code> is only how often you get a fresh snapshot.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Snapshot per statement versus snapshot per transaction</span></div>
+    <div class="scroll">
+<svg width="720" height="220" viewBox="0 0 720 220" style="min-width:640px" role="img" aria-labelledby="s-title s-desc">
+<title id="s-title">Snapshot timing under read committed and repeatable read</title>
+<desc id="s-desc">A time axis with T2 committing an update of x from 100 to 50 in the middle. Under read committed, T1's first select takes a snapshot before the commit and sees 100, and its second select takes a new snapshot after the commit and sees 50. Under repeatable read, T1 takes one snapshot at its first select and both selects see 100.</desc>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#2d3142">
+  <line x1="150" y1="200" x2="700" y2="200" stroke="#bfc0c0"/><text x="700" y="214" text-anchor="end" fill="#5a6580">time →</text>
+  <line x1="420" y1="20" x2="420" y2="196" stroke="#bf4520" stroke-dasharray="5 4"/>
+  <text x="426" y="32" fill="#bf4520" font-weight="600">T2 commits x = 50</text>
+  <text x="10" y="76" font-weight="600">READ COMMITTED</text>
+  <line x1="150" y1="72" x2="680" y2="72" stroke="#2e5aa8" stroke-width="1.5"/>
+  <circle cx="260" cy="72" r="6" fill="#2e5aa8"/><text x="260" y="58" text-anchor="middle">snapshot 1</text><text x="260" y="94" text-anchor="middle" fill="#2e5aa8">SELECT x → 100</text>
+  <circle cx="560" cy="72" r="6" fill="#bf4520"/><text x="560" y="58" text-anchor="middle">snapshot 2</text><text x="560" y="94" text-anchor="middle" fill="#bf4520">SELECT x → 50</text>
+  <text x="10" y="156" font-weight="600">REPEATABLE READ</text>
+  <line x1="150" y1="152" x2="680" y2="152" stroke="#2e5aa8" stroke-width="1.5"/>
+  <circle cx="260" cy="152" r="6" fill="#2e5aa8"/><text x="260" y="138" text-anchor="middle">one snapshot</text><text x="260" y="174" text-anchor="middle" fill="#2e5aa8">SELECT x → 100</text>
+  <circle cx="560" cy="152" r="6" fill="#fff" stroke="#2e5aa8" stroke-width="2"/><text x="560" y="138" text-anchor="middle" fill="#5a6580">same snapshot</text><text x="560" y="174" text-anchor="middle" fill="#2e5aa8">SELECT x → 100</text>
+</g>
+</svg>
+    </div>
+    <p class="cap">Fig 2 · PostgreSQL and MySQL take the transaction snapshot at the first statement that reads, not at BEGIN.</p>
+  </figure>
+  <p>Writes are where the engines part ways. A snapshot tells you what to <i>read</i>; it cannot stop two transactions from <i>writing</i> the same row. When T2 wants to update a row that T1 changed after T2's snapshot, the engine has three choices: overwrite it anyway (MySQL <code>REPEATABLE READ</code>, PostgreSQL <code>READ COMMITTED</code>), refuse with an error (PostgreSQL <code>REPEATABLE READ</code>, MongoDB transactions), or never get there because a lock made T2 wait earlier (MySQL <code>SERIALIZABLE</code>).</p>
+</section>
+
+<section id="pg">
+  <h2>5. PostgreSQL</h2>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Level</th><th>What you get</th></tr></thead>
+    <tbody>
+      <tr><td>READ UNCOMMITTED</td><td>Accepted, but behaves exactly like <code>READ COMMITTED</code>. PostgreSQL never shows uncommitted data.</td></tr>
+      <tr><td>READ COMMITTED <i>(default)</i></td><td>New snapshot for every statement. An <code>UPDATE</code> or <code>DELETE</code> that meets a row changed by a concurrent transaction waits for it, then re-checks its <code>WHERE</code> against the <i>new</i> version and continues. Lost updates and write skew pass.</td></tr>
+      <tr><td>REPEATABLE READ</td><td>Snapshot isolation: one snapshot for the whole transaction, so no non-repeatable reads and no phantoms. Updating or locking a row that changed since the snapshot fails with <code>40001 could not serialize access due to concurrent update</code>. Write skew passes.</td></tr>
+      <tr><td>SERIALIZABLE</td><td>Serializable Snapshot Isolation. Same snapshot reads, plus SIREAD markers that record what was read; a read/write dependency cycle aborts one transaction with <code>40001</code>. Truly serializable. Never blocks more than <code>REPEATABLE READ</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <pre><span class="k">BEGIN ISOLATION LEVEL SERIALIZABLE</span>;          <span class="c2">-- or SET TRANSACTION ISOLATION LEVEL ... as the first statement</span>
+<span class="c2">-- ...</span>
+<span class="k">COMMIT</span>;                                         <span class="c2">-- may fail with 40001: retry the whole transaction</span>
+
+<span class="k">ALTER DATABASE</span> shop <span class="k">SET</span> default_transaction_isolation = <span class="t">'repeatable read'</span>;
+
+<span class="k">BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY DEFERRABLE</span>;  <span class="c2">-- long report: waits for a safe snapshot, then never fails</span></pre>
+  <ul class="tight">
+    <li><b>The re-check surprise.</b> At <code>READ COMMITTED</code>, <code>UPDATE … WHERE status = 'new'</code> re-evaluates the condition only on rows it found in its snapshot. A row that becomes <code>'new'</code> after the statement started is not seen; a row that stops being <code>'new'</code> is skipped. Usually what you want, occasionally baffling.</li>
+    <li><b>SSI is cheap if transactions are short.</b> Mark read-only transactions <code>READ ONLY</code> so SSI can drop their tracking, and keep indexes on the columns you filter by, so predicate tracking stays at row or page level instead of the whole relation.</li>
+    <li><b>Mixing levels.</b> SSI only protects transactions that all run at <code>SERIALIZABLE</code>. One <code>READ COMMITTED</code> writer can still create the anomaly.</li>
+  </ul>
+</section>
+
+<section id="my">
+  <h2>6. MySQL InnoDB</h2>
+  <p>The key to InnoDB is that it has two kinds of read. A <b>consistent read</b>, a plain <code>SELECT</code>, reads a snapshot and takes no locks. A <b>current read</b>, used by <code>UPDATE</code>, <code>DELETE</code>, <code>INSERT … SELECT</code> and <code>SELECT … FOR UPDATE / FOR SHARE</code>, reads the latest committed version and locks it. Inside one <code>REPEATABLE READ</code> transaction the two can disagree.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Level</th><th>What you get</th></tr></thead>
+    <tbody>
+      <tr><td>READ UNCOMMITTED</td><td>Plain reads see the newest version, committed or not: real dirty reads.</td></tr>
+      <tr><td>READ COMMITTED</td><td>Fresh snapshot for each consistent read. Current reads lock only matching index records: gap locks are off except for foreign key and duplicate-key checks, and an <code>UPDATE</code> releases locks on rows that turn out not to match ("semi-consistent read"). Fewer deadlocks; common in high-write OLTP.</td></tr>
+      <tr><td>REPEATABLE READ <i>(default)</i></td><td>One snapshot per transaction, set by the first consistent read. Current reads use next-key locks, so locking reads see no phantoms. But a plain read followed by an <code>UPDATE</code> uses two different views: the lost update and write skew pass.</td></tr>
+      <tr><td>SERIALIZABLE</td><td>Like <code>REPEATABLE READ</code>, but with autocommit off every plain <code>SELECT</code> becomes <code>SELECT … FOR SHARE</code>. Isolation by locking: conflicts wait, and read-then-write races end in deadlocks (error 1213) that roll one side back.</td></tr>
+    </tbody>
+  </table></div>
+  <pre><span class="k">SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED</span>;   <span class="c2">-- or transaction_isolation = 'READ-COMMITTED' in my.cnf</span>
+<span class="k">START TRANSACTION WITH CONSISTENT SNAPSHOT</span>;                 <span class="c2">-- take the snapshot now, not at the first SELECT</span></pre>
+  <h3>The two views inside one transaction</h3>
+  <pre><span class="c2">-- REPEATABLE READ. T2 inserts a row with qty = 0 and commits after T1's first SELECT.</span>
+<span class="k">SELECT</span> count(*) <span class="k">FROM</span> stock <span class="k">WHERE</span> qty = <span class="t">0</span>;       <span class="c2">-- 0  (snapshot)</span>
+<span class="k">UPDATE</span> stock <span class="k">SET</span> flagged = <span class="t">1</span> <span class="k">WHERE</span> qty = <span class="t">0</span>;    <span class="c2">-- 1 row affected (current read sees T2's row)</span>
+<span class="k">SELECT</span> count(*) <span class="k">FROM</span> stock <span class="k">WHERE</span> qty = <span class="t">0</span>;       <span class="c2">-- 1  (rows you changed become visible)</span></pre>
+  <p>If you read with <code>SELECT … FOR UPDATE</code> instead, the first read is a current read too and takes next-key locks, so T2's insert would wait. In MySQL, "use a locking read when you intend to write" is the rule that makes <code>REPEATABLE READ</code> safe.</p>
+</section>
+
+<section id="mg">
+  <h2>7. MongoDB</h2>
+  <p>MongoDB has no isolation level setting. Its guarantees come in three layers:</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Layer</th><th>Guarantee</th></tr></thead>
+    <tbody>
+      <tr><td>Single document</td><td>Every write to one document is atomic and isolated: no reader ever sees half of it. This is enough for most operations if related data is embedded in one document.</td></tr>
+      <tr><td>Multi-document operations outside a transaction</td><td>Each document is changed atomically, but the operation as a whole is not: an <code>updateMany</code> can be seen half done, and a long <code>find</code> can return documents changed while it runs. Roughly <code>READ COMMITTED</code> per document.</td></tr>
+      <tr><td>Multi-document transactions (4.0+, sharded 4.2+)</td><td>Snapshot isolation. All reads see one snapshot; writes stay invisible until commit. A write to a document that another transaction changed after your snapshot aborts with <code>WriteConflict</code>, labelled <code>TransientTransactionError</code>. Write skew still passes.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Read concern and write concern</h3>
+  <p>Because MongoDB is replicated, it adds a second question: has this data reached a majority of replicas? <code>readConcern</code> chooses what a read may return, <code>writeConcern</code> how many replicas must acknowledge a write.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>readConcern</th><th>Returns</th></tr></thead>
+    <tbody>
+      <tr><td><code>"local"</code> <i>(default)</i></td><td>The node's latest data. Never another transaction's uncommitted writes, but it may return writes that are later <b>rolled back</b> after a primary failover: a replication-level "dirty read".</td></tr>
+      <tr><td><code>"available"</code></td><td>Like local; on sharded clusters may also return orphaned documents. Lowest latency.</td></tr>
+      <tr><td><code>"majority"</code></td><td>Only data acknowledged by a majority, which cannot be rolled back.</td></tr>
+      <tr><td><code>"linearizable"</code></td><td>Single-document reads that reflect every majority write completed before the read began. Slow; primary only.</td></tr>
+      <tr><td><code>"snapshot"</code></td><td>A consistent majority-committed snapshot across documents. Used by transactions.</td></tr>
+    </tbody>
+  </table></div>
+  <pre><span class="k">await</span> session.withTransaction(<span class="k">async</span> () =&gt; {           <span class="c2">// retries on TransientTransactionError</span>
+  <span class="k">const</span> acct = <span class="k">await</span> accounts.findOne({ _id: <span class="t">'A'</span> }, { session });
+  <span class="k">if</span> (acct.balance &lt; <span class="t">30</span>) <span class="k">throw new</span> Error(<span class="t">'insufficient funds'</span>);
+  <span class="k">await</span> accounts.updateOne({ _id: <span class="t">'A'</span> }, { $inc: { balance: <span class="t">-30</span> } }, { session });
+}, { readConcern: { level: <span class="t">'snapshot'</span> }, writeConcern: { w: <span class="t">'majority'</span> } });</pre>
+  <ul class="tight">
+    <li><b>Causal consistency.</b> A client session with <code>causalConsistency: true</code> and majority read and write concerns gives read-your-writes and monotonic reads, even when reading from secondaries.</li>
+    <li><b>Limits.</b> Transactions abort after 60 s by default (<code>transactionLifetimeLimitSeconds</code>), and do not wait long for locks (<code>maxTransactionLockRequestTimeoutMillis</code>, 5 ms). Keep them small.</li>
+    <li><b>Write skew fix.</b> Make both transactions write a shared document, such as a per-shift counter. The second one then hits a write conflict instead of quietly committing.</li>
+  </ul>
+</section>
+
+<section id="matrix">
+  <h2>8. Side by side</h2>
+  <p>Every cell is one run of Fig 1. Click a cell to load it above.</p>
+  <div class="legend"><span class="l1">anomaly happens</span><span class="l2">prevented</span><span class="l3">prevented by waiting or by an error you must retry</span></div>
+  <div class="tw"><table class="mx" id="mx" aria-label="Anomalies by engine and isolation level"></table></div>
+  <p>Two patterns stand out. Lost update and write skew are allowed by every default level: <code>READ COMMITTED</code> in PostgreSQL, <code>REPEATABLE READ</code> in MySQL, no transaction in MongoDB. And the strong levels prevent anomalies in two different ways: PostgreSQL and MongoDB raise an error to retry, MySQL <code>SERIALIZABLE</code> makes you wait and then breaks the deadlock.</p>
+  <h3>Other engines in one line each</h3>
+  <ul class="tight">
+    <li><b>Oracle:</b> <code>READ COMMITTED</code> (default) and <code>SERIALIZABLE</code>, which is snapshot isolation and raises ORA-08177 on write conflicts.</li>
+    <li><b>SQL Server:</b> all four standard levels using locks, plus <code>SNAPSHOT</code>; with <code>READ_COMMITTED_SNAPSHOT</code> on, <code>READ COMMITTED</code> reads row versions instead of taking shared locks.</li>
+    <li><b>CockroachDB:</b> <code>SERIALIZABLE</code> by default, <code>READ COMMITTED</code> optional. <b>Spanner:</b> serializable, with external consistency.</li>
+  </ul>
+</section>
+
+<section id="choose">
+  <h2>9. Choosing a level, and retrying</h2>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>If your transaction…</th><th>Then</th></tr></thead>
+    <tbody>
+      <tr><td>Is a single atomic statement (<code>UPDATE … SET x = x - 1 WHERE … AND x &gt; 0</code>)</td><td>The default level is fine.</td></tr>
+      <tr><td>Reads a row and writes it back</td><td>Default level plus <code>SELECT … FOR UPDATE</code> or a version check. Or PostgreSQL <code>REPEATABLE READ</code> with retries.</td></tr>
+      <tr><td>Reads several rows and needs them consistent with each other (reports, exports)</td><td><code>REPEATABLE READ</code> / snapshot, ideally read-only.</td></tr>
+      <tr><td>Checks a rule across rows, then writes (bookings, quotas, on-call)</td><td><code>SERIALIZABLE</code> with retries, a constraint, or a lock on a shared parent row.</td></tr>
+      <tr><td>Must never see data that could be rolled back after failover</td><td>MongoDB <code>readConcern: "majority"</code>; in SQL engines, synchronous replication.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Stronger levels do not make errors go away; they turn silent corruption into explicit failures. Code that uses them must retry the <b>whole</b> transaction, from the first read, on these errors:</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Engine</th><th>Retry on</th></tr></thead>
+    <tbody>
+      <tr><td>PostgreSQL</td><td>SQLSTATE <code>40001</code> (serialization failure), <code>40P01</code> (deadlock)</td></tr>
+      <tr><td>MySQL</td><td>Error 1213 (deadlock), 1205 (lock wait timeout, and roll back yourself)</td></tr>
+      <tr><td>MongoDB</td><td>Error label <code>TransientTransactionError</code>; <code>UnknownTransactionCommitResult</code> on commit</td></tr>
+    </tbody>
+  </table></div>
+  <p>Do not retry by re-running only the failed statement: the values you read earlier in the transaction are what made it fail.</p>
+</section>
+
+<section id="myths">
+  <h2>10. Misconceptions</h2>
+  <ul class="tight">
+    <li><b>"REPEATABLE READ means the same thing everywhere."</b> PostgreSQL's raises an error on a lost update; MySQL's silently allows it.</li>
+    <li><b>"SERIALIZABLE means everything runs one at a time."</b> Transactions still run concurrently. The engine only guarantees an equivalent serial order, by waiting or aborting when needed.</li>
+    <li><b>"Snapshot isolation is serializable."</b> It still allows write skew. Oracle calls it <code>SERIALIZABLE</code> anyway.</li>
+    <li><b>"Using a transaction makes my read-modify-write safe."</b> Only at a level, or with a lock, that prevents lost updates.</li>
+    <li><b>"MongoDB has no isolation."</b> It has strong single-document atomicity and snapshot transactions; it just does not use the SQL names.</li>
+    <li><b>"Higher isolation is always slower."</b> PostgreSQL <code>SERIALIZABLE</code> adds little overhead for short transactions with low contention; the real cost is the retry rate under contention.</li>
+  </ul>
+  <p>Related: <a href="../database-locking/database-locking.html">Database Locking</a> shows the locks behind these levels, and the <a href="../cap-theorem/cap-theorem.html">CAP theorem</a> covers consistency between replicas.</p>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---- anomaly scripts -----------------------------------------------------
+  // Each step: [session, SQL, MongoDB]. Notes are added per engine and level.
+  var ANO = {
+    dirty: {
+      name: 'Dirty read', setup: 'account A has balance 100',
+      desc: 'T1 sets the balance to 0 and later rolls back. Does T2 ever see the 0?',
+      steps: [
+        [1, 'BEGIN', 'session1.startTransaction()'],
+        [1, "UPDATE account SET balance = 0 WHERE id = 'A'", "accounts.updateOne({_id:'A'}, {$set:{balance:0}}, {session: s1})"],
+        [2, "SELECT balance FROM account WHERE id = 'A'", "accounts.findOne({_id:'A'})"],
+        [1, 'ROLLBACK', 'session1.abortTransaction()']
+      ]
+    },
+    nonrep: {
+      name: 'Non-repeatable read', setup: 'account A has balance 100',
+      desc: 'T1 reads the same row twice while T2 changes it in between. Does T1 see two different values?',
+      steps: [
+        [1, 'BEGIN', 'session1.startTransaction()'],
+        [1, "SELECT balance FROM account WHERE id = 'A'", "accounts.findOne({_id:'A'})"],
+        [2, "UPDATE account SET balance = 50 WHERE id = 'A'  -- autocommit", "accounts.updateOne({_id:'A'}, {$set:{balance:50}})"],
+        [1, "SELECT balance FROM account WHERE id = 'A'", "accounts.findOne({_id:'A'})"],
+        [1, 'COMMIT', 'session1.commitTransaction()']
+      ]
+    },
+    phantom: {
+      name: 'Phantom', setup: 'no booking exists for room 1 at 10:00',
+      desc: 'T1 counts bookings for room 1, T2 inserts one, T1 counts again. Does a new row appear?',
+      steps: [
+        [1, 'BEGIN', 'session1.startTransaction()'],
+        [1, 'SELECT count(*) FROM booking WHERE room = 1', 'bookings.countDocuments({room:1})'],
+        [2, "INSERT INTO booking (room, at) VALUES (1, '10:00')  -- autocommit", "bookings.insertOne({room:1, at:'10:00'})"],
+        [1, 'SELECT count(*) FROM booking WHERE room = 1', 'bookings.countDocuments({room:1})'],
+        [1, 'COMMIT', 'session1.commitTransaction()']
+      ]
+    },
+    lost: {
+      name: 'Lost update', setup: 'account A has balance 100; T1 withdraws 30, T2 withdraws 50',
+      desc: 'Both read the balance, compute a new one in the application and write it back. Does one withdrawal vanish?',
+      steps: [
+        [1, 'BEGIN', 'session1.startTransaction()'],
+        [2, 'BEGIN', 'session2.startTransaction()'],
+        [1, "SELECT balance FROM account WHERE id = 'A'", "accounts.findOne({_id:'A'})"],
+        [2, "SELECT balance FROM account WHERE id = 'A'", "accounts.findOne({_id:'A'})"],
+        [1, "UPDATE account SET balance = 70 WHERE id = 'A'", "accounts.updateOne({_id:'A'}, {$set:{balance:70}})"],
+        [1, 'COMMIT', 'session1.commitTransaction()'],
+        [2, "UPDATE account SET balance = 50 WHERE id = 'A'", "accounts.updateOne({_id:'A'}, {$set:{balance:50}})"],
+        [2, 'COMMIT', 'session2.commitTransaction()']
+      ]
+    },
+    skew: {
+      name: 'Write skew', setup: 'Alice and Bob are both on call; rule: at least one must stay on call',
+      desc: 'Each doctor checks that someone else is on call, then signs off. Different rows are written. Does the rule break?',
+      steps: [
+        [1, 'BEGIN', 'session1.startTransaction()'],
+        [2, 'BEGIN', 'session2.startTransaction()'],
+        [1, 'SELECT count(*) FROM doctor WHERE on_call', 'doctors.countDocuments({onCall:true})'],
+        [2, 'SELECT count(*) FROM doctor WHERE on_call', 'doctors.countDocuments({onCall:true})'],
+        [1, "UPDATE doctor SET on_call = false WHERE name = 'Alice'", "doctors.updateOne({name:'Alice'}, {$set:{onCall:false}})"],
+        [2, "UPDATE doctor SET on_call = false WHERE name = 'Bob'", "doctors.updateOne({name:'Bob'}, {$set:{onCall:false}})"],
+        [1, 'COMMIT', 'session1.commitTransaction()'],
+        [2, 'COMMIT', 'session2.commitTransaction()']
+      ]
+    }
+  };
+  var ANO_KEYS = ['dirty', 'nonrep', 'phantom', 'lost', 'skew'];
+
+  var ENG = {
+    pg: { name: 'PostgreSQL', levels: [['ru', 'Read uncommitted'], ['rc', 'Read committed'], ['rr', 'Repeatable read'], ['ser', 'Serializable']], def: 'rc' },
+    my: { name: 'MySQL', levels: [['ru', 'Read uncommitted'], ['rc', 'Read committed'], ['rr', 'Repeatable read'], ['ser', 'Serializable']], def: 'rr' },
+    mg: { name: 'MongoDB', levels: [['none', 'No transaction'], ['snap', 'Transaction (snapshot)']], def: 'none' }
+  };
+  var ENG_KEYS = ['pg', 'my', 'mg'];
+
+  // ---- outcomes: kind + notes per step index + explanation ---------------------
+  function R(kind, notes, text) { return { kind: kind, notes: notes, text: text }; }
+  var ok = function (s) { return ['ok', s]; }, bad = function (s) { return ['bad', s]; }, wait = function (s) { return ['wait', s]; };
+
+  var OUT = {
+    dirty: {
+      pg: {
+        ru: R('prevented', { 2: ok('→ 100') }, 'PostgreSQL accepts READ UNCOMMITTED but runs it as READ COMMITTED. Uncommitted versions are never visible to other transactions.'),
+        rc: R('prevented', { 2: ok('→ 100') }, 'T2 reads the last committed version. T1\'s 0 exists only for T1 until it commits.'),
+        rr: R('prevented', { 2: ok('→ 100') }, 'Snapshot reads only see committed data.'),
+        ser: R('prevented', { 2: ok('→ 100') }, 'Snapshot reads only see committed data.')
+      },
+      my: {
+        ru: R('happens', { 2: bad('→ 0  (uncommitted!)'), 3: bad('the 0 never existed') }, 'At READ UNCOMMITTED InnoDB reads the newest row version, committed or not. T2 saw a balance that was rolled back.'),
+        rc: R('prevented', { 2: ok('→ 100') }, 'A consistent read takes a snapshot of committed data; T1\'s change lives in the undo chain until commit.'),
+        rr: R('prevented', { 2: ok('→ 100') }, 'A consistent read takes a snapshot of committed data.'),
+        ser: R('blocks', { 2: wait('waits: plain SELECT becomes FOR SHARE'), 3: ok('T2 wakes, reads 100') }, 'With autocommit off, SERIALIZABLE turns the SELECT into a locking read. It waits for T1\'s exclusive row lock, and after the rollback reads 100. (With autocommit on, it is a plain consistent read and returns 100 immediately.)')
+      },
+      mg: {
+        none: R('prevented', { 2: ok('→ 100') }, 'Writes inside a transaction are invisible outside it until commit. Caveat: with readConcern "local", a read can return a committed write that is later rolled back by a primary failover. Use "majority" to rule that out.'),
+        snap: R('prevented', { 2: ok('→ 100') }, 'A snapshot read sees only majority-committed data.')
+      }
+    },
+    nonrep: {
+      pg: {
+        ru: R('happens', { 1: ok('→ 100'), 3: bad('→ 50') }, 'Runs as READ COMMITTED: each statement takes a fresh snapshot, so the second SELECT sees T2\'s commit.'),
+        rc: R('happens', { 1: ok('→ 100'), 3: bad('→ 50') }, 'Each statement takes a fresh snapshot, so the second SELECT sees T2\'s commit.'),
+        rr: R('prevented', { 1: ok('→ 100  (snapshot taken)'), 3: ok('→ 100') }, 'The snapshot is taken at the first SELECT and kept for the whole transaction.'),
+        ser: R('prevented', { 1: ok('→ 100  (snapshot taken)'), 3: ok('→ 100') }, 'Same snapshot as REPEATABLE READ. No conflict, since T1 only reads.')
+      },
+      my: {
+        ru: R('happens', { 1: ok('→ 100'), 3: bad('→ 50') }, 'Plain reads see the latest version.'),
+        rc: R('happens', { 1: ok('→ 100'), 3: bad('→ 50') }, 'Each consistent read takes a fresh snapshot.'),
+        rr: R('prevented', { 1: ok('→ 100  (snapshot taken)'), 3: ok('→ 100') }, 'The read view is created by the first consistent read and reused.'),
+        ser: R('blocks', { 1: ok('→ 100  (S lock held)'), 2: wait('waits for T1\'s S lock'), 3: ok('→ 100'), 4: ok('T2 now updates to 50') }, 'T1\'s SELECT took a shared lock, so T2\'s UPDATE waits until T1 commits. T1 reads 100 twice.')
+      },
+      mg: {
+        none: R('happens', { 1: ok('→ 100'), 3: bad('→ 50') }, 'Outside a transaction every operation reads the latest committed data on its own.'),
+        snap: R('prevented', { 1: ok('→ 100  (snapshot)'), 3: ok('→ 100') }, 'All reads in a transaction share one snapshot.')
+      }
+    },
+    phantom: {
+      pg: {
+        ru: R('happens', { 1: ok('→ 0'), 3: bad('→ 1') }, 'Runs as READ COMMITTED: the second statement\'s new snapshot includes T2\'s row.'),
+        rc: R('happens', { 1: ok('→ 0'), 3: bad('→ 1') }, 'The second statement\'s new snapshot includes T2\'s row.'),
+        rr: R('prevented', { 1: ok('→ 0'), 3: ok('→ 0') }, 'Snapshot isolation hides rows inserted after the snapshot. Stronger than the SQL standard requires for this level.'),
+        ser: R('prevented', { 1: ok('→ 0'), 3: ok('→ 0') }, 'Same snapshot. If T1 then inserted a booking based on that count, SSI would detect the conflict with T2.')
+      },
+      my: {
+        ru: R('happens', { 1: ok('→ 0'), 3: bad('→ 1') }, 'Plain reads see the latest rows.'),
+        rc: R('happens', { 1: ok('→ 0'), 3: bad('→ 1') }, 'Fresh snapshot per consistent read.'),
+        rr: R('prevented', { 1: ok('→ 0'), 3: ok('→ 0') }, 'The consistent read reuses its snapshot. But a current read in T1 (UPDATE … WHERE room = 1 or SELECT … FOR UPDATE) would see and act on T2\'s row: see section 6.'),
+        ser: R('blocks', { 1: ok('→ 0  (next-key S locks)'), 2: wait('INSERT waits on the gap lock'), 3: ok('→ 0'), 4: ok('T2\'s insert proceeds') }, 'The SELECT became a locking read and locked the index range for room 1, gap included. T2\'s insert waits until T1 commits.')
+      },
+      mg: {
+        none: R('happens', { 1: ok('→ 0'), 3: bad('→ 1') }, 'Each count reads the latest committed data.'),
+        snap: R('prevented', { 1: ok('→ 0  (snapshot)'), 3: ok('→ 0') }, 'The insert happened after the transaction\'s snapshot.')
+      }
+    },
+    lost: {
+      pg: {
+        ru: R('happens', { 2: ok('→ 100'), 3: ok('→ 100'), 6: bad('overwrites 70 with 50') }, 'Runs as READ COMMITTED: T2\'s UPDATE finds the row committed by T1 and overwrites it. Final 50, expected 20.'),
+        rc: R('happens', { 2: ok('→ 100'), 3: ok('→ 100'), 6: bad('overwrites 70 with 50') }, 'T2\'s UPDATE writes the value it computed from its stale read. Final 50, expected 20. Fix: SET balance = balance - 50, or SELECT … FOR UPDATE.'),
+        rr: R('error', { 2: ok('→ 100'), 3: ok('→ 100'), 6: wait('ERROR 40001: could not serialize access due to concurrent update') }, 'T2 tries to update a row changed after its snapshot, so PostgreSQL refuses. Retry T2 from BEGIN: it reads 70 and writes 20.'),
+        ser: R('error', { 2: ok('→ 100'), 3: ok('→ 100'), 6: wait('ERROR 40001: could not serialize access') }, 'Same as REPEATABLE READ: the concurrent update is detected and T2 must retry.')
+      },
+      my: {
+        ru: R('happens', { 2: ok('→ 100'), 3: ok('→ 100'), 6: bad('overwrites 70 with 50') }, 'The UPDATE has no idea what T2 read earlier. Final 50, expected 20.'),
+        rc: R('happens', { 2: ok('→ 100'), 3: ok('→ 100'), 6: bad('overwrites 70 with 50') }, 'Final 50, expected 20.'),
+        rr: R('happens', { 2: ok('→ 100  (snapshot)'), 3: ok('→ 100  (snapshot)'), 6: bad('current read: overwrites 70 with 50') }, 'MySQL\'s default level: T2\'s SELECT used the snapshot, but UPDATE is a current read of the latest row and simply overwrites it. Final 50, expected 20. Use SELECT … FOR UPDATE.'),
+        ser: R('error', { 2: ok('→ 100  (S lock)'), 3: ok('→ 100  (S lock)'), 4: wait('waits: T2 holds S on the row'), 5: wait('runs after T2 is rolled back'), 6: wait('deadlock: ERROR 1213, T2 rolled back'), 7: wait('nothing to commit: retry from BEGIN') }, 'Both SELECTs took shared locks. Each UPDATE needs an exclusive lock and waits for the other\'s shared lock: a deadlock. InnoDB rolls T2 back, T1 commits 70, and T2 must retry.')
+      },
+      mg: {
+        none: R('happens', { 2: ok('→ 100'), 3: ok('→ 100'), 6: bad('overwrites 70 with 50') }, 'Each single-document write is atomic, but $set replaces whatever is there. Use $inc, or filter on a version field.'),
+        snap: R('error', { 2: ok('→ 100  (snapshot)'), 3: ok('→ 100  (snapshot)'), 6: wait('WriteConflict: TransientTransactionError') }, 'T2 writes a document changed after its snapshot, so the transaction aborts. withTransaction() retries it automatically and the retry reads 70.')
+      }
+    },
+    skew: {
+      pg: {
+        ru: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 7: bad('commits: nobody on call') }, 'Different rows, no conflict, no error.'),
+        rc: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 7: bad('commits: nobody on call') }, 'Each transaction updates a different row, so their row locks never meet.'),
+        rr: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 7: bad('commits: nobody on call') }, 'Snapshot isolation only checks write-write conflicts on the same row. Here there are none.'),
+        ser: R('error', { 2: ok('→ 2'), 3: ok('→ 2'), 6: ok('commits'), 7: wait('ERROR 40001: read/write dependencies among transactions') }, 'SSI sees that each transaction wrote a row the other had read: a dangerous cycle. One of them is aborted and, on retry, reads 1 and must stay on call.')
+      },
+      my: {
+        ru: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 7: bad('commits: nobody on call') }, 'No conflict on the same row.'),
+        rc: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 7: bad('commits: nobody on call') }, 'No conflict on the same row.'),
+        rr: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 7: bad('commits: nobody on call') }, 'Plain reads take no locks; the updates touch different rows.'),
+        ser: R('error', { 2: ok('→ 2  (S locks on both rows)'), 3: ok('→ 2  (S locks on both rows)'), 4: wait('waits for T2\'s S lock on Alice'), 5: wait('deadlock: ERROR 1213, T2 rolled back'), 6: ok('T1 commits'), 7: wait('nothing to commit: retry from BEGIN') }, 'Both reads locked both rows in shared mode. Each update then waits for the other: deadlock, T2 is rolled back and on retry sees only 1 on call.')
+      },
+      mg: {
+        none: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 5: bad('both writes succeed') }, 'Two independent single-document writes.'),
+        snap: R('happens', { 2: ok('→ 2'), 3: ok('→ 2'), 7: bad('commits: nobody on call') }, 'Snapshot isolation: no document was written by both, so no WriteConflict. Make both transactions also update a shared "shift" document to force one to conflict.')
+      }
+    }
+  };
+
+  var KIND = { happens: 'Anomaly happens', prevented: 'Prevented', blocks: 'Prevented by waiting', error: 'Prevented by an error: retry' };
+  var SHORT = { happens: 'happens', prevented: 'prevented', blocks: 'waits', error: 'error · retry' };
+  var st = { ano: 'lost', eng: 'pg', lvl: 'rc' };
+
+  function seg(box, items, cur, onPick) {
+    box.innerHTML = '';
+    items.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = it[1]; b.setAttribute('aria-pressed', it[0] === cur ? 'true' : 'false');
+      b.addEventListener('click', function () { onPick(it[0]); });
+      box.appendChild(b);
+    });
+  }
+  function render() {
+    seg($('anoSeg'), ANO_KEYS.map(function (k) { return [k, ANO[k].name]; }), st.ano, function (k) { st.ano = k; render(); });
+    seg($('engSeg'), ENG_KEYS.map(function (k) { return [k, ENG[k].name]; }), st.eng, function (k) { st.eng = k; st.lvl = ENG[k].def; render(); });
+    seg($('lvlSeg'), ENG[st.eng].levels, st.lvl, function (k) { st.lvl = k; render(); });
+    var A = ANO[st.ano], O = OUT[st.ano][st.eng][st.lvl], mongo = st.eng === 'mg';
+    $('anoDesc').textContent = A.desc;
+    var lvlName = ENG[st.eng].levels.filter(function (l) { return l[0] === st.lvl; })[0][1];
+    $('tlTitle').textContent = A.name + ' · ' + ENG[st.eng].name + ' · ' + lvlName;
+    $('tlSetup').textContent = 'Setup: ' + A.setup;
+    var tl = $('tl'); tl.innerHTML = '';
+    var head = document.createElement('div'); head.className = 'tl-head'; head.setAttribute('role', 'row');
+    head.innerHTML = '<span role="columnheader">#</span><span role="columnheader" class="a">T1</span><span role="columnheader" class="b">T2</span>';
+    tl.appendChild(head);
+    A.steps.forEach(function (s, i) {
+      var row = document.createElement('div'); row.className = 'tl-row'; row.setAttribute('role', 'row');
+      var n = document.createElement('span'); n.className = 'tl-n'; n.textContent = i + 1; n.setAttribute('role', 'cell'); row.appendChild(n);
+      [1, 2].forEach(function (who) {
+        var c = document.createElement('div'); c.setAttribute('role', 'cell');
+        if (s[0] === who) {
+          var op = document.createElement('div'); op.className = 'op t' + who;
+          var code = s[2];
+          if (mongo && st.lvl === 'none' && st.ano !== 'dirty' && /Transaction\(\)/.test(code)) code = '// no transaction: each operation stands alone';
+          op.appendChild(document.createTextNode(mongo ? code : s[1]));
+          var note = O.notes[i];
+          if (note) { var nn = document.createElement('span'); nn.className = 'note ' + note[0]; nn.textContent = note[1]; op.appendChild(nn); }
+          c.appendChild(op);
+        }
+        row.appendChild(c);
+      });
+      tl.appendChild(row);
+    });
+    var v = $('verdict');
+    v.className = 'verdict v-' + O.kind;
+    v.querySelector('b').textContent = KIND[O.kind];
+    v.querySelector('p').textContent = O.text;
+    Array.prototype.forEach.call(document.querySelectorAll('#mx td'), function (td) {
+      td.style.outline = td.dataset.k === st.ano + '|' + st.eng + '|' + st.lvl ? '2px solid #2d3142' : '';
+    });
+  }
+
+  // matrix
+  function matrix() {
+    var t = $('mx'), h = '<thead><tr><th scope="col">Engine · level</th>';
+    ANO_KEYS.forEach(function (a) { h += '<th scope="col">' + ANO[a].name + '</th>'; });
+    h += '</tr></thead><tbody>';
+    ENG_KEYS.forEach(function (e) {
+      ENG[e].levels.forEach(function (l) {
+        h += '<tr><th scope="row">' + ENG[e].name + ' · ' + l[1] + (l[0] === ENG[e].def ? ' (default)' : '') + '</th>';
+        ANO_KEYS.forEach(function (a) {
+          var k = OUT[a][e][l[0]].kind;
+          h += '<td class="' + k + '" data-k="' + a + '|' + e + '|' + l[0] + '"><button type="button" aria-label="' + ANO[a].name + ', ' + ENG[e].name + ' ' + l[1] + ': ' + KIND[k] + '. Show in Fig 1">' + SHORT[k] + '</button></td>';
+        });
+        h += '</tr>';
+      });
+    });
+    t.innerHTML = h + '</tbody>';
+    Array.prototype.forEach.call(t.querySelectorAll('td'), function (td) {
+      td.querySelector('button').addEventListener('click', function () {
+        var p = td.dataset.k.split('|');
+        st = { ano: p[0], eng: p[1], lvl: p[2] }; render();
+        $('tlTitle').scrollIntoView({ block: 'center' });
+      });
+    });
+  }
+  matrix(); render();
+})();
+
+(function () {
+  var key = 'isolation-check:' + location.pathname, saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var boxes = document.querySelectorAll('.check input'), out = document.getElementById('prog');
+  function upd() {
+    var n = 0, o = {};
+    boxes.forEach(function (b) { if (b.checked) { n++; o[b.id] = 1; } b.closest('li').classList.toggle('done', b.checked); });
+    out.textContent = n + '/' + boxes.length + ' completed';
+    try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
+  }
+  boxes.forEach(function (b) { b.checked = !!saved[b.id]; b.addEventListener('change', upd); });
+  upd();
+})();
+</script>
+</body>
+</html>
