@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database locking: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8; --link-tint:rgba(46,90,168,.08);
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;margin:0 auto;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 16px 12px}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.t1{border-color:var(--link);color:var(--link)}
+.btn.t1:hover:not(:disabled){background:var(--link);color:#fff}
+.btn.t2{border-color:var(--accent);color:var(--accent)}
+.btn.t2:hover:not(:disabled){background:var(--accent);color:#fff}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden;margin-bottom:6px}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.desc{font-size:14px;color:var(--muted);margin:6px 0 12px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;min-height:14em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.stats div{border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.stats b{display:block;font:600 20px var(--mono)}
+.stats span{font:11px var(--mono);color:var(--soft)}
+.stats .bad b{color:var(--accent)}
+
+.scripts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:0 16px 8px}
+.script h4{margin:0 0 6px;font:600 12px var(--mono);letter-spacing:.08em}
+.script.s1 h4{color:var(--link)} .script.s2 h4{color:var(--accent)}
+.script ol{margin:0;padding:0;list-style:none;counter-reset:ln}
+.script li{counter-increment:ln;font:12px/1.55 var(--mono);padding:3px 8px 3px 30px;border-radius:4px;position:relative;color:var(--ink)}
+.script li::before{content:counter(ln);position:absolute;left:8px;color:var(--soft)}
+.script li.done{color:var(--soft)}
+.script li.cur{background:var(--paper-2);font-weight:600}
+.script li.wait{background:var(--accent-tint);color:var(--accent);font-weight:600}
+.script .st{font:11px var(--mono);color:var(--soft);margin:6px 0 0}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic} .t{color:var(--link)}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:26px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{font-weight:600}
+table.mx{border-collapse:collapse;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font:13px var(--mono)}
+table.mx th,table.mx td{padding:8px 14px;text-align:center;border:1px solid var(--rule)}
+table.mx th{font-weight:600;color:var(--muted);background:var(--paper)}
+table.mx td.y{color:var(--link);background:var(--link-tint)}
+table.mx td.n{color:var(--accent);background:var(--accent-tint)}
+.tw{overflow-x:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--rule-solid);margin:16px 0 0}
+.tabs button{min-height:40px;padding:0 18px;border:1px solid transparent;border-bottom:0;border-radius:6px 6px 0 0;background:transparent;font:500 14px var(--sans);color:var(--muted);cursor:pointer;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{background:#fff;border-color:var(--rule-solid);color:var(--ink)}
+.tabs button:focus-visible,.pane:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pane{padding-top:4px}
+ul.tight{padding-left:22px;max-width:68ch}ul.tight li{margin:6px 0}
+
+.check{list-style:none;padding:0;margin:12px 0 0;max-width:640px}
+.check li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.check li.done a{color:var(--soft);text-decoration:line-through}
+.prog{font-family:var(--mono);font-size:12px;color:var(--soft)}
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+@media (max-width:860px){.controls,.cards,.scripts{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Databases</div>
+  <h1>Database locking</h1>
+  <p class="lede">Two requests read the same balance, both subtract, and one withdrawal vanishes. Locks are how a database stops concurrent transactions from stepping on each other, and they are also why a query can hang, a migration can freeze a site, and two transactions can wait for each other forever. This page lets you interleave two transactions by hand and watch the lock manager decide who waits.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=locking">#locking</a><a href="../../../../index.html#tag=concurrency%20control">#concurrency control</a><a href="../../../../index.html#tag=deadlock">#deadlock</a><a href="../../../../index.html#tag=pessimistic%20locking">#pessimistic locking</a></nav>
+</header>
+
+<section>
+  <h2>Interleave two transactions</h2>
+  <p>Account <code>A</code> starts at 100. Pick a scenario and a strategy, then press "Step T1" and "Step T2" in any order to run one statement at a time. A transaction that asks for a lock someone else holds turns red and waits; when the holder commits, it wakes up by itself. "Auto" alternates T1, T2, T1, T2, the interleaving that shows each problem. The simulator models <code>READ COMMITTED</code>, the default in PostgreSQL, Oracle and SQL Server: plain reads see the last committed value and never wait.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title" id="simTitle">Withdraw twice</span></div>
+    <div class="scroll">
+      <svg id="sim" width="720" height="290" viewBox="0 0 720 290" style="width:100%;max-width:760px;min-width:640px" role="img" aria-labelledby="sim-title sim-desc">
+        <title id="sim-title">Two transactions, the rows they touch and the locks between them</title>
+        <desc id="sim-desc">Transaction T1 is a box on the left and T2 a box on the right. Each row of the account table is a box in the middle showing its committed value, its version, any uncommitted value and who holds a lock on it. A solid line from a transaction to a row means it holds a lock, labelled S for shared or X for exclusive. A dashed red line means the transaction is waiting for that lock. When two dashed lines form a cycle, the database reports a deadlock and rolls one transaction back. Every step is also written to the log below.</desc>
+      </svg>
+    </div>
+    <div class="scripts">
+      <div class="script s1"><h4 id="h1">T1</h4><ol id="sc1"></ol><p class="st" id="st1"></p></div>
+      <div class="script s2"><h4 id="h2">T2</h4><ol id="sc2"></ol><p class="st" id="st2"></p></div>
+    </div>
+    <div class="card-bottom"><span class="hint">Solid line: lock held · dashed red: waiting · bold line in the script: next statement</span><span class="live" id="simLive"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="group-label">Scenario</div>
+      <div class="seg" role="group" aria-label="Scenario">
+        <button type="button" data-scen="withdraw" aria-pressed="true">Withdraw twice</button>
+        <button type="button" data-scen="transfer" aria-pressed="false">Transfer both ways</button>
+      </div>
+      <div class="group-label">Strategy</div>
+      <div class="seg" role="group" aria-label="Locking strategy" id="strat"></div>
+      <p class="desc" id="stratDesc"></p>
+      <div class="group-label">Run</div>
+      <div class="row">
+        <button type="button" class="btn t1" id="step1">Step T1</button>
+        <button type="button" class="btn t2" id="step2">Step T2</button>
+        <button type="button" class="btn" id="auto">Auto</button>
+        <button type="button" class="btn" id="reset">Reset</button>
+      </div>
+      <div class="group-label">Outcome</div>
+      <div class="stats">
+        <div><b id="sBal">100</b><span id="sBalL">balance A</span></div>
+        <div><b id="sExp">100</b><span>expected</span></div>
+        <div class="bad"><b id="sLost">0</b><span>lost by overwrite</span></div>
+        <div><b id="sWait">0</b><span>lock waits</span></div>
+        <div class="bad"><b id="sDead">0</b><span>deadlocks</span></div>
+        <div class="bad"><b id="sRetry">0</b><span>retries</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="group-label">Log</div>
+      <pre class="readout" id="log" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Contents</h2>
+  <div class="prog" id="prog" aria-live="polite"></div>
+  <ol class="check">
+    <li><input type="checkbox" id="c-why" aria-label="Mark Why databases lock as done"><a href="#why">Why databases lock</a></li>
+    <li><input type="checkbox" id="c-modes" aria-label="Mark Shared and exclusive locks as done"><a href="#modes">Shared and exclusive locks</a></li>
+    <li><input type="checkbox" id="c-gran" aria-label="Mark Granularity and intention locks as done"><a href="#gran">Granularity and intention locks</a></li>
+    <li><input type="checkbox" id="c-2pl" aria-label="Mark Two-phase locking as done"><a href="#twopl">Two-phase locking</a></li>
+    <li><input type="checkbox" id="c-mvcc" aria-label="Mark MVCC and isolation levels as done"><a href="#mvcc">MVCC, isolation levels and where locks still matter</a></li>
+    <li><input type="checkbox" id="c-pess" aria-label="Mark Pessimistic locking in SQL as done"><a href="#pess">Pessimistic locking in SQL</a></li>
+    <li><input type="checkbox" id="c-opt" aria-label="Mark Optimistic locking as done"><a href="#opt">Optimistic locking</a></li>
+    <li><input type="checkbox" id="c-dead" aria-label="Mark Deadlocks as done"><a href="#dead">Deadlocks</a></li>
+    <li><input type="checkbox" id="c-gap" aria-label="Mark Gap locks and phantoms as done"><a href="#gap">Gap locks, next-key locks and phantoms</a></li>
+    <li><input type="checkbox" id="c-ddl" aria-label="Mark Table locks and migrations as done"><a href="#ddl">Table locks and schema migrations</a></li>
+    <li><input type="checkbox" id="c-adv" aria-label="Mark Advisory and distributed locks as done"><a href="#adv">Advisory and distributed locks</a></li>
+    <li><input type="checkbox" id="c-eng" aria-label="Mark PostgreSQL, MySQL and MongoDB as done"><a href="#engines">PostgreSQL, MySQL and MongoDB</a></li>
+    <li><input type="checkbox" id="c-ops"aria-label="Mark Choosing and debugging as done"><a href="#ops">Choosing a strategy and debugging lock waits</a></li>
+    <li><input type="checkbox" id="c-myth" aria-label="Mark Misconceptions as done"><a href="#myths">Misconceptions</a></li>
+  </ol>
+</section>
+
+<section id="why">
+  <h2>1. Why databases lock</h2>
+  <p>A transaction should behave as if it ran alone. When many run at once, their reads and writes interleave, and some interleavings produce results that no one-at-a-time order could. These are the classic <b>anomalies</b>:</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Anomaly</th><th>What happens</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>Dirty write</td><td>T2 overwrites a value T1 wrote but has not committed.</td><td>T1 rolls back and takes T2's write with it.</td></tr>
+      <tr><td>Dirty read</td><td>T2 reads a value T1 has not committed.</td><td>T2 ships an order whose payment T1 then rolls back.</td></tr>
+      <tr><td>Lost update</td><td>Both read the same value, both write a new one computed from it; the second write erases the first.</td><td>Fig 1, "Plain read, then write": 100 − 30 − 50 ends at 50.</td></tr>
+      <tr><td>Non-repeatable read</td><td>T1 reads a row twice and gets two different committed values.</td><td>A report sums a table that changes under it.</td></tr>
+      <tr><td>Phantom</td><td>T1 runs the same <code>WHERE</code> twice and gets a different set of rows.</td><td>"Is the room free at 10:00?" is true twice, and the room is booked twice.</td></tr>
+      <tr><td>Write skew</td><td>Two transactions read an overlapping set, then each updates a different row, breaking a rule that spans both.</td><td>Two on-call doctors each see the other on call and both go off call.</td></tr>
+    </tbody>
+  </table></div>
+  <p>A database prevents them with <b>concurrency control</b>. There are two families. <b>Pessimistic</b> control takes locks before touching data and makes conflicting transactions wait. <b>Optimistic</b> control lets everyone proceed and checks for conflicts at write or commit time, aborting the loser. Real engines mix both: PostgreSQL and InnoDB use multi-version reads that never lock, plus row locks for every write.</p>
+  <p class="callout">A lock is a promise from the database: until you let go, nobody else may do something that conflicts with what you are doing.</p>
+</section>
+
+<section id="modes">
+  <h2>2. Shared and exclusive locks</h2>
+  <p>The basic scheme has two modes. A <b>shared</b> lock (S) is for reading: any number of transactions can hold one on the same item. An <b>exclusive</b> lock (X) is for writing: while one transaction holds it, nobody else gets S or X. A request is granted only if it is compatible with every lock other transactions already hold; otherwise the requester joins a wait queue.</p>
+  <div class="tw"><table class="mx" aria-label="Shared and exclusive lock compatibility">
+    <thead><tr><th>held ↓ / requested →</th><th>S</th><th>X</th></tr></thead>
+    <tbody>
+      <tr><th>none</th><td class="y">grant</td><td class="y">grant</td></tr>
+      <tr><th>S</th><td class="y">grant</td><td class="n">wait</td></tr>
+      <tr><th>X</th><td class="n">wait</td><td class="n">wait</td></tr>
+    </tbody>
+  </table></div>
+  <p>A transaction that already holds S and asks for X performs a <b>lock upgrade</b>. It is granted only if no one else holds S. Try "FOR SHARE, then write" in Fig 1: both transactions take S, both try to upgrade, each waits for the other's S, and the database has to kill one. This upgrade deadlock is why "read with a shared lock, then write" is a trap, and why <code>SELECT … FOR UPDATE</code> takes the exclusive lock up front.</p>
+  <h3>PostgreSQL's four row lock modes</h3>
+  <p>PostgreSQL splits the two modes into four, so that foreign key checks do not block ordinary updates:</p>
+  <div class="tw"><table class="mx" aria-label="PostgreSQL row lock conflict matrix">
+    <thead><tr><th>held ↓ / requested →</th><th>KEY SHARE</th><th>SHARE</th><th>NO KEY UPDATE</th><th>UPDATE</th></tr></thead>
+    <tbody>
+      <tr><th>FOR KEY SHARE</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td></tr>
+      <tr><th>FOR SHARE</th><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td></tr>
+      <tr><th>FOR NO KEY UPDATE</th><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+      <tr><th>FOR UPDATE</th><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="tight">
+    <li>An <code>UPDATE</code> that does not change a key column takes <code>FOR NO KEY UPDATE</code>; <code>DELETE</code> or a key change takes <code>FOR UPDATE</code>.</li>
+    <li>Inserting a child row takes <code>FOR KEY SHARE</code> on the parent, which only needs the parent's key to stay put, so it does not block updates to the parent's other columns.</li>
+  </ul>
+</section>
+
+<section id="gran">
+  <h2>3. Granularity and intention locks</h2>
+  <p>Locks can cover a row, a page, a whole table or the whole database. Fine locks allow more concurrency but cost memory and bookkeeping per row; coarse locks are cheap but serialize everyone. To let both coexist, the lock manager keeps a hierarchy and uses <b>intention locks</b> on the levels above the item actually locked.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Locking a row announces itself up the tree</span></div>
+    <div class="scroll">
+<svg width="720" height="230" viewBox="0 0 720 230" style="min-width:640px" role="img" aria-labelledby="g-title g-desc">
+<title id="g-title">Lock hierarchy: database, table, page, row</title>
+<desc id="g-desc">A tree with the database at the top, the accounts table below it, two pages below the table and rows below each page. T1 wants to update row 7. It first takes IX on the database, IX on the table and IX on page 1, then X on row 7. On the right, T2 asks for S on the whole table to run a report. The table already has T1's IX, which conflicts with S, so T2 waits without having to scan every row lock.</desc>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#2d3142">
+  <rect x="200" y="10" width="140" height="34" rx="6" fill="#fff" stroke="#2d3142"/><text x="270" y="31" text-anchor="middle" font-weight="600">database</text>
+  <rect x="200" y="70" width="140" height="34" rx="6" fill="#fff" stroke="#2d3142"/><text x="270" y="91" text-anchor="middle" font-weight="600">table accounts</text>
+  <rect x="90" y="130" width="120" height="34" rx="6" fill="#fff" stroke="#2d3142"/><text x="150" y="151" text-anchor="middle" font-weight="600">page 1</text>
+  <rect x="330" y="130" width="120" height="34" rx="6" fill="#fff" stroke="#2d3142"/><text x="390" y="151" text-anchor="middle" font-weight="600">page 2</text>
+  <rect x="40" y="190" width="70" height="30" rx="6" fill="#fff" stroke="#2d3142"/><text x="75" y="209" text-anchor="middle">row 6</text>
+  <rect x="120" y="190" width="70" height="30" rx="6" fill="rgba(46,90,168,.1)" stroke="#2e5aa8" stroke-width="2"/><text x="155" y="209" text-anchor="middle" font-weight="600" fill="#2e5aa8">row 7</text>
+  <rect x="200" y="190" width="70" height="30" rx="6" fill="#fff" stroke="#2d3142"/><text x="235" y="209" text-anchor="middle">row 8</text>
+  <rect x="355" y="190" width="70" height="30" rx="6" fill="#fff" stroke="#2d3142"/><text x="390" y="209" text-anchor="middle">row 9</text>
+  <g stroke="#bfc0c0"><line x1="270" y1="44" x2="270" y2="70"/><line x1="270" y1="104" x2="150" y2="130"/><line x1="270" y1="104" x2="390" y2="130"/><line x1="150" y1="164" x2="75" y2="190"/><line x1="150" y1="164" x2="155" y2="190"/><line x1="150" y1="164" x2="235" y2="190"/><line x1="390" y1="164" x2="390" y2="190"/></g>
+  <g fill="#2e5aa8" font-weight="600"><text x="346" y="31">IX (T1)</text><text x="346" y="91">IX (T1)</text><text x="18" y="151">IX (T1)</text><text x="122" y="184">X (T1)</text></g>
+  <rect x="520" y="70" width="190" height="34" rx="17" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="615" y="91" text-anchor="middle" fill="#bf4520" font-weight="600">T2: S on table?</text>
+  <line x1="520" y1="87" x2="346" y2="87" stroke="#bf4520" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <text x="615" y="126" text-anchor="middle" fill="#bf4520">IX held → S must wait</text>
+  <text x="615" y="142" text-anchor="middle" fill="#5a6580">one check at the table,</text>
+  <text x="615" y="157" text-anchor="middle" fill="#5a6580">no scan of row locks</text>
+</g>
+</svg>
+    </div>
+    <p class="cap">Fig 2 · Intention locks let a coarse request find a conflict at the top of the tree.</p>
+  </figure>
+  <p>The intention modes are IS (I will take S somewhere below), IX (I will take X somewhere below) and SIX (S on this whole node plus X on some children, for "read all, update a few"). Their compatibility, from Jim Gray's 1976 work that every major engine still follows:</p>
+  <div class="tw"><table class="mx" aria-label="Multi-granularity lock compatibility">
+    <thead><tr><th>held ↓ / requested →</th><th>IS</th><th>IX</th><th>S</th><th>SIX</th><th>X</th></tr></thead>
+    <tbody>
+      <tr><th>IS</th><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td></tr>
+      <tr><th>IX</th><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+      <tr><th>S</th><td class="y">✓</td><td class="n">✗</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td></tr>
+      <tr><th>SIX</th><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+      <tr><th>X</th><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+    </tbody>
+  </table></div>
+  <p>Two IX locks are compatible: two transactions updating different rows of the same table do not block each other at the table level. The row locks below decide.</p>
+  <h3>Lock escalation</h3>
+  <p>SQL Server keeps row locks in memory, so when one statement holds about 5,000 locks on one object it tries to <b>escalate</b> them into a single table lock. Memory drops, but every other writer to that table now waits. Batch big updates into smaller chunks, or set <code>LOCK_ESCALATION</code> on the table, when this bites. PostgreSQL never escalates: it stores row locks in the tuple header on disk, so a million locked rows cost no lock memory. InnoDB stores row locks as compact bitmaps per page and does not escalate either.</p>
+</section>
+
+<section id="twopl">
+  <h2>4. Two-phase locking</h2>
+  <p>Taking locks is not enough; <i>when</i> you release them matters. If T1 locks A, updates it, unlocks it, and only then locks B, another transaction can slip in between and see A updated but B not. <b>Two-phase locking</b> (2PL) forbids that: a transaction has a <b>growing phase</b> where it only acquires locks and a <b>shrinking phase</b> where it only releases them. Once it releases any lock, it may not acquire another.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Locks held over the life of a transaction</span></div>
+    <div class="scroll">
+<svg width="720" height="200" viewBox="0 0 720 200" style="min-width:640px" role="img" aria-labelledby="p-title p-desc">
+<title id="p-title">Basic 2PL versus strict 2PL</title>
+<desc id="p-desc">Two step charts of the number of locks held over time. In basic 2PL, the count rises during the growing phase to a lock point, then falls gradually during the shrinking phase before commit. In strict 2PL, the count rises the same way, stays at its peak, and drops to zero all at once at commit.</desc>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#2d3142">
+  <g transform="translate(30,20)">
+    <text x="0" y="0" font-weight="600">Basic 2PL</text>
+    <line x1="0" y1="140" x2="300" y2="140" stroke="#bfc0c0"/><line x1="0" y1="20" x2="0" y2="140" stroke="#bfc0c0"/>
+    <path d="M0 140 H40 V110 H80 V80 H120 V50 H160 V80 H200 V110 H240 V140 H280" fill="none" stroke="#2e5aa8" stroke-width="2.4"/>
+    <line x1="160" y1="30" x2="160" y2="140" stroke="#bf4520" stroke-dasharray="4 4"/>
+    <text x="160" y="26" text-anchor="middle" fill="#bf4520">lock point</text>
+    <text x="70" y="160" text-anchor="middle" fill="#5a6580">growing</text><text x="220" y="160" text-anchor="middle" fill="#5a6580">shrinking</text>
+    <text x="276" y="132" text-anchor="end" fill="#5a6580">commit</text>
+  </g>
+  <g transform="translate(390,20)">
+    <text x="0" y="0" font-weight="600">Strict 2PL (what databases do)</text>
+    <line x1="0" y1="140" x2="300" y2="140" stroke="#bfc0c0"/><line x1="0" y1="20" x2="0" y2="140" stroke="#bfc0c0"/>
+    <path d="M0 140 H40 V110 H80 V80 H120 V50 H260 V140 H290" fill="none" stroke="#2e5aa8" stroke-width="2.4"/>
+    <line x1="260" y1="30" x2="260" y2="140" stroke="#bf4520" stroke-dasharray="4 4"/>
+    <text x="260" y="26" text-anchor="middle" fill="#bf4520">commit: release all</text>
+    <text x="70" y="160" text-anchor="middle" fill="#5a6580">growing</text><text x="190" y="160" text-anchor="middle" fill="#5a6580">hold until the end</text>
+  </g>
+</g>
+</svg>
+    </div>
+    <p class="cap">Fig 3 · Both are serializable. Strict 2PL also stops others reading data that might still roll back.</p>
+  </figure>
+  <p>2PL guarantees <b>conflict serializability</b>: the result equals some serial order of the transactions, ordered by their lock points. Basic 2PL has a flaw: if T1 releases a write lock early and T2 reads the value, then T1 aborts, T2 must abort too (a <b>cascading abort</b>). <b>Strict 2PL</b> holds every exclusive lock until commit or rollback, and <b>strong strict 2PL</b> holds shared ones too. That is what you get from <code>SELECT … FOR UPDATE</code> and from every <code>UPDATE</code>: there is no <code>UNLOCK ROW</code> statement in SQL; the lock ends with the transaction.</p>
+  <p>2PL does not prevent deadlocks. Fig 1's "Transfer both ways" is perfectly 2PL and still deadlocks.</p>
+</section>
+
+<section id="mvcc">
+  <h2>5. MVCC, isolation levels and where locks still matter</h2>
+  <p>Pure 2PL makes readers and writers block each other, which hurts read-heavy apps. <b>Multi-version concurrency control</b> (MVCC) keeps old versions of each row so that a plain <code>SELECT</code> reads a consistent snapshot and takes no row lock at all. PostgreSQL, InnoDB, Oracle, SQL Server with snapshot isolation, CockroachDB and most modern engines work this way.</p>
+  <div class="cards">
+    <div class="stat"><div class="eyebrow">reader vs writer</div><div class="big">never block</div><p>A reader sees the last committed version; the writer builds a new one beside it.</p></div>
+    <div class="stat focal"><div class="eyebrow">writer vs writer</div><div class="big">still lock</div><p>Two updates of the same row are serialized by a row lock. The second waits, as in Fig 1.</p></div>
+    <div class="stat"><div class="eyebrow">locking read</div><div class="big">opt in</div><p><code>FOR UPDATE</code> / <code>FOR SHARE</code> read the latest version and lock it.</p></div>
+  </div>
+  <p style="margin-top:20px">That second card is why the lost update survives MVCC. In Fig 1, the plain reads don't wait, and T2's <code>UPDATE</code> waits for T1's row lock, but then writes a value it computed from an old read.</p>
+  <h3>Isolation levels</h3>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Level</th><th>Dirty read</th><th>Non-repeatable</th><th>Phantom</th><th>Lost update</th><th>Write skew</th></tr></thead>
+    <tbody>
+      <tr><td>Read uncommitted</td><td>possible</td><td>possible</td><td>possible</td><td>possible</td><td>possible</td></tr>
+      <tr><td>Read committed</td><td>no</td><td>possible</td><td>possible</td><td>possible</td><td>possible</td></tr>
+      <tr><td>Repeatable read / snapshot</td><td>no</td><td>no</td><td>depends</td><td>engine-specific</td><td>possible</td></tr>
+      <tr><td>Serializable</td><td>no</td><td>no</td><td>no</td><td>no</td><td>no</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="tight">
+    <li><b>PostgreSQL</b> <code>REPEATABLE READ</code> is snapshot isolation. If T2 tries to update a row T1 changed after T2's snapshot, T2 gets <code>could not serialize access due to concurrent update</code>: the lost update becomes an error to retry.</li>
+    <li><b>MySQL InnoDB</b> <code>REPEATABLE READ</code> (its default) gives plain <code>SELECT</code>s a snapshot, but <code>UPDATE</code> and locking reads see the latest committed row. The read-then-write lost update of Fig 1 still happens there.</li>
+    <li><b>PostgreSQL</b> <code>SERIALIZABLE</code> uses Serializable Snapshot Isolation: it records what each transaction read with non-blocking SIREAD markers and aborts one transaction of any dangerous read/write cycle. No waits, but retries.</li>
+    <li><b>SQL Server</b> <code>READ COMMITTED</code> takes short shared locks on read unless <code>READ_COMMITTED_SNAPSHOT</code> is on, in which case reads use row versions like PostgreSQL. Azure SQL Database turns it on by default.</li>
+  </ul>
+  <p>Each level, each anomaly and each engine is worked through step by step in <a href="../isolation-levels/isolation-levels.html">Transaction Isolation Levels</a>, with PostgreSQL, MySQL and MongoDB side by side.</p>
+</section>
+
+<section id="pess">
+  <h2>6. Pessimistic locking in SQL</h2>
+  <p>Lock what you are about to change, before you read it. The lock lasts until commit.</p>
+  <pre><span class="k">BEGIN</span>;
+<span class="k">SELECT</span> balance <span class="k">FROM</span> account <span class="k">WHERE</span> id = <span class="t">'A'</span> <span class="k">FOR UPDATE</span>;   <span class="c2">-- X lock on row A; others wait here</span>
+<span class="c2">-- application checks balance &gt;= 30</span>
+<span class="k">UPDATE</span> account <span class="k">SET</span> balance = balance - <span class="t">30</span> <span class="k">WHERE</span> id = <span class="t">'A'</span>;
+<span class="k">COMMIT</span>;                                                <span class="c2">-- lock released, next waiter wakes</span></pre>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Clause</th><th>Behaviour</th><th>Use it for</th></tr></thead>
+    <tbody>
+      <tr><td><code>FOR UPDATE</code></td><td>Exclusive row lock; waits if someone holds a conflicting lock.</td><td>Read-modify-write of a row: balances, stock, seat status.</td></tr>
+      <tr><td><code>FOR SHARE</code></td><td>Shared row lock; blocks writers, allows other <code>FOR SHARE</code>.</td><td>Make sure a parent row is not changed or deleted while you insert a child. Never as a prelude to writing the same row.</td></tr>
+      <tr><td><code>NOWAIT</code></td><td>Fail immediately with an error instead of waiting.</td><td>Interactive actions: "someone else is editing this order".</td></tr>
+      <tr><td><code>SKIP LOCKED</code></td><td>Silently skip rows another transaction has locked.</td><td>Job queues: many workers each grab a different pending job.</td></tr>
+      <tr><td><code>SET lock_timeout</code></td><td>Give up after waiting this long (PostgreSQL). MySQL: <code>innodb_lock_wait_timeout</code>, default 50 s.</td><td>Bounding latency so a stuck transaction does not pile up requests.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>A job queue with SKIP LOCKED</h3>
+  <pre><span class="k">BEGIN</span>;
+<span class="k">SELECT</span> id, payload <span class="k">FROM</span> jobs
+ <span class="k">WHERE</span> status = <span class="t">'pending'</span>
+ <span class="k">ORDER BY</span> created_at
+ <span class="k">LIMIT</span> <span class="t">1</span>
+ <span class="k">FOR UPDATE SKIP LOCKED</span>;          <span class="c2">-- worker 2 skips the row worker 1 holds</span>
+<span class="c2">-- ... do the work ...</span>
+<span class="k">UPDATE</span> jobs <span class="k">SET</span> status = <span class="t">'done'</span> <span class="k">WHERE</span> id = $1;
+<span class="k">COMMIT</span>;</pre>
+  <p>If the worker crashes, its transaction rolls back, the lock disappears and the job is pending again. PostgreSQL 9.5+, MySQL 8.0+ and Oracle support <code>SKIP LOCKED</code>. Keep each job's transaction short, because the lock holds a database connection for the whole job.</p>
+  <h3>Often you need no explicit lock at all</h3>
+  <p>Push the arithmetic into the <code>UPDATE</code> and put the rule in the <code>WHERE</code>. The row lock that every update takes, plus re-evaluating the condition after the wait, does the rest. Pick "Atomic UPDATE" in Fig 1: T2 waits for T1, then applies its subtraction to 70, not to 100.</p>
+  <pre><span class="k">UPDATE</span> account <span class="k">SET</span> balance = balance - <span class="t">30</span>
+ <span class="k">WHERE</span> id = <span class="t">'A'</span> <span class="k">AND</span> balance &gt;= <span class="t">30</span>;         <span class="c2">-- 0 rows updated = insufficient funds</span></pre>
+</section>
+
+<section id="opt">
+  <h2>7. Optimistic locking</h2>
+  <p>Optimistic locking takes no lock while the user or service thinks. It remembers what version it read and makes the write conditional on that version still being current. If someone else got there first, the write matches zero rows and the application retries or reports a conflict.</p>
+  <pre><span class="k">SELECT</span> balance, version <span class="k">FROM</span> account <span class="k">WHERE</span> id = <span class="t">'A'</span>;          <span class="c2">-- 100, version 7</span>
+<span class="k">UPDATE</span> account <span class="k">SET</span> balance = <span class="t">70</span>, version = <span class="t">8</span>
+ <span class="k">WHERE</span> id = <span class="t">'A'</span> <span class="k">AND</span> version = <span class="t">7</span>;                               <span class="c2">-- 1 row: we won. 0 rows: retry</span></pre>
+  <p>In Fig 1 choose "Optimistic version". T2's update waits briefly for T1's row lock, sees version 1 instead of 0, updates nothing, and starts over from a fresh read. Nobody's money disappears; the cost is a retry.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Where</th><th>How it looks</th></tr></thead>
+    <tbody>
+      <tr><td>JPA / Hibernate</td><td>An <code>@Version</code> field; a stale write throws <code>OptimisticLockException</code>.</td></tr>
+      <tr><td>Rails, Django, EF Core</td><td><code>lock_version</code> column, a version filter on save, <code>[ConcurrencyCheck]</code> / row version.</td></tr>
+      <tr><td>HTTP APIs</td><td>Return an <code>ETag</code>; clients send <code>If-Match</code>; a stale write gets <code>412 Precondition Failed</code>.</td></tr>
+      <tr><td>DynamoDB, etcd, Redis</td><td>Conditional writes, compare-and-swap on a revision, <code>WATCH</code>/<code>MULTI</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tw"><table class="ops">
+    <thead><tr><th></th><th>Pessimistic</th><th>Optimistic</th></tr></thead>
+    <tbody>
+      <tr><td>Conflicts are</td><td>common</td><td>rare</td></tr>
+      <tr><td>Cost of a conflict</td><td>waiting</td><td>redoing the work</td></tr>
+      <tr><td>Holds a lock across user think time</td><td>yes, which is dangerous</td><td>no</td></tr>
+      <tr><td>Deadlock possible</td><td>yes</td><td>no (only brief write locks)</td></tr>
+      <tr><td>Works across requests or services</td><td>no, the lock dies with the connection</td><td>yes, the version travels with the data</td></tr>
+    </tbody>
+  </table></div>
+  <p>Under heavy contention on a single hot row, optimistic locking degrades badly: most attempts fail and retry, so throughput collapses. A queue, a pessimistic lock or an atomic <code>UPDATE</code> is better there.</p>
+</section>
+
+<section id="dead">
+  <h2>8. Deadlocks</h2>
+  <p>A deadlock is a cycle in the <b>wait-for graph</b>: T1 waits for a lock T2 holds while T2 waits for one T1 holds. Neither can move, and waiting longer will not help. In Fig 1 choose "Transfer both ways" with "Lock in script order" and press Auto: T1 locks A, T2 locks B, then each asks for the other's row.</p>
+  <h3>How engines handle it</h3>
+  <ul class="tight">
+    <li><b>Detection.</b> PostgreSQL waits <code>deadlock_timeout</code> (1 s by default) before searching the graph, so ordinary short waits cost nothing; when it finds a cycle, it aborts the transaction that ran the check with <code>ERROR: deadlock detected</code> (SQLSTATE <code>40P01</code>). InnoDB checks immediately on each wait and rolls back the transaction that changed the fewest rows. SQL Server's monitor picks the cheapest victim unless you set <code>DEADLOCK_PRIORITY</code>.</li>
+    <li><b>Timeout.</b> Some systems, and InnoDB with <code>innodb_deadlock_detect=OFF</code> under extreme concurrency, simply give up after a lock wait timeout. Simple, but slow to notice and it also aborts long waits that were not deadlocks.</li>
+    <li><b>Prevention with timestamps.</b> <i>Wait-die</i>: an older transaction may wait for a younger one; a younger one that would wait for an older one aborts. <i>Wound-wait</i>: an older transaction aborts ("wounds") a younger holder; a younger one waits. No cycle can form. Google Spanner uses wound-wait.</li>
+  </ul>
+  <h3>How you avoid it</h3>
+  <ul class="tight">
+    <li><b>Lock in a global order.</b> Always lock rows by ascending id. Switch Fig 1 to "Lock in id order": both transfers now lock A before B, so the second simply waits for the first.</li>
+    <li><b>Lock everything up front.</b> <code>SELECT … WHERE id IN ('A','B') ORDER BY id FOR UPDATE</code> takes both locks in one statement, in order.</li>
+    <li><b>Keep transactions short</b> and never wait for a user, an HTTP call or a message broker while holding locks.</li>
+    <li><b>Do not upgrade shared locks.</b> Take <code>FOR UPDATE</code> directly if you will write.</li>
+    <li><b>Index your foreign keys and <code>WHERE</code> columns.</b> Without an index, an update scans and locks far more rows than it needs, and unrelated transactions collide.</li>
+    <li><b>Retry.</b> Deadlocks cannot be ruled out entirely in a busy system. Treat SQLSTATE <code>40P01</code>, <code>40001</code> and MySQL error 1213 as "run the whole transaction again", with a small random backoff.</li>
+  </ul>
+  <pre><span class="c2">// Retry a whole transaction on deadlock or serialization failure.</span>
+<span class="k">async function</span> withRetry(db, work, attempts = <span class="t">5</span>) {
+  <span class="k">for</span> (<span class="k">let</span> i = <span class="t">1</span>; ; i++) {
+    <span class="k">try</span> {
+      <span class="k">return await</span> db.transaction(work);          <span class="c2">// BEGIN ... COMMIT, ROLLBACK on throw</span>
+    } <span class="k">catch</span> (e) {
+      <span class="k">const</span> retryable = [<span class="t">'40P01'</span>, <span class="t">'40001'</span>].includes(e.code);
+      <span class="k">if</span> (!retryable || i === attempts) <span class="k">throw</span> e;
+      <span class="k">await</span> sleep(Math.random() * <span class="t">20</span> * <span class="t">2</span> ** i);     <span class="c2">// jittered backoff</span>
+    }
+  }
+}</pre>
+</section>
+
+<section id="gap">
+  <h2>9. Gap locks, next-key locks and phantoms</h2>
+  <p>Row locks protect rows that exist. They cannot stop someone inserting a <i>new</i> row that matches your <code>WHERE</code>: the phantom. Two ways to close the hole:</p>
+  <ul class="tight">
+    <li><b>Predicate or range locks.</b> InnoDB under <code>REPEATABLE READ</code> and <code>SERIALIZABLE</code> locks index ranges. A <b>gap lock</b> covers the space between two index records; a <b>next-key lock</b> is a record lock plus the gap before it. <code>SELECT … WHERE start_at BETWEEN 10 AND 11 FOR UPDATE</code> blocks inserts into that range until commit.</li>
+    <li><b>Detect instead of block.</b> PostgreSQL <code>SERIALIZABLE</code> records the predicate you read and aborts a transaction if a concurrent insert would have changed its result.</li>
+  </ul>
+  <p>Gap locks surprise people. Two transactions that each <code>SELECT … FOR UPDATE</code> a non-existent id, then <code>INSERT</code> it, both get the gap lock (gap locks do not conflict with each other) and then both block on the other's gap with their insert intention lock: a deadlock on rows that do not exist. Use <code>INSERT … ON DUPLICATE KEY UPDATE</code> / <code>INSERT … ON CONFLICT</code> and a unique constraint instead of check-then-insert. Under <code>READ COMMITTED</code>, InnoDB uses gap locks only for foreign key and duplicate-key checks.</p>
+  <p class="callout">When the rule is "no two rows may overlap", a constraint is a better lock than any lock you write by hand.</p>
+  <p>PostgreSQL's exclusion constraints (<code>EXCLUDE USING gist (room WITH =, during WITH &amp;&amp;)</code>) and plain unique indexes are enforced by the engine under any isolation level, which makes double booking impossible without application locking.</p>
+</section>
+
+<section id="ddl">
+  <h2>10. Table locks and schema migrations</h2>
+  <p>Every statement also locks the table it touches. In PostgreSQL even a <code>SELECT</code> takes <code>ACCESS SHARE</code>. These are usually invisible because they conflict only with schema changes, but schema changes are where outages happen.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>PostgreSQL mode</th><th>Taken by</th><th>Blocks</th></tr></thead>
+    <tbody>
+      <tr><td>ACCESS SHARE</td><td><code>SELECT</code></td><td>only ACCESS EXCLUSIVE</td></tr>
+      <tr><td>ROW SHARE</td><td><code>SELECT … FOR UPDATE / SHARE</code></td><td>EXCLUSIVE, ACCESS EXCLUSIVE</td></tr>
+      <tr><td>ROW EXCLUSIVE</td><td><code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>MERGE</code></td><td>SHARE and stronger</td></tr>
+      <tr><td>SHARE UPDATE EXCLUSIVE</td><td><code>VACUUM</code>, <code>ANALYZE</code>, <code>CREATE INDEX CONCURRENTLY</code></td><td>itself and stronger; not reads or writes</td></tr>
+      <tr><td>SHARE</td><td><code>CREATE INDEX</code></td><td>all writes, for the whole build</td></tr>
+      <tr><td>ACCESS EXCLUSIVE</td><td>most <code>ALTER TABLE</code>, <code>DROP</code>, <code>TRUNCATE</code>, <code>VACUUM FULL</code></td><td>everything, including <code>SELECT</code></td></tr>
+    </tbody>
+  </table></div>
+  <h3>The lock queue pile-up</h3>
+  <p>A migration runs <code>ALTER TABLE orders ADD COLUMN note text</code>. The change itself takes milliseconds, but it needs ACCESS EXCLUSIVE, and a slow report has held ACCESS SHARE for two minutes. The <code>ALTER</code> waits. Worse, every new <code>SELECT</code> on <code>orders</code> now queues <i>behind</i> the waiting <code>ALTER</code>, because lock requests are granted in order. For two minutes the table is unreadable, the connection pool fills, and the site is down.</p>
+  <pre><span class="k">SET</span> lock_timeout = <span class="t">'2s'</span>;          <span class="c2">-- give up fast instead of blocking the queue</span>
+<span class="k">ALTER TABLE</span> orders <span class="k">ADD COLUMN</span> note text;   <span class="c2">-- retry the migration in a loop if it times out</span>
+
+<span class="k">CREATE INDEX CONCURRENTLY</span> orders_customer_idx <span class="k">ON</span> orders (customer_id);  <span class="c2">-- no write block</span></pre>
+  <p>MySQL has the same problem with its metadata locks (<code>Waiting for table metadata lock</code>); tools such as gh-ost and pt-online-schema-change copy the table in the background to avoid holding them for long.</p>
+</section>
+
+<section id="adv">
+  <h2>11. Advisory and distributed locks</h2>
+  <p>Sometimes the thing to protect is not a row: "only one instance runs the nightly billing job", "only one worker refreshes this cache key". Databases offer <b>advisory locks</b>, named locks that mean whatever your application decides.</p>
+  <pre><span class="c2">-- PostgreSQL: transaction-scoped, released automatically at COMMIT/ROLLBACK</span>
+<span class="k">SELECT</span> pg_try_advisory_xact_lock(hashtext(<span class="t">'nightly-billing'</span>));   <span class="c2">-- true = we own it</span>
+
+<span class="c2">-- MySQL: session-scoped, release explicitly</span>
+<span class="k">SELECT</span> GET_LOCK(<span class="t">'nightly-billing'</span>, <span class="t">0</span>);   <span class="c2">-- 1 = acquired, 0 = someone else has it</span>
+<span class="k">SELECT</span> RELEASE_LOCK(<span class="t">'nightly-billing'</span>);</pre>
+  <p>Prefer the transaction-scoped form. A session lock taken through a connection pool can outlive the request that took it, or be released by a different request that reuses the connection.</p>
+  <h3>Locks outside one database need fencing</h3>
+  <p>A lock in Redis (<code>SET lock:job &lt;token&gt; NX PX 30000</code>), ZooKeeper, etcd or Consul is a <b>lease</b>: it expires so a crashed holder cannot block everyone forever. But the holder cannot know for sure that it still holds it. A long GC pause or a slow network can outlast the lease.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 4</span><span class="card-title">Why a lease needs a fencing token</span></div>
+    <div class="scroll">
+<svg width="720" height="210" viewBox="0 0 720 210" style="min-width:640px" role="img" aria-labelledby="f-title f-desc">
+<title id="f-title">Expired lease and fencing token</title>
+<desc id="f-desc">Three lanes over time: client 1, client 2 and the storage service. Client 1 gets the lease with token 33, then pauses for garbage collection. The lease expires and client 2 gets it with token 34 and writes to storage with token 34. Client 1 wakes up, still thinks it holds the lock, and writes with token 33. Storage has already seen 34, so it rejects the write with the older token.</desc>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#2d3142">
+  <text x="10" y="44" font-weight="600" fill="#2e5aa8">client 1</text>
+  <text x="10" y="104" font-weight="600" fill="#bf4520">client 2</text>
+  <text x="10" y="164" font-weight="600">storage</text>
+  <g stroke="#bfc0c0"><line x1="90" y1="40" x2="700" y2="40"/><line x1="90" y1="100" x2="700" y2="100"/><line x1="90" y1="160" x2="700" y2="160"/></g>
+  <rect x="110" y="28" width="90" height="24" rx="4" fill="rgba(46,90,168,.1)" stroke="#2e5aa8"/><text x="155" y="44" text-anchor="middle" fill="#2e5aa8">lease, tok 33</text>
+  <rect x="210" y="28" width="250" height="24" rx="4" fill="#ececec" stroke="#bfc0c0" stroke-dasharray="4 3"/><text x="335" y="44" text-anchor="middle" fill="#5a6580">GC pause … lease expires</text>
+  <rect x="290" y="88" width="90" height="24" rx="4" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="335" y="104" text-anchor="middle" fill="#bf4520">lease, tok 34</text>
+  <line x1="400" y1="100" x2="400" y2="152" stroke="#bf4520" stroke-width="1.6"/><path d="M395 146 L400 156 L405 146" fill="#bf4520"/>
+  <text x="408" y="132" fill="#bf4520">write(tok 34) ✓</text>
+  <line x1="520" y1="40" x2="520" y2="152" stroke="#2e5aa8" stroke-width="1.6"/><path d="M515 146 L520 156 L525 146" fill="#2e5aa8"/>
+  <text x="528" y="72" fill="#2e5aa8">wakes, still thinks</text><text x="528" y="86" fill="#2e5aa8">it holds the lock</text>
+  <text x="528" y="132" fill="#2e5aa8">write(tok 33)</text>
+  <rect x="470" y="170" width="230" height="28" rx="4" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="585" y="188" text-anchor="middle" fill="#bf4520" font-weight="600">rejected: 33 &lt; last seen 34</text>
+</g>
+</svg>
+    </div>
+    <p class="cap">Fig 4 · The lock service hands out increasing tokens; the resource refuses any token older than one it has seen.</p>
+  </figure>
+  <p>With a <b>fencing token</b>, safety no longer depends on clocks or pauses. If the resource is a database, the token can simply be a version column checked in the <code>WHERE</code>: optimistic locking again. Without fencing, treat a distributed lock as an efficiency measure (avoid doing work twice), not as a correctness guarantee. Release a Redis lock only if it still holds your token, with a compare-and-delete script, never a plain <code>DEL</code>.</p>
+</section>
+
+<section id="engines">
+  <h2>12. PostgreSQL, MySQL and MongoDB</h2>
+  <p>The ideas are shared, the details are not. Pick an engine to see how it stores locks, what it locks for you, what you can ask for, how it handles deadlocks and where to look when something waits.</p>
+  <div class="tabs" role="tablist" aria-label="Database engine">
+    <button type="button" role="tab" id="tab-pg" aria-controls="pane-pg" aria-selected="true">PostgreSQL</button>
+    <button type="button" role="tab" id="tab-my" aria-controls="pane-my" aria-selected="false" tabindex="-1">MySQL InnoDB</button>
+    <button type="button" role="tab" id="tab-mg" aria-controls="pane-mg" aria-selected="false" tabindex="-1">MongoDB</button>
+  </div>
+
+  <div class="pane" role="tabpanel" id="pane-pg" aria-labelledby="tab-pg" tabindex="0">
+    <div class="tw"><table class="ops">
+      <tbody>
+        <tr><td>Default isolation</td><td><code>READ COMMITTED</code>. Plain reads use MVCC snapshots and never take row locks.</td></tr>
+        <tr><td>Where row locks live</td><td>In the row itself: the locker's transaction id is written to the tuple header (<code>xmax</code>). A waiter waits on the holder's transaction id, so locking a million rows costs no shared memory and nothing ever escalates.</td></tr>
+        <tr><td>Row lock modes</td><td><code>FOR KEY SHARE</code>, <code>FOR SHARE</code>, <code>FOR NO KEY UPDATE</code>, <code>FOR UPDATE</code>, with <code>NOWAIT</code> or <code>SKIP LOCKED</code>. An <code>UPDATE</code> takes <code>FOR NO KEY UPDATE</code> unless it changes a key.</td></tr>
+        <tr><td>Table locks</td><td>Eight modes from <code>ACCESS SHARE</code> to <code>ACCESS EXCLUSIVE</code> (section 10), also <code>LOCK TABLE … IN … MODE</code>. They live in shared memory, sized by <code>max_locks_per_transaction</code>.</td></tr>
+        <tr><td>Write-write conflict</td><td>At <code>READ COMMITTED</code> the second writer waits, then re-checks its <code>WHERE</code> against the new row version and continues. At <code>REPEATABLE READ</code> / <code>SERIALIZABLE</code> it fails with SQLSTATE <code>40001</code>.</td></tr>
+        <tr><td>Deadlocks</td><td>Checked after <code>deadlock_timeout</code> (1 s). The process that runs the check is aborted with <code>40P01</code>.</td></tr>
+        <tr><td>Timeouts</td><td><code>lock_timeout</code>, <code>statement_timeout</code>, <code>idle_in_transaction_session_timeout</code>, <code>transaction_timeout</code> (17+). All off by default.</td></tr>
+        <tr><td>Application locks</td><td><code>pg_advisory_lock</code>, <code>pg_advisory_xact_lock</code>, <code>pg_try_advisory_*</code>, shared variants too.</td></tr>
+        <tr><td>Inspect</td><td><code>pg_locks</code>, <code>pg_stat_activity.wait_event</code>, <code>pg_blocking_pids(pid)</code>, <code>log_lock_waits = on</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="tight">
+      <li><b>Unindexed foreign keys.</b> Deleting a parent row, or updating its key, scans the child table to check references. Index the referencing column.</li>
+      <li><b>Lock queue behind DDL.</b> A waiting <code>ALTER TABLE</code> blocks every later <code>SELECT</code>. Always set <code>lock_timeout</code> in migrations.</li>
+      <li><b>Long transactions.</b> Besides holding locks, they keep old row versions alive and stop <code>VACUUM</code> from cleaning them up.</li>
+    </ul>
+  </div>
+
+  <div class="pane" role="tabpanel" id="pane-my" aria-labelledby="tab-my" tabindex="0" hidden>
+    <div class="tw"><table class="ops">
+      <tbody>
+        <tr><td>Default isolation</td><td><code>REPEATABLE READ</code>. Plain <code>SELECT</code>s read a snapshot taken at the first read; <code>UPDATE</code>, <code>DELETE</code> and locking reads are "current reads" of the latest committed row.</td></tr>
+        <tr><td>Where row locks live</td><td>On <b>index records</b>, kept as bitmaps per page in the lock system. A statement locks every index record it <i>scans</i>, not only those it changes, so an <code>UPDATE</code> without a usable index locks the whole table's rows.</td></tr>
+        <tr><td>Row lock kinds</td><td>Record lock, gap lock, next-key lock (record + gap before it) and insert intention lock. Under <code>REPEATABLE READ</code> range scans take next-key locks; under <code>READ COMMITTED</code> mostly only record locks.</td></tr>
+        <tr><td>Locking reads</td><td><code>FOR UPDATE</code>, <code>FOR SHARE</code> (older: <code>LOCK IN SHARE MODE</code>), with <code>NOWAIT</code> / <code>SKIP LOCKED</code> since 8.0.</td></tr>
+        <tr><td>Table locks</td><td>Intention locks IS / IX taken automatically; <code>LOCK TABLES</code>; and <b>metadata locks</b> (MDL) that any statement holds until its transaction ends and that DDL needs exclusively.</td></tr>
+        <tr><td>Deadlocks</td><td>Detected at once on each wait (<code>innodb_deadlock_detect</code>); the transaction that changed the fewest rows is rolled back with error 1213.</td></tr>
+        <tr><td>Timeouts</td><td><code>innodb_lock_wait_timeout</code> = 50 s, error 1205. By default it rolls back <b>only the statement</b>, not the transaction (<code>innodb_rollback_on_timeout = OFF</code>), so your transaction keeps its other locks. Roll back yourself.</td></tr>
+        <tr><td>Application locks</td><td><code>GET_LOCK(name, timeout)</code>, <code>RELEASE_LOCK</code>, <code>IS_USED_LOCK</code>. Session-scoped.</td></tr>
+        <tr><td>Inspect</td><td><code>performance_schema.data_locks</code>, <code>data_lock_waits</code>, <code>sys.innodb_lock_waits</code>, <code>SHOW ENGINE INNODB STATUS</code>, <code>innodb_print_all_deadlocks</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="tight">
+      <li><b>Gap lock deadlocks.</b> Check-then-insert of a missing key deadlocks under <code>REPEATABLE READ</code> (section 9). Use a unique key and <code>INSERT … ON DUPLICATE KEY UPDATE</code>.</li>
+      <li><b>Online DDL.</b> Prefer <code>ALGORITHM=INSTANT</code> or <code>INPLACE, LOCK=NONE</code>, and set <code>lock_wait_timeout</code> low for the MDL; gh-ost or pt-online-schema-change for the rest.</li>
+      <li><b>Auto-increment.</b> MySQL 8 defaults to <code>innodb_autoinc_lock_mode = 2</code>: no table-level AUTO-INC lock, but ids from concurrent inserts interleave.</li>
+    </ul>
+  </div>
+
+  <div class="pane" role="tabpanel" id="pane-mg" aria-labelledby="tab-mg" tabindex="0" hidden>
+    <div class="tw"><table class="ops">
+      <tbody>
+        <tr><td>Unit of atomicity</td><td>A single document. Any one update to one document, however many fields and array elements it touches, is atomic without a transaction.</td></tr>
+        <tr><td>Concurrency control</td><td>WiredTiger uses <b>optimistic</b> document-level control. Two writes to the same document: one wins, the other gets an internal <code>WriteConflict</code>. Outside a transaction the server retries it for you.</td></tr>
+        <tr><td>Lock hierarchy</td><td>Multi-granularity intent locks on global, database and collection (IS / IX), so ordinary reads and writes never block each other at those levels. Exclusive collection or database locks only for some admin operations such as <code>drop</code> and the start and end of an index build.</td></tr>
+        <tr><td>No <code>SELECT … FOR UPDATE</code></td><td>Claim a document with one atomic <code>findOneAndUpdate</code> (filter on its state, <code>$set</code> the new owner). Inside a transaction, "lock" a document by writing to it first, for example <code>$set: { lockedAt: new Date() }</code>.</td></tr>
+        <tr><td>Optimistic updates</td><td><code>updateOne({ _id, version: 7 }, { $set: {…}, $inc: { version: 1 } })</code> and check <code>matchedCount</code>. Prefer <code>$inc</code> and other operators over read-then-<code>replaceOne</code>.</td></tr>
+        <tr><td>Multi-document transactions</td><td>Snapshot isolation (<code>readConcern: "snapshot"</code>). A write-write conflict <b>aborts immediately</b> with a <code>TransientTransactionError</code> label instead of waiting; a lock wait inside a transaction gives up after <code>maxTransactionLockRequestTimeoutMillis</code> (5 ms). Transactions are killed after 60 s.</td></tr>
+        <tr><td>Deadlocks</td><td>Effectively none between transactions: conflicts abort rather than wait. The cost moves to retries, which <code>session.withTransaction()</code> performs for you.</td></tr>
+        <tr><td>Inspect</td><td><code>db.currentOp({ waitingForLock: true })</code>, <code>$currentOp</code>, <code>serverStatus().locks</code>, <code>serverStatus().transactions</code>, slow query log entries with <code>writeConflicts</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <pre><span class="c2">// Claim one pending job atomically: MongoDB's answer to FOR UPDATE SKIP LOCKED</span>
+db.jobs.findOneAndUpdate(
+  { status: <span class="t">'pending'</span> },
+  { $set: { status: <span class="t">'running'</span>, worker: workerId, startedAt: <span class="k">new</span> Date() } },
+  { sort: { createdAt: <span class="t">1</span> }, returnDocument: <span class="t">'after'</span> }
+);</pre>
+    <ul class="tight">
+      <li><b>Hot documents.</b> Many transactions writing the same counter document abort each other in a loop. Keep hot counters out of long transactions, or shard the counter.</li>
+      <li><b>Design for one document.</b> Embedding data that changes together lets you skip transactions entirely, which is the cheapest lock of all.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="ops">
+  <h2>13. Choosing a strategy and debugging lock waits</h2>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Situation</th><th>Reach for</th></tr></thead>
+    <tbody>
+      <tr><td>Change one row by a computed amount</td><td>Atomic <code>UPDATE … SET x = x - n WHERE … AND x &gt;= n</code></td></tr>
+      <tr><td>Read, decide in code, then write one or a few rows in the same request</td><td><code>SELECT … FOR UPDATE</code> in a short transaction, rows locked in id order</td></tr>
+      <tr><td>Edit form or API where the user thinks for minutes</td><td>Optimistic: version column, ETag / <code>If-Match</code></td></tr>
+      <tr><td>Uniqueness or no-overlap rule</td><td>Unique index, exclusion constraint, <code>ON CONFLICT</code></td></tr>
+      <tr><td>Work queue with many workers</td><td><code>FOR UPDATE SKIP LOCKED</code></td></tr>
+      <tr><td>Rule spanning many rows (write skew)</td><td><code>SERIALIZABLE</code> with retries, or lock a common parent row</td></tr>
+      <tr><td>One job instance across many servers</td><td>Advisory lock, or a lease with a fencing token</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Who is blocking whom</h3>
+  <pre><span class="c2">-- PostgreSQL: waiting sessions and the pids blocking them</span>
+<span class="k">SELECT</span> pid, pg_blocking_pids(pid) <span class="k">AS</span> blocked_by, wait_event_type,
+       now() - xact_start <span class="k">AS</span> tx_age, left(query, <span class="t">80</span>)
+  <span class="k">FROM</span> pg_stat_activity
+ <span class="k">WHERE</span> cardinality(pg_blocking_pids(pid)) &gt; <span class="t">0</span>;
+
+<span class="c2">-- MySQL 8: current lock waits</span>
+<span class="k">SELECT</span> * <span class="k">FROM</span> sys.innodb_lock_waits;
+<span class="k">SHOW ENGINE INNODB STATUS</span>;   <span class="c2">-- section LATEST DETECTED DEADLOCK</span></pre>
+  <ul class="tight">
+    <li>Turn on <code>log_lock_waits</code> in PostgreSQL to log every wait longer than <code>deadlock_timeout</code>, and <code>innodb_print_all_deadlocks</code> in MySQL.</li>
+    <li>Look for sessions <code>idle in transaction</code>: an application that opened a transaction, took locks and went off to do something else. <code>idle_in_transaction_session_timeout</code> kills them.</li>
+    <li>The blocker is usually not the slow query in your dashboard. It is the short statement whose transaction never ended.</li>
+  </ul>
+</section>
+
+<section id="myths">
+  <h2>14. Misconceptions</h2>
+  <ul class="tight">
+    <li><b>"Transactions prevent lost updates."</b> Not at <code>READ COMMITTED</code>, and not at MySQL's <code>REPEATABLE READ</code>. A transaction makes your writes atomic; it does not lock what you merely read.</li>
+    <li><b>"MVCC means no locks."</b> MVCC removes reader-writer blocking. Writers still lock rows, and DDL still locks tables.</li>
+    <li><b>"<code>FOR SHARE</code> is the safe, gentle version of <code>FOR UPDATE</code>."</b> Followed by a write to the same row, it is a deadlock waiting to happen.</li>
+    <li><b>"Deadlocks are a database bug."</b> They are a property of the access pattern. The database is doing you a favour by breaking the cycle; the fix is lock ordering and retries.</li>
+    <li><b>"Optimistic locking is always faster."</b> Only when conflicts are rare. On a hot row it turns contention into wasted work.</li>
+    <li><b>"A Redis lock makes the critical section safe."</b> Only with a fencing token checked by the resource. Otherwise a pause can leave two holders.</li>
+  </ul>
+  <p>Related: the <a href="../cap-theorem/cap-theorem.html">CAP theorem</a> covers the same question across replicas, and <a href="../database-types/database-types.html">database types and use cases</a> shows which engines these behaviours come from.</p>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var NSV = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(n, a, p) { var e = document.createElementNS(NSV, n); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(p, x, y, s, a) { var t = el('text', Object.assign({ x: x, y: y, 'font-family': 'Geist Mono, monospace', 'font-size': 11, fill: '#2d3142' }, a || {}), p); t.textContent = s; return t; }
+  var BLUE = '#2e5aa8', RED = '#bf4520', INK = '#2d3142', SOFT = '#5a6580';
+
+  // ---- scripts -------------------------------------------------------------
+  function sel(row, lock) {
+    return 'SELECT balance' + (lock === 'cas' ? ', version' : '') + " FROM account WHERE id='" + row + "'" +
+      (lock === 'X' ? ' FOR UPDATE' : lock === 'S' ? ' FOR SHARE' : '');
+  }
+  function withdraw(amt, strat) {
+    var s = [{ op: 'begin', sql: 'BEGIN' }];
+    if (strat === 'atomic') {
+      s.push({ op: 'write', row: 'A', delta: -amt, atomic: true, sql: "UPDATE account SET balance = balance - " + amt + " WHERE id='A'" });
+    } else {
+      var lock = strat === 'share' ? 'S' : strat === 'update' ? 'X' : null;
+      s.push({ op: 'read', row: 'A', lock: lock, sql: sel('A', strat === 'optimistic' ? 'cas' : lock) });
+      s.push(strat === 'optimistic'
+        ? { op: 'write', row: 'A', delta: -amt, cas: true, sql: "UPDATE account SET balance = :b - " + amt + ", version = :v + 1 WHERE id='A' AND version = :v" }
+        : { op: 'write', row: 'A', delta: -amt, sql: "UPDATE account SET balance = :b - " + amt + " WHERE id='A'" });
+    }
+    s.push({ op: 'commit', sql: 'COMMIT' });
+    return s;
+  }
+  function transfer(from, to, amt, order) {
+    var first = order ? order[0] : from, second = order ? order[1] : to;
+    return [
+      { op: 'begin', sql: 'BEGIN' },
+      { op: 'read', row: first, lock: 'X', sql: sel(first, 'X') },
+      { op: 'read', row: second, lock: 'X', sql: sel(second, 'X') },
+      { op: 'write', row: from, delta: -amt, sql: "UPDATE account SET balance = :" + from.toLowerCase() + " - " + amt + " WHERE id='" + from + "'" },
+      { op: 'write', row: to, delta: amt, sql: "UPDATE account SET balance = :" + to.toLowerCase() + " + " + amt + " WHERE id='" + to + "'" },
+      { op: 'commit', sql: 'COMMIT' }
+    ];
+  }
+  var SCEN = {
+    withdraw: {
+      title: 'Withdraw twice', rows: ['A'],
+      label: ['T1 · withdraw 30', 'T2 · withdraw 50'],
+      strats: [
+        ['plain', 'Plain read, then write', 'Read without a lock, compute the new balance in the app, write it back. Each UPDATE locks the row, but too late: the second one overwrites the first with a value computed from a stale read.'],
+        ['share', 'FOR SHARE, then write', 'Both take a shared lock to read. Each then needs to upgrade it to exclusive to write, and each waits for the other\'s shared lock: an upgrade deadlock.'],
+        ['update', 'FOR UPDATE', 'Take the exclusive lock while reading. T2\'s read waits until T1 commits, then sees 70. Correct, at the cost of waiting.'],
+        ['optimistic', 'Optimistic version', 'Read the version without locking. The UPDATE only applies if the version is unchanged; if 0 rows match, roll back and retry from a fresh read.'],
+        ['atomic', 'Atomic UPDATE', 'Let the database do the arithmetic: SET balance = balance - n. After waiting for T1\'s row lock, T2 re-reads the row and subtracts from 70.']
+      ],
+      scripts: function (st) { return [withdraw(30, st), withdraw(50, st)]; }
+    },
+    transfer: {
+      title: 'Transfer both ways', rows: ['A', 'B'],
+      label: ['T1 · move 10 A→B', 'T2 · move 20 B→A'],
+      strats: [
+        ['script', 'Lock in script order', 'Each transfer locks its source account first. T1 locks A then wants B; T2 locks B then wants A. Step them alternately and the wait-for graph closes into a cycle.'],
+        ['sorted', 'Lock in id order', 'Both transfers lock A before B, whatever the direction. The second one waits at its first lock, holding nothing, so no cycle can form.']
+      ],
+      scripts: function (st) {
+        var ord = st === 'sorted' ? ['A', 'B'] : null;
+        return [transfer('A', 'B', 10, ord), transfer('B', 'A', 20, ord)];
+      }
+    }
+  };
+
+  // ---- state ---------------------------------------------------------------
+  var scen = 'withdraw', strat = 'plain', rows, locks, txs, stats, log, flash, timer = null, turn = 0;
+
+  function reset() {
+    stopAuto();
+    var S = SCEN[scen], sc = S.scripts(strat);
+    rows = {}; locks = {};
+    S.rows.forEach(function (r) { rows[r] = { val: 100, ver: 0, pending: null, init: 100, delta: 0 }; locks[r] = { S: [], X: null }; });
+    txs = [0, 1].map(function (i) {
+      return { id: 'T' + (i + 1), i: i, script: sc[i], pc: 0, local: {}, state: 'idle', wait: null, pend: {}, label: S.label[i] };
+    });
+    stats = { waits: 0, dead: 0, retry: 0, lost: 0 };
+    log = []; flash = null; turn = 0;
+  }
+  function addLog(s) { log.push(s); if (log.length > 12) log.shift(); }
+  function tx(id) { return txs[id === 'T1' ? 0 : 1]; }
+
+  // ---- lock manager --------------------------------------------------------
+  function holders(row, t, mode) {
+    var L = locks[row], h = [];
+    if (L.X && L.X !== t.id) h.push(L.X);
+    if (mode === 'X') L.S.forEach(function (o) { if (o !== t.id && h.indexOf(o) < 0) h.push(o); });
+    return h;
+  }
+  function grant(row, t, mode) {
+    var L = locks[row];
+    if (mode === 'X') { L.S = L.S.filter(function (o) { return o !== t.id; }); L.X = t.id; }
+    else if (L.X !== t.id && L.S.indexOf(t.id) < 0) L.S.push(t.id);
+  }
+  function release(t) {
+    Object.keys(locks).forEach(function (r) {
+      var L = locks[r];
+      if (L.X === t.id) L.X = null;
+      L.S = L.S.filter(function (o) { return o !== t.id; });
+    });
+  }
+  // true if granted; otherwise t waits (and a deadlock may be resolved)
+  function tryLock(t, row, mode) {
+    var h = holders(row, t, mode);
+    if (!h.length) { grant(row, t, mode); return true; }
+    if (!t.wait) stats.waits++;
+    t.state = 'waiting'; t.wait = { row: row, mode: mode, on: h };
+    addLog(t.id + ' waits for ' + mode + ' lock on ' + row + ' held by ' + h.join(', '));
+    // wait-for cycle: does any holder (transitively) wait for t?
+    var seen = {}, stack = h.slice(), cyc = false;
+    while (stack.length) {
+      var o = tx(stack.pop());
+      if (seen[o.id]) continue; seen[o.id] = 1;
+      if (o.wait) o.wait.on.forEach(function (n) { if (n === t.id) cyc = true; else stack.push(n); });
+    }
+    if (cyc) {
+      stats.dead++;
+      flash = { edges: txs.filter(function (o) { return o.wait; }).map(function (o) { return { t: o.i, row: o.wait.row, mode: o.wait.mode }; }), victim: t.id };
+      addLog('ERROR: deadlock detected. ' + t.id + ' is rolled back as the victim');
+      abort(t, 'deadlock victim');
+    }
+    return false;
+  }
+
+  // ---- executing statements ------------------------------------------------
+  function seenRow(t, row) {
+    var r = rows[row];
+    return r.pending && r.pending.tx === t.id ? r.pending : r;
+  }
+  function exec(t) {
+    var op = t.script[t.pc];
+    if (op.op === 'begin') {
+      t.state = 'active'; addLog(t.id + ': BEGIN'); t.pc++; return;
+    }
+    if (op.op === 'read') {
+      if (op.lock && !tryLock(t, op.row, op.lock)) return;
+      var v = seenRow(t, op.row);
+      t.local[op.row] = { val: v.val, ver: v.ver };
+      t.state = 'active'; t.wait = null;
+      addLog(t.id + ': read ' + op.row + ' = ' + v.val + (op.lock ? ' (' + op.lock + ' lock)' : '') + (strat === 'optimistic' ? ', version ' + v.ver : ''));
+      t.pc++; return;
+    }
+    if (op.op === 'write') {
+      if (!tryLock(t, op.row, 'X')) return;
+      t.state = 'active'; t.wait = null;
+      var r = rows[op.row], cur = seenRow(t, op.row), base;
+      if (op.atomic) base = cur.val;
+      else {
+        var seen = t.local[op.row];
+        if (op.cas && cur.ver !== seen.ver) {
+          addLog(t.id + ': UPDATE … AND version = ' + seen.ver + ' matched 0 rows (now version ' + cur.ver + '). Conflict: roll back and retry');
+          abort(t, 'version conflict'); return;
+        }
+        base = seen.val;
+      }
+      var nv = base + op.delta;
+      r.pending = { tx: t.id, val: nv, ver: r.ver + 1, delta: op.delta, base: base, over: cur.val };
+      t.local[op.row] = { val: nv, ver: r.ver + 1 };
+      addLog(t.id + ': write ' + op.row + ' = ' + nv + ' (X lock, uncommitted)');
+      t.pc++; return;
+    }
+    if (op.op === 'commit') {
+      Object.keys(rows).forEach(function (k) {
+        var r = rows[k], p = r.pending;
+        if (!p || p.tx !== t.id) return;
+        // a write computed from a stale read silently erases what changed in between
+        if (p.base !== p.over) stats.lost += Math.abs(p.over - p.base);
+        r.delta += p.delta; r.val = p.val; r.ver = p.ver; r.pending = null;
+      });
+      release(t); t.state = 'committed'; t.pc++;
+      addLog(t.id + ': COMMIT, locks released');
+      wake();
+    }
+  }
+  function abort(t, why) {
+    Object.keys(rows).forEach(function (k) { if (rows[k].pending && rows[k].pending.tx === t.id) rows[k].pending = null; });
+    release(t); t.state = 'aborted'; t.wait = null; t.why = why;
+    wake();
+  }
+  function wake() {
+    var moved = true;
+    while (moved) {
+      moved = false;
+      txs.forEach(function (o) {
+        if (o.state === 'waiting' && !holders(o.wait.row, o, o.wait.mode).length) {
+          addLog(o.id + ' gets its ' + o.wait.mode + ' lock on ' + o.wait.row + ' and continues');
+          o.state = 'active'; o.wait = null; exec(o); moved = true;
+        }
+      });
+    }
+  }
+  function step(i) {
+    var t = txs[i];
+    flash = null;
+    if (t.state === 'committed' || t.state === 'waiting') return;
+    if (t.state === 'aborted') {
+      stats.retry++; t.pc = 0; t.local = {}; t.state = 'idle'; t.why = null;
+      addLog(t.id + ': retrying the whole transaction');
+    }
+    exec(t);
+  }
+
+  // ---- auto ----------------------------------------------------------------
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; } var b = $('auto'); if (b) b.textContent = 'Auto'; }
+  function autoTick() {
+    if (txs.every(function (t) { return t.state === 'committed'; })) { stopAuto(); render(); return; }
+    for (var k = 0; k < 2; k++) {
+      var t = txs[turn]; turn = 1 - turn;
+      if (t.state !== 'committed' && t.state !== 'waiting') { step(t.i); break; }
+    }
+    render();
+  }
+
+  // ---- drawing -------------------------------------------------------------
+  var TXB = [{ x: 16, y: 70, w: 170, h: 130 }, { x: 534, y: 70, w: 170, h: 130 }];
+  function rowBox(row) {
+    var n = SCEN[scen].rows.length, idx = SCEN[scen].rows.indexOf(row);
+    return n === 1 ? { x: 270, y: 80, w: 180, h: 110 } : { x: 270, y: idx ? 158 : 18, w: 180, h: 110 };
+  }
+  function render() {
+    var svg = $('sim');
+    Array.prototype.slice.call(svg.querySelectorAll('.dyn')).forEach(function (n) { n.remove(); });
+    var g = el('g', { 'class': 'dyn' }, svg);
+    var col = [BLUE, RED];
+
+    // edges first, so boxes sit on top
+    function edge(i, row, kind, mode) {
+      var tb = TXB[i], rb = rowBox(row);
+      var x1 = i ? tb.x : tb.x + tb.w, y1 = tb.y + tb.h / 2 + (SCEN[scen].rows.length > 1 ? (row === 'A' ? -22 : 22) : (kind === 'hold' ? -10 : 10));
+      var x2 = i ? rb.x + rb.w : rb.x, y2 = rb.y + rb.h / 2 + (kind === 'hold' ? -8 : 8);
+      var wait = kind !== 'hold', c = wait ? RED : col[i];
+      el('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: c, 'stroke-width': wait ? 2.2 : 3, 'stroke-dasharray': wait ? '6 5' : '', opacity: kind === 'flash' ? 0.55 : 1 }, g);
+      if (wait) el('path', { d: 'M' + x2 + ' ' + y2 + ' l' + (i ? 9 : -9) + ' -5 v10 z', fill: RED, opacity: kind === 'flash' ? 0.55 : 1 }, g);
+      var mx = x1 + (x2 - x1) * 0.5, my = y1 + (y2 - y1) * 0.5 - 6;
+      txt(g, mx, my, (wait ? 'waits ' : 'holds ') + mode, { 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 600, fill: c });
+    }
+    Object.keys(locks).forEach(function (r) {
+      var L = locks[r];
+      if (L.X) edge(tx(L.X).i, r, 'hold', 'X');
+      L.S.forEach(function (o) { edge(tx(o).i, r, 'hold', 'S'); });
+    });
+    txs.forEach(function (t) { if (t.wait) edge(t.i, t.wait.row, 'wait', t.wait.mode); });
+    if (flash) flash.edges.forEach(function (e) { if (!txs[e.t].wait) edge(e.t, e.row, 'flash', e.mode); });
+
+    // rows
+    SCEN[scen].rows.forEach(function (r) {
+      var b = rowBox(r), R = rows[r], L = locks[r];
+      el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: '#fff', stroke: INK, 'stroke-width': 1.5 }, g);
+      txt(g, b.x + 12, b.y + 20, 'row ' + r, { 'font-weight': 600 });
+      txt(g, b.x + b.w - 12, b.y + 20, 'v' + R.ver, { 'text-anchor': 'end', fill: SOFT });
+      txt(g, b.x + 12, b.y + 46, 'balance ' + R.val, { 'font-size': 15, 'font-weight': 600, fill: INK });
+      txt(g, b.x + 12, b.y + 68, R.pending ? 'pending ' + R.pending.val + ' (' + R.pending.tx + ')' : 'no pending write', { 'font-size': 10.5, fill: R.pending ? col[tx(R.pending.tx).i] : SOFT });
+      var lk = L.X ? 'X: ' + L.X : L.S.length ? 'S: ' + L.S.join(', ') : 'unlocked';
+      txt(g, b.x + 12, b.y + 90, 'lock ' + lk, { 'font-size': 10.5, fill: L.X || L.S.length ? INK : SOFT, 'font-weight': L.X || L.S.length ? 600 : 400 });
+    });
+
+    // transactions
+    var ST = { idle: 'not started', active: 'running', waiting: 'WAITING', committed: 'committed', aborted: 'rolled back' };
+    txs.forEach(function (t) {
+      var b = TXB[t.i], c = col[t.i], bad = t.state === 'waiting' || t.state === 'aborted';
+      el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 10, fill: t.state === 'committed' ? '#f5f5f5' : bad ? 'rgba(191,69,32,.07)' : '#fff', stroke: bad ? RED : c, 'stroke-width': 2 }, g);
+      txt(g, b.x + 12, b.y + 22, t.label, { 'font-weight': 600, fill: c });
+      txt(g, b.x + 12, b.y + 44, ST[t.state] + (t.state === 'aborted' && t.why ? ': ' + t.why : ''), { 'font-size': 10.5, fill: bad ? RED : SOFT, 'font-weight': bad ? 600 : 400 });
+      var ks = Object.keys(t.local);
+      ks.forEach(function (k, j) {
+        txt(g, b.x + 12, b.y + 70 + j * 18, 'sees ' + k + ' = ' + t.local[k].val + (strat === 'optimistic' ? ' (v' + t.local[k].ver + ')' : ''), { 'font-size': 10.5 });
+      });
+      if (!ks.length) txt(g, b.x + 12, b.y + 70, 'has read nothing', { 'font-size': 10.5, fill: SOFT });
+    });
+    if (flash) txt(g, 360, 282, 'deadlock: cycle T1 → T2 → T1, ' + flash.victim + ' rolled back', { 'text-anchor': 'middle', fill: RED, 'font-weight': 600 });
+
+    // scripts
+    txs.forEach(function (t) {
+      var ol = $('sc' + (t.i + 1)); ol.innerHTML = '';
+      t.script.forEach(function (op, j) {
+        var li = document.createElement('li');
+        li.textContent = op.sql;
+        if (j < t.pc) li.className = 'done';
+        else if (j === t.pc && t.state !== 'committed') li.className = t.state === 'waiting' ? 'wait' : t.state === 'aborted' ? 'wait' : 'cur';
+        ol.appendChild(li);
+      });
+      $('h' + (t.i + 1)).textContent = t.label;
+      $('st' + (t.i + 1)).textContent = t.state === 'aborted' ? 'Rolled back (' + t.why + '). Step again to retry.' :
+        t.state === 'waiting' ? 'Blocked: waiting for ' + t.wait.mode + ' lock on ' + t.wait.row + '.' :
+        t.state === 'committed' ? 'Committed.' : '';
+    });
+
+    // controls & stats
+    $('step1').disabled = txs[0].state === 'committed' || txs[0].state === 'waiting';
+    $('step2').disabled = txs[1].state === 'committed' || txs[1].state === 'waiting';
+    $('step1').textContent = txs[0].state === 'aborted' ? 'Retry T1' : 'Step T1';
+    $('step2').textContent = txs[1].state === 'aborted' ? 'Retry T2' : 'Step T2';
+    var rk = SCEN[scen].rows;
+    $('sBal').textContent = rk.map(function (r) { return rows[r].val; }).join(' / ');
+    $('sBalL').textContent = 'balance ' + rk.join(' / ');
+    $('sExp').textContent = rk.map(function (r) { return rows[r].init + rows[r].delta; }).join(' / ');
+    $('sLost').textContent = stats.lost;
+    $('sWait').textContent = stats.waits; $('sDead').textContent = stats.dead; $('sRetry').textContent = stats.retry;
+    var done = txs.every(function (t) { return t.state === 'committed'; });
+    var ok = stats.lost === 0;
+    $('simLive').textContent = done ? (ok ? 'both committed · balances correct' : 'both committed · ' + stats.lost + ' lost to an overwrite') : flash ? 'deadlock resolved' : txs.some(function (t) { return t.state === 'waiting'; }) ? 'a transaction is blocked' : 'running';
+    $('simLive').style.color = done && !ok || flash ? RED : '';
+    $('simTitle').textContent = SCEN[scen].title;
+    $('log').textContent = log.length ? log.join('\n') : 'Both transactions are ready. Step T1 and T2 in any order, or press Auto.';
+  }
+
+  // ---- wiring --------------------------------------------------------------
+  function buildStrats() {
+    var box = $('strat'); box.innerHTML = '';
+    SCEN[scen].strats.forEach(function (s) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = s[1]; b.setAttribute('aria-pressed', s[0] === strat ? 'true' : 'false');
+      b.addEventListener('click', function () { strat = s[0]; buildStrats(); reset(); render(); });
+      box.appendChild(b);
+      if (s[0] === strat) $('stratDesc').textContent = s[2];
+    });
+  }
+  var scBtns = document.querySelectorAll('[data-scen]');
+  Array.prototype.forEach.call(scBtns, function (b) {
+    b.addEventListener('click', function () {
+      if (scen === b.dataset.scen) return;
+      scen = b.dataset.scen; strat = SCEN[scen].strats[0][0];
+      Array.prototype.forEach.call(scBtns, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      buildStrats(); reset(); render();
+    });
+  });
+  $('step1').addEventListener('click', function () { stopAuto(); step(0); render(); });
+  $('step2').addEventListener('click', function () { stopAuto(); step(1); render(); });
+  $('reset').addEventListener('click', function () { reset(); render(); });
+  $('auto').addEventListener('click', function () {
+    if (timer) { stopAuto(); return; }
+    if (txs.every(function (t) { return t.state === 'committed'; })) { reset(); }
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('auto').textContent = 'Pause';
+    timer = setInterval(autoTick, reduce ? 1200 : 750);
+    autoTick();
+  });
+  buildStrats(); reset(); render();
+})();
+
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  function pick(t, focus) {
+    tabs.forEach(function (o) {
+      var on = o === t;
+      o.setAttribute('aria-selected', on ? 'true' : 'false');
+      o.tabIndex = on ? 0 : -1;
+      document.getElementById(o.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) t.focus();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { pick(t); });
+    t.addEventListener('keydown', function (e) {
+      var j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+      if (j === null) return;
+      e.preventDefault(); pick(tabs[(j + tabs.length) % tabs.length], true);
+    });
+  });
+})();
+
+(function () {
+  var key = 'locking-check:' + location.pathname, saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var boxes = document.querySelectorAll('.check input'), out = document.getElementById('prog');
+  function upd() {
+    var n = 0, o = {};
+    boxes.forEach(function (b) { if (b.checked) { n++; o[b.id] = 1; } b.closest('li').classList.toggle('done', b.checked); });
+    out.textContent = n + '/' + boxes.length + ' completed';
+    try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
+  }
+  boxes.forEach(function (b) { b.checked = !!saved[b.id]; b.addEventListener('change', upd); });
+  upd();
+})();
+</script>
+</body>
+</html>
