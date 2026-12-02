@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Total ordering architectures and the hot account problem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8; --link-tint:rgba(46,90,168,.08); --green:#2f7d4f;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;margin:0 auto;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 16px 12px}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden;margin-bottom:6px}
+.seg button{flex:1 1 40%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.desc{font-size:14px;color:var(--muted);margin:6px 0 12px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;min-height:9em}
+.srow{display:grid;grid-template-columns:150px 1fr 90px;gap:12px;align-items:center;margin:6px 0}
+.srow label{font-family:var(--mono);font-size:12px}
+.srow output{font-family:var(--mono);font-size:12px;text-align:right;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.stats div{border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.stats b{display:block;font:600 18px var(--mono)}
+.stats span{font:11px var(--mono);color:var(--soft)}
+.stats .s1 b{color:var(--accent)} .stats .s2 b{color:#8a6100} .stats .s3 b{color:var(--link)}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic} .t{color:var(--link)}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:26px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{font-weight:600}
+.tw{overflow-x:auto}
+ul.tight,ol.tight{padding-left:22px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+.check{list-style:none;padding:0;margin:12px 0 0;max-width:640px}
+.check li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.check li.done a{color:var(--soft);text-decoration:line-through}
+.prog{font-family:var(--mono);font-size:12px;color:var(--soft)}
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+@media (max-width:860px){.controls,.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}.srow{grid-template-columns:120px 1fr 70px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Messaging</div>
+  <h1>Total ordering architectures</h1>
+  <p class="lede">A program running on one thread is easy to reason about: inputs arrive one at a time, in one order, and the same inputs always give the same state. Total ordering architectures keep that simplicity across many machines by putting every input into one agreed sequence. This page shows why order matters, the three ways to get it, and how Binance used it to escape the hot account problem that row locks create in a ledger database.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=total%20ordering">#total ordering</a><a href="../../../../index.html#tag=sequencer">#sequencer</a><a href="../../../../index.html#tag=replicated%20state%20machine">#replicated state machine</a><a href="../../../../index.html#tag=hot%20account">#hot account</a></nav>
+</header>
+
+<section>
+  <h2>Order decides the result</h2>
+  <p>Three replicas of an account start at 100. Client A sends "add 10", client B sends "apply 2× bonus". The two commands do not commute: A then B gives 220, B then A gives 210. Press "Send A and B" a few times without ordering: the network delivers the two messages to each replica in whatever order it likes, and the replicas drift apart. Then switch on the sequencer.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title" id="oTitle">No ordering</span></div>
+    <div class="scroll">
+      <svg id="ord" width="720" height="270" viewBox="0 0 720 270" style="width:100%;max-width:760px;min-width:640px" role="img" aria-labelledby="ord-title ord-desc">
+        <title id="ord-title">Two clients, an optional sequencer and three replicas</title>
+        <desc id="ord-desc">Client A on the top left sends add 10, client B on the bottom left sends double. Without a sequencer each message goes straight to all three replicas on the right, arriving in a random order per replica. With a sequencer in the middle, both messages first go to the sequencer, which stamps them with sequence numbers 1 and 2, and every replica applies them in sequence order. Each replica box lists the order it applied the commands and its resulting balance; replicas that disagree with the first one are outlined in red.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint" id="oHint"></span><span class="live" id="oLive"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <div class="group-label">Ordering</div>
+      <div class="seg" role="group" aria-label="Ordering">
+        <button type="button" data-om="none" aria-pressed="true">No ordering</button>
+        <button type="button" data-om="seq" aria-pressed="false">Sequencer</button>
+      </div>
+      <p class="desc" id="oDesc"></p>
+      <div class="row"><button type="button" class="btn" id="oSend">Send A and B</button></div>
+    </div>
+    <div class="panel">
+      <div class="group-label">What happened</div>
+      <pre class="readout" id="oLog" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Contents</h2>
+  <div class="prog" id="prog" aria-live="polite"></div>
+  <ol class="check">
+    <li><input type="checkbox" id="c-def" aria-label="Mark What total ordering means as done"><a href="#def">What total ordering means</a></li>
+    <li><input type="checkbox" id="c-rsm" aria-label="Mark Replicated state machines as done"><a href="#rsm">Total order plus determinism: replicated state machines</a></li>
+    <li><input type="checkbox" id="c-three" aria-label="Mark Three ways to get a total order as done"><a href="#three">Three ways to get a total order</a></li>
+    <li><input type="checkbox" id="c-scale" aria-label="Mark Scaling as done"><a href="#scale">Scaling a totally ordered system</a></li>
+    <li><input type="checkbox" id="c-hot" aria-label="Mark The hot account problem as done"><a href="#hot">The hot account problem</a></li>
+    <li><input type="checkbox" id="c-fix" aria-label="Mark Database-side fixes as done"><a href="#fixes">Database-side fixes and their limits</a></li>
+    <li><input type="checkbox" id="c-bn" aria-label="Mark How Binance solved it as done"><a href="#binance">How Binance's ledger solved it</a></li>
+    <li><input type="checkbox" id="c-det" aria-label="Mark Rules for deterministic logic as done"><a href="#det">Rules for deterministic business logic</a></li>
+    <li><input type="checkbox" id="c-where" aria-label="Mark Where you see this pattern as done"><a href="#where">Where you see this pattern</a></li>
+    <li><input type="checkbox" id="c-myth" aria-label="Mark Trade-offs and misconceptions as done"><a href="#myths">Trade-offs and misconceptions</a></li>
+  </ol>
+</section>
+
+<section id="def">
+  <h2>1. What total ordering means</h2>
+  <p>A <b>total order</b> on a set of messages says, for every pair, which one comes first. A single-threaded process gets one for free: it reads one input, handles it completely, then reads the next. Its inputs have an implicit, predictable order, and that is why such a program is easier to reason about, more likely to be correct, and simpler to build and maintain.</p>
+  <p>Distributed systems lose that for free. Messages from different senders travel different paths, so two receivers can see them in different orders, as in Fig 1. A <b>total ordering architecture</b> restores it: every input passes through a point that assigns it a position in one global sequence, and every component processes inputs strictly in that sequence. The goal, in the words of the Aeron documentation, is a distributed system that behaves as if it were one single-threaded, single-process system, with the same benefits plus resilience.</p>
+  <div class="cards">
+    <div class="stat"><div class="eyebrow">Partial order</div><div class="big">some pairs</div><p>Only causally related messages are ordered (a reply after its question). Logical clocks capture this.</p></div>
+    <div class="stat focal"><div class="eyebrow">Total order</div><div class="big">every pair</div><p>One sequence for all inputs, the same everywhere. Needed when operations do not commute.</p></div>
+    <div class="stat"><div class="eyebrow">Per-key order</div><div class="big">within a shard</div><p>A total order inside each partition, none across them. Kafka partitions, sharded engines.</p></div>
+  </div>
+  <p style="margin-top:20px">Total ordering and consensus are different ideas. Consensus is getting nodes to agree on a value despite failures; total ordering is agreeing on a sequence. Each can be built from the other: a consensus protocol such as Raft agrees on the next log entry again and again, which yields a total order. Neither protects against a faulty or malicious process; that needs Byzantine fault tolerance.</p>
+</section>
+
+<section id="rsm">
+  <h2>2. Total order plus determinism: replicated state machines</h2>
+  <p>A total order is useful because of one simple fact:</p>
+  <div class="formula">$$S_n = f(S_{n-1},\, m_n) \quad\Longrightarrow\quad S_n = f(\cdots f(f(S_0, m_1), m_2) \cdots, m_n)$$</div>
+  <p>If the business logic $f$ is <b>deterministic</b>, the state after message $n$ depends only on the starting state $S_0$ and the sequence $m_1, \dots, m_n$. Give every replica the same sequence and they compute the same state, with no coordination beyond agreeing on the order. That is a <b>replicated state machine</b>, and it buys a lot:</p>
+  <ul class="tight">
+    <li><b>Fault tolerance.</b> Any replica can take over, because it already holds the exact same state.</li>
+    <li><b>Recovery by replay.</b> Load a snapshot taken at position $k$, then replay messages $k+1$ onward from the log.</li>
+    <li><b>No locks in the business logic.</b> One thread applies one message at a time, so there are no races to guard against.</li>
+    <li><b>Debugging.</b> Copy the log, replay it on a laptop, and reproduce a production bug exactly.</li>
+    <li><b>Audit.</b> The log is a complete, ordered history of every input; the state is a pure function of it.</li>
+  </ul>
+  <p>In every total ordering architecture, the ordered messages end up feeding a replicated state machine. The architectures differ in where the order comes from.</p>
+</section>
+
+<section id="three">
+  <h2>3. Three ways to get a total order</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Atomic broadcast, consensus, external ordered queues</span></div>
+    <div class="scroll">
+<svg width="760" height="268" viewBox="0 0 760 268" style="min-width:720px" role="img" aria-labelledby="t-title t-desc">
+<title id="t-title">Three architectures for total ordering</title>
+<desc id="t-desc">Left: atomic broadcast. A gateway multicasts messages; a sequencer stamps them A.1, A.2, A.3 and re-multicasts them; services one and two process them in that order, and a backup sequencer follows the primary. Middle: distributed consensus. A gateway sends to the cluster leader, which replicates to two followers; business logic sees a message once a quorum has accepted it. Right: external ordered queues. A gateway writes to a Kafka-like queue, and services one and two consume it in queue order.</desc>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#2d3142">
+  <g transform="translate(10,10)">
+    <text x="0" y="12" font-weight="600">1 · Atomic broadcast</text>
+    <rect x="0" y="40" width="80" height="32" rx="6" fill="#ececec" stroke="#2d3142"/><text x="40" y="60" text-anchor="middle">gateway</text>
+    <rect x="130" y="30" width="96" height="32" rx="6" fill="rgba(191,69,32,.08)" stroke="#bf4520" stroke-width="1.6"/><text x="178" y="50" text-anchor="middle" fill="#bf4520" font-weight="600">sequencer</text>
+    <rect x="130" y="76" width="96" height="28" rx="6" fill="#fff" stroke="#bfc0c0" stroke-dasharray="4 3"/><text x="178" y="94" text-anchor="middle" fill="#5a6580">backup seq.</text>
+    <line x1="0" y1="140" x2="230" y2="140" stroke="#2e5aa8" stroke-width="2"/><text x="52" y="132" fill="#2e5aa8">multicast bus</text>
+    <line x1="40" y1="72" x2="40" y2="140" stroke="#2d3142"/><line x1="178" y1="62" x2="178" y2="76" stroke="#bfc0c0"/><line x1="200" y1="104" x2="200" y2="140" stroke="#bf4520"/>
+    <rect x="20" y="170" width="86" height="30" rx="6" fill="#fff" stroke="#2d3142"/><text x="63" y="189" text-anchor="middle">service 1</text>
+    <rect x="130" y="170" width="86" height="30" rx="6" fill="#fff" stroke="#2d3142"/><text x="173" y="189" text-anchor="middle">service 2</text>
+    <line x1="63" y1="140" x2="63" y2="170" stroke="#2e5aa8"/><line x1="173" y1="140" x2="173" y2="170" stroke="#2e5aa8"/>
+    <text x="0" y="228" fill="#5a6580">A.1 → A.2 → A.3 stamped</text><text x="0" y="242" fill="#5a6580">by one process</text>
+  </g>
+  <g transform="translate(270,10)">
+    <text x="0" y="12" font-weight="600">2 · Distributed consensus</text>
+    <rect x="0" y="40" width="80" height="32" rx="6" fill="#ececec" stroke="#2d3142"/><text x="40" y="60" text-anchor="middle">gateway</text>
+    <rect x="120" y="40" width="96" height="32" rx="6" fill="rgba(191,69,32,.08)" stroke="#bf4520" stroke-width="1.6"/><text x="168" y="60" text-anchor="middle" fill="#bf4520" font-weight="600">leader</text>
+    <rect x="60" y="150" width="96" height="32" rx="6" fill="#fff" stroke="#2d3142"/><text x="108" y="170" text-anchor="middle">follower</text>
+    <rect x="170" y="150" width="96" height="32" rx="6" fill="#fff" stroke="#2d3142"/><text x="218" y="170" text-anchor="middle">follower</text>
+    <line x1="80" y1="56" x2="120" y2="56" stroke="#2d3142"/><path d="M114 52 L120 56 L114 60" fill="none" stroke="#2d3142"/>
+    <line x1="150" y1="72" x2="110" y2="150" stroke="#2e5aa8" stroke-width="1.6"/><line x1="186" y1="72" x2="216" y2="150" stroke="#2e5aa8" stroke-width="1.6"/>
+    <text x="0" y="112" fill="#2e5aa8">replicate log</text>
+    <text x="0" y="228" fill="#5a6580">logic runs after a quorum</text><text x="0" y="242" fill="#5a6580">accepts the entry (Raft)</text>
+  </g>
+  <g transform="translate(540,10)">
+    <text x="0" y="12" font-weight="600">3 · External ordered queue</text>
+    <rect x="0" y="40" width="80" height="32" rx="6" fill="#ececec" stroke="#2d3142"/><text x="40" y="60" text-anchor="middle">gateway</text>
+    <rect x="20" y="92" width="190" height="52" rx="6" fill="rgba(191,69,32,.08)" stroke="#bf4520" stroke-width="1.6"/><text x="115" y="108" text-anchor="middle" fill="#bf4520" font-weight="600">Kafka-like queue</text>
+    <g fill="#fff" stroke="#bf4520"><rect x="28" y="116" width="54" height="20" rx="3"/><rect x="88" y="116" width="54" height="20" rx="3"/><rect x="148" y="116" width="54" height="20" rx="3"/></g>
+    <g fill="#bf4520" font-size="10" text-anchor="middle"><text x="55" y="130">p0</text><text x="115" y="130">p1</text><text x="175" y="130">p2</text></g>
+    <rect x="10" y="170" width="86" height="30" rx="6" fill="#fff" stroke="#2d3142"/><text x="53" y="189" text-anchor="middle">service 1</text>
+    <rect x="120" y="170" width="86" height="30" rx="6" fill="#fff" stroke="#2d3142"/><text x="163" y="189" text-anchor="middle">service 2</text>
+    <line x1="40" y1="72" x2="40" y2="92" stroke="#2d3142"/><line x1="53" y1="144" x2="53" y2="170" stroke="#2e5aa8"/><line x1="163" y1="144" x2="163" y2="170" stroke="#2e5aa8"/>
+    <text x="0" y="228" fill="#5a6580">order per partition,</text><text x="0" y="242" fill="#5a6580">replay from the queue</text>
+  </g>
+</g>
+</svg>
+    </div>
+    <p class="cap">Fig 2 · Adapted from the Aeron documentation's "Total Ordering Architectures" page.</p>
+  </figure>
+  <h3>Atomic broadcast with a sequencer</h3>
+  <p>Gateways send every message onto an internal multicast network that all services receive. Services drop messages that have not been sequenced yet. A central <b>sequencer</b> stamps each message with the next sequence number and multicasts it again; services then process messages in sequence order, even if they arrived out of order. A service that misses a message asks for a replay on a secondary channel, typically TCP. A backup sequencer is kept up to date by the primary and takes over if it fails. Classic exchange architectures (and the sequencer in Fig 1) work this way.</p>
+  <h3>Distributed consensus</h3>
+  <p>A formally proven protocol such as Raft delivers the order. Gateways send commands to the cluster <b>leader</b>, the leader appends them to its log and replicates them to <b>followers</b>, and the business logic sees a command only after a quorum has accepted it. The logic can live inside the cluster (Aeron Cluster, Binance's ledger below) or the cluster can act as a highly available sequencer for other services. Multicast is optional, which makes this approach a good fit for the cloud.</p>
+  <h3>External ordered queues</h3>
+  <p>Where the business allows it, inputs are sharded across independent FIFO queues such as Kafka partitions, each totally ordered within itself. The queue service provides ordering, durability and replay; consumers must process each partition in order. There is no order between partitions.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Approach</th><th>Strengths</th><th>Costs</th></tr></thead>
+    <tbody>
+      <tr><td>Atomic broadcast</td><td>Lowest latency: 99th percentile under 10 µs on specialised hardware and dedicated servers. Each service can be its own process.</td><td>Slow recovery when more than a handful of messages are lost (long replays from disk). Hard to engineer, expensive, usually needs dedicated hardware and multicast.</td></tr>
+      <tr><td>Distributed consensus</td><td>Tunable resilience: choose how many node failures to tolerate. Cloud friendly.</td><td>Extra network hops: 99th percentile around 30–40 µs on the same kind of hardware. The cluster running business logic is the bottleneck.</td></tr>
+      <tr><td>External ordered queues</td><td>High throughput through many partitions. Off-the-shelf (Kafka, Solace).</td><td>Latency of tens to hundreds of milliseconds. Order only within a partition.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The latency figures are the ones the Aeron documentation gives; treat them as orders of magnitude for well-tuned systems.</p>
+</section>
+
+<section id="scale">
+  <h2>4. Scaling a totally ordered system</h2>
+  <p>One sequence means one place every message must pass through, and usually one thread applying them. A globally ordered system can rarely scale out and can only scale up so far. The usual ways to push it:</p>
+  <ul class="tight">
+    <li><b>Shard by key, when the business allows it.</b> One ordered log per trading pair, per account range, per tenant. Operations that span shards then need a cross-shard protocol (a saga, or two-phase commit), so choose keys so that most operations stay inside one shard.</li>
+    <li><b>Keep the ordered thread doing only business logic.</b> Network I/O, decoding, encryption, journaling and replication run on other threads and hand work over through lock-free queues such as the LMAX Disruptor ring buffer.</li>
+    <li><b>Keep state in memory</b> in cache-friendly structures. A command that touches only RAM takes microseconds; one that waits for a disk or a remote call takes milliseconds and stalls every message behind it.</li>
+    <li><b>Batch the expensive parts.</b> Replicate and fsync many log entries per round trip, while still applying them one by one.</li>
+  </ul>
+  <p class="callout">A single thread doing nothing but in-memory work can apply hundreds of thousands to millions of small commands per second. Most "we need more parallelism" problems are really "we do I/O while holding the order".</p>
+</section>
+
+<section id="hot">
+  <h2>5. The hot account problem</h2>
+  <p>Now the motivating case. A ledger stores account balances and the transactions between them, and it must offer high throughput at peak, run 24/7, and be accurate to the last bit: no lost funds, no wrong balances. The standard way to build one is a relational database, with each transfer as one transaction. Binance's engineering blog gives this example for moving 1 BTC from account 1 to account 2:</p>
+  <pre><span class="k">BEGIN</span>;
+<span class="k">UPDATE</span> balance <span class="k">SET</span> balance = balance - <span class="t">1</span>
+ <span class="k">WHERE</span> account_id = <span class="t">1</span> <span class="k">AND</span> asset = <span class="t">'BTC'</span> <span class="k">AND</span> balance - <span class="t">1</span> &gt;= <span class="t">0</span>;   <span class="c2">-- 0 rows: roll back</span>
+<span class="k">UPDATE</span> balance <span class="k">SET</span> balance = balance + <span class="t">1</span>
+ <span class="k">WHERE</span> account_id = <span class="t">2</span> <span class="k">AND</span> asset = <span class="t">'BTC'</span>;
+<span class="k">INSERT INTO</span> balance_log ...;                                                <span class="c2">-- two audit rows, same tx_id</span>
+<span class="k">COMMIT</span>;</pre>
+  <p>This is correct: the atomic <code>UPDATE</code>s cannot lose an update and the <code>WHERE</code> prevents overdrafts (see <a href="../../databases/database-locking/database-locking.html">Database Locking</a>). It is simple, supports read replicas and sharding, and operations teams know how to run it. Its weakness is the <b>row lock</b>. Each <code>UPDATE</code> takes an exclusive lock on the balance row and holds it until <code>COMMIT</code>. Transfers between unrelated accounts run in parallel, but every transfer that touches the same account waits in line.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Transfers through one hot account wait for each other</span></div>
+    <div class="scroll">
+<svg width="720" height="200" viewBox="0 0 720 200" style="min-width:640px" role="img" aria-labelledby="h-title h-desc">
+<title id="h-title">Lock timeline for a hot account</title>
+<desc id="h-desc">Four transactions all debit account 1. Each holds account 1's row lock from its UPDATE until its COMMIT, a span of t lock. Transaction 1 holds it first; transactions 2, 3 and 4 wait and then each run in turn, so they finish one after another. Below, four transfers between unrelated accounts run at the same time and all finish within one lock span.</desc>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#2d3142">
+  <text x="10" y="16" font-weight="600">hot: all debit account 1</text>
+  <g>
+    <text x="10" y="42">Tx 1</text><rect x="60" y="30" width="120" height="16" rx="3" fill="#2e5aa8"/>
+    <text x="10" y="64">Tx 2</text><rect x="60" y="52" width="120" height="16" rx="3" fill="rgba(191,69,32,.15)"/><rect x="180" y="52" width="120" height="16" rx="3" fill="#2e5aa8"/>
+    <text x="10" y="86">Tx 3</text><rect x="60" y="74" width="240" height="16" rx="3" fill="rgba(191,69,32,.15)"/><rect x="300" y="74" width="120" height="16" rx="3" fill="#2e5aa8"/>
+    <text x="10" y="108">Tx 4</text><rect x="60" y="96" width="360" height="16" rx="3" fill="rgba(191,69,32,.15)"/><rect x="420" y="96" width="120" height="16" rx="3" fill="#2e5aa8"/>
+  </g>
+  <text x="550" y="64" fill="#bf4520">4 × t_lock in total:</text><text x="550" y="80" fill="#bf4520">at most 1 / t_lock</text><text x="550" y="96" fill="#bf4520">per second</text>
+  <text x="10" y="140" font-weight="600">cold: four different accounts</text>
+  <rect x="60" y="150" width="120" height="10" rx="3" fill="#2e5aa8"/><rect x="60" y="163" width="120" height="10" rx="3" fill="#2e5aa8"/><rect x="60" y="176" width="120" height="10" rx="3" fill="#2e5aa8"/><rect x="60" y="189" width="120" height="10" rx="3" fill="#2e5aa8"/>
+  <text x="200" y="178" fill="#2e5aa8">all done in 1 × t_lock</text>
+  <rect x="440" y="140" width="12" height="10" fill="#2e5aa8"/><text x="458" y="149">holding the row lock</text>
+  <rect x="440" y="158" width="12" height="10" fill="rgba(191,69,32,.15)"/><text x="458" y="167">waiting for it</text>
+</g>
+</svg>
+    </div>
+    <p class="cap">Fig 3 · t_lock runs from the first UPDATE to the end of COMMIT, including every network round trip and the commit flush in between.</p>
+  </figure>
+  <p>A <b>hot account</b> is one that a large share of transactions touch: an exchange's fee account, a payment provider's settlement account, a popular market maker, an airdrop source. If each transaction holds the row lock for $t_{\text{lock}}$, that account can complete at most</p>
+  <div class="formula">$$\text{TPS}_{\text{hot}} \le \frac{1}{t_{\text{lock}}} \qquad\qquad \text{TPS}_{\text{total}} \le \frac{1}{p \cdot t_{\text{lock}}}$$</div>
+  <p>where $p$ is the share of all transactions that touch it. With $t_{\text{lock}} = 2\ \text{ms}$ (two statements, an audit insert and a durable commit), one account tops out at 500 transfers per second, however many cores the database has. If a fifth of the traffic touches it, the <i>whole ledger</i> is capped at 2,500 TPS. Binance reports that in its internal tests, throughput dropped by at least 10× in this situation. Retries, deadlocks between hot rows and connection-pool exhaustion while waiters pile up make it worse in practice.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 4</span><span class="card-title">Throughput as one account gets hotter</span></div>
+    <div class="scroll">
+      <svg id="tp" width="720" height="300" viewBox="0 0 720 300" style="width:100%;max-width:760px;min-width:620px" role="img" aria-labelledby="tp-title tp-desc">
+        <title id="tp-title">Ledger throughput against the share of transactions touching the hot account</title>
+        <desc id="tp-desc">A chart with the hot account's share of traffic on the horizontal axis, from 0 to 100 percent, and throughput in transactions per second on a logarithmic vertical axis. The row-lock database line starts at the database's capacity and falls steeply as the share grows, following one over share times lock time. The sub-account line falls the same way but later, by the number of sub-accounts. The sequenced in-memory ledger is a flat line at one over the per-command cost. A vertical marker shows the selected share.</desc>
+      </svg>
+    </div>
+    <div class="controls" style="margin:0;padding:0 16px 16px">
+      <div>
+        <div class="srow"><label for="sP">hot share p</label><input type="range" id="sP" min="0" max="100" value="20"><output id="oP" for="sP"></output></div>
+        <div class="srow"><label for="sL">row lock held</label><input type="range" id="sL" min="0" max="5" value="2"><output id="oL" for="sL"></output></div>
+        <div class="srow"><label for="sK">sub-accounts k</label><input type="range" id="sK" min="0" max="6" value="3"><output id="oK" for="sK"></output></div>
+        <div class="srow"><label for="sS">cost per command</label><input type="range" id="sS" min="0" max="40" value="20"><output id="oS" for="sS"></output></div>
+      </div>
+      <div>
+        <div class="stats">
+          <div class="s1"><b id="vDb">–</b><span>row locks, TPS</span></div>
+          <div class="s2"><b id="vSub">–</b><span>k sub-accounts, TPS</span></div>
+          <div class="s3"><b id="vSeq">–</b><span>sequenced, TPS</span></div>
+        </div>
+        <p class="desc" id="tpNote" style="margin-top:12px"></p>
+      </div>
+    </div>
+    <p class="cap">Fig 4 · A simple bound, not a benchmark. The database is assumed to manage 20,000 TPS when nothing contends; the sequenced line ignores replication, which adds latency but is batched off the critical thread.</p>
+  </figure>
+</section>
+
+<section id="fixes">
+  <h2>6. Database-side fixes and their limits</h2>
+  <p>Before redesigning the ledger, teams usually try these. They are common industry techniques, not ones the Binance article discusses, and each moves the limit rather than removing it.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Technique</th><th>How it helps</th><th>What it costs</th></tr></thead>
+    <tbody>
+      <tr><td>Shorten the lock</td><td>Do all reads and checks first and the hot <code>UPDATE</code> last, right before <code>COMMIT</code>; run the transaction as one round trip or a stored procedure. Lower $t_{\text{lock}}$ raises the ceiling.</td><td>Still bounded by commit latency, which includes fsync and synchronous replication.</td></tr>
+      <tr><td>Split into sub-accounts</td><td>Spread the hot balance over $k$ rows and pick one at random per transaction: up to $k / t_{\text{lock}}$.</td><td>The balance is a sum over rows. A debit can fail on one sub-account while others have funds; rebalancing and reporting get harder.</td></tr>
+      <tr><td>Buffer and batch credits</td><td>Queue credits to the hot account and apply them in one update every few milliseconds.</td><td>The balance lags. Works for accounts that mostly receive (fees); not for ones that must check funds before each debit.</td></tr>
+      <tr><td>Asynchronous settlement</td><td>Accept the transfer, settle the hot leg later through a queue.</td><td>An intermediate state that must be reconciled; overdraft checks move elsewhere.</td></tr>
+      <tr><td>Optimistic locking</td><td>No lock while computing.</td><td>On a hot row most versions conflict, so it collapses into retries.</td></tr>
+    </tbody>
+  </table></div>
+  <p>All of them keep the core problem: many threads contend for one piece of state, and the database serializes them with locks. The total ordering answer is to serialize them <i>on purpose</i>, once, before they reach the state, and then apply them on one thread with no locks at all.</p>
+</section>
+
+<section id="binance">
+  <h2>7. How Binance's ledger solved it</h2>
+  <p>In "How Binance Ledger Powers Your Binance Experience" (Binance engineering blog, February 2023), the team describes replacing the multi-threaded, lock-based model with a <b>single-threaded state machine</b>. Their words: converting "the multi-threaded model to a single-threaded mode … avoids the race condition problem, and, as a result, there won't be a hot account issue." With strictly serial processing there are no locks and no race conditions, so a hot account is processed as fast as any other.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 5</span><span class="card-title">The ledger pipeline</span></div>
+    <div class="scroll">
+<svg width="760" height="330" viewBox="0 0 760 330" style="min-width:720px" role="img" aria-labelledby="b-title b-desc">
+<title id="b-title">Binance ledger architecture</title>
+<desc id="b-desc">Requests flow left to right through five steps joined by queues. One: the multi-threaded network layer deserializes the RPC and puts it on the request queue. Two: the single-threaded ledger layer prepares the request context and puts metadata on the raft queue. Three: the Raft layer replicates it from the leader to the followers and puts the result on the apply queue. Four: the ledger layer applies it to the in-memory state machine, backed by RocksDB, and puts the response on the response queue. Five: the network layer serializes the response and returns it. Queues between layers are Disruptor ring buffers. Below, a non-voting Raft learner streams every change to a view domain that stores transactions and balances in MySQL for queries, and nodes upload consistent snapshots to S3 for a checker and as a cold backup.</desc>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#2d3142">
+  <rect x="10" y="40" width="130" height="150" rx="8" fill="#fff" stroke="#2d3142"/><text x="75" y="62" text-anchor="middle" font-weight="600">network layer</text><text x="75" y="78" text-anchor="middle" fill="#5a6580">multi-threaded</text><text x="75" y="110" text-anchor="middle">① decode RPC</text><text x="75" y="170" text-anchor="middle">⑤ encode reply</text>
+  <rect x="250" y="40" width="150" height="150" rx="8" fill="rgba(46,90,168,.08)" stroke="#2e5aa8" stroke-width="2"/><text x="325" y="62" text-anchor="middle" font-weight="600" fill="#2e5aa8">ledger layer</text><text x="325" y="78" text-anchor="middle" fill="#2e5aa8">single thread</text><text x="325" y="110" text-anchor="middle">② prepare context</text><text x="325" y="150" text-anchor="middle">④ apply to state</text><text x="325" y="166" text-anchor="middle" fill="#5a6580">balances in memory</text><text x="325" y="180" text-anchor="middle" fill="#5a6580">+ RocksDB</text>
+  <rect x="510" y="40" width="240" height="150" rx="8" fill="#fff" stroke="#2d3142"/><text x="630" y="62" text-anchor="middle" font-weight="600">Raft layer</text><text x="630" y="78" text-anchor="middle" fill="#5a6580">③ replicate, then commit</text>
+  <rect x="530" y="92" width="80" height="28" rx="5" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="570" y="110" text-anchor="middle" fill="#bf4520" font-weight="600">leader</text>
+  <rect x="650" y="88" width="84" height="22" rx="5" fill="#fff" stroke="#2d3142"/><text x="692" y="103" text-anchor="middle">follower</text>
+  <rect x="650" y="116" width="84" height="22" rx="5" fill="#fff" stroke="#2d3142"/><text x="692" y="131" text-anchor="middle">follower</text>
+  <rect x="650" y="150" width="84" height="22" rx="5" fill="#fff" stroke="#2d3142" stroke-dasharray="4 3"/><text x="692" y="165" text-anchor="middle">learner</text>
+  <g stroke="#2e5aa8"><line x1="610" y1="102" x2="650" y2="99"/><line x1="610" y1="110" x2="650" y2="127"/><line x1="600" y1="120" x2="660" y2="150"/></g>
+  <g stroke="#2d3142" stroke-width="1.4" fill="#2d3142">
+    <line x1="140" y1="106" x2="244" y2="106"/><path d="M238 101 L248 106 L238 111z"/>
+    <line x1="400" y1="106" x2="504" y2="106"/><path d="M498 101 L508 106 L498 111z"/>
+    <line x1="510" y1="146" x2="406" y2="146"/><path d="M412 141 L402 146 L412 151z"/>
+    <line x1="250" y1="166" x2="146" y2="166"/><path d="M152 161 L142 166 L152 171z"/>
+  </g>
+  <g fill="#5a6580" font-size="10"><text x="195" y="98" text-anchor="middle">request queue</text><text x="455" y="98" text-anchor="middle">raft queue</text><text x="455" y="160" text-anchor="middle">apply queue</text><text x="195" y="182" text-anchor="middle">response queue</text></g>
+  <text x="380" y="24" text-anchor="middle" fill="#5a6580">queues between layers: Disruptor ring buffers, lock-free</text>
+  <line x1="692" y1="172" x2="692" y2="240" stroke="#2d3142" stroke-dasharray="4 3"/><path d="M687 234 L692 244 L697 234z" fill="#2d3142"/>
+  <rect x="570" y="244" width="180" height="50" rx="8" fill="#fff" stroke="#2d3142"/><text x="660" y="264" text-anchor="middle" font-weight="600">view domain (CQRS)</text><text x="660" y="282" text-anchor="middle" fill="#5a6580">MySQL, serves queries</text>
+  <rect x="250" y="244" width="250" height="50" rx="8" fill="#fff" stroke="#2d3142"/><text x="375" y="264" text-anchor="middle" font-weight="600">snapshots at one Raft index</text><text x="375" y="282" text-anchor="middle" fill="#5a6580">→ S3: checker + cold backup</text>
+  <line x1="325" y1="190" x2="325" y2="244" stroke="#2d3142" stroke-dasharray="4 3"/>
+  <text x="10" y="232" fill="#2e5aa8" font-weight="600">write path:</text><text x="10" y="248" fill="#2e5aa8">Raft + memory + RocksDB</text>
+  <text x="10" y="276" fill="#5a6580" font-weight="600">read path:</text><text x="10" y="292" fill="#5a6580">MySQL via the learner</text>
+</g>
+</svg>
+    </div>
+    <p class="cap">Fig 5 · Redrawn from the description in Binance's engineering blog post (2023).</p>
+  </figure>
+  <h3>The pieces</h3>
+  <ul class="tight">
+    <li><b>Network layer, multi-threaded.</b> Decodes RPCs and encodes responses, the parallel work that does not touch balances.</li>
+    <li><b>Ledger layer, single-threaded.</b> The state machine: balances in memory, RocksDB for local storage. Every transfer is applied here, one after another.</li>
+    <li><b>Raft layer.</b> The <b>leader</b> handles all client requests and replicates each operation to the <b>followers</b>; if it fails, a follower is elected. A <b>learner</b> is a non-voting member that forwards each change record to other services. In Raft terms, the replicated state machines are ledger nodes, the state is the balances, and each command is a transaction.</li>
+    <li><b>Disruptor queues.</b> Lock-free ring buffers carry work between the multi-threaded layers and the single-threaded state machine, so the hand-offs themselves do not reintroduce contention.</li>
+    <li><b>View domain (CQRS).</b> Consumes the learner's stream and stores transactions and balances in MySQL for external queries. Writes go through Raft and memory; reads come from the relational copy.</li>
+  </ul>
+  <h3>One request, five hand-offs</h3>
+  <ol class="tight">
+    <li>The network layer deserializes the RPC and puts it on the request queue.</li>
+    <li>The ledger layer takes it, prepares the request context, and puts the metadata on the raft queue.</li>
+    <li>The Raft layer replicates it to the followers, then puts the result on the apply queue.</li>
+    <li>The ledger layer applies it to the state machine and puts the response on the response queue.</li>
+    <li>The network layer serializes the response and returns it to the client.</li>
+  </ol>
+  <p>Note the order: a transfer is applied only after Raft has replicated it, so an acknowledged transfer survives the loss of the leader. Total order comes from the Raft log; the single ledger thread makes applying it race-free; the Disruptor keeps everything else off that thread.</p>
+  <h3>Correctness and recovery</h3>
+  <ul class="tight">
+    <li><b>Replication.</b> Raft keeps nodes identical; there are as many data copies as non-leader nodes, and the system works while more than half the nodes are healthy.</li>
+    <li><b>Consistent snapshots.</b> Every node periodically snapshots its state at the same Raft log index, so the snapshots must match exactly. They are uploaded to S3, where a checker verifies them, and kept as a cold backup.</li>
+    <li><b>Restart.</b> A node loads its local snapshot, replays its local Raft log, then catches up from the leader; if its snapshot or log is missing, it fetches them from the leader.</li>
+    <li><b>Disasters.</b> Nodes span availability zones. With more than half healthy, nothing is lost and failover completes in about one second. If the whole cluster is lost, it restores from the S3 snapshot and recovers the newest data from downstream systems.</li>
+  </ul>
+  <h3>Reported performance</h3>
+  <div class="cards">
+    <div class="stat focal"><div class="eyebrow">throughput</div><div class="big">&gt; 10,000 TPS</div><p>Including for a hot account, since processing is strictly serial with no locks.</p></div>
+    <div class="stat"><div class="eyebrow">latency</div><div class="big">most &lt; 10 ms</div><p>Slower transactions within 25 ms, including Raft replication.</p></div>
+    <div class="stat"><div class="eyebrow">cluster</div><div class="big">4 nodes</div><p>1 leader, 2 followers, 1 learner on AWS m6i.4xlarge (16 vCPU, 64 GiB), gp3 storage.</p></div>
+  </div>
+  <p style="margin-top:20px">The post presents these as results, not as a controlled benchmark against the database design, and does not list trade-offs. The implied ones are the general costs of the pattern: one thread caps each state machine, so everything on it must stay in memory and fast; and a separate read store must be kept in sync through the learner, so queries see the ledger slightly behind.</p>
+</section>
+
+<section id="det">
+  <h2>8. Rules for deterministic business logic</h2>
+  <p>Replicas stay identical only if the state machine is a pure function of the ordered log. Everything that could differ between nodes must come from the log.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Rule</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>No wall clock</td><td>Use the timestamp the leader or sequencer wrote into the log entry (Aeron Cluster passes it to the service). <code>System.currentTimeMillis()</code> differs per node and per replay.</td></tr>
+      <tr><td>No unseeded randomness</td><td>Seed from the log, or have the gateway put the random value into the message.</td></tr>
+      <tr><td>No I/O inside the logic</td><td>Do not call databases, HTTP services or files from the state machine. Send requests out as output messages; feed the answers back in as new input messages.</td></tr>
+      <tr><td>Deterministic iteration</td><td>Iterating a hash map with identity-based ordering, or relying on thread scheduling, can differ across JVMs and runs. Use ordered structures.</td></tr>
+      <tr><td>Bounded work per message</td><td>One slow command delays every message behind it. Split large jobs into steps that each come back through the log.</td></tr>
+      <tr><td>Version the code with the log</td><td>Replaying old entries with new logic can give a different state. Snapshot before upgrades, and gate behaviour changes on a log position.</td></tr>
+      <tr><td>Idempotent clients</td><td>Clients retry after timeouts. Give each request a client id and sequence number, and let the state machine drop duplicates.</td></tr>
+    </tbody>
+  </table></div>
+  <pre><span class="c2">// The whole ledger is a loop over the ordered log. No locks anywhere.</span>
+<span class="k">void</span> onMessage(<span class="t">long</span> position, <span class="t">long</span> timestamp, Transfer t) {
+  <span class="k">if</span> (!dedupe.firstTime(t.clientId(), t.requestId())) <span class="k">return</span>;        <span class="c2">// retried request</span>
+  Account from = accounts.get(t.from()), to = accounts.get(t.to());
+  <span class="k">if</span> (from.balance(t.asset()) &lt; t.amount()) {
+    reply(t, Status.INSUFFICIENT_FUNDS, timestamp); <span class="k">return</span>;
+  }
+  from.debit(t.asset(), t.amount());                                    <span class="c2">// hot or not: same cost</span>
+  to.credit(t.asset(), t.amount());
+  journal.append(position, t, timestamp);                               <span class="c2">// audit rows, written off-thread</span>
+  reply(t, Status.OK, timestamp);
+}</pre>
+</section>
+
+<section id="where">
+  <h2>9. Where you see this pattern</h2>
+  <ul class="tight">
+    <li><b>Exchange matching engines.</b> Each order book is a single-threaded state machine fed by a sequenced stream; LMAX described processing millions of orders per second on one business-logic thread with the Disruptor.</li>
+    <li><b>Aeron Cluster.</b> Raft over Aeron transport with a replicated, deterministic service; see <a href="../aeron/aeron.html">Aeron Cluster</a> and <a href="../aeron-archive/aeron-archive.html">Aeron Archive</a> for the log.</li>
+    <li><b>Redis.</b> Commands execute on one thread, so a Lua script runs atomically without locks: a small total-order machine.</li>
+    <li><b>VoltDB and partitioned engines.</b> Each partition is single-threaded; transactions inside a partition never lock.</li>
+    <li><b>Kafka-based event sourcing.</b> Per-key ordering with one consumer per partition rebuilds state by replay.</li>
+    <li><b>Coordination stores.</b> etcd, ZooKeeper and Consul are replicated state machines over a consensus log.</li>
+  </ul>
+</section>
+
+<section id="myths">
+  <h2>10. Trade-offs and misconceptions</h2>
+  <div class="tw"><table class="ops">
+    <thead><tr><th></th><th>Lock-based database</th><th>Totally ordered state machine</th></tr></thead>
+    <tbody>
+      <tr><td>Contention on one key</td><td>Throughput falls to $1 / t_{\text{lock}}$</td><td>No effect; every message costs the same</td></tr>
+      <tr><td>Peak throughput</td><td>Scales with cores when keys are spread out</td><td>Capped by one thread per shard</td></tr>
+      <tr><td>Queries and reporting</td><td>SQL on the live data</td><td>Separate read model (CQRS), slightly behind</td></tr>
+      <tr><td>Engineering effort</td><td>Familiar tooling, easy operations</td><td>Determinism discipline, snapshots, replay, custom recovery</td></tr>
+      <tr><td>Bug reproduction</td><td>Hard: depends on timing</td><td>Replay the log and get the exact same state</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="tight">
+    <li><b>"Single-threaded means slow."</b> Not if the thread only does in-memory work; it is often faster than many threads fighting over locks and cache lines (see <a href="../../concurrency/false-sharing/false-sharing.html">False Sharing</a>).</li>
+    <li><b>"Total ordering is the same as consensus."</b> Consensus is one way to produce a total order; a sequencer with a hot standby is another.</li>
+    <li><b>"Kafka gives me total order."</b> Only within one partition. Two partitions can be read in any interleaving.</li>
+    <li><b>"Raft makes my logic consistent."</b> It makes the log consistent. Non-deterministic logic on top of a perfect log still diverges.</li>
+    <li><b>"Most systems need this."</b> The Aeron documentation itself opens by noting that most systems do not need distributed state at all. Use it where correctness under contention, latency or replay justify the engineering cost.</li>
+  </ul>
+  <h3>Sources</h3>
+  <ul class="tight">
+    <li>Aeron documentation, <a href="https://aeron.io/docs/distributed-systems-basics/total-ordering/" rel="noopener">Total Ordering Architectures</a>, and the related <a href="https://aeron.io/docs/distributed-systems-basics/replicated-state-machines/" rel="noopener">Replicated State Machines</a> page.</li>
+    <li>Binance engineering blog, <a href="https://www.binance.com/en/blog/tech/5409682424466769892" rel="noopener">How Binance Ledger Powers Your Binance Experience</a> (2023).</li>
+  </ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var NSV = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(n, a, p) { var e = document.createElementNS(NSV, n); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(p, x, y, s, a) { var t = el('text', Object.assign({ x: x, y: y, 'font-family': 'Geist Mono, monospace', 'font-size': 11, fill: '#2d3142' }, a || {}), p); t.textContent = s; return t; }
+  var BLUE = '#2e5aa8', RED = '#bf4520', INK = '#2d3142', SOFT = '#5a6580', AMBER = '#8a6100';
+
+  // ---------------- Fig 1: order decides the result ----------------
+  var CMD = { A: { label: 'A: +10', f: function (x) { return x + 10; } }, B: { label: 'B: ×2', f: function (x) { return x * 2; } } };
+  var omode = 'none', reps = null, seqOrder = null, runs = 0;
+  function shuffle() { return Math.random() < 0.5 ? ['A', 'B'] : ['B', 'A']; }
+  function send() {
+    runs++;
+    var arr = [shuffle(), shuffle(), shuffle()];
+    if (omode === 'none' && runs <= 1) arr[1] = arr[0][0] === 'A' ? ['B', 'A'] : ['A', 'B']; // first run always shows a split
+    seqOrder = omode === 'seq' ? shuffle() : null;
+    reps = arr.map(function (a) {
+      var applied = seqOrder ? seqOrder.slice() : a.slice();
+      var v = applied.reduce(function (x, c) { return CMD[c].f(x); }, 100);
+      return { arrived: a, applied: applied, v: v };
+    });
+    var lg = [];
+    if (seqOrder) lg.push('sequencer received ' + seqOrder.join(', ') + ' and stamped ' + seqOrder[0] + '=#1, ' + seqOrder[1] + '=#2');
+    reps.forEach(function (r, i) {
+      lg.push('R' + (i + 1) + ': arrived ' + r.arrived.join(', ') + (seqOrder && r.arrived.join() !== r.applied.join() ? ' → held ' + r.arrived[0] + ' until #1 came' : '') + ', applied ' + r.applied.join(' then ') + ' = ' + r.v);
+    });
+    var same = reps.every(function (r) { return r.v === reps[0].v; });
+    lg.push(same ? 'all replicas agree: ' + reps[0].v : 'replicas DIVERGED: ' + reps.map(function (r) { return r.v; }).join(' / '));
+    $('oLog').textContent = lg.join('\n');
+    drawOrd();
+  }
+  function drawOrd() {
+    var svg = $('ord');
+    Array.prototype.slice.call(svg.querySelectorAll('.dyn')).forEach(function (n) { n.remove(); });
+    var g = el('g', { 'class': 'dyn' }, svg);
+    var CL = [{ k: 'A', y: 50 }, { k: 'B', y: 190 }], RY = [20, 100, 180], RX = 470;
+    CL.forEach(function (c) {
+      el('rect', { x: 14, y: c.y, width: 120, height: 40, rx: 20, fill: '#ececec', stroke: INK }, g);
+      txt(g, 74, c.y + 25, 'client ' + CMD[c.k].label, { 'text-anchor': 'middle', 'font-weight': 600 });
+    });
+    if (omode === 'seq') {
+      el('rect', { x: 250, y: 105, width: 120, height: 60, rx: 8, fill: 'rgba(191,69,32,.08)', stroke: RED, 'stroke-width': 1.6 }, g);
+      txt(g, 310, 128, 'sequencer', { 'text-anchor': 'middle', 'font-weight': 600, fill: RED });
+      txt(g, 310, 148, seqOrder ? seqOrder[0] + '=#1  ' + seqOrder[1] + '=#2' : 'waiting', { 'text-anchor': 'middle', fill: RED });
+      CL.forEach(function (c) { el('line', { x1: 134, y1: c.y + 20, x2: 250, y2: 135, stroke: SOFT, 'stroke-width': 1.4 }, g); });
+      RY.forEach(function (y) { el('line', { x1: 370, y1: 135, x2: RX, y2: y + 33, stroke: BLUE, 'stroke-width': 1.6 }, g); });
+    } else {
+      CL.forEach(function (c) { RY.forEach(function (y) { el('line', { x1: 134, y1: c.y + 20, x2: RX, y2: y + 33, stroke: SOFT, 'stroke-width': 1, 'stroke-dasharray': '4 4' }, g); }); });
+    }
+    RY.forEach(function (y, i) {
+      var r = reps && reps[i], diff = r && r.v !== reps[0].v;
+      el('rect', { x: RX, y: y, width: 236, height: 66, rx: 8, fill: '#fff', stroke: diff ? RED : INK, 'stroke-width': diff ? 2 : 1.4 }, g);
+      txt(g, RX + 12, y + 20, 'replica R' + (i + 1), { 'font-weight': 600 });
+      txt(g, RX + 224, y + 20, r ? 'balance ' + r.v : 'balance 100', { 'text-anchor': 'end', 'font-weight': 600, fill: diff ? RED : BLUE, 'font-size': 12 });
+      txt(g, RX + 12, y + 40, r ? 'arrived: ' + r.arrived.join(', ') : 'arrived: none yet', { 'font-size': 10.5, fill: SOFT });
+      txt(g, RX + 12, y + 56, r ? 'applied: ' + r.applied.join(' → ') : 'start: 100', { 'font-size': 10.5 });
+    });
+    $('oTitle').textContent = omode === 'seq' ? 'Sequencer: one order for everyone' : 'No ordering: each replica applies in arrival order';
+    $('oDesc').textContent = omode === 'seq'
+      ? 'Both messages go to the sequencer first. It numbers them in the order it saw them; each replica applies #1 then #2, holding back #2 if it arrives first.'
+      : 'Each replica applies messages as they arrive. The network may deliver A and B in a different order to each one.';
+    $('oHint').textContent = 'A then B = 220 · B then A = 210';
+    if (reps) {
+      var same = reps.every(function (r) { return r.v === reps[0].v; });
+      $('oLive').textContent = same ? 'replicas agree' : 'replicas diverged';
+      $('oLive').style.color = same ? BLUE : RED;
+    } else { $('oLive').textContent = ''; }
+  }
+  var omBtns = document.querySelectorAll('[data-om]');
+  Array.prototype.forEach.call(omBtns, function (b) {
+    b.addEventListener('click', function () {
+      omode = b.dataset.om; reps = null; seqOrder = null; runs = 0;
+      Array.prototype.forEach.call(omBtns, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      $('oLog').textContent = 'All replicas hold 100. Press "Send A and B".';
+      drawOrd();
+    });
+  });
+  $('oSend').addEventListener('click', send);
+  $('oLog').textContent = 'All replicas hold 100. Press "Send A and B".';
+  drawOrd();
+
+  // ---------------- Fig 4: throughput vs hot share ----------------
+  var CAP_DB = 20000;
+  var X0 = 70, X1 = 690, Y0 = 250, Y1 = 20, LMIN = 2, LMAX = 6; // log10 TPS from 100 to 1,000,000
+  var LOCKS = [0.5, 1, 2, 5, 10, 20];
+  function lockMs() { return LOCKS[+$('sL').value]; }                                                             // 0.5 .. 20 ms
+  function subK() { return Math.pow(2, +$('sK').value); }                                                          // 1 .. 64
+  function costUs() { var v = +$('sS').value; return Math.round(Math.pow(10, v * 2 / 40)); }                        // 1 .. 100 µs
+  function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(Math.round(n)); }
+  function sx(p) { return X0 + (X1 - X0) * p; }
+  function sy(t) { var l = Math.log10(Math.max(Math.pow(10, LMIN), Math.min(Math.pow(10, LMAX), t))); return Y0 - (Y0 - Y1) * (l - LMIN) / (LMAX - LMIN); }
+  function dbTps(p, L, k) { return p <= 0 ? CAP_DB : Math.min(CAP_DB, k / (p * L / 1000)); }
+  function seqTps(s) { return 1e6 / s; }
+  function drawTp() {
+    var L = lockMs(), k = subK(), s = costUs(), p = +$('sP').value / 100;
+    $('oP').textContent = Math.round(p * 100) + '%'; $('oL').textContent = L + ' ms'; $('oK').textContent = k; $('oS').textContent = s + ' µs';
+    var svg = $('tp');
+    Array.prototype.slice.call(svg.querySelectorAll('.dyn')).forEach(function (n) { n.remove(); });
+    var g = el('g', { 'class': 'dyn' }, svg);
+    for (var e = LMIN; e <= LMAX; e++) {
+      var y = sy(Math.pow(10, e));
+      el('line', { x1: X0, y1: y, x2: X1, y2: y, stroke: 'rgba(45,49,66,.1)' }, g);
+      txt(g, X0 - 8, y + 4, fmt(Math.pow(10, e)), { 'text-anchor': 'end', 'font-size': 10, fill: SOFT });
+    }
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (q) { txt(g, sx(q), Y0 + 18, Math.round(q * 100) + '%', { 'text-anchor': 'middle', 'font-size': 10, fill: SOFT }); });
+    txt(g, (X0 + X1) / 2, Y0 + 36, 'share of transactions touching the hot account', { 'text-anchor': 'middle', 'font-size': 10.5, fill: SOFT });
+    txt(g, 12, 14, 'TPS (log scale)', { 'font-size': 10.5, fill: SOFT });
+    el('line', { x1: X0, y1: Y0, x2: X1, y2: Y0, stroke: INK }, g);
+    function line(fn, col, w, dash) {
+      var d = '';
+      for (var i = 0; i <= 200; i++) { var q = i / 200; d += (i ? 'L' : 'M') + sx(q).toFixed(1) + ' ' + sy(fn(q)).toFixed(1); }
+      el('path', { d: d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-dasharray': dash || '' }, g);
+    }
+    line(function () { return seqTps(s); }, BLUE, 3);
+    line(function (q) { return dbTps(q, L, k); }, AMBER, 2.4, '7 4');
+    line(function (q) { return dbTps(q, L, 1); }, RED, 3);
+    // labels at the right edge
+    // labels near the right edge, pushed apart so they never overlap, kept inside the plot
+    var labs = [
+      { y: sy(seqTps(s)) - 8, t: 'sequenced, in memory', c: BLUE },
+      { y: sy(dbTps(1, L, k)) - 8, t: k + ' sub-accounts', c: AMBER },
+      { y: sy(dbTps(1, L, 1)) - 8, t: 'row locks', c: RED }
+    ].sort(function (u, v) { return u.y - v.y; });
+    labs.forEach(function (lb, i) { if (i && lb.y < labs[i - 1].y + 14) lb.y = labs[i - 1].y + 14; });
+    var over = labs[labs.length - 1].y - (Y0 - 6);
+    if (over > 0) labs.forEach(function (lb) { lb.y -= over; });
+    labs.forEach(function (lb) { txt(g, X1 - 4, lb.y, lb.t, { 'text-anchor': 'end', fill: lb.c, 'font-weight': 600 }); });
+    // marker
+    var mx = sx(p);
+    el('line', { x1: mx, y1: Y1, x2: mx, y2: Y0, stroke: INK, 'stroke-dasharray': '3 3' }, g);
+    [[dbTps(p, L, 1), RED], [dbTps(p, L, k), AMBER], [seqTps(s), BLUE]].forEach(function (pt) { el('circle', { cx: mx, cy: sy(pt[0]), r: 4.5, fill: pt[1], stroke: '#fff', 'stroke-width': 1.5 }, g); });
+    var a = dbTps(p, L, 1), b = dbTps(p, L, k), c = seqTps(s);
+    $('vDb').textContent = fmt(a); $('vSub').textContent = fmt(b); $('vSeq').textContent = fmt(c);
+    $('tpNote').textContent = p === 0
+      ? 'With no hot account, the database runs at its full capacity of ' + fmt(CAP_DB) + ' TPS.'
+      : 'One row can commit at most ' + fmt(1000 / L) + ' transfers per second at ' + L + ' ms per lock, so with ' + Math.round(p * 100) + '% of traffic on it the whole ledger is capped at ' + fmt(a) + ' TPS. The sequenced ledger does not care which account is hot.';
+  }
+  ['sP', 'sL', 'sK', 'sS'].forEach(function (id) { $(id).addEventListener('input', drawTp); });
+  drawTp();
+})();
+
+(function () {
+  var key = 'total-order-check:' + location.pathname, saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var boxes = document.querySelectorAll('.check input'), out = document.getElementById('prog');
+  function upd() {
+    var n = 0, o = {};
+    boxes.forEach(function (b) { if (b.checked) { n++; o[b.id] = 1; } b.closest('li').classList.toggle('done', b.checked); });
+    out.textContent = n + '/' + boxes.length + ' completed';
+    try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
+  }
+  boxes.forEach(function (b) { b.checked = !!saved[b.id]; b.addEventListener('change', upd); });
+  upd();
+})();
+
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.renderMathInElement) return;
+  renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+</body>
+</html>
