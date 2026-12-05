@@ -231,6 +231,24 @@ ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
   <div class="formula">$$(AB)_{ij} = \sum_{k=1}^{n} a_{ik}\,b_{kj}$$</div>
   <p>For this to work, $A$ must have as many columns as $B$ has rows. An $m \times n$ matrix times an $n \times p$ matrix gives an $m \times p$ matrix: the inner sizes must match and cancel.</p>
   <div class="formula">$$\underbrace{\begin{bmatrix} 1 & 2 & 0 \\ 0 & 1 & 3 \end{bmatrix}}_{2 \times 3}\underbrace{\begin{bmatrix} 1 & 0 \\ 2 & 1 \\ 0 & 4 \end{bmatrix}}_{3 \times 2} = \underbrace{\begin{bmatrix} 1 + 4 + 0 & 0 + 2 + 0 \\ 0 + 2 + 0 & 0 + 1 + 12 \end{bmatrix}}_{2 \times 2} = \begin{bmatrix} 5 & 2 \\ 2 & 13 \end{bmatrix}$$</div>
+  <h3>Two ways to compute it: by columns and by rows</h3>
+  <p>The entry rule gives one number at a time. Section 2 showed that $A\mathbf{x}$ is a mix of the columns of $A$. Apply that idea to a whole matrix and you get two faster ways to see the product: build $AB$ one column at a time, or one row at a time. Both give the same answer. Take</p>
+  <div class="formula">$$A = \begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix},\quad B = \begin{bmatrix} 1 & 0 \\ 2 & 1 \end{bmatrix},\quad AB = \begin{bmatrix} 4 & 1 \\ 7 & 3 \end{bmatrix}$$</div>
+
+  <p><b>By columns.</b> Split $B$ into its columns $\mathbf{b}_1, \dots, \mathbf{b}_p$. Column $j$ of $AB$ is $A$ times column $j$ of $B$:</p>
+  <div class="formula">$$AB = A\,\big[\,\mathbf{b}_1 \;\; \mathbf{b}_2 \;\; \cdots \;\; \mathbf{b}_p\,\big] = \big[\,A\mathbf{b}_1 \;\; A\mathbf{b}_2 \;\; \cdots \;\; A\mathbf{b}_p\,\big]$$</div>
+  <p>Each $A\mathbf{b}_j$ is a mix of the <em>columns of $A$</em>, and the weights are the entries of column $j$ of $B$:</p>
+  <div class="formula">$$\text{col 1: } \;1\begin{bmatrix} 2 \\ 1 \end{bmatrix} + 2\begin{bmatrix} 1 \\ 3 \end{bmatrix} = \begin{bmatrix} 4 \\ 7 \end{bmatrix} \qquad \text{col 2: } \;0\begin{bmatrix} 2 \\ 1 \end{bmatrix} + 1\begin{bmatrix} 1 \\ 3 \end{bmatrix} = \begin{bmatrix} 1 \\ 3 \end{bmatrix}$$</div>
+  <p>So every column of $AB$ lies in the column space of $A$. This is also the geometric picture: column $j$ of $B$ is where $\mathbf{e}_j$ goes after $B$, and $A$ then moves it.</p>
+
+  <p><b>By rows.</b> Split $A$ into its rows $\mathbf{r}_1^{\mathsf T}, \dots, \mathbf{r}_m^{\mathsf T}$. Row $i$ of $AB$ is row $i$ of $A$ times $B$:</p>
+  <div class="formula">$$AB = \begin{bmatrix} \mathbf{r}_1^{\mathsf T} \\ \mathbf{r}_2^{\mathsf T} \\ \vdots \\ \mathbf{r}_m^{\mathsf T} \end{bmatrix} B = \begin{bmatrix} \mathbf{r}_1^{\mathsf T} B \\ \mathbf{r}_2^{\mathsf T} B \\ \vdots \\ \mathbf{r}_m^{\mathsf T} B \end{bmatrix}$$</div>
+  <p>Each $\mathbf{r}_i^{\mathsf T}B$ is a mix of the <em>rows of $B$</em>, and the weights are the entries of row $i$ of $A$:</p>
+  <div class="formula">$$\text{row 1: } \;2\begin{bmatrix} 1 & 0 \end{bmatrix} + 1\begin{bmatrix} 2 & 1 \end{bmatrix} = \begin{bmatrix} 4 & 1 \end{bmatrix} \qquad \text{row 2: } \;1\begin{bmatrix} 1 & 0 \end{bmatrix} + 3\begin{bmatrix} 2 & 1 \end{bmatrix} = \begin{bmatrix} 7 & 3 \end{bmatrix}$$</div>
+  <p>So every row of $AB$ is a combination of the rows of $B$. This is why row operations in elimination are matrix multiplications on the left: multiplying $B$ by $E$ on the left recombines the rows of $B$.</p>
+  <div class="callout">Columns of $AB$ mix the columns of $A$, with weights from $B$. Rows of $AB$ mix the rows of $B$, with weights from $A$.</div>
+  <p>The lab shows all three computations, entry, column and row, for the current $A$ and $B$ when you select $AB$ or $BA$.</p>
+
   <h3>Why this rule</h3>
   <p>The definition is chosen so that multiplying matrices means chaining machines: $(AB)\mathbf{x} = A(B\mathbf{x})$. First $B$ acts, then $A$. Column $j$ of $AB$ is $A$ applied to column $j$ of $B$, which is where $\mathbf{e}_j$ ends after both steps.</p>
   <div class="callout">$AB$ means "do $B$, then $A$". Read products right to left.</div>
@@ -485,6 +503,18 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     return out.join('\n');
   }
+  function vstr(v) { return '[' + v.map(function (x) { return f(x); }).join(', ') + ']'; }
+  function views(L, R, ln, rn) {
+    var P = mul2(L, R), s = 'by columns: column j = ' + ln + ' × (column j of ' + rn + ')\n';
+    for (var j = 0; j < 2; j++) {
+      s += 'col ' + (j + 1) + ' = ' + f(R[0][j]) + '·' + vstr([L[0][0], L[1][0]]) + ' + ' + f(R[1][j]) + '·' + vstr([L[0][1], L[1][1]]) + ' = ' + vstr([P[0][j], P[1][j]]) + '\n';
+    }
+    s += '\nby rows: row i = (row i of ' + ln + ') × ' + rn + '\n';
+    for (var i = 0; i < 2; i++) {
+      s += 'row ' + (i + 1) + ' = ' + f(L[i][0]) + '·' + vstr(R[0]) + ' + ' + f(L[i][1]) + '·' + vstr(R[1]) + ' = ' + vstr(P[i]) + (i ? '' : '\n');
+    }
+    return s;
+  }
   function mstr(M) { return '[' + M.map(function (r) { return '[' + r.map(function (x) { return f(x); }).join(', ') + ']'; }).join(', ') + ']'; }
 
   function render() {
@@ -493,8 +523,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (op === 'add') { Rm = [[a[0][0] + b[0][0], a[0][1] + b[0][1]], [a[1][0] + b[1][0], a[1][1] + b[1][1]]]; name = 'A + B'; text = 'each entry: a_ij + b_ij\n(A + B)x = Ax + Bx'; cap = 'after A + B'; }
     else if (op === 'scale') { Rm = [[c * a[0][0], c * a[0][1]], [c * a[1][0], c * a[1][1]]]; name = f(c, 1) + ' A'; text = 'each entry of A times ' + f(c, 1) + '\nthe picture of A, scaled by ' + f(c, 1); cap = 'after cA'; }
     else if (op === 't') { Rm = [[a[0][0], a[1][0]], [a[0][1], a[1][1]]]; name = 'Aᵀ'; text = 'rows of A become columns\ndet Aᵀ = det A = ' + f(det2(a)); cap = 'after Aᵀ'; }
-    else if (op === 'mul') { Rm = mul2(a, b); ghost = b; name = 'A B'; text = 'B acts first (dashed), then A\n\n' + entries(a, b); cap = 'after B, then A'; }
-    else if (op === 'rmul') { Rm = mul2(b, a); ghost = a; name = 'B A'; text = 'A acts first (dashed), then B\n\n' + entries(b, a); cap = 'after A, then B'; }
+    else if (op === 'mul') { Rm = mul2(a, b); ghost = b; name = 'A B'; text = 'B acts first (dashed), then A\n\nby entries: row i of A · column j of B\n' + entries(a, b) + '\n\n' + views(a, b, 'A', 'B'); cap = 'after B, then A'; }
+    else if (op === 'rmul') { Rm = mul2(b, a); ghost = a; name = 'B A'; text = 'A acts first (dashed), then B\n\nby entries: row i of B · column j of A\n' + entries(b, a) + '\n\n' + views(b, a, 'B', 'A'); cap = 'after A, then B'; }
     else {
       name = 'A⁻¹'; cap = 'after A⁻¹';
       if (Math.abs(det2(a)) < 1e-9) { text = 'det A = 0: A squashes the plane onto a line\nor a point. Information is lost, so there\nis no inverse.'; }
