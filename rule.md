@@ -40,12 +40,10 @@ The category, index, and search data live in `index.js`, not in the HTML.
 - Categories, tags, the mind map, and the contents list are derived from `DOCS`. Do not edit them by hand.
 - Do not list docs in `readme.md`. It has no `## Docs` section, so there is nothing to update there when adding a doc.
 
-## 5. Commits
+- **Full-text search:** after adding or editing a doc, run `node build-search.mjs`. It regenerates `search-index.js` (the text of every doc, split by `<h2>`/`<h3>`) and adds `<script src="…/search-highlight.js" defer></script>` before `</body>` of any page missing it. Commit the regenerated index. Give each section an `<h2>` or `<h3>` so search results can jump to it.
 
-- After finishing a change to a doc or to the registry, commit it directly to the `main` branch without waiting to be asked.
-- Stage only the files you changed. Do not include unrelated or untracked work.
+## 5. Commits
 - Write a short, imperative commit message in English, such as `Add Octree doc`.
-- Pushing is a separate step: do not push unless asked.
 
 ## 6. Checklist before merging
 

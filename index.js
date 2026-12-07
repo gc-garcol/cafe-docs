@@ -2720,11 +2720,15 @@ const allCats = () => [...new Set(DOCS.flatMap(d => placements(d).map(p => p.cat
 function haystack(d) {
   return norm([d.title, d.summary, ...placements(d).flatMap(p => [p.category, p.topic]), d.level, ...d.tags].join(' '));
 }
-function matches(d) {
+function passesFilters(d) {
   if (state.cat !== 'All' && !inCat(d, state.cat)) return false;
   if (state.topic && !placements(d).some(p => p.category === state.cat && p.topic === state.topic)) return false;
   if (state.level !== 'All' && d.level !== state.level) return false;
   if (state.tag && !d.tags.includes(state.tag)) return false;
+  return true;
+}
+function matches(d) {
+  if (!passesFilters(d)) return false;
   const terms = norm(state.q).split(/\s+/).filter(Boolean);
   const h = haystack(d);
   return terms.every(t => h.includes(t));
@@ -2821,6 +2825,86 @@ function renderTags() {
   $('#tags').innerHTML = shown.map(t =>
     `<button type="button" class="tag" data-tag="${esc(t)}" aria-pressed="${state.tag === t}">#${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join('')
     || '<span class="tag-none">No tag matches.</span>';
+}
+
+
+// ---------- full-text search (search-index.js, built by build-search.mjs) ----------
+// Searches the text of every doc, shows the best sections with the match highlighted, and links
+// to the doc with ?hl=<terms>&sec=<heading> so search-highlight.js can jump to that section.
+const FT = { p: null, token: 0, timer: 0, max: 30, perDoc: 3, ctx: 90 };
+function loadIndex() {
+  FT.p ||= new Promise(res => {
+    const s = document.createElement('script');
+    s.src = 'search-index.js';
+    s.onload = () => res(window.SEARCH_INDEX || []);
+    s.onerror = () => res([]);
+    document.head.appendChild(s);
+  }).then(idx => idx.map(e => ({ doc: DOCS.find(d => d.path === e.p), secs: e.s.map(([h, t]) => ({ h, t, l: t.toLowerCase(), hl: h.toLowerCase() })) }))
+    .filter(e => e.doc));
+  return FT.p;
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function markAll(text, re) {
+  let out = '', p = 0, m;
+  re.lastIndex = 0;
+  while ((m = re.exec(text))) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    out += esc(text.slice(p, m.index)) + '<mark>' + esc(m[0]) + '</mark>'; p = m.index + m[0].length;
+  }
+  return out + esc(text.slice(p));
+}
+function snippet(sec, terms, re) {
+  // window around the densest spot: start from the first hit of the rarest-looking (longest) term
+  let at = -1;
+  for (const t of [...terms].sort((a, b) => b.length - a.length)) { at = sec.l.indexOf(t); if (at >= 0) break; }
+  if (at < 0) return esc(sec.t.slice(0, FT.ctx * 2));
+  let a = Math.max(0, at - FT.ctx), b = Math.min(sec.t.length, at + FT.ctx + 40);
+  if (a > 0) { const sp = sec.t.indexOf(' ', a); if (sp >= 0 && sp < at) a = sp + 1; }
+  if (b < sec.t.length) { const sp = sec.t.lastIndexOf(' ', b); if (sp > at) b = sp; }
+  return (a > 0 ? '… ' : '') + markAll(sec.t.slice(a, b), re) + (b < sec.t.length ? ' …' : '');
+}
+function searchContent(index, q) {
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length || q.trim().length < 2) return [];
+  const re = new RegExp(terms.sort((a, b) => b.length - a.length).map(reEsc).join('|'), 'gi');
+  const res = [];
+  for (const e of index) {
+    if (!passesFilters(e.doc)) continue;
+    const meta = norm([e.doc.title, e.doc.summary, ...e.doc.tags].join(' ')).toLowerCase();
+    const body = e.secs.map(s => s.hl + ' ' + s.l).join(' ');
+    if (!terms.every(t => meta.includes(norm(t)) || body.includes(t))) continue;
+    const scored = [];
+    for (const s of e.secs) {
+      const inText = terms.filter(t => s.l.includes(t)), inHead = terms.filter(t => s.hl.includes(t));
+      if (!inText.length && !inHead.length) continue;
+      let n = 0;
+      for (const t of inText) { let i = s.l.indexOf(t); while (i >= 0 && n < 50) { n++; i = s.l.indexOf(t, i + t.length); } }
+      const distinct = new Set([...inText, ...inHead]).size;
+      scored.push({ s, score: distinct * 100 + inHead.length * 40 + Math.min(n, 30) });
+    }
+    if (!scored.length) continue;
+    scored.sort((x, y) => y.score - x.score);
+    const title = norm(e.doc.title);
+    res.push({ e, secs: scored.slice(0, FT.perDoc), score: scored[0].score + scored.slice(1, 3).reduce((a, x) => a + x.score / 4, 0) + (terms.every(t => title.includes(norm(t))) ? 150 : 0) });
+  }
+  return res.sort((a, b) => b.score - a.score || a.e.doc.title.localeCompare(b.e.doc.title)).map(r => ({ ...r, re, terms }));
+}
+function hitUrl(d, q, heading) {
+  return d.path + '?hl=' + encodeURIComponent(q.trim()) + (heading ? '&sec=' + encodeURIComponent(heading) : '');
+}
+function renderHits() {
+  const box = $('#hits'), q = state.q.trim(), token = ++FT.token;
+  if (q.length < 2) { box.hidden = true; box.innerHTML = ''; return; }
+  loadIndex().then(index => {
+    if (token !== FT.token) return;
+    const all = searchContent(index, q), shown = all.slice(0, FT.max);
+    box.hidden = false;
+    if (!shown.length) { box.innerHTML = `<h2 class="hits-h">In the text</h2><p class="hits-none">No doc text matches “${esc(q)}”.</p>`; return; }
+    box.innerHTML = `<h2 class="hits-h">In the text <span class="n">${all.length > shown.length ? `top ${shown.length} of ${all.length}` : all.length} doc${all.length === 1 ? '' : 's'}</span></h2><ul class="hits">` +
+      shown.map(r => `<li class="hit"><a class="hit-title" href="${esc(hitUrl(r.e.doc, q, ''))}">${markAll(r.e.doc.title, r.re)}<span class="hit-cat">${esc(r.e.doc.category)} · ${esc(r.e.doc.topic)}</span></a><ul>` +
+        r.secs.map(({ s }) => `<li><a class="hit-sec" href="${esc(hitUrl(r.e.doc, q, s.h))}"><span class="hit-h">${s.h ? markAll(s.h, r.re) : 'Introduction'}</span><span class="hit-ctx">${snippet(s, r.terms, r.re)}</span></a></li>`).join('') +
+        '</ul></li>').join('') + '</ul>';
+  });
 }
 
 // ---------- list ----------
@@ -3177,6 +3261,8 @@ function render(full) {
   renderList();
   renderToc();
   renderMap();
+  clearTimeout(FT.timer);
+  FT.timer = setTimeout(renderHits, 120);
 }
 
 function setView(v) {
