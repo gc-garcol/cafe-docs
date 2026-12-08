@@ -1,0 +1,1022 @@
+{
+ "@title": {
+  "en": "Caching strategies: a visual guide",
+  "vi": "Các chiến lược caching: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "vyknckl": {
+  "en": "Engineering · Caching",
+  "vi": "Engineering · Caching"
+ },
+ "1xignsji": {
+  "en": "Caching strategies",
+  "vi": "Các chiến lược caching"
+ },
+ "stav0c89": {
+  "en": "A cache is a fast copy of slow data. The hard part is not storing the copy, it is deciding who fills it, who updates it, and when it stops being true. This page runs eight read and write strategies side by side, then covers eviction, invalidation, stampedes and the layers a real system stacks up.",
+  "vi": "Cache là một bản sao nhanh của dữ liệu chậm. Phần khó không nằm ở việc lưu bản sao, mà ở việc quyết định ai nạp nó, ai cập nhật nó, và khi nào nó không còn đúng nữa. Trang này chạy song song tám chiến lược đọc và ghi, sau đó nói về eviction (loại bỏ), invalidation (vô hiệu hóa), stampede và các tầng cache mà một hệ thống thực tế xếp chồng lên nhau."
+ },
+ "q07382i": {
+  "en": "Run the strategies",
+  "vi": "Chạy thử các chiến lược"
+ },
+ "1avo6vp78": {
+  "en": "Pick a strategy, then read, write, fire five reads at once, or let time pass. One key, <code>user:42</code>, lives in a database and maybe in a cache with a 30 second TTL. Watch who talks to whom, how many queries reach the database, and when a read returns an old version.",
+  "vi": "Chọn một chiến lược, rồi đọc, ghi, bắn năm lượt đọc cùng lúc, hoặc cho thời gian trôi qua. Một key, <code>user:42</code>, nằm trong database và có thể nằm trong cache với TTL 30 giây. Hãy quan sát ai nói chuyện với ai, bao nhiêu truy vấn chạm tới database, và khi nào một lượt đọc trả về phiên bản cũ."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "isd4owb": {
+  "en": "Cache-aside",
+  "vi": "Cache-aside"
+ },
+ "1lctbp720": {
+  "en": "solid = used by this strategy, dashed blue = background, dotted = unused",
+  "vi": "nét liền = chiến lược này dùng, nét đứt xanh = chạy nền, nét chấm = không dùng"
+ },
+ "dd8qx53t": {
+  "en": "Read: the app checks the cache, and on a miss reads the DB and sets the cache. Write: the app updates the DB and deletes the cache entry.",
+  "vi": "Đọc: ứng dụng kiểm tra cache, nếu miss thì đọc DB rồi ghi vào cache. Ghi: ứng dụng cập nhật DB và xóa entry trong cache."
+ },
+ "lxkov94": {
+  "en": "Read",
+  "vi": "Đọc"
+ },
+ "seghdo5": {
+  "en": "Write",
+  "vi": "Ghi"
+ },
+ "63fk6jf": {
+  "en": "5 reads at once",
+  "vi": "5 lượt đọc cùng lúc"
+ },
+ "1knt2bi5": {
+  "en": "+10 s",
+  "vi": "+10 s"
+ },
+ "okg3k2b": {
+  "en": "Crash cache",
+  "vi": "Làm sập cache"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Đặt lại"
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "1j03y3av": {
+  "en": "1. Why cache, and what it costs",
+  "vi": "1. Vì sao cần cache, và cái giá phải trả"
+ },
+ "1omhd278f": {
+  "en": "A database query might take 5 ms. A read from an in-memory cache such as Redis takes about 0.3 ms over the network, and a read from the process's own memory takes well under a microsecond. If most reads can be served from the copy, the average read gets much faster and the database does much less work.",
+  "vi": "Một truy vấn database có thể mất 5 ms. Đọc từ một cache trong bộ nhớ như Redis mất khoảng 0.3 ms qua mạng, còn đọc từ chính bộ nhớ của tiến trình mất chưa tới một micro giây. Nếu phần lớn lượt đọc được phục vụ từ bản sao, thời gian đọc trung bình nhanh hơn nhiều và database phải làm ít việc hơn hẳn."
+ },
+ "95ficm3s": {
+  "en": "With hit ratio <span>$h$</span>, the expected read time is a weighted average of a hit and a miss. A miss pays for the cache lookup and the database:",
+  "vi": "Với tỉ lệ hit <span>$h$</span>, thời gian đọc kỳ vọng là trung bình có trọng số của một lần hit và một lần miss. Một lần miss phải trả cho cả việc tra cache lẫn database:"
+ },
+ "yzzf0g6h": {
+  "en": "With <span>$t_{\\text{cache}} = 0.3$</span> ms and <span>$t_{\\text{db}} = 5$</span> ms, a 90% hit ratio gives 0.8 ms and a 99% hit ratio gives 0.35 ms. Going from 90% to 99% cuts the database load by a factor of ten, which is often worth more than the latency.",
+  "vi": "Với <span>$t_{\\text{cache}} = 0.3$</span> ms và <span>$t_{\\text{db}} = 5$</span> ms, tỉ lệ hit 90% cho 0.8 ms và tỉ lệ hit 99% cho 0.35 ms. Tăng từ 90% lên 99% giảm tải cho database mười lần, điều này thường đáng giá hơn cả độ trễ."
+ },
+ "1cbkmjk3a": {
+  "en": "The price is that you now have two copies of the truth. Every strategy below is a different answer to three questions:",
+  "vi": "Cái giá là giờ bạn có hai bản sao của sự thật. Mỗi chiến lược dưới đây là một cách trả lời khác nhau cho ba câu hỏi:"
+ },
+ "cyndch1w": {
+  "en": "<b>Who fills the cache</b> on a miss: the application, or the cache itself?",
+  "vi": "<b>Ai nạp cache</b> khi miss: ứng dụng, hay chính cache?"
+ },
+ "113f3mw27": {
+  "en": "<b>What happens on a write</b>: update the cache, delete the entry, or leave it alone?",
+  "vi": "<b>Điều gì xảy ra khi ghi</b>: cập nhật cache, xóa entry, hay để nguyên?"
+ },
+ "6otta26": {
+  "en": "<b>When does the database learn</b> about a write: before the call returns, or later?",
+  "vi": "<b>Khi nào database biết</b> về một lần ghi: trước khi lời gọi trả về, hay muộn hơn?"
+ },
+ "1ao3jxw3r": {
+  "en": "There are only two hard things in computer science: cache invalidation and naming things. The rest of this page is about the first one.",
+  "vi": "Trong khoa học máy tính chỉ có hai việc khó: vô hiệu hóa cache và đặt tên. Phần còn lại của trang này nói về việc thứ nhất."
+ },
+ "jz1nrki": {
+  "en": "2. Read strategies",
+  "vi": "2. Các chiến lược đọc"
+ },
+ "g0cw6pq": {
+  "en": "Cache-aside (lazy loading)",
+  "vi": "Cache-aside (lazy loading)"
+ },
+ "1041q8w5z": {
+  "en": "The application owns the logic. It asks the cache first. On a miss it reads the database itself and puts the result in the cache with a TTL. The cache is a plain key-value store and knows nothing about the database.",
+  "vi": "Ứng dụng nắm toàn bộ logic. Nó hỏi cache trước. Khi miss, nó tự đọc database và đặt kết quả vào cache kèm TTL. Cache chỉ là một kho key-value thuần túy và không biết gì về database."
+ },
+ "xe1e0f2a": {
+  "en": "Only data that is actually read gets cached, so memory is not wasted on cold keys.",
+  "vi": "Chỉ dữ liệu thực sự được đọc mới được cache, nên bộ nhớ không bị phí cho các key nguội."
+ },
+ "9e9hu71z": {
+  "en": "If the cache is down, the app can still read the database, just slower.",
+  "vi": "Nếu cache bị sập, ứng dụng vẫn đọc được database, chỉ chậm hơn."
+ },
+ "u2l9ap29": {
+  "en": "The first read of every key is a miss, and the miss path costs three round trips.",
+  "vi": "Lần đọc đầu tiên của mỗi key luôn là miss, và đường miss tốn ba round trip."
+ },
+ "7npei12i": {
+  "en": "Writes go to the database and usually delete the cache entry, so the next read reloads it.",
+  "vi": "Ghi đi vào database và thường xóa entry trong cache, để lần đọc tiếp theo nạp lại nó."
+ },
+ "zhe3a02k": {
+  "en": "This is the default choice for Redis and Memcached, and the most common pattern in practice.",
+  "vi": "Đây là lựa chọn mặc định với Redis và Memcached, và là pattern phổ biến nhất trong thực tế."
+ },
+ "1etd5a9c": {
+  "en": "Read-through",
+  "vi": "Read-through"
+ },
+ "1c3icqv8p": {
+  "en": "The same flow, but the cache does the loading. The application only ever talks to the cache. On a miss, the cache calls a loader you registered, stores the result and returns it. Libraries such as Caffeine and Guava <code>LoadingCache</code>, and products such as NCache or a DynamoDB Accelerator (DAX) cluster, work this way.",
+  "vi": "Luồng xử lý giống hệt, nhưng cache tự làm việc nạp dữ liệu. Ứng dụng chỉ nói chuyện với cache. Khi miss, cache gọi một loader mà bạn đã đăng ký, lưu kết quả và trả về. Các thư viện như Caffeine và Guava <code>LoadingCache</code>, cùng các sản phẩm như NCache hay một cluster DynamoDB Accelerator (DAX), hoạt động theo cách này."
+ },
+ "1tky7qf62": {
+  "en": "The app code gets simpler, and the loading logic lives in one place, which makes it easy to add request coalescing there. In exchange, the cache must know how to reach the database, and a cache outage now blocks reads.",
+  "vi": "Code ứng dụng đơn giản hơn, và logic nạp dữ liệu nằm ở một chỗ, nên dễ thêm request coalescing vào đó. Đổi lại, cache phải biết cách kết nối tới database, và khi cache sập thì các lượt đọc cũng bị chặn."
+ },
+ "1askya0d": {
+  "en": "Refresh-ahead",
+  "vi": "Refresh-ahead"
+ },
+ "1rd1iq8ar": {
+  "en": "A hot key that expires causes a miss, and on a busy key many readers see it at the same moment. Refresh-ahead reloads an entry in the background <b>before</b> it expires, when it is read late in its life (for example in the last 40% of the TTL). Readers keep getting hits. In Fig 1, read the key, press \"+10 s\" twice and read again: the cache refreshes itself while still serving the old value.",
+  "vi": "Một key nóng hết hạn sẽ gây miss, và với key bận rộn thì rất nhiều reader thấy miss cùng một lúc. Refresh-ahead nạp lại entry ở chế độ nền <b>trước khi</b> nó hết hạn, khi nó được đọc vào cuối vòng đời (ví dụ trong 40% cuối của TTL). Reader vẫn tiếp tục nhận hit. Trong Hình 1, hãy đọc key, nhấn \"+10 s\" hai lần rồi đọc lại: cache tự làm mới trong khi vẫn phục vụ giá trị cũ."
+ },
+ "1d1f4836": {
+  "en": "It works well when access is predictable. For keys that are read once and never again, it wastes database queries.",
+  "vi": "Nó hiệu quả khi việc truy cập có thể dự đoán được. Với những key chỉ đọc một lần rồi thôi, nó lãng phí truy vấn database."
+ },
+ "3vgvb2m": {
+  "en": "Stale-while-revalidate",
+  "vi": "Stale-while-revalidate"
+ },
+ "os17md9q": {
+  "en": "A softer version of the same idea. When an entry has expired but is still in memory, return it immediately and refresh it in the background. The reader pays no latency, at the cost of one possibly stale answer. The HTTP header <code>Cache-Control: max-age=60, stale-while-revalidate=30</code> asks browsers and CDNs to do exactly this for 30 seconds after expiry.",
+  "vi": "Một phiên bản mềm hơn của cùng ý tưởng. Khi một entry đã hết hạn nhưng vẫn còn trong bộ nhớ, trả nó về ngay lập tức và làm mới nó ở chế độ nền. Reader không phải chịu độ trễ, đổi lại có thể nhận một câu trả lời cũ. HTTP header <code>Cache-Control: max-age=60, stale-while-revalidate=30</code> yêu cầu trình duyệt và CDN làm đúng điều này trong 30 giây sau khi hết hạn."
+ },
+ "6by2esj": {
+  "en": "3. Write strategies",
+  "vi": "3. Các chiến lược ghi"
+ },
+ "1cihtg0d": {
+  "en": "Write-through",
+  "vi": "Write-through"
+ },
+ "v82uub6l": {
+  "en": "The application writes to the cache, and the cache writes to the database in the same call. The call returns only after both have the new value. The cache is never behind the database for that key, so reads right after a write are fresh.",
+  "vi": "Ứng dụng ghi vào cache, và cache ghi vào database trong cùng một lời gọi. Lời gọi chỉ trả về sau khi cả hai đã có giá trị mới. Với key đó, cache không bao giờ tụt sau database, nên các lượt đọc ngay sau khi ghi đều mới."
+ },
+ "1nqv7x8w": {
+  "en": "The write is slower, because it waits for two stores. Data that is written but never read still fills the cache, so write-through is usually paired with a TTL. Without a transaction across both, a failure between the two writes still leaves them different, so production code retries or falls back to deleting the entry.",
+  "vi": "Thao tác ghi chậm hơn, vì phải chờ hai kho lưu trữ. Dữ liệu được ghi nhưng không bao giờ được đọc vẫn chiếm chỗ trong cache, nên write-through thường đi kèm TTL. Nếu không có transaction bao trùm cả hai, một lỗi xảy ra giữa hai lần ghi vẫn khiến chúng lệch nhau, vì vậy code production sẽ retry hoặc quay về phương án xóa entry."
+ },
+ "1i6i1q1p": {
+  "en": "Write-behind (write-back)",
+  "vi": "Write-behind (write-back)"
+ },
+ "12xnahk6x": {
+  "en": "The application writes to the cache and gets an answer at once. The cache queues the change and writes it to the database later, often in batches. Writes are as fast as the cache, and ten updates of the same key can collapse into one database write.",
+  "vi": "Ứng dụng ghi vào cache và nhận phản hồi ngay. Cache đưa thay đổi vào hàng đợi và ghi xuống database sau, thường theo lô. Ghi nhanh ngang cache, và mười lần cập nhật cùng một key có thể gộp thành một lần ghi database."
+ },
+ "16rwtio8p": {
+  "en": "The risk is durability. Until the queue is flushed, the only copy of the new value is in the cache. In Fig 1, choose write-behind, write twice and press \"Crash cache\": both writes are gone. Use it for data you can afford to lose or rebuild, such as view counters and metrics, or back the queue with a durable log.",
+  "vi": "Rủi ro nằm ở độ bền dữ liệu (durability). Cho tới khi hàng đợi được flush, bản sao duy nhất của giá trị mới nằm trong cache. Trong Hình 1, chọn write-behind, ghi hai lần rồi nhấn \"Làm sập cache\": cả hai lần ghi đều mất. Hãy dùng nó cho dữ liệu bạn chấp nhận mất hoặc dựng lại được, như bộ đếm lượt xem và metrics, hoặc đặt một log bền vững phía sau hàng đợi."
+ },
+ "qzz45ac": {
+  "en": "Write-around",
+  "vi": "Write-around"
+ },
+ "3ac5ev69": {
+  "en": "Writes go straight to the database and skip the cache. The cache is filled only by reads, as in cache-aside. This keeps write-heavy, rarely read data such as logs or bulk imports from flushing useful entries out of the cache.",
+  "vi": "Ghi đi thẳng vào database và bỏ qua cache. Cache chỉ được nạp bởi các lượt đọc, giống cache-aside. Cách này giúp dữ liệu ghi nhiều, ít đọc như log hay dữ liệu import hàng loạt không đẩy các entry hữu ích ra khỏi cache."
+ },
+ "fbh27k8f": {
+  "en": "If the key is already cached, the old value stays there until its TTL runs out. In Fig 1, read, then write with write-around and read again: the cache returns the previous version. That is why write-around is usually combined with a short TTL, or with a delete on write, which turns it into cache-aside.",
+  "vi": "Nếu key đã có trong cache, giá trị cũ vẫn nằm đó cho đến khi TTL hết. Trong Hình 1, hãy đọc, rồi ghi bằng write-around và đọc lại: cache trả về phiên bản trước đó. Vì thế write-around thường đi kèm TTL ngắn, hoặc xóa khi ghi, điều này biến nó thành cache-aside."
+ },
+ "169sa77q": {
+  "en": "Update or delete on write?",
+  "vi": "Cập nhật hay xóa khi ghi?"
+ },
+ "ut0vwm9k": {
+  "en": "With cache-aside, after writing the database you can either set the new value in the cache or delete the entry. Prefer <b>delete</b>. Two concurrent writers can set their values in the cache in the opposite order to the database, leaving the cache wrong until the TTL. A delete is idempotent: whatever the order, the next read loads the current value.",
+  "vi": "Với cache-aside, sau khi ghi database bạn có thể đặt giá trị mới vào cache hoặc xóa entry. Hãy ưu tiên <b>xóa</b>. Hai writer đồng thời có thể đặt giá trị vào cache theo thứ tự ngược với database, khiến cache sai cho tới khi hết TTL. Thao tác xóa là idempotent: dù thứ tự thế nào, lần đọc tiếp theo cũng nạp giá trị hiện tại."
+ },
+ "1ha01vep": {
+  "en": "4. Keeping it fresh: TTLs",
+  "vi": "4. Giữ dữ liệu luôn mới: TTL"
+ },
+ "1wl90rq5d": {
+  "en": "A time to live is the safety net under every strategy. Even if an invalidation is lost, an entry cannot be wrong for longer than its TTL. Choosing it is a trade between staleness and hit ratio:",
+  "vi": "Time to live (thời gian sống) là lưới an toàn bên dưới mọi chiến lược. Kể cả khi một lần invalidation bị mất, một entry cũng không thể sai lâu hơn TTL của nó. Chọn TTL là đánh đổi giữa độ cũ của dữ liệu và tỉ lệ hit:"
+ },
+ "hki9qd4": {
+  "en": "Data",
+  "vi": "Dữ liệu"
+ },
+ "110gau7b": {
+  "en": "Typical TTL",
+  "vi": "TTL thường dùng"
+ },
+ "y9m5zt3": {
+  "en": "Why",
+  "vi": "Lý do"
+ },
+ "5jz0axm": {
+  "en": "Exchange rates, prices",
+  "vi": "Tỉ giá, giá cả"
+ },
+ "shzd2i7": {
+  "en": "seconds",
+  "vi": "vài giây"
+ },
+ "tvzybp1t": {
+  "en": "Stale values cost money, but even 1 s absorbs thousands of reads.",
+  "vi": "Giá trị cũ gây thiệt hại tiền bạc, nhưng chỉ 1 s cũng hấp thụ được hàng nghìn lượt đọc."
+ },
+ "bfybeqm": {
+  "en": "User profile, settings",
+  "vi": "Hồ sơ người dùng, cài đặt"
+ },
+ "1c7ex2m7": {
+  "en": "minutes",
+  "vi": "vài phút"
+ },
+ "1uowpcr1e": {
+  "en": "Changes are rare and usually invalidated on write.",
+  "vi": "Ít thay đổi và thường được invalidate khi ghi."
+ },
+ "13s4lx9n": {
+  "en": "Product catalog, config",
+  "vi": "Danh mục sản phẩm, cấu hình"
+ },
+ "txf045": {
+  "en": "hours",
+  "vi": "vài giờ"
+ },
+ "y48xjk1o": {
+  "en": "Changes are deployed or published, and can purge explicitly.",
+  "vi": "Thay đổi đi qua deploy hoặc publish, và có thể purge một cách chủ động."
+ },
+ "n2so4a11": {
+  "en": "Static assets with a hash in the name",
+  "vi": "Tài nguyên tĩnh có hash trong tên"
+ },
+ "1qbne1h6": {
+  "en": "a year",
+  "vi": "một năm"
+ },
+ "xgd16r1k": {
+  "en": "The content never changes; a new version gets a new URL.",
+  "vi": "Nội dung không bao giờ đổi; phiên bản mới sẽ có URL mới."
+ },
+ "wl9tyx5v": {
+  "en": "Add <b>jitter</b>. If a deploy warms 100,000 keys with the same 300 s TTL, they all expire in the same second and the database takes the whole load at once. Use a TTL of <span>$300 \\pm 30$</span> s chosen at random per key instead.",
+  "vi": "Thêm <b>jitter</b>. Nếu một lần deploy làm ấm 100,000 key với cùng TTL 300 s, chúng sẽ hết hạn trong cùng một giây và database phải gánh toàn bộ tải cùng lúc. Thay vào đó, hãy dùng TTL <span>$300 \\pm 30$</span> s chọn ngẫu nhiên cho từng key."
+ },
+ "1uxp5fqf": {
+  "en": "5. Invalidation",
+  "vi": "5. Invalidation (vô hiệu hóa)"
+ },
+ "1x9453v3m": {
+  "en": "Deleting the right entries at the right time is where most caching bugs live. The common approaches, from simplest to most robust:",
+  "vi": "Xóa đúng entry vào đúng lúc là nơi tập trung phần lớn bug liên quan tới cache. Các cách tiếp cận phổ biến, từ đơn giản nhất đến vững chắc nhất:"
+ },
+ "1tvf74p8": {
+  "en": "Approach",
+  "vi": "Cách tiếp cận"
+ },
+ "rtxc193": {
+  "en": "How",
+  "vi": "Cách làm"
+ },
+ "1oph2xv9": {
+  "en": "Weak spot",
+  "vi": "Điểm yếu"
+ },
+ "1b6uzf8": {
+  "en": "TTL only",
+  "vi": "Chỉ dùng TTL"
+ },
+ "a8h3bx": {
+  "en": "Never delete; let entries expire.",
+  "vi": "Không bao giờ xóa; để entry tự hết hạn."
+ },
+ "crt4rx16": {
+  "en": "Stale for up to one TTL after every write.",
+  "vi": "Dữ liệu cũ tới tối đa một TTL sau mỗi lần ghi."
+ },
+ "wqn8a4f": {
+  "en": "Delete on write",
+  "vi": "Xóa khi ghi"
+ },
+ "i5uf6h18": {
+  "en": "The code that writes the DB deletes the key.",
+  "vi": "Đoạn code ghi DB sẽ xóa key."
+ },
+ "1rmceit23": {
+  "en": "Every write path must remember to do it, including scripts and admin tools.",
+  "vi": "Mọi đường ghi đều phải nhớ làm việc này, kể cả script và công cụ admin."
+ },
+ "11wohqme": {
+  "en": "Versioned keys",
+  "vi": "Key có phiên bản"
+ },
+ "6ctjxd1s": {
+  "en": "Put a version in the key: <code>user:42:v7</code>. Bump the version on write.",
+  "vi": "Đưa phiên bản vào key: <code>user:42:v7</code>. Tăng phiên bản khi ghi."
+ },
+ "rnwp1k2a": {
+  "en": "Old versions linger until evicted; the version itself must be read from somewhere.",
+  "vi": "Các phiên bản cũ còn lưu lại tới khi bị evict; bản thân số phiên bản phải được đọc từ đâu đó."
+ },
+ "x3sum3i": {
+  "en": "Event-driven (CDC)",
+  "vi": "Hướng sự kiện (CDC)"
+ },
+ "ff7xq92c": {
+  "en": "Read the database's change log (Debezium, DynamoDB Streams) and delete keys from it.",
+  "vi": "Đọc change log của database (Debezium, DynamoDB Streams) và xóa key dựa trên đó."
+ },
+ "1m39ool1o": {
+  "en": "More moving parts; deletes arrive a little after the commit.",
+  "vi": "Nhiều thành phần hơn; lệnh xóa đến muộn hơn commit một chút."
+ },
+ "1084mwi": {
+  "en": "Tag or group purge",
+  "vi": "Purge theo tag hoặc nhóm"
+ },
+ "zeupvx1w": {
+  "en": "Tag entries (<code>product:9</code>) and purge everything with a tag, as CDNs do.",
+  "vi": "Gắn tag cho entry (<code>product:9</code>) và purge mọi thứ có tag đó, như các CDN vẫn làm."
+ },
+ "sxcgft14": {
+  "en": "Needs a cache or CDN that supports tags.",
+  "vi": "Cần cache hoặc CDN hỗ trợ tag."
+ },
+ "m2qc04k": {
+  "en": "The cache-aside race",
+  "vi": "Race condition của cache-aside"
+ },
+ "icodfz2v": {
+  "en": "Even \"write the DB, then delete the key\" can leave a stale entry, when a slow reader overlaps a writer:",
+  "vi": "Ngay cả \"ghi DB rồi xóa key\" vẫn có thể để lại một entry cũ, khi một reader chậm chạy chồng lên một writer:"
+ },
+ "jtn9kf4": {
+  "en": "Step",
+  "vi": "Bước"
+ },
+ "u94agm6": {
+  "en": "Reader",
+  "vi": "Reader"
+ },
+ "1d9r43u6": {
+  "en": "Writer",
+  "vi": "Writer"
+ },
+ "1kmogw55": {
+  "en": "Cache",
+  "vi": "Cache"
+ },
+ "1m1mfqlm": {
+  "en": "miss, reads v1 from DB",
+  "vi": "miss, đọc v1 từ DB"
+ },
+ "6u9vqm5": {
+  "en": "empty",
+  "vi": "trống"
+ },
+ "1ghvafk8": {
+  "en": "(paused)",
+  "vi": "(tạm dừng)"
+ },
+ "lxqoxts": {
+  "en": "writes v2 to DB, deletes key",
+  "vi": "ghi v2 vào DB, xóa key"
+ },
+ "1uov436g": {
+  "en": "sets v1 in cache",
+  "vi": "đặt v1 vào cache"
+ },
+ "pylptlj": {
+  "en": "v1, stale until TTL",
+  "vi": "v1, cũ cho tới khi hết TTL"
+ },
+ "1j8z02tbp": {
+  "en": "The window is small, because a database read is usually faster than a write, but under load it happens. Fixes, in order of effort: keep TTLs short so the damage is bounded; delete again a moment later (\"delayed double delete\"); or set with a condition, for example store the row version and only overwrite when the new version is higher, or use a lease token that a delete invalidates, as Memcached leases at Facebook do.",
+  "vi": "Khoảng thời gian này nhỏ, vì đọc database thường nhanh hơn ghi, nhưng khi tải cao thì nó vẫn xảy ra. Các cách sửa, theo mức công sức tăng dần: giữ TTL ngắn để giới hạn thiệt hại; xóa thêm một lần nữa sau một lát (\"delayed double delete\"); hoặc đặt giá trị có điều kiện, ví dụ lưu phiên bản của dòng và chỉ ghi đè khi phiên bản mới cao hơn, hoặc dùng một lease token bị vô hiệu bởi lệnh xóa, như cơ chế lease của Memcached tại Facebook."
+ },
+ "11wmzick": {
+  "en": "6. Eviction policies",
+  "vi": "6. Chính sách eviction"
+ },
+ "zle7ch7a": {
+  "en": "A cache has a fixed amount of memory. When it is full and a new key arrives, something has to go. The policy decides what, and the right one depends on the access pattern. Click keys below, or play a pattern, and compare three policies on the same capacity of 3.",
+  "vi": "Cache có lượng bộ nhớ cố định. Khi nó đầy mà một key mới tới, phải có thứ bị loại ra. Chính sách quyết định thứ đó là gì, và chính sách phù hợp phụ thuộc vào mẫu truy cập. Hãy nhấn vào các key bên dưới, hoặc chạy một mẫu, và so sánh ba chính sách với cùng dung lượng 3."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "cdn4s612": {
+  "en": "LRU, LFU and FIFO on the same requests",
+  "vi": "LRU, LFU và FIFO trên cùng chuỗi request"
+ },
+ "1aeugy5": {
+  "en": "Clear",
+  "vi": "Xóa"
+ },
+ "1jsx87us": {
+  "en": "Hot key: A B A C A D A E A F",
+  "vi": "Key nóng: A B A C A D A E A F"
+ },
+ "1akah6nt": {
+  "en": "Scan: A B C A B C D E F A B C",
+  "vi": "Quét: A B C A B C D E F A B C"
+ },
+ "1fv3lwyy": {
+  "en": "Loop of 4: A B C D A B C D A B C D",
+  "vi": "Vòng lặp 4: A B C D A B C D A B C D"
+ },
+ "1xbcap0x": {
+  "en": "Shifting: A A B B C C D D A E E F",
+  "vi": "Dịch chuyển: A A B B C C D D A E E F"
+ },
+ "1mxcfze3": {
+  "en": "LRU",
+  "vi": "LRU"
+ },
+ "10p46w63": {
+  "en": "LFU",
+  "vi": "LFU"
+ },
+ "1mbgobb4": {
+  "en": "FIFO",
+  "vi": "FIFO"
+ },
+ "gje19829": {
+  "en": "Grey = hit, blue = just inserted. Small number: LRU age, LFU count, FIFO arrival.",
+  "vi": "Xám = hit, xanh = vừa chèn. Số nhỏ: tuổi với LRU, số lần với LFU, thứ tự đến với FIFO."
+ },
+ "1g6zau76": {
+  "en": "Policy",
+  "vi": "Chính sách"
+ },
+ "cghucv6": {
+  "en": "Evicts",
+  "vi": "Loại bỏ"
+ },
+ "1pn0xm57": {
+  "en": "Good at",
+  "vi": "Mạnh ở"
+ },
+ "1hfrtjh6": {
+  "en": "Bad at",
+  "vi": "Yếu ở"
+ },
+ "1pus6dnr": {
+  "en": "The least recently used key",
+  "vi": "Key được dùng gần đây ít nhất"
+ },
+ "1473b7w17": {
+  "en": "Recency: what was read lately is read again",
+  "vi": "Tính gần đây: thứ vừa được đọc sẽ được đọc lại"
+ },
+ "1gy53ly10": {
+  "en": "One big scan flushes the whole cache",
+  "vi": "Một lần quét lớn đẩy sạch toàn bộ cache"
+ },
+ "3lzzr0t": {
+  "en": "The least frequently used key",
+  "vi": "Key được dùng ít thường xuyên nhất"
+ },
+ "13ufn2wm": {
+  "en": "Stable hot sets, scans",
+  "vi": "Tập key nóng ổn định, các lần quét"
+ },
+ "18ksx2d17": {
+  "en": "Old popular keys stay forever without aging",
+  "vi": "Key từng phổ biến nhưng đã cũ ở lại mãi nếu không có cơ chế lão hóa"
+ },
+ "1abi4k6n": {
+  "en": "The oldest inserted key",
+  "vi": "Key được chèn sớm nhất"
+ },
+ "73hcb3m": {
+  "en": "Simplicity, very cheap",
+  "vi": "Đơn giản, rất rẻ"
+ },
+ "zmnh3f15": {
+  "en": "Evicts hot keys just because they are old",
+  "vi": "Loại bỏ key nóng chỉ vì chúng cũ"
+ },
+ "i2496q6": {
+  "en": "Random",
+  "vi": "Ngẫu nhiên"
+ },
+ "4z31ri7": {
+  "en": "Any key",
+  "vi": "Bất kỳ key nào"
+ },
+ "n2z6ch17": {
+  "en": "Zero bookkeeping; surprisingly close to LRU",
+  "vi": "Không cần ghi chép gì; gần LRU một cách bất ngờ"
+ },
+ "1q101nrq": {
+  "en": "No guarantees for hot keys",
+  "vi": "Không có đảm bảo cho key nóng"
+ },
+ "135gout9": {
+  "en": "TTL first",
+  "vi": "Ưu tiên TTL"
+ },
+ "1ttmgu2m": {
+  "en": "Keys closest to expiry",
+  "vi": "Key sắp hết hạn nhất"
+ },
+ "12v1jt2r": {
+  "en": "Data with natural lifetimes",
+  "vi": "Dữ liệu có vòng đời tự nhiên"
+ },
+ "lx3pcqi": {
+  "en": "Keys without a TTL",
+  "vi": "Key không có TTL"
+ },
+ "1bbkmpwe": {
+  "en": "W-TinyLFU, ARC",
+  "vi": "W-TinyLFU, ARC"
+ },
+ "osq3wcs": {
+  "en": "Mix of recency and frequency",
+  "vi": "Kết hợp tính gần đây và tần suất"
+ },
+ "hh5jk914": {
+  "en": "Real workloads; used by Caffeine and ZFS",
+  "vi": "Workload thực tế; được Caffeine và ZFS dùng"
+ },
+ "19shem0p": {
+  "en": "More complex to implement",
+  "vi": "Phức tạp hơn khi cài đặt"
+ },
+ "yxradz75": {
+  "en": "Redis exposes these as <code>maxmemory-policy</code>: <code>allkeys-lru</code>, <code>allkeys-lfu</code>, <code>volatile-ttl</code>, <code>allkeys-random</code> and others. Its LRU and LFU are approximate: it samples a few keys and evicts the best candidate among them, which costs far less memory than a full linked list.",
+  "vi": "Redis cung cấp các chính sách này qua <code>maxmemory-policy</code>: <code>allkeys-lru</code>, <code>allkeys-lfu</code>, <code>volatile-ttl</code>, <code>allkeys-random</code> và các chính sách khác. LRU và LFU của nó là xấp xỉ: nó lấy mẫu vài key và loại bỏ ứng viên tốt nhất trong số đó, tốn ít bộ nhớ hơn nhiều so với một danh sách liên kết đầy đủ."
+ },
+ "14u6450p": {
+  "en": "7. Stampedes and hot keys",
+  "vi": "7. Stampede và key nóng"
+ },
+ "rz3sft9a": {
+  "en": "A <b>cache stampede</b> (thundering herd, dog-piling) happens when a popular key expires and every concurrent request misses at once. Each one queries the database for the same row. In Fig 1, choose cache-aside and press \"5 reads at once\" on an empty cache: five database reads for one value. Switch to request coalescing and try again: one.",
+  "vi": "<b>Cache stampede</b> (thundering herd, dog-piling) xảy ra khi một key phổ biến hết hạn và mọi request đồng thời đều miss cùng lúc. Mỗi request truy vấn database cho cùng một dòng. Trong Hình 1, chọn cache-aside và nhấn \"5 lượt đọc cùng lúc\" khi cache trống: năm lần đọc database cho một giá trị. Chuyển sang request coalescing rồi thử lại: chỉ một."
+ },
+ "o5okriy": {
+  "en": "Request coalescing (single-flight)",
+  "vi": "Request coalescing (single-flight)"
+ },
+ "1ykrtqbam": {
+  "en": "The first miss for a key starts the load and registers it as in flight. Later misses for the same key wait for that load instead of starting their own. Go's <code>singleflight</code> package, Caffeine's loaders and CDN \"collapsed forwarding\" all do this. Inside one process it is a map of promises; across many servers it needs a short distributed lock, such as <code>SET key:lock NX PX 2000</code> in Redis.",
+  "vi": "Lần miss đầu tiên của một key bắt đầu việc nạp và đăng ký nó là đang chạy. Các lần miss sau cho cùng key sẽ chờ lần nạp đó thay vì tự khởi động lần nạp riêng. Package <code>singleflight</code> của Go, các loader của Caffeine và \"collapsed forwarding\" của CDN đều làm như vậy. Trong một tiến trình, đó là một map các promise; trên nhiều server, nó cần một distributed lock ngắn hạn, như <code>SET key:lock NX PX 2000</code> trong Redis."
+ },
+ "gpqw2su": {
+  "en": "Probabilistic early expiration",
+  "vi": "Hết hạn sớm theo xác suất"
+ },
+ "1jpdts25a": {
+  "en": "Instead of everyone missing at the expiry time, let each reader decide at random to refresh a little early, with a probability that grows as expiry approaches. The XFetch rule refreshes when",
+  "vi": "Thay vì tất cả cùng miss vào thời điểm hết hạn, hãy để mỗi reader tự quyết định ngẫu nhiên việc làm mới sớm một chút, với xác suất tăng dần khi gần hết hạn. Quy tắc XFetch làm mới khi"
+ },
+ "55nbl7e": {
+  "en": "where <span>$\\delta$</span> is how long the recompute takes and <span>$\\beta \\ge 1$</span> tunes how eager it is. Since <span>$\\ln(u) \\le 0$</span>, the left side is \"now, pushed forward by a random amount\". Usually one reader refreshes shortly before expiry and nobody else notices, with no locks at all.",
+  "vi": "trong đó <span>$\\delta$</span> là thời gian tính lại và <span>$\\beta \\ge 1$</span> điều chỉnh mức độ hăng hái. Vì <span>$\\ln(u) \\le 0$</span>, vế trái là \"hiện tại, được đẩy về phía trước một lượng ngẫu nhiên\". Thường thì một reader làm mới ngay trước khi hết hạn và không ai khác nhận ra, hoàn toàn không cần lock."
+ },
+ "9452o88": {
+  "en": "Hot keys",
+  "vi": "Key nóng"
+ },
+ "bnrpxl6y": {
+  "en": "One key can receive more traffic than one cache node can serve, for example a celebrity's profile. Spread it: keep a small in-process copy in every app server for a second or two, or store replicas under <code>key#1</code> to <code>key#N</code> and pick one at random on read.",
+  "vi": "Một key có thể nhận nhiều lưu lượng hơn mức một node cache phục vụ nổi, ví dụ hồ sơ của một người nổi tiếng. Hãy dàn trải nó: giữ một bản sao nhỏ trong tiến trình ở mỗi app server trong một hai giây, hoặc lưu các bản sao dưới <code>key#1</code> tới <code>key#N</code> và chọn ngẫu nhiên một bản khi đọc."
+ },
+ "9bg9ivg": {
+  "en": "8. More patterns",
+  "vi": "8. Thêm các pattern khác"
+ },
+ "1vuws7d7": {
+  "en": "Pattern",
+  "vi": "Pattern"
+ },
+ "klwxktc": {
+  "en": "What it does",
+  "vi": "Tác dụng"
+ },
+ "pbosik8": {
+  "en": "Use when",
+  "vi": "Dùng khi"
+ },
+ "rfal3zg": {
+  "en": "Negative caching",
+  "vi": "Negative caching"
+ },
+ "14qsjpjz": {
+  "en": "Cache \"not found\" with a short TTL.",
+  "vi": "Cache kết quả \"không tìm thấy\" với TTL ngắn."
+ },
+ "1rwg1we2k": {
+  "en": "Lookups of missing keys, or attackers probing random IDs, would otherwise always hit the DB.",
+  "vi": "Các lần tra key không tồn tại, hoặc kẻ tấn công dò ID ngẫu nhiên, nếu không sẽ luôn đánh vào DB."
+ },
+ "1sp9smmd": {
+  "en": "Cache warming",
+  "vi": "Cache warming (làm ấm cache)"
+ },
+ "tlsw5m23": {
+  "en": "Load the hot set before traffic arrives, after a deploy or a cache restart.",
+  "vi": "Nạp tập key nóng trước khi lưu lượng đến, sau khi deploy hoặc khởi động lại cache."
+ },
+ "1uuigwv11": {
+  "en": "A cold cache would melt the database.",
+  "vi": "Một cache lạnh sẽ làm database quá tải."
+ },
+ "dzhy8ul": {
+  "en": "Bloom filter in front",
+  "vi": "Bloom filter đặt phía trước"
+ },
+ "xrje9p1d": {
+  "en": "Answer \"definitely not present\" without a lookup.",
+  "vi": "Trả lời \"chắc chắn không có\" mà không cần tra cứu."
+ },
+ "12qg33r19": {
+  "en": "Most requests are for keys that do not exist.",
+  "vi": "Phần lớn request là cho key không tồn tại."
+ },
+ "csogfas": {
+  "en": "Circuit breaker on miss path",
+  "vi": "Circuit breaker trên đường miss"
+ },
+ "1saaxqh28": {
+  "en": "When the DB is slow, serve stale data or fail fast instead of piling up queries.",
+  "vi": "Khi DB chậm, phục vụ dữ liệu cũ hoặc fail nhanh thay vì dồn đống truy vấn."
+ },
+ "5d4jx71d": {
+  "en": "A cache outage must not cascade into a DB outage.",
+  "vi": "Sự cố cache không được lan thành sự cố DB."
+ },
+ "1wio8uvh": {
+  "en": "Materialized view",
+  "vi": "Materialized view"
+ },
+ "1t9edgl1p": {
+  "en": "Precompute an expensive query result and store it as a value.",
+  "vi": "Tính trước kết quả của một truy vấn tốn kém và lưu nó như một giá trị."
+ },
+ "1l5xjbsw": {
+  "en": "Feeds, leaderboards, aggregates.",
+  "vi": "Feed, bảng xếp hạng, số liệu tổng hợp."
+ },
+ "roo2exb": {
+  "en": "Memoization",
+  "vi": "Memoization"
+ },
+ "1s91d4i1o": {
+  "en": "Cache a pure function's result by its arguments, in process.",
+  "vi": "Cache kết quả của một hàm thuần theo tham số của nó, ngay trong tiến trình."
+ },
+ "195o5ud1f": {
+  "en": "Repeated expensive computation, parsing, rendering.",
+  "vi": "Tính toán tốn kém lặp lại, parse, render."
+ },
+ "446y3x8": {
+  "en": "Sharding",
+  "vi": "Sharding"
+ },
+ "1g3p9jd1b": {
+  "en": "Spread keys over nodes with consistent hashing.",
+  "vi": "Phân bố key lên các node bằng consistent hashing."
+ },
+ "12x0vjg2o": {
+  "en": "The data or traffic is larger than one node; adding a node should move only a slice of the keys.",
+  "vi": "Dữ liệu hoặc lưu lượng lớn hơn một node; thêm một node chỉ nên di chuyển một phần nhỏ các key."
+ },
+ "1supt3uf": {
+  "en": "9. Cache layers",
+  "vi": "9. Các tầng cache"
+ },
+ "zz80rp3j": {
+  "en": "Real systems stack caches. A request can be answered by the first layer that has a fresh copy, and each layer shields the next.",
+  "vi": "Hệ thống thực tế xếp chồng nhiều cache. Một request có thể được trả lời bởi tầng đầu tiên có bản sao còn mới, và mỗi tầng che chắn cho tầng kế tiếp."
+ },
+ "1csm4d25": {
+  "en": "Layer",
+  "vi": "Tầng"
+ },
+ "55ja697": {
+  "en": "Example",
+  "vi": "Ví dụ"
+ },
+ "9w0oah7": {
+  "en": "Latency",
+  "vi": "Độ trễ"
+ },
+ "a617fhc": {
+  "en": "Invalidation",
+  "vi": "Invalidation"
+ },
+ "13dzmen7": {
+  "en": "Browser",
+  "vi": "Trình duyệt"
+ },
+ "h8iktoj": {
+  "en": "<code>Cache-Control</code>, <code>ETag</code>",
+  "vi": "<code>Cache-Control</code>, <code>ETag</code>"
+ },
+ "39884a1c": {
+  "en": "Hard: you cannot reach it, so use versioned URLs",
+  "vi": "Khó: bạn không với tới được, nên hãy dùng URL có phiên bản"
+ },
+ "zkk8lt8": {
+  "en": "CDN edge",
+  "vi": "CDN edge"
+ },
+ "4sd1y7u": {
+  "en": "CloudFront, Fastly, Cloudflare",
+  "vi": "CloudFront, Fastly, Cloudflare"
+ },
+ "10caqz06": {
+  "en": "~10 ms",
+  "vi": "~10 ms"
+ },
+ "1kvsv7ir": {
+  "en": "Purge API, tags, short TTLs",
+  "vi": "Purge API, tag, TTL ngắn"
+ },
+ "swxafdd": {
+  "en": "Reverse proxy",
+  "vi": "Reverse proxy"
+ },
+ "1a52okye": {
+  "en": "Nginx, Varnish",
+  "vi": "Nginx, Varnish"
+ },
+ "1xcpmt85": {
+  "en": "~1 ms",
+  "vi": "~1 ms"
+ },
+ "kelkhwa": {
+  "en": "Purge, TTL",
+  "vi": "Purge, TTL"
+ },
+ "s60zwkf": {
+  "en": "In-process (L1)",
+  "vi": "Trong tiến trình (L1)"
+ },
+ "zvrr3po": {
+  "en": "Caffeine, a map with TTL",
+  "vi": "Caffeine, một map có TTL"
+ },
+ "bwxjdw6": {
+  "en": "&lt; 1 µs",
+  "vi": "&lt; 1 µs"
+ },
+ "2ay68a1a": {
+  "en": "Per server: needs pub/sub to broadcast deletes",
+  "vi": "Theo từng server: cần pub/sub để phát lệnh xóa"
+ },
+ "15b4jvbg": {
+  "en": "Distributed (L2)",
+  "vi": "Phân tán (L2)"
+ },
+ "1s2crr1t": {
+  "en": "Redis, Memcached, ElastiCache",
+  "vi": "Redis, Memcached, ElastiCache"
+ },
+ "ufg2x47": {
+  "en": "~0.3 ms",
+  "vi": "~0.3 ms"
+ },
+ "v48r0sj": {
+  "en": "One place to delete",
+  "vi": "Một chỗ duy nhất để xóa"
+ },
+ "1ur2pjs8": {
+  "en": "Database",
+  "vi": "Database"
+ },
+ "wabt5jo": {
+  "en": "Buffer pool, query cache",
+  "vi": "Buffer pool, query cache"
+ },
+ "1e7rqw07": {
+  "en": "~1–5 ms",
+  "vi": "~1–5 ms"
+ },
+ "r122ro9": {
+  "en": "Automatic",
+  "vi": "Tự động"
+ },
+ "1r4pu7d7p": {
+  "en": "A two-level setup, a small L1 per server with a TTL of a few seconds in front of a shared L2, takes most of the load off the network for hot keys. The price is that each server may be a few seconds behind, so keep the L1 TTL short or broadcast invalidations over Redis pub/sub.",
+  "vi": "Thiết lập hai tầng, một L1 nhỏ trên mỗi server với TTL vài giây đặt trước một L2 dùng chung, gánh phần lớn tải mạng cho các key nóng. Cái giá là mỗi server có thể chậm hơn vài giây, nên hãy giữ TTL của L1 ngắn hoặc phát invalidation qua Redis pub/sub."
+ },
+ "11v5wqs79": {
+  "en": "HTTP has caching built in. <code>Cache-Control: max-age</code> sets the TTL, <code>ETag</code> with <code>If-None-Match</code> lets a client revalidate and get a tiny <code>304 Not Modified</code> instead of the full body, and <code>stale-while-revalidate</code> and <code>stale-if-error</code> are the HTTP versions of the patterns above.",
+  "vi": "HTTP có sẵn cơ chế caching. <code>Cache-Control: max-age</code> đặt TTL, <code>ETag</code> cùng <code>If-None-Match</code> cho phép client xác thực lại và nhận một phản hồi <code>304 Not Modified</code> rất nhỏ thay vì toàn bộ body, còn <code>stale-while-revalidate</code> và <code>stale-if-error</code> là phiên bản HTTP của các pattern ở trên."
+ },
+ "90v570n": {
+  "en": "10. Choosing a strategy",
+  "vi": "10. Chọn chiến lược"
+ },
+ "1h0k7yc8": {
+  "en": "Strategy",
+  "vi": "Chiến lược"
+ },
+ "xfnx3gg": {
+  "en": "Read after write",
+  "vi": "Đọc sau khi ghi"
+ },
+ "f14t26d": {
+  "en": "Write latency",
+  "vi": "Độ trễ ghi"
+ },
+ "1rm4vaz9": {
+  "en": "Main risk",
+  "vi": "Rủi ro chính"
+ },
+ "dr9qif8": {
+  "en": "Good fit",
+  "vi": "Phù hợp với"
+ },
+ "yj18hsi": {
+  "en": "Fresh after delete",
+  "vi": "Mới sau khi xóa"
+ },
+ "f7g2v72": {
+  "en": "DB",
+  "vi": "DB"
+ },
+ "1xxb0vs": {
+  "en": "Race above, stampede on miss",
+  "vi": "Race condition ở trên, stampede khi miss"
+ },
+ "140jqj7r": {
+  "en": "General purpose, read-heavy",
+  "vi": "Đa dụng, đọc nhiều"
+ },
+ "1uuzcu3p": {
+  "en": "Cache outage blocks reads",
+  "vi": "Cache sập thì chặn lượt đọc"
+ },
+ "1ixdbj1v": {
+  "en": "Library caches, uniform loading",
+  "vi": "Cache dạng thư viện, nạp dữ liệu đồng nhất"
+ },
+ "go0szz5": {
+  "en": "Fresh",
+  "vi": "Mới"
+ },
+ "nmvw52a": {
+  "en": "Cache + DB",
+  "vi": "Cache + DB"
+ },
+ "111yaypv": {
+  "en": "Slower writes, cold data cached",
+  "vi": "Ghi chậm hơn, dữ liệu nguội cũng bị cache"
+ },
+ "1ok044c10": {
+  "en": "Read soon after write, e.g. sessions",
+  "vi": "Đọc ngay sau khi ghi, ví dụ session"
+ },
+ "tw2z27c": {
+  "en": "Write-behind",
+  "vi": "Write-behind"
+ },
+ "1gcqucbn": {
+  "en": "Fresh in cache, DB lags",
+  "vi": "Mới trong cache, DB chậm hơn"
+ },
+ "13im6pta": {
+  "en": "Cache only",
+  "vi": "Chỉ cache"
+ },
+ "jmv4wmi": {
+  "en": "Data loss on crash",
+  "vi": "Mất dữ liệu khi sập"
+ },
+ "1t65qqrv": {
+  "en": "Counters, metrics, write bursts",
+  "vi": "Bộ đếm, metrics, các đợt ghi dồn dập"
+ },
+ "i94mlqf": {
+  "en": "Stale until TTL",
+  "vi": "Cũ cho tới khi hết TTL"
+ },
+ "1t07cw3b": {
+  "en": "Stale reads",
+  "vi": "Đọc dữ liệu cũ"
+ },
+ "lc16nht": {
+  "en": "Write-heavy, rarely read data",
+  "vi": "Dữ liệu ghi nhiều, ít đọc"
+ },
+ "s4acrhj": {
+  "en": "Stale until refresh",
+  "vi": "Cũ cho tới khi được làm mới"
+ },
+ "rmdpqkg": {
+  "en": "Wasted refreshes",
+  "vi": "Làm mới lãng phí"
+ },
+ "14sjjyfk": {
+  "en": "Predictable hot keys",
+  "vi": "Key nóng có thể dự đoán"
+ },
+ "l9x1mii": {
+  "en": "Request coalescing",
+  "vi": "Request coalescing"
+ },
+ "k80h12c": {
+  "en": "Same as base",
+  "vi": "Giống chiến lược gốc"
+ },
+ "1e4md75p": {
+  "en": "Waiters share one failure",
+  "vi": "Các bên chờ cùng chịu chung một lỗi"
+ },
+ "kmxzjou": {
+  "en": "Any hot key; add it everywhere",
+  "vi": "Mọi key nóng; thêm vào mọi nơi"
+ },
+ "1yyz8fee": {
+  "en": "One stale read",
+  "vi": "Một lần đọc dữ liệu cũ"
+ },
+ "1g7uargh": {
+  "en": "Bounded staleness",
+  "vi": "Độ cũ có giới hạn"
+ },
+ "thhxlkz": {
+  "en": "Latency matters more than freshness",
+  "vi": "Độ trễ quan trọng hơn độ mới"
+ },
+ "1fw3jf94t": {
+  "en": "The strategies combine. A common production setup is cache-aside or read-through for reads, delete on write, a jittered TTL as a safety net, and coalescing on the miss path.",
+  "vi": "Các chiến lược có thể kết hợp với nhau. Một thiết lập production phổ biến là cache-aside hoặc read-through cho lượt đọc, xóa khi ghi, TTL có jitter làm lưới an toàn, và coalescing trên đường miss."
+ },
+ "1ch7ihva": {
+  "en": "Start here",
+  "vi": "Bắt đầu từ đây"
+ },
+ "1k3fy9e1u": {
+  "en": "Simple, survives a cache outage, and the TTL bounds every mistake.",
+  "vi": "Đơn giản, sống sót qua sự cố cache, và TTL giới hạn mọi sai sót."
+ },
+ "m4u8tza": {
+  "en": "Always add",
+  "vi": "Luôn thêm vào"
+ },
+ "qp9ye31r": {
+  "en": "No entry can be wrong forever, and keys do not expire together.",
+  "vi": "Không entry nào sai mãi mãi, và các key không hết hạn cùng lúc."
+ },
+ "1565a0pc": {
+  "en": "For hot keys",
+  "vi": "Cho key nóng"
+ },
+ "5k8arz1o": {
+  "en": "One database query per key per expiry, however many readers.",
+  "vi": "Một truy vấn database cho mỗi key mỗi lần hết hạn, bất kể có bao nhiêu reader."
+ },
+ "htw9crb": {
+  "en": "11. In code",
+  "vi": "11. Trong code"
+ },
+ "1w70cd23i": {
+  "en": "Cache-aside with delete on write, a jittered TTL and in-process request coalescing, in JavaScript against a Redis-like client:",
+  "vi": "Cache-aside với xóa khi ghi, TTL có jitter và request coalescing trong tiến trình, viết bằng JavaScript với một client kiểu Redis:"
+ },
+ "y6gl125l": {
+  "en": "The query uses parameters, never string concatenation. The <code>finally</code> clears the in-flight entry even when the database fails, so the next request retries instead of waiting forever on a rejected promise.",
+  "vi": "Truy vấn dùng tham số, không bao giờ nối chuỗi. Khối <code>finally</code> xóa entry đang chạy ngay cả khi database lỗi, để request tiếp theo thử lại thay vì chờ mãi một promise đã bị reject."
+ }
+}

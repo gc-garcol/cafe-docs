@@ -1,0 +1,370 @@
+{
+ "@title": {
+  "en": "Aeron Transport: a visual guide",
+  "vi": "Aeron Transport: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "hv82mhn": {
+  "en": "Engineering · Messaging",
+  "vi": "Engineering · Messaging"
+ },
+ "1tkk9iff": {
+  "en": "Aeron Transport",
+  "vi": "Aeron Transport"
+ },
+ "sovygv4z": {
+  "en": "The messaging layer under everything else in Aeron. Publishers write into a shared memory log buffer, a media driver moves it over UDP or IPC, and subscribers read it by position.",
+  "vi": "Tầng truyền thông điệp nằm dưới mọi thành phần khác của Aeron. Publisher ghi vào một log buffer trong bộ nhớ dùng chung, một media driver chuyển nó qua UDP hoặc IPC, và subscriber đọc nó theo vị trí."
+ },
+ "1lxm80ho": {
+  "en": "Try the log buffer first",
+  "vi": "Thử log buffer trước"
+ },
+ "60hxd47e": {
+  "en": "A publication writes messages into a ring of three <b>terms</b>. <b>Offer</b> appends a message. <b>Send</b> lets the driver's Sender move data onto the wire. <b>Poll</b> lets a subscriber read it. When the publisher gets too far ahead of the Sender, an offer is refused. That is back-pressure.",
+  "vi": "Một publication ghi thông điệp vào một vòng gồm ba <b>term</b>. <b>Offer</b> nối thêm một thông điệp. <b>Send</b> cho phép Sender của driver đẩy dữ liệu lên đường truyền. <b>Poll</b> cho phép một subscriber đọc nó. Khi publisher vượt quá xa Sender, một lần offer sẽ bị từ chối. Đó là back-pressure."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1om4jew11": {
+  "en": "One stream in a three-term log buffer",
+  "vi": "Một stream trong log buffer ba term"
+ },
+ "1oc52r36": {
+  "en": "active",
+  "vi": "đang hoạt động"
+ },
+ "1fypqg21a": {
+  "en": "grey = written · blue = sent · dark = consumed",
+  "vi": "xám = đã ghi · xanh = đã gửi · tối = đã tiêu thụ"
+ },
+ "lpy7b15": {
+  "en": "Offer",
+  "vi": "Offer"
+ },
+ "q3htrv8": {
+  "en": "Offer x4",
+  "vi": "Offer x4"
+ },
+ "1vatbdb4": {
+  "en": "Send",
+  "vi": "Gửi"
+ },
+ "1nkoxg84": {
+  "en": "Poll",
+  "vi": "Poll"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Đặt lại"
+ },
+ "xuitf41r": {
+  "en": "Each cell is one message. Real frames are bytes, aligned to 32.",
+  "vi": "Mỗi ô là một thông điệp. Frame thật là các byte, được căn theo 32."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "1lmyixt9": {
+  "en": "<a href=\"#model\">The model</a>",
+  "vi": "<a href=\"#model\">Mô hình</a>"
+ },
+ "1vcvx31j": {
+  "en": "<a href=\"#terms\">Terms and positions</a>",
+  "vi": "<a href=\"#terms\">Term và vị trí</a>"
+ },
+ "stwlx2g": {
+  "en": "<a href=\"#driver\">The media driver</a>",
+  "vi": "<a href=\"#driver\">Media driver</a>"
+ },
+ "1tkvw06f": {
+  "en": "<a href=\"#ipc\">IPC and network</a>",
+  "vi": "<a href=\"#ipc\">IPC và mạng</a>"
+ },
+ "33lhlnf": {
+  "en": "<a href=\"#threads\">Threading modes</a>",
+  "vi": "<a href=\"#threads\">Các chế độ luồng</a>"
+ },
+ "1o3fy81k": {
+  "en": "<a href=\"#api\">Offering and polling</a>",
+  "vi": "<a href=\"#api\">Offer và poll</a>"
+ },
+ "y316hld": {
+  "en": "<a href=\"#production\">In production</a>",
+  "vi": "<a href=\"#production\">Trong môi trường production</a>"
+ },
+ "195ydw17": {
+  "en": "<a href=\"#sources\">Sources</a>",
+  "vi": "<a href=\"#sources\">Nguồn</a>"
+ },
+ "xuzkgc": {
+  "en": "1. The model",
+  "vi": "1. Mô hình"
+ },
+ "11pwi664": {
+  "en": "Aeron is a message transport. An application uses a <b>publication</b> to send and a <b>subscription</b> to receive. The two meet on a <b>channel</b> and a <b>stream</b>. Between them sits the <b>media driver</b>, which does the real work of moving bytes.",
+  "vi": "Aeron là một cơ chế truyền thông điệp. Ứng dụng dùng một <b>publication</b> để gửi và một <b>subscription</b> để nhận. Hai bên gặp nhau trên một <b>channel</b> và một <b>stream</b>. Ở giữa là <b>media driver</b>, thành phần làm công việc thực sự là di chuyển các byte."
+ },
+ "1tojxh451": {
+  "en": "The application and the driver share memory. The client writes into a file-backed buffer and the driver reads it, so the hot path needs no system call and no copy between processes.",
+  "vi": "Ứng dụng và driver dùng chung bộ nhớ. Client ghi vào một buffer được ánh xạ từ file và driver đọc nó, nên đường nóng (hot path) không cần system call nào và không phải sao chép giữa các tiến trình."
+ },
+ "48w4c22": {
+  "en": "The log buffer is the heart of Aeron. Everything else moves or watches it.",
+  "vi": "Log buffer là trái tim của Aeron. Mọi thứ khác đều di chuyển hoặc theo dõi nó."
+ },
+ "lsajmvm": {
+  "en": "2. Terms and positions",
+  "vi": "2. Term và vị trí"
+ },
+ "7iz44a5r": {
+  "en": "Each publication owns a log buffer split into three equal <b>terms</b>. A writer fills one term, then rotates to the next. Three terms let one be active, one be cleaned and ready, and one be draining to the reader.",
+  "vi": "Mỗi publication sở hữu một log buffer chia thành ba <b>term</b> bằng nhau. Bên ghi điền đầy một term rồi xoay sang term tiếp theo. Ba term cho phép một term đang hoạt động, một term đã được dọn sạch và sẵn sàng, và một term đang được bên đọc rút hết."
+ },
+ "meajwj3p": {
+  "en": "A <b>position</b> is a 64-bit byte count since the stream began. It is the same on both ends. From a position you can compute where you are:",
+  "vi": "Một <b>vị trí</b> (position) là số byte 64-bit tính từ khi stream bắt đầu. Nó giống nhau ở cả hai đầu. Từ một vị trí bạn có thể tính ra mình đang ở đâu:"
+ },
+ "16a3sal6h": {
+  "en": "Three positions matter. The <b>publisher position</b> is how far the application has written. The <b>sender position</b> is how far the driver has sent. The <b>subscriber position</b> is how far a reader has consumed. The gaps between them are the queue.",
+  "vi": "Có ba vị trí quan trọng. <b>Vị trí publisher</b> là ứng dụng đã ghi được bao xa. <b>Vị trí sender</b> là driver đã gửi được bao xa. <b>Vị trí subscriber</b> là một bên đọc đã tiêu thụ được bao xa. Khoảng cách giữa chúng chính là hàng đợi."
+ },
+ "1qsmaf4h": {
+  "en": "The publisher may only run ahead of the sender by a window, by default half a term. Past that, an offer fails with a back-pressure result and the caller retries.",
+  "vi": "Publisher chỉ được chạy trước sender trong một cửa sổ, mặc định là nửa term. Vượt quá đó, offer thất bại với kết quả back-pressure và bên gọi thử lại."
+ },
+ "ixoohfj": {
+  "en": "3. The media driver",
+  "vi": "3. Media driver"
+ },
+ "11t7v1y9": {
+  "en": "Conductor",
+  "vi": "Conductor"
+ },
+ "1q3cab325": {
+  "en": "Handles commands from clients, creates and cleans up resources, detects loss.",
+  "vi": "Xử lý lệnh từ các client, tạo và dọn dẹp tài nguyên, phát hiện mất gói."
+ },
+ "1rnxx1g6": {
+  "en": "Sender",
+  "vi": "Sender"
+ },
+ "18pop601g": {
+  "en": "Reads publication buffers and sends frames over UDP.",
+  "vi": "Đọc các buffer của publication và gửi frame qua UDP."
+ },
+ "skj5ow8": {
+  "en": "Receiver",
+  "vi": "Receiver"
+ },
+ "1r9iusu1o": {
+  "en": "Reads UDP frames and rebuilds the stream in an image buffer.",
+  "vi": "Đọc các frame UDP và dựng lại stream trong một image buffer."
+ },
+ "g8jouq5d": {
+  "en": "Clients talk to the Conductor through a command ring buffer in shared memory. Counters in shared memory expose positions and health, so monitoring tools can read them without asking the driver.",
+  "vi": "Client nói chuyện với Conductor thông qua một ring buffer lệnh trong bộ nhớ dùng chung. Các bộ đếm (counter) trong bộ nhớ dùng chung hiển thị vị trí và tình trạng, nên các công cụ giám sát có thể đọc chúng mà không cần hỏi driver."
+ },
+ "1xrixqui": {
+  "en": "4. IPC and network",
+  "vi": "4. IPC và mạng"
+ },
+ "hqumoz4": {
+  "en": "Kind",
+  "vi": "Loại"
+ },
+ "1vsf7nzh": {
+  "en": "Path of a message",
+  "vi": "Đường đi của một thông điệp"
+ },
+ "1tfx7pp3": {
+  "en": "IPC",
+  "vi": "IPC"
+ },
+ "tdu5b634": {
+  "en": "Publisher writes the log buffer. A subscriber on the same machine reads that same buffer. No Sender or Receiver.",
+  "vi": "Publisher ghi log buffer. Một subscriber trên cùng máy đọc chính buffer đó. Không có Sender hay Receiver."
+ },
+ "t9d9b97": {
+  "en": "Network",
+  "vi": "Mạng"
+ },
+ "10tqwvo3h": {
+  "en": "Publisher writes the log buffer. The Sender sends UDP. The Receiver rebuilds a copy, the <b>image</b>. A subscriber reads the image.",
+  "vi": "Publisher ghi log buffer. Sender gửi UDP. Receiver dựng lại một bản sao, gọi là <b>image</b>. Một subscriber đọc image."
+ },
+ "5i31hf2q": {
+  "en": "The image is a replica of the publication buffer. When it is caught up the data part is identical.",
+  "vi": "Image là bản sao của buffer publication. Khi đã bắt kịp, phần dữ liệu giống hệt nhau."
+ },
+ "eszm0ui": {
+  "en": "5. Threading modes",
+  "vi": "5. Các chế độ luồng"
+ },
+ "1x1hcev28": {
+  "en": "The driver has three agents. The threading mode decides how they map to threads.",
+  "vi": "Driver có ba agent. Chế độ luồng quyết định cách chúng được ánh xạ vào các thread."
+ },
+ "n44ilu4": {
+  "en": "Mode",
+  "vi": "Chế độ"
+ },
+ "9r0see7": {
+  "en": "Threads",
+  "vi": "Số thread"
+ },
+ "1fn0bdg3": {
+  "en": "Use",
+  "vi": "Dùng khi"
+ },
+ "133xn4y9": {
+  "en": "DEDICATED",
+  "vi": "DEDICATED"
+ },
+ "1intv0gg": {
+  "en": "3, one per agent",
+  "vi": "3, mỗi agent một thread"
+ },
+ "1d3h3hr1c": {
+  "en": "The default. Lowest latency when cores are free.",
+  "vi": "Mặc định. Độ trễ thấp nhất khi còn core rảnh."
+ },
+ "1ikeoa9e": {
+  "en": "SHARED_NETWORK",
+  "vi": "SHARED_NETWORK"
+ },
+ "di57vwz": {
+  "en": "Sender and Receiver share a thread.",
+  "vi": "Sender và Receiver dùng chung một thread."
+ },
+ "254udw6": {
+  "en": "SHARED",
+  "vi": "SHARED"
+ },
+ "13z2771p": {
+  "en": "All agents on one thread.",
+  "vi": "Mọi agent trên một thread."
+ },
+ "1cl2uz17": {
+  "en": "INVOKER",
+  "vi": "INVOKER"
+ },
+ "1teg9ox1h": {
+  "en": "Your code calls the duty cycle. Good for limited CPU.",
+  "vi": "Code của bạn gọi chu kỳ làm việc (duty cycle). Phù hợp khi CPU hạn chế."
+ },
+ "1phfieq5a": {
+  "en": "Fewer threads cost little with few streams. With tens of streams or more, dedicated threads give more throughput. Match the idle strategy to the mode, since a thread that spins burns a core.",
+  "vi": "Ít thread hơn không tốn kém nhiều khi có ít stream. Với hàng chục stream trở lên, thread riêng cho thông lượng cao hơn. Hãy chọn idle strategy phù hợp với chế độ, vì một thread quay vòng (spin) sẽ đốt cả một core."
+ },
+ "c01yznn": {
+  "en": "6. Offering and polling",
+  "vi": "6. Offer và poll"
+ },
+ "bievz63h": {
+  "en": "A publisher calls <code>offer</code> and checks the result. A subscriber calls <code>poll</code> with a handler, and gets any fragments that are ready.",
+  "vi": "Publisher gọi <code>offer</code> và kiểm tra kết quả. Subscriber gọi <code>poll</code> với một handler, và nhận bất kỳ fragment nào đã sẵn sàng."
+ },
+ "15cdupv40": {
+  "en": "A negative result is normal flow, not an error. Aeron never blocks the caller. It reports the state and lets the application choose how to wait.",
+  "vi": "Kết quả âm là luồng bình thường, không phải lỗi. Aeron không bao giờ chặn bên gọi. Nó báo cáo trạng thái và để ứng dụng tự chọn cách chờ."
+ },
+ "1ydrp3eg": {
+  "en": "7. In production",
+  "vi": "7. Trong môi trường production"
+ },
+ "1k80jcv7b": {
+  "en": "Aeron is open source and sponsored by Adaptive. Transport is the base of the suite: high-throughput messaging with latency in microseconds. Archive and Cluster are built on top of it. Adaptive's paid Aeron Premium adds components such as kernel bypass networking.",
+  "vi": "Aeron là mã nguồn mở và được Adaptive tài trợ. Transport là nền tảng của bộ công cụ: truyền thông điệp thông lượng cao với độ trễ tính bằng micro giây. Archive và Cluster được xây dựng trên nó. Bản trả phí Aeron Premium của Adaptive bổ sung các thành phần như mạng kernel bypass."
+ },
+ "1kxhehin": {
+  "en": "Man Group: FX execution",
+  "vi": "Man Group: khớp lệnh FX"
+ },
+ "b4oqnu8e": {
+  "en": "Man Group runs a fully automated FX trading system that handles around $1.5 trillion of trades a year. Liquidity providers stream quotes, and the fastest responder gets the best price, so latency decides results. The team replaced its legacy messaging middleware with Aeron Transport. What they wanted:",
+  "vi": "Man Group vận hành một hệ thống giao dịch FX hoàn toàn tự động xử lý khoảng 1.500 tỷ USD giao dịch mỗi năm. Các nhà cung cấp thanh khoản gửi luồng báo giá, và bên phản hồi nhanh nhất có giá tốt nhất, nên độ trễ quyết định kết quả. Nhóm đã thay middleware truyền thông điệp cũ bằng Aeron Transport. Những gì họ muốn:"
+ },
+ "dvzehf1o": {
+  "en": "<b>Low and steady latency</b>, without long tail spikes under load.",
+  "vi": "<b>Độ trễ thấp và ổn định</b>, không có những đỉnh đuôi dài khi tải cao."
+ },
+ "1tfduek18": {
+  "en": "<b>Proven reliability</b> from wide use in finance.",
+  "vi": "<b>Độ tin cậy đã được chứng minh</b> qua việc dùng rộng rãi trong tài chính."
+ },
+ "10lm6gw20": {
+  "en": "<b>Sound design</b>, based on the mechanical sympathy ideas Aeron is known for.",
+  "vi": "<b>Thiết kế vững chắc</b>, dựa trên các ý tưởng mechanical sympathy mà Aeron nổi tiếng."
+ },
+ "xd28ifat": {
+  "en": "The first rollout ran into the Linux kernel on the old host, which held back the gains from Aeron's idle strategy. The team built a simulated execution environment and varied quote count, quote rate and idle strategy to tune the setup before going live. On a new host with a newer kernel, latency improved at every percentile, and Aeron spread to the firm's equities and futures platforms.",
+  "vi": "Lần triển khai đầu tiên vấp phải nhân Linux trên máy chủ cũ, khiến lợi ích từ idle strategy của Aeron bị kìm hãm. Nhóm xây dựng một môi trường khớp lệnh mô phỏng và thay đổi số lượng báo giá, tốc độ báo giá và idle strategy để tinh chỉnh cấu hình trước khi chạy thật. Trên một máy chủ mới với nhân mới hơn, độ trễ cải thiện ở mọi phân vị, và Aeron lan rộng sang các nền tảng cổ phiếu và hợp đồng tương lai của công ty."
+ },
+ "ubedzh1h": {
+  "en": "Simulate the real load first, then migrate in phases.",
+  "vi": "Hãy mô phỏng tải thật trước, rồi di chuyển theo từng giai đoạn."
+ },
+ "rtkau9f": {
+  "en": "Cloud benchmark",
+  "vi": "Benchmark trên cloud"
+ },
+ "bbkwb54z": {
+  "en": "In February 2024 Adaptive and Google tested Aeron 1.43.0 on Google Cloud C3 instances. Figures are 99th percentile round trip for 288-byte messages at 100,000 messages per second.",
+  "vi": "Vào tháng 2 năm 2024, Adaptive và Google đã thử nghiệm Aeron 1.43.0 trên các instance Google Cloud C3. Số liệu là thời gian khứ hồi ở phân vị thứ 99 cho thông điệp 288 byte với tốc độ 100,000 thông điệp mỗi giây."
+ },
+ "1x6z89wh": {
+  "en": "Transport edition",
+  "vi": "Phiên bản Transport"
+ },
+ "z4u1wua": {
+  "en": "Round trip",
+  "vi": "Khứ hồi"
+ },
+ "2uuq3ja": {
+  "en": "Throughput",
+  "vi": "Thông lượng"
+ },
+ "18gxi32b": {
+  "en": "Open source",
+  "vi": "Mã nguồn mở"
+ },
+ "1fid1w75": {
+  "en": "57 µs",
+  "vi": "57 µs"
+ },
+ "1a96ttcd": {
+  "en": "800,000 msg/s",
+  "vi": "800,000 msg/s"
+ },
+ "82zwn8n": {
+  "en": "Premium (kernel bypass)",
+  "vi": "Premium (kernel bypass)"
+ },
+ "kwy9u85": {
+  "en": "18 µs",
+  "vi": "18 µs"
+ },
+ "jbq5atf": {
+  "en": "4,700,000 msg/s",
+  "vi": "4,700,000 msg/s"
+ },
+ "1vj4z5g2z": {
+  "en": "These are vendor numbers from one setup. Treat them as an order of magnitude and measure your own workload.",
+  "vi": "Đây là số liệu của nhà cung cấp từ một cấu hình duy nhất. Hãy coi chúng như một bậc độ lớn và tự đo khối lượng công việc của bạn."
+ },
+ "125hd2q85": {
+  "en": "Written from the Aeron project documentation on the <a href=\"https://github.com/aeron-io/aeron/wiki\">Aeron GitHub wiki</a> and <a href=\"https://aeron.io/docs/\">aeron.io</a>. Section 7 draws on <a href=\"https://weareadaptive.com/aeron/\">Adaptive's Aeron page</a>, the <a href=\"https://aeron.io/case-studies/man-group-aeron-fx-trading/\">Man Group case study</a> and the <a href=\"https://weareadaptive.com/trading-resources/blog/aeron-google-cloud-performance-testing/\">Google Cloud test results</a>. The text and the demo are original summaries. Aeron is open source, and its trademark belongs to its owner.",
+  "vi": "Được viết dựa trên tài liệu của dự án Aeron trên <a href=\"https://github.com/aeron-io/aeron/wiki\">Aeron GitHub wiki</a> và <a href=\"https://aeron.io/docs/\">aeron.io</a>. Mục 7 tham khảo <a href=\"https://weareadaptive.com/aeron/\">trang Aeron của Adaptive</a>, <a href=\"https://aeron.io/case-studies/man-group-aeron-fx-trading/\">case study của Man Group</a> và <a href=\"https://weareadaptive.com/trading-resources/blog/aeron-google-cloud-performance-testing/\">kết quả thử nghiệm trên Google Cloud</a>. Văn bản và bản demo là các bản tóm tắt nguyên gốc. Aeron là mã nguồn mở, và thương hiệu thuộc về chủ sở hữu của nó."
+ }
+}

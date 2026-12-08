@@ -1,0 +1,762 @@
+{
+ "@title": {
+  "en": "Transaction isolation levels: a visual guide",
+  "vi": "Các mức cô lập giao dịch: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "hl35qzn": {
+  "en": "Engineering · Databases",
+  "vi": "Engineering · Databases"
+ },
+ "jl84sus": {
+  "en": "Transaction isolation levels",
+  "vi": "Các mức cô lập giao dịch"
+ },
+ "wb3t1ja2": {
+  "en": "\"Isolation\" is the I in ACID: how much one running transaction may see of, and be disturbed by, another. Every database offers a few levels with the same four names, and they mean different things in PostgreSQL, MySQL and MongoDB. This page runs each classic anomaly against each engine and level, step by step, so you can see exactly what each one lets through.",
+  "vi": "\"Cô lập\" (isolation) là chữ I trong ACID: một giao dịch đang chạy được thấy bao nhiêu từ một giao dịch khác, và bị nó làm xáo trộn đến mức nào. Cơ sở dữ liệu nào cũng cung cấp vài mức với cùng bốn cái tên, nhưng chúng lại mang nghĩa khác nhau trong PostgreSQL, MySQL và MongoDB. Trang này chạy từng anomaly kinh điển trên từng engine và từng mức, từng bước một, để bạn thấy chính xác mỗi mức cho lọt qua những gì."
+ },
+ "1heh1n0e": {
+  "en": "Run an anomaly",
+  "vi": "Chạy một anomaly"
+ },
+ "u2jawiam": {
+  "en": "Pick an anomaly, an engine and a level. The timeline shows two sessions, T1 and T2, running statements in the order given. Each step says what that engine really returns at that level, and the box underneath says whether the anomaly got through, was prevented, made one transaction wait, or turned into an error you must retry. The grid in <a href=\"#matrix\">section 8</a> shows every combination at once.",
+  "vi": "Chọn một anomaly, một engine và một mức. Dòng thời gian cho thấy hai session, T1 và T2, chạy các câu lệnh theo thứ tự đã cho. Mỗi bước cho biết engine đó thực sự trả về gì ở mức đó, và ô bên dưới cho biết anomaly đã lọt qua, bị ngăn chặn, khiến một giao dịch phải chờ, hay biến thành một lỗi mà bạn phải thử lại. Bảng ở <a href=\"#matrix\">mục 8</a> hiển thị mọi tổ hợp cùng lúc."
+ },
+ "tfl35a": {
+  "en": "Dirty read",
+  "vi": "Đọc bẩn"
+ },
+ "1swk6vsj": {
+  "en": "Non-repeatable read",
+  "vi": "Đọc không lặp lại"
+ },
+ "ncjwsi7": {
+  "en": "Phantom",
+  "vi": "Phantom"
+ },
+ "gaej34b": {
+  "en": "Lost update",
+  "vi": "Mất cập nhật"
+ },
+ "1o32mm6a": {
+  "en": "Write skew",
+  "vi": "Write skew"
+ },
+ "11caiz7a": {
+  "en": "PostgreSQL",
+  "vi": "PostgreSQL"
+ },
+ "1xerjzx5": {
+  "en": "MySQL",
+  "vi": "MySQL"
+ },
+ "134b4ld7": {
+  "en": "MongoDB",
+  "vi": "MongoDB"
+ },
+ "1jpd3tmg": {
+  "en": "Read uncommitted",
+  "vi": "Read uncommitted"
+ },
+ "1ps7ko7e": {
+  "en": "Read committed",
+  "vi": "Read committed"
+ },
+ "1w2dmhef": {
+  "en": "Repeatable read",
+  "vi": "Repeatable read"
+ },
+ "1987wj6c": {
+  "en": "Serializable",
+  "vi": "Serializable"
+ },
+ "sm4ukl2y": {
+  "en": "Both read the balance, compute a new one in the application and write it back. Does one withdrawal vanish?",
+  "vi": "Cả hai cùng đọc số dư, tính số dư mới trong ứng dụng rồi ghi lại. Liệu một lần rút tiền có biến mất?"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "kebg9615": {
+  "en": "Lost update · PostgreSQL · Read committed",
+  "vi": "Mất cập nhật · PostgreSQL · Read committed"
+ },
+ "1d11mcvl": {
+  "en": "overwrites 70 with 50",
+  "vi": "ghi đè 70 bằng 50"
+ },
+ "1h92f313x": {
+  "en": "T2's UPDATE writes the value it computed from its stale read. Final 50, expected 20. Fix: SET balance = balance - 50, or SELECT … FOR UPDATE.",
+  "vi": "UPDATE của T2 ghi giá trị nó đã tính từ lần đọc cũ. Kết quả cuối là 50, đáng lẽ phải là 20. Cách sửa: SET balance = balance - 50, hoặc SELECT … FOR UPDATE."
+ },
+ "1iuikhz1u": {
+  "en": "Setup: account A has balance 100; T1 withdraws 30, T2 withdraws 50",
+  "vi": "Thiết lập: tài khoản A có số dư 100; T1 rút 30, T2 rút 50"
+ },
+ "pu11bs1f": {
+  "en": "Statements run top to bottom, one session at a time",
+  "vi": "Các câu lệnh chạy từ trên xuống, mỗi lần một session"
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "1nvit06q": {
+  "en": "1. What isolation promises",
+  "vi": "1. Cô lập hứa hẹn điều gì"
+ },
+ "1loqsvt94": {
+  "en": "The strongest promise is <b>serializability</b>: the result of running transactions concurrently is the same as running them one after another in <i>some</i> order. If every transaction is correct on its own, a serializable database keeps the data correct no matter how they overlap. You can reason about each transaction as if it were alone.",
+  "vi": "Lời hứa mạnh nhất là <b>khả tuần tự</b> (serializability): kết quả của việc chạy các giao dịch đồng thời giống hệt như chạy chúng lần lượt theo <i>một</i> thứ tự nào đó. Nếu mỗi giao dịch tự nó đúng, một cơ sở dữ liệu serializable sẽ giữ dữ liệu đúng bất kể chúng chồng lấn nhau thế nào. Bạn có thể suy luận về mỗi giao dịch như thể nó chạy một mình."
+ },
+ "nltsba9d": {
+  "en": "Serializability costs throughput, because the database must either make transactions wait (locks) or abort some of them (validation). So databases offer <b>weaker levels</b> that allow particular kinds of interference, the <b>anomalies</b>, in exchange for speed. Choosing a level means choosing which anomalies your code is prepared to handle itself.",
+  "vi": "Khả tuần tự tốn thông lượng, vì cơ sở dữ liệu phải hoặc bắt các giao dịch chờ (khóa) hoặc hủy bớt một số (kiểm tra hợp lệ). Vì vậy các cơ sở dữ liệu cung cấp những <b>mức yếu hơn</b>, cho phép một số kiểu can thiệp nhất định, gọi là <b>anomaly</b> (bất thường), để đổi lấy tốc độ. Chọn một mức nghĩa là chọn những anomaly mà code của bạn sẵn sàng tự xử lý."
+ },
+ "al80t89": {
+  "en": "Atomicity",
+  "vi": "Tính nguyên tử (Atomicity)"
+ },
+ "1u6vfdt1p": {
+  "en": "About failures: a transaction's writes all happen or none do.",
+  "vi": "Về sự cố: các thao tác ghi của một giao dịch hoặc xảy ra hết, hoặc không xảy ra cái nào."
+ },
+ "120t6vr9": {
+  "en": "Isolation",
+  "vi": "Tính cô lập (Isolation)"
+ },
+ "b98yio1v": {
+  "en": "About concurrency: how much other running transactions can leak in.",
+  "vi": "Về đồng thời: các giao dịch khác đang chạy có thể rò rỉ vào đến mức nào."
+ },
+ "m33a9ya": {
+  "en": "Durability",
+  "vi": "Tính bền vững (Durability)"
+ },
+ "co5y6p1i": {
+  "en": "About persistence: once committed, it stays committed.",
+  "vi": "Về lưu trữ: một khi đã commit thì sẽ luôn được commit."
+ },
+ "1887lfv6s": {
+  "en": "Isolation is a different axis from replica <b>consistency</b> in the <a href=\"../cap-theorem/cap-theorem.html\">CAP theorem</a>. A single-node PostgreSQL at <code>READ COMMITTED</code> is perfectly linearizable yet allows lost updates; a serializable database can still serve a stale read from an async replica.",
+  "vi": "Cô lập là một trục khác với <b>tính nhất quán</b> giữa các bản sao trong <a href=\"../cap-theorem/cap-theorem.html\">định lý CAP</a>. Một PostgreSQL đơn node ở <code>READ COMMITTED</code> hoàn toàn linearizable nhưng vẫn cho phép mất cập nhật; một cơ sở dữ liệu serializable vẫn có thể trả về dữ liệu cũ từ một bản sao bất đồng bộ."
+ },
+ "1dwb5xus": {
+  "en": "2. The anomalies, one by one",
+  "vi": "2. Từng anomaly một"
+ },
+ "rkv06q7": {
+  "en": "Anomaly",
+  "vi": "Anomaly"
+ },
+ "iq9t525": {
+  "en": "Shape",
+  "vi": "Hình dạng"
+ },
+ "jyo94sc": {
+  "en": "Why it hurts",
+  "vi": "Vì sao nguy hiểm"
+ },
+ "1npu78b1u": {
+  "en": "T2 reads a row T1 wrote but has not committed; T1 then rolls back.",
+  "vi": "T2 đọc một dòng mà T1 đã ghi nhưng chưa commit; sau đó T1 rollback."
+ },
+ "qbbeik10": {
+  "en": "T2 acted on data that never existed.",
+  "vi": "T2 đã hành động dựa trên dữ liệu chưa từng tồn tại."
+ },
+ "4o3yzi2g": {
+  "en": "T1 reads a row, T2 updates and commits it, T1 reads it again and gets a different value.",
+  "vi": "T1 đọc một dòng, T2 cập nhật và commit dòng đó, T1 đọc lại và nhận được giá trị khác."
+ },
+ "1piq4sv2d": {
+  "en": "Checks done on the first read no longer hold; reports become internally inconsistent.",
+  "vi": "Những kiểm tra làm ở lần đọc đầu không còn đúng nữa; các báo cáo trở nên tự mâu thuẫn."
+ },
+ "zotjba33": {
+  "en": "T1 runs a query with a condition, T2 inserts a matching row and commits, T1's same query now returns more rows.",
+  "vi": "T1 chạy một truy vấn có điều kiện, T2 chèn một dòng khớp điều kiện và commit, cùng truy vấn đó của T1 giờ trả về nhiều dòng hơn."
+ },
+ "id5qrb21": {
+  "en": "\"There is no booking at 10:00\" stops being true between check and insert.",
+  "vi": "\"Không có lịch đặt nào lúc 10:00\" không còn đúng nữa giữa lúc kiểm tra và lúc chèn."
+ },
+ "dz18yf2z": {
+  "en": "Both read the same row, both write a value computed from what they read; the second write erases the first.",
+  "vi": "Cả hai đọc cùng một dòng, cả hai ghi một giá trị tính từ những gì đã đọc; lần ghi thứ hai xóa mất lần ghi thứ nhất."
+ },
+ "16na6un1f": {
+  "en": "A deposit or a stock decrement silently disappears.",
+  "vi": "Một khoản nạp tiền hoặc một lần trừ tồn kho lặng lẽ biến mất."
+ },
+ "17o63r52m": {
+  "en": "Both read an overlapping set of rows, then each updates a <i>different</i> row based on what it read.",
+  "vi": "Cả hai đọc một tập dòng chồng lấn nhau, rồi mỗi bên cập nhật một dòng <i>khác nhau</i> dựa trên những gì đã đọc."
+ },
+ "hrnpgv35": {
+  "en": "A rule across rows (\"at least one doctor on call\", \"no double booking\") breaks although no row was written twice.",
+  "vi": "Một quy tắc trải trên nhiều dòng (\"luôn có ít nhất một bác sĩ trực\", \"không đặt trùng lịch\") bị phá vỡ dù không dòng nào bị ghi hai lần."
+ },
+ "1cb1mgd9": {
+  "en": "Read skew",
+  "vi": "Read skew"
+ },
+ "1ypggg02d": {
+  "en": "T1 reads row X, T2 updates X and Y and commits, T1 reads Y: it sees old X with new Y.",
+  "vi": "T1 đọc dòng X, T2 cập nhật X và Y rồi commit, T1 đọc Y: nó thấy X cũ cùng với Y mới."
+ },
+ "6lv1cu2s": {
+  "en": "A transfer looks like money appeared or vanished. Same root as non-repeatable read, across two rows.",
+  "vi": "Một lần chuyển khoản trông như tiền tự xuất hiện hoặc biến mất. Cùng gốc rễ với đọc không lặp lại, nhưng trên hai dòng."
+ },
+ "kz30by8k": {
+  "en": "Lost update and write skew are the dangerous pair in practice: they happen at the default levels of most databases, they need no unusual timing, and they leave no error behind. The <a href=\"../database-locking/database-locking.html\">Database Locking</a> page shows the fixes that do not depend on the level: <code>SELECT … FOR UPDATE</code>, atomic updates and version columns.",
+  "vi": "Mất cập nhật và write skew là cặp nguy hiểm trong thực tế: chúng xảy ra ở mức mặc định của hầu hết cơ sở dữ liệu, không cần thời điểm bất thường nào, và không để lại lỗi gì. Trang <a href=\"../database-locking/database-locking.html\">Khóa trong cơ sở dữ liệu</a> trình bày các cách sửa không phụ thuộc vào mức cô lập: <code>SELECT … FOR UPDATE</code>, cập nhật nguyên tử và cột phiên bản."
+ },
+ "a7g5qv17": {
+  "en": "3. The four standard levels, and their gaps",
+  "vi": "3. Bốn mức chuẩn, và những lỗ hổng của chúng"
+ },
+ "1ykhiz21v": {
+  "en": "SQL-92 defines four levels by which of three phenomena they forbid:",
+  "vi": "SQL-92 định nghĩa bốn mức theo việc chúng cấm hiện tượng nào trong ba hiện tượng:"
+ },
+ "i4lhtp5": {
+  "en": "Level",
+  "vi": "Mức"
+ },
+ "1mq4g7ug": {
+  "en": "READ UNCOMMITTED",
+  "vi": "READ UNCOMMITTED"
+ },
+ "b18qbn7": {
+  "en": "allowed",
+  "vi": "cho phép"
+ },
+ "1s4s31je": {
+  "en": "READ COMMITTED",
+  "vi": "READ COMMITTED"
+ },
+ "1pjqscy9": {
+  "en": "forbidden",
+  "vi": "cấm"
+ },
+ "17hefzmf": {
+  "en": "REPEATABLE READ",
+  "vi": "REPEATABLE READ"
+ },
+ "nwnvo2c": {
+  "en": "SERIALIZABLE",
+  "vi": "SERIALIZABLE"
+ },
+ "n9n45ac3": {
+  "en": "In 1995, Berenson, Bernstein, Gray and others published \"A Critique of ANSI SQL Isolation Levels\" and showed the definitions are too loose. Forbidding those three phenomena does not give serializability: lost update and write skew are not on the list. They also described <b>snapshot isolation</b>, which most MVCC databases actually implement and which fits none of the four rows: it prevents all three phenomena yet still allows write skew.",
+  "vi": "Năm 1995, Berenson, Bernstein, Gray và các cộng sự công bố \"A Critique of ANSI SQL Isolation Levels\" và chỉ ra rằng các định nghĩa này quá lỏng. Cấm ba hiện tượng đó không đem lại khả tuần tự: mất cập nhật và write skew không có trong danh sách. Họ cũng mô tả <b>snapshot isolation</b> (cô lập theo snapshot), thứ mà phần lớn cơ sở dữ liệu MVCC thực sự cài đặt và không khớp với hàng nào trong bốn hàng: nó ngăn cả ba hiện tượng nhưng vẫn cho phép write skew."
+ },
+ "kmfpay32": {
+  "en": "The level names are a minimum. Each engine maps them to whatever its machinery does, and that is what you get.",
+  "vi": "Tên các mức chỉ là mức tối thiểu. Mỗi engine ánh xạ chúng vào những gì cơ chế của nó làm được, và đó là thứ bạn nhận được."
+ },
+ "13n11fn2l": {
+  "en": "PostgreSQL's <code>REPEATABLE READ</code> is snapshot isolation, stronger than the standard (no phantoms).",
+  "vi": "<code>REPEATABLE READ</code> của PostgreSQL là snapshot isolation, mạnh hơn chuẩn (không có phantom)."
+ },
+ "1jvmivy2n": {
+  "en": "Oracle's <code>SERIALIZABLE</code> is also snapshot isolation, weaker than the standard (write skew passes).",
+  "vi": "<code>SERIALIZABLE</code> của Oracle cũng là snapshot isolation, yếu hơn chuẩn (write skew lọt qua)."
+ },
+ "vo45qh2n": {
+  "en": "MySQL's <code>REPEATABLE READ</code> is snapshot reads plus locking writes, which still allows lost updates.",
+  "vi": "<code>REPEATABLE READ</code> của MySQL là đọc theo snapshot cộng với ghi có khóa, vẫn cho phép mất cập nhật."
+ },
+ "cx4pxp2e": {
+  "en": "MongoDB does not use the names at all: it has read concerns and snapshot transactions.",
+  "vi": "MongoDB hoàn toàn không dùng các tên này: nó có read concern và giao dịch snapshot."
+ },
+ "1yep09fy": {
+  "en": "4. How engines implement isolation",
+  "vi": "4. Các engine cài đặt cô lập như thế nào"
+ },
+ "1as00469": {
+  "en": "Mechanism",
+  "vi": "Cơ chế"
+ },
+ "1f7fug8f": {
+  "en": "How it isolates",
+  "vi": "Cách cô lập"
+ },
+ "t05i6w4": {
+  "en": "Cost",
+  "vi": "Chi phí"
+ },
+ "1m55u1p7": {
+  "en": "Used by",
+  "vi": "Được dùng bởi"
+ },
+ "1j17s9sk": {
+  "en": "Locking (strict 2PL)",
+  "vi": "Khóa (strict 2PL)"
+ },
+ "iqfs8n2l": {
+  "en": "Readers take shared locks, writers exclusive ones, held to commit; range locks stop phantoms.",
+  "vi": "Người đọc lấy khóa chia sẻ, người ghi lấy khóa độc quyền, giữ đến khi commit; khóa phạm vi ngăn phantom."
+ },
+ "g1rla01f": {
+  "en": "Readers and writers wait for each other; deadlocks.",
+  "vi": "Người đọc và người ghi phải chờ nhau; deadlock."
+ },
+ "1m2m14m1h": {
+  "en": "MySQL <code>SERIALIZABLE</code>, SQL Server without snapshots, DB2",
+  "vi": "MySQL <code>SERIALIZABLE</code>, SQL Server khi không dùng snapshot, DB2"
+ },
+ "58ggvgd": {
+  "en": "MVCC snapshot",
+  "vi": "Snapshot MVCC"
+ },
+ "rzw5gz39": {
+  "en": "Each row keeps versions; a reader sees the versions committed before its snapshot was taken. Writers still lock rows.",
+  "vi": "Mỗi dòng giữ nhiều phiên bản; người đọc thấy các phiên bản đã commit trước khi snapshot của nó được tạo. Người ghi vẫn khóa dòng."
+ },
+ "oh6sud1s": {
+  "en": "Old versions to store and clean up (VACUUM, undo logs, history).",
+  "vi": "Phải lưu và dọn dẹp các phiên bản cũ (VACUUM, undo log, history)."
+ },
+ "1uybkzj1a": {
+  "en": "PostgreSQL, InnoDB, Oracle, MongoDB WiredTiger",
+  "vi": "PostgreSQL, InnoDB, Oracle, MongoDB WiredTiger"
+ },
+ "1endfg6r": {
+  "en": "Serializable snapshot (SSI)",
+  "vi": "Serializable snapshot (SSI)"
+ },
+ "c352o35": {
+  "en": "Snapshot reads, plus tracking of read/write dependencies; abort a transaction that would close a dangerous cycle.",
+  "vi": "Đọc theo snapshot, cộng với theo dõi các phụ thuộc đọc/ghi; hủy giao dịch nào sắp khép kín một chu trình nguy hiểm."
+ },
+ "x96o1o15": {
+  "en": "Aborts and retries, some false positives.",
+  "vi": "Hủy và thử lại, đôi khi báo động nhầm."
+ },
+ "1x4j8wx10": {
+  "en": "PostgreSQL <code>SERIALIZABLE</code>, CockroachDB",
+  "vi": "PostgreSQL <code>SERIALIZABLE</code>, CockroachDB"
+ },
+ "15cd0c0r": {
+  "en": "When is the snapshot taken?",
+  "vi": "Snapshot được tạo khi nào?"
+ },
+ "33583s34": {
+  "en": "With MVCC, the difference between <code>READ COMMITTED</code> and <code>REPEATABLE READ</code> is only how often you get a fresh snapshot.",
+  "vi": "Với MVCC, khác biệt giữa <code>READ COMMITTED</code> và <code>REPEATABLE READ</code> chỉ là bạn nhận snapshot mới thường xuyên đến đâu."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "1g5zf721i": {
+  "en": "Snapshot per statement versus snapshot per transaction",
+  "vi": "Snapshot theo từng câu lệnh so với snapshot theo từng giao dịch"
+ },
+ "6xxoyr2z": {
+  "en": "Fig 2 · PostgreSQL and MySQL take the transaction snapshot at the first statement that reads, not at BEGIN.",
+  "vi": "Hình 2 · PostgreSQL và MySQL tạo snapshot của giao dịch ở câu lệnh đọc đầu tiên, không phải ở BEGIN."
+ },
+ "ijo24ack": {
+  "en": "Writes are where the engines part ways. A snapshot tells you what to <i>read</i>; it cannot stop two transactions from <i>writing</i> the same row. When T2 wants to update a row that T1 changed after T2's snapshot, the engine has three choices: overwrite it anyway (MySQL <code>REPEATABLE READ</code>, PostgreSQL <code>READ COMMITTED</code>), refuse with an error (PostgreSQL <code>REPEATABLE READ</code>, MongoDB transactions), or never get there because a lock made T2 wait earlier (MySQL <code>SERIALIZABLE</code>).",
+  "vi": "Thao tác ghi là chỗ các engine rẽ sang những hướng khác nhau. Snapshot cho bạn biết cần <i>đọc</i> gì; nó không thể ngăn hai giao dịch cùng <i>ghi</i> vào một dòng. Khi T2 muốn cập nhật một dòng mà T1 đã thay đổi sau snapshot của T2, engine có ba lựa chọn: cứ ghi đè (MySQL <code>REPEATABLE READ</code>, PostgreSQL <code>READ COMMITTED</code>), từ chối bằng một lỗi (PostgreSQL <code>REPEATABLE READ</code>, giao dịch MongoDB), hoặc không bao giờ đi đến đó vì một khóa đã bắt T2 chờ từ trước (MySQL <code>SERIALIZABLE</code>)."
+ },
+ "1jbxoccd": {
+  "en": "5. PostgreSQL",
+  "vi": "5. PostgreSQL"
+ },
+ "120sha0c": {
+  "en": "What you get",
+  "vi": "Bạn nhận được gì"
+ },
+ "4qjjbp2j": {
+  "en": "Accepted, but behaves exactly like <code>READ COMMITTED</code>. PostgreSQL never shows uncommitted data.",
+  "vi": "Được chấp nhận, nhưng hoạt động y hệt <code>READ COMMITTED</code>. PostgreSQL không bao giờ hiển thị dữ liệu chưa commit."
+ },
+ "190wgobo": {
+  "en": "READ COMMITTED <i>(default)</i>",
+  "vi": "READ COMMITTED <i>(mặc định)</i>"
+ },
+ "6pv1ry62": {
+  "en": "New snapshot for every statement. An <code>UPDATE</code> or <code>DELETE</code> that meets a row changed by a concurrent transaction waits for it, then re-checks its <code>WHERE</code> against the <i>new</i> version and continues. Lost updates and write skew pass.",
+  "vi": "Snapshot mới cho mỗi câu lệnh. Một <code>UPDATE</code> hoặc <code>DELETE</code> gặp dòng đã bị một giao dịch đồng thời thay đổi sẽ chờ giao dịch đó, rồi kiểm tra lại <code>WHERE</code> trên phiên bản <i>mới</i> và tiếp tục. Mất cập nhật và write skew lọt qua."
+ },
+ "t3iq2t6y": {
+  "en": "Snapshot isolation: one snapshot for the whole transaction, so no non-repeatable reads and no phantoms. Updating or locking a row that changed since the snapshot fails with <code>40001 could not serialize access due to concurrent update</code>. Write skew passes.",
+  "vi": "Snapshot isolation: một snapshot cho toàn bộ giao dịch, nên không có đọc không lặp lại và không có phantom. Cập nhật hoặc khóa một dòng đã thay đổi kể từ snapshot sẽ thất bại với <code>40001 could not serialize access due to concurrent update</code>. Write skew lọt qua."
+ },
+ "17iz8me69": {
+  "en": "Serializable Snapshot Isolation. Same snapshot reads, plus SIREAD markers that record what was read; a read/write dependency cycle aborts one transaction with <code>40001</code>. Truly serializable. Never blocks more than <code>REPEATABLE READ</code>.",
+  "vi": "Serializable Snapshot Isolation. Vẫn đọc theo snapshot, cộng thêm các dấu SIREAD ghi lại những gì đã đọc; một chu trình phụ thuộc đọc/ghi sẽ khiến một giao dịch bị hủy với <code>40001</code>. Thực sự serializable. Không bao giờ chặn nhiều hơn <code>REPEATABLE READ</code>."
+ },
+ "1pnt8c582": {
+  "en": "<b>The re-check surprise.</b> At <code>READ COMMITTED</code>, <code>UPDATE … WHERE status = 'new'</code> re-evaluates the condition only on rows it found in its snapshot. A row that becomes <code>'new'</code> after the statement started is not seen; a row that stops being <code>'new'</code> is skipped. Usually what you want, occasionally baffling.",
+  "vi": "<b>Bất ngờ từ việc kiểm tra lại.</b> Ở <code>READ COMMITTED</code>, <code>UPDATE … WHERE status = 'new'</code> chỉ đánh giá lại điều kiện trên những dòng nó tìm thấy trong snapshot. Một dòng trở thành <code>'new'</code> sau khi câu lệnh bắt đầu sẽ không được thấy; một dòng thôi là <code>'new'</code> sẽ bị bỏ qua. Thường thì đó là điều bạn muốn, đôi khi lại gây khó hiểu."
+ },
+ "r3y90a6k": {
+  "en": "<b>SSI is cheap if transactions are short.</b> Mark read-only transactions <code>READ ONLY</code> so SSI can drop their tracking, and keep indexes on the columns you filter by, so predicate tracking stays at row or page level instead of the whole relation.",
+  "vi": "<b>SSI rẻ nếu giao dịch ngắn.</b> Đánh dấu các giao dịch chỉ đọc là <code>READ ONLY</code> để SSI bỏ theo dõi chúng, và giữ index trên các cột bạn dùng để lọc, để việc theo dõi predicate dừng ở mức dòng hoặc trang thay vì cả bảng."
+ },
+ "6kod5u3n": {
+  "en": "<b>Mixing levels.</b> SSI only protects transactions that all run at <code>SERIALIZABLE</code>. One <code>READ COMMITTED</code> writer can still create the anomaly.",
+  "vi": "<b>Trộn lẫn các mức.</b> SSI chỉ bảo vệ các giao dịch khi tất cả đều chạy ở <code>SERIALIZABLE</code>. Chỉ một người ghi ở <code>READ COMMITTED</code> vẫn có thể tạo ra anomaly."
+ },
+ "1kwcs9nf": {
+  "en": "6. MySQL InnoDB",
+  "vi": "6. MySQL InnoDB"
+ },
+ "1e9ye892": {
+  "en": "The key to InnoDB is that it has two kinds of read. A <b>consistent read</b>, a plain <code>SELECT</code>, reads a snapshot and takes no locks. A <b>current read</b>, used by <code>UPDATE</code>, <code>DELETE</code>, <code>INSERT … SELECT</code> and <code>SELECT … FOR UPDATE / FOR SHARE</code>, reads the latest committed version and locks it. Inside one <code>REPEATABLE READ</code> transaction the two can disagree.",
+  "vi": "Chìa khóa để hiểu InnoDB là nó có hai kiểu đọc. <b>Consistent read</b> (đọc nhất quán), tức một <code>SELECT</code> thông thường, đọc một snapshot và không lấy khóa nào. <b>Current read</b> (đọc hiện tại), được dùng bởi <code>UPDATE</code>, <code>DELETE</code>, <code>INSERT … SELECT</code> và <code>SELECT … FOR UPDATE / FOR SHARE</code>, đọc phiên bản đã commit mới nhất và khóa nó. Bên trong cùng một giao dịch <code>REPEATABLE READ</code>, hai kiểu này có thể cho kết quả khác nhau."
+ },
+ "1hwpnbp1z": {
+  "en": "Plain reads see the newest version, committed or not: real dirty reads.",
+  "vi": "Đọc thông thường thấy phiên bản mới nhất, dù đã commit hay chưa: đọc bẩn thực sự."
+ },
+ "5ylgc781": {
+  "en": "Fresh snapshot for each consistent read. Current reads lock only matching index records: gap locks are off except for foreign key and duplicate-key checks, and an <code>UPDATE</code> releases locks on rows that turn out not to match (\"semi-consistent read\"). Fewer deadlocks; common in high-write OLTP.",
+  "vi": "Snapshot mới cho mỗi consistent read. Current read chỉ khóa các bản ghi index khớp điều kiện: gap lock bị tắt trừ khi kiểm tra khóa ngoại và trùng khóa, và một <code>UPDATE</code> sẽ nhả khóa trên các dòng hóa ra không khớp (\"semi-consistent read\"). Ít deadlock hơn; phổ biến trong OLTP ghi nhiều."
+ },
+ "15msonep": {
+  "en": "REPEATABLE READ <i>(default)</i>",
+  "vi": "REPEATABLE READ <i>(mặc định)</i>"
+ },
+ "1wwgufr6h": {
+  "en": "One snapshot per transaction, set by the first consistent read. Current reads use next-key locks, so locking reads see no phantoms. But a plain read followed by an <code>UPDATE</code> uses two different views: the lost update and write skew pass.",
+  "vi": "Một snapshot cho mỗi giao dịch, được xác lập ở consistent read đầu tiên. Current read dùng next-key lock, nên đọc có khóa không thấy phantom. Nhưng một lần đọc thông thường theo sau bởi một <code>UPDATE</code> dùng hai góc nhìn khác nhau: mất cập nhật và write skew lọt qua."
+ },
+ "139fetn5v": {
+  "en": "Like <code>REPEATABLE READ</code>, but with autocommit off every plain <code>SELECT</code> becomes <code>SELECT … FOR SHARE</code>. Isolation by locking: conflicts wait, and read-then-write races end in deadlocks (error 1213) that roll one side back.",
+  "vi": "Giống <code>REPEATABLE READ</code>, nhưng khi tắt autocommit thì mọi <code>SELECT</code> thông thường trở thành <code>SELECT … FOR SHARE</code>. Cô lập bằng khóa: xung đột thì chờ, và các cuộc đua đọc-rồi-ghi kết thúc bằng deadlock (lỗi 1213) khiến một bên bị rollback."
+ },
+ "1tmajiw10": {
+  "en": "The two views inside one transaction",
+  "vi": "Hai góc nhìn bên trong một giao dịch"
+ },
+ "cca4kj6k": {
+  "en": "If you read with <code>SELECT … FOR UPDATE</code> instead, the first read is a current read too and takes next-key locks, so T2's insert would wait. In MySQL, \"use a locking read when you intend to write\" is the rule that makes <code>REPEATABLE READ</code> safe.",
+  "vi": "Nếu bạn đọc bằng <code>SELECT … FOR UPDATE</code>, lần đọc đầu cũng là current read và lấy next-key lock, nên lệnh chèn của T2 sẽ phải chờ. Trong MySQL, \"dùng đọc có khóa khi bạn định ghi\" là quy tắc giúp <code>REPEATABLE READ</code> an toàn."
+ },
+ "igda8ia": {
+  "en": "7. MongoDB",
+  "vi": "7. MongoDB"
+ },
+ "nc4p7224": {
+  "en": "MongoDB has no isolation level setting. Its guarantees come in three layers:",
+  "vi": "MongoDB không có thiết lập mức cô lập. Các bảo đảm của nó chia thành ba lớp:"
+ },
+ "1csm4d25": {
+  "en": "Layer",
+  "vi": "Lớp"
+ },
+ "oh44cp9": {
+  "en": "Guarantee",
+  "vi": "Bảo đảm"
+ },
+ "41nrm6f": {
+  "en": "Single document",
+  "vi": "Một document"
+ },
+ "m72o0z4j": {
+  "en": "Every write to one document is atomic and isolated: no reader ever sees half of it. This is enough for most operations if related data is embedded in one document.",
+  "vi": "Mọi thao tác ghi vào một document đều nguyên tử và cô lập: không người đọc nào thấy được một nửa của nó. Điều này đủ cho phần lớn thao tác nếu dữ liệu liên quan được nhúng trong cùng một document."
+ },
+ "zpsy9a1b": {
+  "en": "Multi-document operations outside a transaction",
+  "vi": "Thao tác nhiều document bên ngoài giao dịch"
+ },
+ "1bhntl15r": {
+  "en": "Each document is changed atomically, but the operation as a whole is not: an <code>updateMany</code> can be seen half done, and a long <code>find</code> can return documents changed while it runs. Roughly <code>READ COMMITTED</code> per document.",
+  "vi": "Mỗi document được thay đổi một cách nguyên tử, nhưng toàn bộ thao tác thì không: một <code>updateMany</code> có thể bị thấy khi mới làm được một nửa, và một <code>find</code> chạy lâu có thể trả về các document bị thay đổi trong lúc nó chạy. Gần giống <code>READ COMMITTED</code> trên từng document."
+ },
+ "jep7gb1c": {
+  "en": "Multi-document transactions (4.0+, sharded 4.2+)",
+  "vi": "Giao dịch nhiều document (4.0+, sharded từ 4.2+)"
+ },
+ "1n9pjjr6u": {
+  "en": "Snapshot isolation. All reads see one snapshot; writes stay invisible until commit. A write to a document that another transaction changed after your snapshot aborts with <code>WriteConflict</code>, labelled <code>TransientTransactionError</code>. Write skew still passes.",
+  "vi": "Snapshot isolation. Mọi lần đọc thấy cùng một snapshot; các thao tác ghi vô hình cho đến khi commit. Ghi vào một document mà giao dịch khác đã thay đổi sau snapshot của bạn sẽ bị hủy với <code>WriteConflict</code>, gắn nhãn <code>TransientTransactionError</code>. Write skew vẫn lọt qua."
+ },
+ "ba9wbju": {
+  "en": "Read concern and write concern",
+  "vi": "Read concern và write concern"
+ },
+ "1nbx8fv5o": {
+  "en": "Because MongoDB is replicated, it adds a second question: has this data reached a majority of replicas? <code>readConcern</code> chooses what a read may return, <code>writeConcern</code> how many replicas must acknowledge a write.",
+  "vi": "Vì MongoDB được nhân bản, nó thêm một câu hỏi thứ hai: dữ liệu này đã đến được đa số bản sao chưa? <code>readConcern</code> chọn một lần đọc được phép trả về gì, <code>writeConcern</code> chọn bao nhiêu bản sao phải xác nhận một lần ghi."
+ },
+ "1x8x77b": {
+  "en": "readConcern",
+  "vi": "readConcern"
+ },
+ "1mgai107": {
+  "en": "Returns",
+  "vi": "Trả về"
+ },
+ "10622wmh": {
+  "en": "<code>\"local\"</code> <i>(default)</i>",
+  "vi": "<code>\"local\"</code> <i>(mặc định)</i>"
+ },
+ "1u0w5m953": {
+  "en": "The node's latest data. Never another transaction's uncommitted writes, but it may return writes that are later <b>rolled back</b> after a primary failover: a replication-level \"dirty read\".",
+  "vi": "Dữ liệu mới nhất của node. Không bao giờ là các thao tác ghi chưa commit của giao dịch khác, nhưng có thể trả về các thao tác ghi về sau bị <b>rollback</b> sau một lần failover primary: một kiểu \"đọc bẩn\" ở cấp nhân bản."
+ },
+ "1xsmpf2b": {
+  "en": "<code>\"available\"</code>",
+  "vi": "<code>\"available\"</code>"
+ },
+ "1uydres2b": {
+  "en": "Like local; on sharded clusters may also return orphaned documents. Lowest latency.",
+  "vi": "Giống local; trên cụm sharded còn có thể trả về document mồ côi. Độ trễ thấp nhất."
+ },
+ "5mtcswa": {
+  "en": "<code>\"majority\"</code>",
+  "vi": "<code>\"majority\"</code>"
+ },
+ "zeitok1u": {
+  "en": "Only data acknowledged by a majority, which cannot be rolled back.",
+  "vi": "Chỉ dữ liệu đã được đa số xác nhận, không thể bị rollback."
+ },
+ "pxo63re": {
+  "en": "<code>\"linearizable\"</code>",
+  "vi": "<code>\"linearizable\"</code>"
+ },
+ "37ofyh30": {
+  "en": "Single-document reads that reflect every majority write completed before the read began. Slow; primary only.",
+  "vi": "Đọc một document, phản ánh mọi lần ghi majority đã hoàn tất trước khi lần đọc bắt đầu. Chậm; chỉ trên primary."
+ },
+ "cvk1ula": {
+  "en": "<code>\"snapshot\"</code>",
+  "vi": "<code>\"snapshot\"</code>"
+ },
+ "10tzhdw28": {
+  "en": "A consistent majority-committed snapshot across documents. Used by transactions.",
+  "vi": "Một snapshot nhất quán, đã commit theo majority, trên nhiều document. Được giao dịch sử dụng."
+ },
+ "1hhuaq352": {
+  "en": "<b>Causal consistency.</b> A client session with <code>causalConsistency: true</code> and majority read and write concerns gives read-your-writes and monotonic reads, even when reading from secondaries.",
+  "vi": "<b>Nhất quán nhân quả.</b> Một session client với <code>causalConsistency: true</code> cùng read concern và write concern majority sẽ cho read-your-writes và monotonic reads, kể cả khi đọc từ secondary."
+ },
+ "1lhj4rv4z": {
+  "en": "<b>Limits.</b> Transactions abort after 60 s by default (<code>transactionLifetimeLimitSeconds</code>), and do not wait long for locks (<code>maxTransactionLockRequestTimeoutMillis</code>, 5 ms). Keep them small.",
+  "vi": "<b>Giới hạn.</b> Giao dịch bị hủy sau 60 s theo mặc định (<code>transactionLifetimeLimitSeconds</code>), và không chờ khóa lâu (<code>maxTransactionLockRequestTimeoutMillis</code>, 5 ms). Hãy giữ chúng nhỏ."
+ },
+ "4rfjpm4l": {
+  "en": "<b>Write skew fix.</b> Make both transactions write a shared document, such as a per-shift counter. The second one then hits a write conflict instead of quietly committing.",
+  "vi": "<b>Cách sửa write skew.</b> Cho cả hai giao dịch cùng ghi vào một document chung, chẳng hạn một bộ đếm theo ca trực. Giao dịch thứ hai khi đó sẽ gặp xung đột ghi thay vì lặng lẽ commit."
+ },
+ "1rq3i9qf": {
+  "en": "8. Side by side",
+  "vi": "8. Đặt cạnh nhau"
+ },
+ "1cf1jah1q": {
+  "en": "Every cell is one run of Fig 1. Click a cell to load it above.",
+  "vi": "Mỗi ô là một lần chạy của Hình 1. Nhấn vào một ô để tải nó lên phía trên."
+ },
+ "1rudo4e": {
+  "en": "Engine · level",
+  "vi": "Engine · mức"
+ },
+ "1s71onpt": {
+  "en": "PostgreSQL · Read uncommitted",
+  "vi": "PostgreSQL · Read uncommitted"
+ },
+ "x1b0r09": {
+  "en": "prevented",
+  "vi": "bị ngăn"
+ },
+ "1rw3gs67": {
+  "en": "happens",
+  "vi": "xảy ra"
+ },
+ "11fmusc11": {
+  "en": "PostgreSQL · Read committed (default)",
+  "vi": "PostgreSQL · Read committed (mặc định)"
+ },
+ "5nfegns": {
+  "en": "PostgreSQL · Repeatable read",
+  "vi": "PostgreSQL · Repeatable read"
+ },
+ "1mogeoud": {
+  "en": "error · retry",
+  "vi": "lỗi · thử lại"
+ },
+ "1xmi0gxp": {
+  "en": "PostgreSQL · Serializable",
+  "vi": "PostgreSQL · Serializable"
+ },
+ "1nvffp3o": {
+  "en": "MySQL · Read uncommitted",
+  "vi": "MySQL · Read uncommitted"
+ },
+ "s2p3w6m": {
+  "en": "MySQL · Read committed",
+  "vi": "MySQL · Read committed"
+ },
+ "14y7cnlx": {
+  "en": "MySQL · Repeatable read (default)",
+  "vi": "MySQL · Repeatable read (mặc định)"
+ },
+ "dp6m43k": {
+  "en": "MySQL · Serializable",
+  "vi": "MySQL · Serializable"
+ },
+ "1j6mdk95": {
+  "en": "waits",
+  "vi": "chờ"
+ },
+ "246qi3y": {
+  "en": "MongoDB · No transaction (default)",
+  "vi": "MongoDB · Không giao dịch (mặc định)"
+ },
+ "a0whffw": {
+  "en": "MongoDB · Transaction (snapshot)",
+  "vi": "MongoDB · Giao dịch (snapshot)"
+ },
+ "sg6wlb9k": {
+  "en": "Two patterns stand out. Lost update and write skew are allowed by every default level: <code>READ COMMITTED</code> in PostgreSQL, <code>REPEATABLE READ</code> in MySQL, no transaction in MongoDB. And the strong levels prevent anomalies in two different ways: PostgreSQL and MongoDB raise an error to retry, MySQL <code>SERIALIZABLE</code> makes you wait and then breaks the deadlock.",
+  "vi": "Có hai quy luật nổi bật. Mất cập nhật và write skew được mọi mức mặc định cho phép: <code>READ COMMITTED</code> trong PostgreSQL, <code>REPEATABLE READ</code> trong MySQL, không giao dịch trong MongoDB. Và các mức mạnh ngăn anomaly theo hai cách khác nhau: PostgreSQL và MongoDB báo lỗi để thử lại, MySQL <code>SERIALIZABLE</code> bắt bạn chờ rồi phá deadlock."
+ },
+ "1h28fv2u": {
+  "en": "Other engines in one line each",
+  "vi": "Các engine khác, mỗi cái một dòng"
+ },
+ "1ojm9cx3b": {
+  "en": "<b>Oracle:</b> <code>READ COMMITTED</code> (default) and <code>SERIALIZABLE</code>, which is snapshot isolation and raises ORA-08177 on write conflicts.",
+  "vi": "<b>Oracle:</b> <code>READ COMMITTED</code> (mặc định) và <code>SERIALIZABLE</code>, vốn là snapshot isolation và báo ORA-08177 khi có xung đột ghi."
+ },
+ "1c3yaop4j": {
+  "en": "<b>SQL Server:</b> all four standard levels using locks, plus <code>SNAPSHOT</code>; with <code>READ_COMMITTED_SNAPSHOT</code> on, <code>READ COMMITTED</code> reads row versions instead of taking shared locks.",
+  "vi": "<b>SQL Server:</b> cả bốn mức chuẩn dùng khóa, cộng thêm <code>SNAPSHOT</code>; khi bật <code>READ_COMMITTED_SNAPSHOT</code>, <code>READ COMMITTED</code> đọc các phiên bản dòng thay vì lấy khóa chia sẻ."
+ },
+ "wco0zc34": {
+  "en": "<b>CockroachDB:</b> <code>SERIALIZABLE</code> by default, <code>READ COMMITTED</code> optional. <b>Spanner:</b> serializable, with external consistency.",
+  "vi": "<b>CockroachDB:</b> mặc định là <code>SERIALIZABLE</code>, <code>READ COMMITTED</code> là tùy chọn. <b>Spanner:</b> serializable, kèm external consistency (nhất quán ngoại)."
+ },
+ "xksh1wx": {
+  "en": "9. Choosing a level, and retrying",
+  "vi": "9. Chọn mức, và thử lại"
+ },
+ "nvo571k": {
+  "en": "If your transaction…",
+  "vi": "Nếu giao dịch của bạn…"
+ },
+ "s3y93q4": {
+  "en": "Then",
+  "vi": "Thì"
+ },
+ "1f6oe831z": {
+  "en": "Is a single atomic statement (<code>UPDATE … SET x = x - 1 WHERE … AND x &gt; 0</code>)",
+  "vi": "Là một câu lệnh nguyên tử duy nhất (<code>UPDATE … SET x = x - 1 WHERE … AND x &gt; 0</code>)"
+ },
+ "1msv047q": {
+  "en": "The default level is fine.",
+  "vi": "Mức mặc định là đủ."
+ },
+ "1id27eku": {
+  "en": "Reads a row and writes it back",
+  "vi": "Đọc một dòng rồi ghi lại"
+ },
+ "10dsqpe2u": {
+  "en": "Default level plus <code>SELECT … FOR UPDATE</code> or a version check. Or PostgreSQL <code>REPEATABLE READ</code> with retries.",
+  "vi": "Mức mặc định cộng với <code>SELECT … FOR UPDATE</code> hoặc kiểm tra phiên bản. Hoặc PostgreSQL <code>REPEATABLE READ</code> kèm thử lại."
+ },
+ "1e6eqzv27": {
+  "en": "Reads several rows and needs them consistent with each other (reports, exports)",
+  "vi": "Đọc nhiều dòng và cần chúng nhất quán với nhau (báo cáo, xuất dữ liệu)"
+ },
+ "92adsq1a": {
+  "en": "<code>REPEATABLE READ</code> / snapshot, ideally read-only.",
+  "vi": "<code>REPEATABLE READ</code> / snapshot, tốt nhất là chỉ đọc."
+ },
+ "ha5oyc1u": {
+  "en": "Checks a rule across rows, then writes (bookings, quotas, on-call)",
+  "vi": "Kiểm tra một quy tắc trên nhiều dòng rồi ghi (đặt lịch, hạn mức, lịch trực)"
+ },
+ "1lcvjdq22": {
+  "en": "<code>SERIALIZABLE</code> with retries, a constraint, or a lock on a shared parent row.",
+  "vi": "<code>SERIALIZABLE</code> kèm thử lại, một ràng buộc, hoặc một khóa trên dòng cha dùng chung."
+ },
+ "190m2lp1o": {
+  "en": "Must never see data that could be rolled back after failover",
+  "vi": "Không bao giờ được thấy dữ liệu có thể bị rollback sau failover"
+ },
+ "d196oa21": {
+  "en": "MongoDB <code>readConcern: \"majority\"</code>; in SQL engines, synchronous replication.",
+  "vi": "MongoDB <code>readConcern: \"majority\"</code>; trong các engine SQL, nhân bản đồng bộ."
+ },
+ "dde3cr57": {
+  "en": "Stronger levels do not make errors go away; they turn silent corruption into explicit failures. Code that uses them must retry the <b>whole</b> transaction, from the first read, on these errors:",
+  "vi": "Các mức mạnh hơn không làm lỗi biến mất; chúng biến hỏng dữ liệu âm thầm thành thất bại tường minh. Code dùng chúng phải thử lại <b>toàn bộ</b> giao dịch, từ lần đọc đầu tiên, khi gặp các lỗi sau:"
+ },
+ "1ovbg4b6": {
+  "en": "Engine",
+  "vi": "Engine"
+ },
+ "3g4e3a8": {
+  "en": "Retry on",
+  "vi": "Thử lại khi gặp"
+ },
+ "1mu9poz1k": {
+  "en": "SQLSTATE <code>40001</code> (serialization failure), <code>40P01</code> (deadlock)",
+  "vi": "SQLSTATE <code>40001</code> (lỗi tuần tự hóa), <code>40P01</code> (deadlock)"
+ },
+ "elqqfq1z": {
+  "en": "Error 1213 (deadlock), 1205 (lock wait timeout, and roll back yourself)",
+  "vi": "Lỗi 1213 (deadlock), 1205 (hết thời gian chờ khóa, và bạn tự rollback)"
+ },
+ "1p96d3427": {
+  "en": "Error label <code>TransientTransactionError</code>; <code>UnknownTransactionCommitResult</code> on commit",
+  "vi": "Nhãn lỗi <code>TransientTransactionError</code>; <code>UnknownTransactionCommitResult</code> khi commit"
+ },
+ "lrjhq63f": {
+  "en": "Do not retry by re-running only the failed statement: the values you read earlier in the transaction are what made it fail.",
+  "vi": "Đừng thử lại bằng cách chỉ chạy lại câu lệnh bị lỗi: chính các giá trị bạn đã đọc trước đó trong giao dịch là thứ khiến nó thất bại."
+ },
+ "1dl7bbwi": {
+  "en": "10. Misconceptions",
+  "vi": "10. Những hiểu lầm"
+ },
+ "160xruw3h": {
+  "en": "<b>\"REPEATABLE READ means the same thing everywhere.\"</b> PostgreSQL's raises an error on a lost update; MySQL's silently allows it.",
+  "vi": "<b>\"REPEATABLE READ ở đâu cũng mang nghĩa như nhau.\"</b> Của PostgreSQL báo lỗi khi mất cập nhật; của MySQL lặng lẽ cho phép."
+ },
+ "impz3z4z": {
+  "en": "<b>\"SERIALIZABLE means everything runs one at a time.\"</b> Transactions still run concurrently. The engine only guarantees an equivalent serial order, by waiting or aborting when needed.",
+  "vi": "<b>\"SERIALIZABLE nghĩa là mọi thứ chạy lần lượt từng cái một.\"</b> Các giao dịch vẫn chạy đồng thời. Engine chỉ bảo đảm có một thứ tự tuần tự tương đương, bằng cách chờ hoặc hủy khi cần."
+ },
+ "1a4x83s2u": {
+  "en": "<b>\"Snapshot isolation is serializable.\"</b> It still allows write skew. Oracle calls it <code>SERIALIZABLE</code> anyway.",
+  "vi": "<b>\"Snapshot isolation là serializable.\"</b> Nó vẫn cho phép write skew. Dù vậy Oracle vẫn gọi nó là <code>SERIALIZABLE</code>."
+ },
+ "1870nai37": {
+  "en": "<b>\"Using a transaction makes my read-modify-write safe.\"</b> Only at a level, or with a lock, that prevents lost updates.",
+  "vi": "<b>\"Dùng giao dịch là thao tác đọc-sửa-ghi của tôi an toàn.\"</b> Chỉ khi ở một mức, hoặc có một khóa, ngăn được mất cập nhật."
+ },
+ "18285g93m": {
+  "en": "<b>\"MongoDB has no isolation.\"</b> It has strong single-document atomicity and snapshot transactions; it just does not use the SQL names.",
+  "vi": "<b>\"MongoDB không có cô lập.\"</b> Nó có tính nguyên tử mạnh trên từng document và giao dịch snapshot; chỉ là nó không dùng các tên của SQL."
+ },
+ "1dg6x0k4v": {
+  "en": "<b>\"Higher isolation is always slower.\"</b> PostgreSQL <code>SERIALIZABLE</code> adds little overhead for short transactions with low contention; the real cost is the retry rate under contention.",
+  "vi": "<b>\"Cô lập cao hơn thì luôn chậm hơn.\"</b> PostgreSQL <code>SERIALIZABLE</code> thêm rất ít chi phí cho các giao dịch ngắn và ít tranh chấp; chi phí thực sự là tỉ lệ thử lại khi tranh chấp cao."
+ },
+ "14xorma3b": {
+  "en": "Related: <a href=\"../database-locking/database-locking.html\">Database Locking</a> shows the locks behind these levels, and the <a href=\"../cap-theorem/cap-theorem.html\">CAP theorem</a> covers consistency between replicas.",
+  "vi": "Liên quan: <a href=\"../database-locking/database-locking.html\">Khóa trong cơ sở dữ liệu</a> trình bày các khóa đứng sau những mức này, và <a href=\"../cap-theorem/cap-theorem.html\">định lý CAP</a> bàn về tính nhất quán giữa các bản sao."
+ }
+}

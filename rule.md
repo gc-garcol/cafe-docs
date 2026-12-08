@@ -12,7 +12,35 @@ Use these skills when creating or editing a doc:
 
 ## 2. Language
 
-All content is written in English. This covers page text, code comments, and the registry in `index.js`.
+Every page is bilingual, English and Vietnamese, and always will be. Readers switch with the **EN | VI** button (top right of the home page and of every doc); the choice is remembered.
+
+- **English is the source.** Page text, code comments and the registry in `index.js` are written in English.
+- **Vietnamese is required for every doc**, never optional. A doc is not finished until its Vietnamese covers every block. See "Bilingual docs" below.
+- The home page's own interface text is translated in the `VI` table at the top of `index.js`; when you add or change a home-page label, add its Vietnamese there and a `data-i18n` attribute in `index.html`.
+- Keep technical terms, code, identifiers, formulas and proper names (AWS, CloudWatch, `SKIP LOCKED`) in their original form inside Vietnamese text; translate the explanation around them.
+
+### Bilingual docs
+
+Do not hand-write Vietnamese into the doc's HTML. Keep the HTML in English and put the translation in a sidecar next to it:
+
+1. Write the English doc. Give the page its structure with real elements (`h1`-`h3`, `p`, `li`, `td`, `figcaption`, `button`, `label`, `.card-title`, `.eyebrow`, `.hint`). Text in a bare `<div>` or `<span>` that is not one of these is not picked up for translation, and text inside `<pre>`, `<code>`, `<svg>` and blocks that contain an `id`, an input or an `aria-live` region is left alone on purpose, because the page's own scripts update them.
+2. Run `node build-i18n.mjs extract content/.../<name>.html`. It writes `<name>.vi.json` with one entry per block: `{ "<key>": { "en": "<English>", "vi": "" } }`.
+3. Fill every `"vi"` with the Vietnamese. Keep the inline tags (`<b>`, `<code>`, `<a href>`) exactly as in `"en"` and translate only the words. Translate `@title` and the `Back to ...` links too.
+4. Run `node build-i18n.mjs build`. It writes `<name>.vi.js` (loaded on demand when the reader picks VI) and prints any `partial` doc, which means blocks are still untranslated.
+5. If you edit the English later, run `extract` again: blocks whose English changed get an empty `"vi"` and must be retranslated (the old translation is dropped, so a stale one never shows).
+6. Commit the `.vi.json` and `.vi.js` files with the doc.
+
+### How the Vietnamese should read
+
+Write it the way a good Vietnamese teacher would explain the idea, not as a translation. A reader should not be able to tell that an English page came first.
+
+- **Rewrite the sentence, don't map it word for word.** Put the Vietnamese in its own natural order: topic first, then the comment. Split long English sentences, or join short ones, when that reads better.
+- **Avoid calques:** overusing "nó", "của việc", "được … bởi", "một cách + adjective", "trong khi" for "while", "thực hiện", "tiến hành", "điều này" at the start of every sentence. Use natural connectors instead: "thì", "mà", "nên", "vì vậy", "tức là", "nói cách khác", "lúc này".
+- **Terms:** use the standard Vietnamese term where one exists and is really used (đạo hàm, tích phân, ma trận, kỳ vọng, phương sai, xác suất, phân phối chuẩn, quyền chọn mua/bán for call/put, danh mục, phòng hộ, lợi suất, độ biến động). Keep the English term when Vietnamese engineers and quants normally say it in English (cache, thread, commit, deadlock, hash, API, backtest, drawdown, martingale, VaR). On first use, a term that could be unclear may carry the other language in brackets once, e.g. "độ trôi (drift)".
+- **Tone:** direct and friendly, addressing the reader as "bạn" where the English uses "you". Keep sentences short.
+- **Never change meaning, numbers, formulas, code or tags.** Formulas, `<code>`, names and every HTML tag stay exactly as in the English.
+
+`node build-search.mjs` adds `lang.js` (the switch) and `search-highlight.js` to every page. Interactive widgets keep their English labels only where the page's own script sets the text at run time; put that text in a block the script does not touch, or have the script read its strings from the page.
 
 ## 3. Content pages
 
@@ -50,3 +78,5 @@ The category, index, and search data live in `index.js`, not in the HTML.
 - [ ] The page opens correctly from the file system.
 - [ ] The "Back to home" and "Back to <category>" links work.
 - [ ] The doc is registered in `DOCS` and appears in search, the mind map, and contents.
+- [ ] The doc has `<name>.vi.json` and `<name>.vi.js` with every block translated (`node build-i18n.mjs build` shows no `partial` line for it), and the EN | VI button switches the whole page.
+- [ ] `node build-search.mjs` was run, so the search index and the page scripts are current.

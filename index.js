@@ -2700,6 +2700,63 @@ const DOCS = [
   },
 ];
 
+
+// ---------- language (English / Vietnamese) ----------
+// English is the source text; VI maps an English UI string to its Vietnamese translation.
+// Doc pages and their content stay in English. Category, topic and tag names are data, not UI.
+const VI = {
+  'Cafe Docs · Visual guides': 'Cafe Docs · Hướng dẫn trực quan',
+  'Learn it by touching it': 'Học bằng cách chạm vào nó',
+  'Interactive explainers for data structures and algorithms. Search by keyword, filter by category or tag, or explore the graph.': 'Các bài giải thích tương tác về cấu trúc dữ liệu và thuật toán. Tìm theo từ khóa, lọc theo danh mục hoặc thẻ, hoặc khám phá sơ đồ.',
+  'Search and filters': 'Tìm kiếm và bộ lọc',
+  'Search title, topic, tag or any text in the docs…': 'Tìm tiêu đề, chủ đề, thẻ hoặc bất kỳ nội dung nào trong tài liệu…',
+  'Search docs': 'Tìm tài liệu',
+  'Level': 'Cấp độ', 'Sort': 'Sắp xếp',
+  'Learning order': 'Thứ tự học', 'Title': 'Tiêu đề', 'Category': 'Danh mục',
+  'Clear filters': 'Xóa bộ lọc', 'Clear': 'Xóa',
+  'Matches inside the docs': 'Kết quả trong nội dung tài liệu',
+  'Cards': 'Thẻ', 'Graph': 'Sơ đồ', 'Contents': 'Mục lục',
+  'No docs match. Try fewer words or clear the filters.': 'Không có tài liệu phù hợp. Hãy thử ít từ hơn hoặc xóa bộ lọc.',
+  'Hover to see links · drag a node to pull it · drag the background to pan · scroll to zoom · click a doc to open it': 'Rê chuột để xem liên kết · kéo nút để kéo nó · kéo nền để di chuyển · cuộn để phóng to/thu nhỏ · bấm vào tài liệu để mở',
+  'Tags': 'Thẻ', 'Find a tag…': 'Tìm thẻ…', 'Find a tag': 'Tìm thẻ',
+  'Category & topic hubs': 'Nút danh mục và chủ đề', 'Shake': 'Lắc', 'Fit': 'Vừa khung',
+  'Add a doc by appending an entry to DOCS in index.js.': 'Thêm tài liệu bằng cách bổ sung một mục vào DOCS trong index.js.',
+  'All rights reserved. Personal, non-commercial reading only; no copying, redistribution or commercial use. See': 'Bảo lưu mọi quyền. Chỉ được đọc cá nhân, phi thương mại; không sao chép, phân phối lại hay dùng cho mục đích thương mại. Xem',
+  'All': 'Tất cả', 'Beginner': 'Cơ bản', 'Intermediate': 'Trung cấp', 'Advanced': 'Nâng cao',
+  'Topic:': 'Chủ đề:', 'Filtering by tag:': 'Đang lọc theo thẻ:',
+  'Remove topic filter': 'Bỏ bộ lọc chủ đề', 'Remove tag filter': 'Bỏ bộ lọc thẻ',
+  'No tag matches.': 'Không có thẻ phù hợp.',
+  'In the text': 'Trong nội dung', 'Introduction': 'Mở đầu',
+  'top': 'top', 'of': 'trong', 'doc': 'tài liệu', 'docs': 'tài liệu',
+  'No doc text matches': 'Không có nội dung nào khớp với',
+  'Related:': 'Liên quan:', 'also': 'cũng thuộc', 'Nothing to list': 'Không có gì để liệt kê',
+  'Zoom in': 'Phóng to', 'Zoom out': 'Thu nhỏ', 'Filter by category': 'Lọc theo danh mục', 'Graph controls': 'Điều khiển sơ đồ',
+  'Full screen': 'Toàn màn hình', 'Exit full screen': 'Thoát toàn màn hình',
+  'Full screen (F)': 'Toàn màn hình (F)', 'Exit full screen (Esc)': 'Thoát toàn màn hình (Esc)',
+  'Filter by': 'Lọc theo',
+};
+let LANG = 'en';
+try { LANG = localStorage.getItem('lang') === 'vi' ? 'vi' : 'en'; } catch (e) {}
+const t = k => (LANG === 'vi' && VI[k]) || k;
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.dataset.en ??= el.innerHTML; el.innerHTML = LANG === 'vi' ? VI[el.dataset.i18n] || el.dataset.en : el.dataset.en; });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  [['mapIn', 'Zoom in'], ['mapOut', 'Zoom out']].forEach(([id, k]) => { const b = document.getElementById(id); if (b) b.setAttribute('aria-label', t(k)); });
+  const mc = document.querySelector('.mapctl'); if (mc) mc.setAttribute('aria-label', t('Graph controls'));
+  const lg = document.getElementById('mapLegend'); if (lg) lg.setAttribute('aria-label', t('Filter by category'));
+  document.querySelectorAll('#lang [data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === LANG));
+  const full = document.getElementById('mapCard');
+  if (full) setFullLabel(full.classList.contains('full'));
+}
+function setLang(l) {
+  LANG = l === 'vi' ? 'vi' : 'en';
+  try { localStorage.setItem('lang', LANG); } catch (e) {}
+  applyLang();
+  render(true);
+}
+
 // ---------- helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2793,11 +2850,11 @@ function renderControls() {
   const cats = ['All', ...allCats()];
   $('#cats').innerHTML = cats.map(c => {
     const n = c === 'All' ? DOCS.length : DOCS.filter(d => inCat(d, c)).length;
-    return `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${state.cat === c}">${esc(c)} <span class="n">${n}</span></button>`;
+    return `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${state.cat === c}">${esc(c === 'All' ? t(c) : c)} <span class="n">${n}</span></button>`;
   }).join('');
 
   const levels = ['All', ...new Set(DOCS.map(d => d.level))];
-  $('#level').innerHTML = levels.map(l => `<option ${state.level === l ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  $('#level').innerHTML = levels.map(l => `<option value="${esc(l)}" ${state.level === l ? 'selected' : ''}>${esc(t(l))}</option>`).join('');
   $('#sort').value = state.sort;
 
   renderTags();
@@ -2818,13 +2875,13 @@ function renderTags() {
   const at = $('#activeTags');
   at.hidden = !state.tag && !state.topic;
   at.innerHTML = (state.topic
-    ? `<span class="lbl">Topic:</span><button type="button" class="tag" data-topic-clear aria-pressed="true" aria-label="Remove topic filter ${esc(state.topic)}">${esc(state.cat)} › ${esc(state.topic)}<span class="x" aria-hidden="true">×</span></button>`
+    ? `<span class="lbl">${t('Topic:')}</span><button type="button" class="tag" data-topic-clear aria-pressed="true" aria-label="${t('Remove topic filter')} ${esc(state.topic)}">${esc(state.cat)} › ${esc(state.topic)}<span class="x" aria-hidden="true">×</span></button>`
     : '') + (state.tag
-    ? `<span class="lbl">Filtering by tag:</span><button type="button" class="tag" data-tag="${esc(state.tag)}" aria-pressed="true" aria-label="Remove tag filter ${esc(state.tag)}">#${esc(state.tag)}<span class="x" aria-hidden="true">×</span></button>`
+    ? `<span class="lbl">${t('Filtering by tag:')}</span><button type="button" class="tag" data-tag="${esc(state.tag)}" aria-pressed="true" aria-label="${t('Remove tag filter')} ${esc(state.tag)}">#${esc(state.tag)}<span class="x" aria-hidden="true">×</span></button>`
     : '');
   $('#tags').innerHTML = shown.map(t =>
     `<button type="button" class="tag" data-tag="${esc(t)}" aria-pressed="${state.tag === t}">#${esc(t)}<span class="n">${tagCount[t]}</span></button>`).join('')
-    || '<span class="tag-none">No tag matches.</span>';
+    || `<span class="tag-none">${t('No tag matches.')}</span>`;
 }
 
 
@@ -2899,10 +2956,10 @@ function renderHits() {
     if (token !== FT.token) return;
     const all = searchContent(index, q), shown = all.slice(0, FT.max);
     box.hidden = false;
-    if (!shown.length) { box.innerHTML = `<h2 class="hits-h">In the text</h2><p class="hits-none">No doc text matches “${esc(q)}”.</p>`; return; }
-    box.innerHTML = `<h2 class="hits-h">In the text <span class="n">${all.length > shown.length ? `top ${shown.length} of ${all.length}` : all.length} doc${all.length === 1 ? '' : 's'}</span></h2><ul class="hits">` +
+    if (!shown.length) { box.innerHTML = `<h2 class="hits-h">${t('In the text')}</h2><p class="hits-none">${t('No doc text matches')} “${esc(q)}”.</p>`; return; }
+    box.innerHTML = `<h2 class="hits-h">${t('In the text')} <span class="n">${all.length > shown.length ? `${t('top')} ${shown.length} ${t('of')} ${all.length}` : all.length} ${t(all.length === 1 ? 'doc' : 'docs')}</span></h2><ul class="hits">` +
       shown.map(r => `<li class="hit"><a class="hit-title" href="${esc(hitUrl(r.e.doc, q, ''))}">${markAll(r.e.doc.title, r.re)}<span class="hit-cat">${esc(r.e.doc.category)} · ${esc(r.e.doc.topic)}</span></a><ul>` +
-        r.secs.map(({ s }) => `<li><a class="hit-sec" href="${esc(hitUrl(r.e.doc, q, s.h))}"><span class="hit-h">${s.h ? markAll(s.h, r.re) : 'Introduction'}</span><span class="hit-ctx">${snippet(s, r.terms, r.re)}</span></a></li>`).join('') +
+        r.secs.map(({ s }) => `<li><a class="hit-sec" href="${esc(hitUrl(r.e.doc, q, s.h))}"><span class="hit-h">${s.h ? markAll(s.h, r.re) : t('Introduction')}</span><span class="hit-ctx">${snippet(s, r.terms, r.re)}</span></a></li>`).join('') +
         '</ul></li>').join('') + '</ul>';
   });
 }
@@ -2918,14 +2975,14 @@ function cardTags(d) {
 }
 function renderList() {
   const docs = visibleDocs();
-  $('#count').textContent = `${docs.length} of ${DOCS.length} docs`;
+  $('#count').textContent = `${docs.length} ${t('of')} ${DOCS.length} ${t('docs')}`;
   $('#empty').hidden = docs.length > 0;
   $('#list').innerHTML = docs.map(d => {
     const p = place(d, state.cat), others = placements(d).filter(x => x.category !== p.category).map(x => x.category);
     return `
     <li class="doc">
       <a class="doc-link" href="${esc(d.path)}">
-        <div class="eyebrow">${highlight(p.category)} · ${highlight(p.topic)}${others.length ? ` <span class="also">· also ${others.map(highlight).join(', ')}</span>` : ''}</div>
+        <div class="eyebrow">${highlight(p.category)} · ${highlight(p.topic)}${others.length ? ` <span class="also">· ${t('also')} ${others.map(highlight).join(', ')}</span>` : ''}</div>
         <h3>${highlight(d.title)}</h3>
         <p>${highlight(d.summary)}</p>
       </a>
@@ -2933,7 +2990,7 @@ function renderList() {
         <span class="lvl">${esc(d.level)}</span>
         ${cardTags(d)}
       </div>
-      ${d.related && d.related.length ? `<div class="rel">Related: ${d.related.map(r => {
+      ${d.related && d.related.length ? `<div class="rel">${t('Related:')} ${d.related.map(r => {
         const x = DOCS.find(z => z.title === r);
         return x ? `<a href="${esc(x.path)}">${esc(r)}</a>` : esc(r);
       }).join(', ')}</div>` : ''}
@@ -2952,7 +3009,7 @@ function renderToc() {
     `<li><b>${esc(c)}</b><ul>${Object.keys(tree[c]).sort(byTopic(c)).map(t => tree[c][t].sort(byOrderIn(c)) &&
       `<li><span class="topic">${esc(t)}</span><ul>${tree[c][t].map(d =>
         `<li><a href="${esc(d.path)}">${esc(d.title)}</a></li>`).join('')}</ul></li>`).join('')}</ul></li>`).join('')
-    || '<li class="na">Nothing to list</li>';
+    || `<li class="na">${t('Nothing to list')}</li>`;
 }
 
 // ---------- graph view (Obsidian-style force-directed graph) ----------
@@ -3191,7 +3248,7 @@ function initMapControls() {
     const [x, y] = pt(e);
     if (!drag) {
       const n = nodeAt(x, y);
-      if (n !== G.hover) { G.hover = n; cv.style.cursor = n ? 'pointer' : ''; cv.title = n ? (n.doc ? n.doc.summary : n.kind === 'topic' ? `Filter by ${n.cat} › ${n.topic}` : `Filter by ${n.label}`) : ''; drawGraph(); }
+      if (n !== G.hover) { G.hover = n; cv.style.cursor = n ? 'pointer' : ''; cv.title = n ? (n.doc ? n.doc.summary : n.kind === 'topic' ? `${t('Filter by')} ${n.cat} › ${n.topic}` : `${t('Filter by')} ${n.label}`) : ''; drawGraph(); }
       return;
     }
     if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) < 4) return;
@@ -3235,13 +3292,18 @@ function initMapControls() {
   });
 }
 // full screen: the card fills the window (works everywhere) and also asks the browser for real full screen
+function setFullLabel(on) {
+  const b = $('#mapFull');
+  if (!b) return;
+  b.textContent = (on ? '⤡ ' : '⤢ ') + t(on ? 'Exit full screen' : 'Full screen');
+  b.title = t(on ? 'Exit full screen (Esc)' : 'Full screen (F)');
+}
 function setFull(on) {
   const card = $('#mapCard'), b = $('#mapFull');
   card.classList.toggle('full', on);
   document.body.classList.toggle('no-scroll', on);
   b.setAttribute('aria-pressed', on);
-  b.textContent = on ? '⤡ Exit full screen' : '⤢ Full screen';
-  b.title = on ? 'Exit full screen (Esc)' : 'Full screen (F)';
+  setFullLabel(on);
   try {
     if (on && card.requestFullscreen && !document.fullscreenElement) card.requestFullscreen().catch(() => {});
     if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -3275,12 +3337,14 @@ function setView(v) {
 }
 
 function init() {
+  applyLang();
   readHash();
   $('#q').value = state.q;
   render(true);
   setView(sessionStorage.getItem('view') || 'list');
   initMapControls();
 
+  $('#lang').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b) setLang(b.dataset.lang); });
   $('#q').addEventListener('input', e => { state.q = e.target.value; render(false); });
   $('#tagq').addEventListener('input', e => { state.tagq = e.target.value; renderTags(); });
   $('#clearTag').addEventListener('click', () => { state.tag = ''; render(false); });

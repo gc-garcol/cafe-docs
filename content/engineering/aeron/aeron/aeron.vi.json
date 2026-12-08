@@ -1,0 +1,458 @@
+{
+ "@title": {
+  "en": "Aeron Cluster: a visual guide",
+  "vi": "Aeron Cluster: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "hv82mhn": {
+  "en": "Engineering · Messaging",
+  "vi": "Engineering · Messaging"
+ },
+ "17x1dmsd": {
+  "en": "Aeron Cluster",
+  "vi": "Aeron Cluster"
+ },
+ "sanh7e5n": {
+  "en": "A framework for fault-tolerant services built as replicated state machines. Clients send commands in, one leader puts them in a single order, and every node applies that same log to reach the same state.",
+  "vi": "Một framework cho các service chịu lỗi được xây dựng dưới dạng máy trạng thái nhân bản. Client gửi lệnh vào, một leader xếp chúng theo một thứ tự duy nhất, và mọi node áp dụng cùng log đó để đạt cùng một trạng thái."
+ },
+ "60o6p9l": {
+  "en": "Try the cluster first",
+  "vi": "Thử cluster trước"
+ },
+ "11z6w907i": {
+  "en": "Three nodes hold a copy of the log. <b>Send bid</b> makes the leader append a command and replicate it. An entry turns solid once a majority has it, and only then does the service apply it. <b>Crash</b> a node and see what still works. Crash the leader and the others elect a new one.",
+  "vi": "Ba node giữ một bản sao của log. <b>Gửi giá</b> khiến leader ghi thêm một lệnh và nhân bản nó. Một mục trở thành nét liền khi đa số đã có nó, và chỉ khi đó service mới áp dụng nó. Hãy <b>làm sập</b> một node và xem cái gì vẫn hoạt động. Làm sập leader thì các node còn lại sẽ bầu leader mới."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "bg6opk13": {
+  "en": "A three-node cluster running an auction",
+  "vi": "Một cluster ba node chạy một phiên đấu giá"
+ },
+ "1mvre116": {
+  "en": "Node 0",
+  "vi": "Node 0"
+ },
+ "1mlrsc26": {
+  "en": "Node 1",
+  "vi": "Node 1"
+ },
+ "1mbs6n36": {
+  "en": "Node 2",
+  "vi": "Node 2"
+ },
+ "1v0dkh01t": {
+  "en": "Solid entry = committed · dashed = recorded but not yet committed",
+  "vi": "Mục nét liền = đã commit · nét đứt = đã ghi nhận nhưng chưa commit"
+ },
+ "gyr7ko8": {
+  "en": "Send bid",
+  "vi": "Gửi giá"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Đặt lại"
+ },
+ "nethd0c": {
+  "en": "Crash node 0",
+  "vi": "Làm sập node 0"
+ },
+ "not31zc": {
+  "en": "Crash node 1",
+  "vi": "Làm sập node 1"
+ },
+ "nysoqyc": {
+  "en": "Crash node 2",
+  "vi": "Làm sập node 2"
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "j1auvj8": {
+  "en": "<a href=\"#idea\">The idea</a>",
+  "vi": "<a href=\"#idea\">Ý tưởng</a>"
+ },
+ "4lsnpfk": {
+  "en": "<a href=\"#parts\">Components of a node</a>",
+  "vi": "<a href=\"#parts\">Các thành phần của một node</a>"
+ },
+ "1svs3tej": {
+  "en": "<a href=\"#flow\">How a command flows</a>",
+  "vi": "<a href=\"#flow\">Luồng đi của một lệnh</a>"
+ },
+ "1rzxdcyb": {
+  "en": "<a href=\"#determinism\">Determinism</a>",
+  "vi": "<a href=\"#determinism\">Tính tất định</a>"
+ },
+ "66la8mm": {
+  "en": "<a href=\"#snapshots\">Snapshots and recovery</a>",
+  "vi": "<a href=\"#snapshots\">Snapshot và khôi phục</a>"
+ },
+ "1se5y6vk": {
+  "en": "<a href=\"#elections\">Elections and quorum</a>",
+  "vi": "<a href=\"#elections\">Bầu cử và quorum</a>"
+ },
+ "7tcusr": {
+  "en": "<a href=\"#service\">Writing a clustered service</a>",
+  "vi": "<a href=\"#service\">Viết một clustered service</a>"
+ },
+ "1jzr62oe": {
+  "en": "<a href=\"#modes\">Ways to run it</a>",
+  "vi": "<a href=\"#modes\">Các cách vận hành</a>"
+ },
+ "y316hld": {
+  "en": "<a href=\"#production\">In production</a>",
+  "vi": "<a href=\"#production\">Trong production</a>"
+ },
+ "195ydw17": {
+  "en": "<a href=\"#sources\">Sources</a>",
+  "vi": "<a href=\"#sources\">Nguồn tham khảo</a>"
+ },
+ "laumwwb": {
+  "en": "1. The idea",
+  "vi": "1. Ý tưởng"
+ },
+ "1m1ngua7r": {
+  "en": "A service that must not lose data cannot live on one machine. Aeron Cluster keeps several copies. Clients send commands, called <b>ingress</b>. The cluster merges them into one ordered <b>log</b>, and each node runs the same service code over that log. Replies go back to the client as <b>egress</b>.",
+  "vi": "Một service không được phép mất dữ liệu thì không thể sống trên một máy duy nhất. Aeron Cluster giữ nhiều bản sao. Client gửi lệnh, gọi là <b>ingress</b>. Cluster gộp chúng thành một <b>log</b> có thứ tự, và mỗi node chạy cùng code service trên log đó. Phản hồi quay về client dưới dạng <b>egress</b>."
+ },
+ "j8xhxu6r": {
+  "en": "It uses the Raft consensus algorithm with a strong leader. The leader decides the order and copies the log to the <b>followers</b>. The system keeps working while a majority of nodes, <code>n / 2 + 1</code>, is available, and it behaves as if there were one copy.",
+  "vi": "Nó dùng thuật toán đồng thuận Raft với một leader mạnh. Leader quyết định thứ tự và sao chép log sang các <b>follower</b>. Hệ thống tiếp tục hoạt động khi đa số node, <code>n / 2 + 1</code>, còn sẵn sàng, và nó hành xử như thể chỉ có một bản sao."
+ },
+ "wv8pqk27": {
+  "en": "Same starting state, same ordered inputs, same code: same result on every node.",
+  "vi": "Cùng trạng thái ban đầu, cùng đầu vào có thứ tự, cùng code: cùng kết quả trên mọi node."
+ },
+ "1y2j161n": {
+  "en": "2. Components of a node",
+  "vi": "2. Các thành phần của một node"
+ },
+ "125jcc74g": {
+  "en": "Aeron Cluster is made from parts that already exist in Aeron. A node needs one of each. They talk over IPC, so they can share a process or run in separate ones.",
+  "vi": "Aeron Cluster được ghép từ những phần đã có sẵn trong Aeron. Một node cần mỗi loại một cái. Chúng giao tiếp qua IPC, nên có thể chạy chung một process hoặc ở các process riêng."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "1qx7lwfg": {
+  "en": "One cluster node",
+  "vi": "Một node của cluster"
+ },
+ "tecsm925": {
+  "en": "Arrows show use of the Media Driver, and the Module's requests to the Archive",
+  "vi": "Mũi tên thể hiện việc sử dụng Media Driver, và các request của Module tới Archive"
+ },
+ "11qvxccg": {
+  "en": "Consensus Module",
+  "vi": "Consensus Module"
+ },
+ "k1ki5j3n": {
+  "en": "The key part. It orders client messages, coordinates recording and acknowledgement across nodes, and hands entries to the services.",
+  "vi": "Phần then chốt. Nó sắp thứ tự message của client, điều phối việc ghi nhận và xác nhận giữa các node, và chuyển các mục cho service."
+ },
+ "w0suw57": {
+  "en": "Archive",
+  "vi": "Archive"
+ },
+ "8p59it31": {
+  "en": "Raft is a log replication protocol, so the log has to be stored. Aeron Archive records it, and snapshots too.",
+  "vi": "Raft là giao thức nhân bản log, nên log phải được lưu trữ. Aeron Archive ghi lại nó, và cả các snapshot."
+ },
+ "1dxufu7h": {
+  "en": "Clustered Service",
+  "vi": "Clustered Service"
+ },
+ "1tiyspv25": {
+  "en": "Your application logic. A node can run one or more services in the container.",
+  "vi": "Logic ứng dụng của bạn. Một node có thể chạy một hoặc nhiều service trong container."
+ },
+ "40cumtm": {
+  "en": "3. How a command flows",
+  "vi": "3. Luồng đi của một lệnh"
+ },
+ "107zxda25": {
+  "en": "A client connects and sends a command. A follower redirects it to the leader.",
+  "vi": "Client kết nối và gửi một lệnh. Follower chuyển hướng nó tới leader."
+ },
+ "3fsr022g": {
+  "en": "The leader's Consensus Module appends the command to the log and the Archive records it.",
+  "vi": "Consensus Module của leader ghi thêm lệnh vào log và Archive ghi nhận nó."
+ },
+ "tuk7qo1z": {
+  "en": "Followers receive the log, record it, and report how far they have got.",
+  "vi": "Các follower nhận log, ghi nhận nó, và báo cáo mình đã tới đâu."
+ },
+ "168iz4c1j": {
+  "en": "Once a majority has recorded an entry, it is <b>committed</b>.",
+  "vi": "Khi đa số đã ghi nhận một mục, mục đó được <b>commit</b>."
+ },
+ "1qdt6rx29": {
+  "en": "Services consume the log only up to the committed position, then reply on egress.",
+  "vi": "Service chỉ tiêu thụ log đến vị trí đã commit, rồi phản hồi qua egress."
+ },
+ "a523yb35": {
+  "en": "Services never see an entry that could still be lost. This is why the dashed entries in the demo are not applied.",
+  "vi": "Service không bao giờ thấy một mục vẫn còn có thể bị mất. Đó là lý do các mục nét đứt trong demo không được áp dụng."
+ },
+ "8vbh02e": {
+  "en": "4. Determinism",
+  "vi": "4. Tính tất định"
+ },
+ "1ca9sax6y": {
+  "en": "Replication and recovery are the same problem. A stopped node returns to its state by starting from a known state, then replaying the ordered log. That works only if the service is deterministic: the same inputs must give the same results every time.",
+  "vi": "Nhân bản và khôi phục là cùng một bài toán. Một node bị dừng quay lại trạng thái của nó bằng cách bắt đầu từ một trạng thái đã biết, rồi phát lại log có thứ tự. Cách này chỉ hoạt động nếu service là tất định: cùng đầu vào phải luôn cho cùng kết quả."
+ },
+ "1uorbs77": {
+  "en": "Pitfall",
+  "vi": "Cạm bẫy"
+ },
+ "3y5rrzi": {
+  "en": "What to do instead",
+  "vi": "Nên làm gì thay thế"
+ },
+ "7h6nubl": {
+  "en": "Wall-clock timestamps",
+  "vi": "Dấu thời gian theo đồng hồ hệ thống"
+ },
+ "1qnw3k21f": {
+  "en": "Use the time the cluster supplies with each message",
+  "vi": "Dùng thời gian mà cluster cung cấp kèm mỗi message"
+ },
+ "1ljvm68e": {
+  "en": "Random numbers",
+  "vi": "Số ngẫu nhiên"
+ },
+ "5vii331q": {
+  "en": "Avoid them, or take a seed from the initial state or a message",
+  "vi": "Tránh dùng, hoặc lấy seed từ trạng thái ban đầu hay từ một message"
+ },
+ "11txvdwk": {
+  "en": "Reading config files",
+  "vi": "Đọc file cấu hình"
+ },
+ "tgeu1f15": {
+  "en": "Send configuration changes in as messages",
+  "vi": "Gửi thay đổi cấu hình vào dưới dạng message"
+ },
+ "12n79g5j": {
+  "en": "Iterating hash maps",
+  "vi": "Duyệt hash map"
+ },
+ "ikkjh319": {
+  "en": "Use an ordered collection, or sort before use",
+  "vi": "Dùng collection có thứ tự, hoặc sắp xếp trước khi dùng"
+ },
+ "tjzci9p": {
+  "en": "5. Snapshots and recovery",
+  "vi": "5. Snapshot và khôi phục"
+ },
+ "1nmrwrg59": {
+  "en": "Replaying a log from the beginning of time is slow. A <b>snapshot</b> is the service state as of one log position. To recover, a node loads the latest snapshot and replays the log from that point.",
+  "vi": "Phát lại log từ thuở ban đầu thì chậm. Một <b>snapshot</b> là trạng thái service tại một vị trí log. Để khôi phục, một node nạp snapshot mới nhất và phát lại log từ điểm đó."
+ },
+ "v8hgoo8g": {
+  "en": "The Archive records snapshots, so another node can fetch them from it. No shared file system is needed. Pick the snapshot interval from the message volume, the speed of your logic, and the recovery time you can accept. If replaying a day takes two hours, a snapshot every 30 minutes is a sensible choice.",
+  "vi": "Archive ghi lại các snapshot, nên node khác có thể lấy chúng từ đó. Không cần hệ thống file dùng chung. Hãy chọn chu kỳ snapshot dựa trên lưu lượng message, tốc độ logic của bạn, và thời gian khôi phục bạn chấp nhận được. Nếu phát lại một ngày mất hai giờ, snapshot mỗi 30 phút là lựa chọn hợp lý."
+ },
+ "1ex0rsdn": {
+  "en": "6. Elections and quorum",
+  "vi": "6. Bầu cử và quorum"
+ },
+ "q8ihl365": {
+  "en": "When the leader fails, the remaining nodes hold an <b>election</b>. The new leader comes from the members with the most up-to-date log, and a new <b>term</b> begins. Try it in the demo: crash the leader and watch which node takes over.",
+  "vi": "Khi leader gặp sự cố, các node còn lại tổ chức <b>bầu cử</b>. Leader mới đến từ các thành viên có log cập nhật nhất, và một <b>term</b> mới bắt đầu. Hãy thử trong demo: làm sập leader và xem node nào lên thay."
+ },
+ "1e7jukk1d": {
+  "en": "With a majority up, the cluster keeps committing.",
+  "vi": "Khi đa số còn hoạt động, cluster tiếp tục commit."
+ },
+ "3z3hwb2i": {
+  "en": "Without a majority there is no leader and no new commits. Entries wait until nodes return.",
+  "vi": "Không có đa số thì không có leader và không có commit mới. Các mục chờ cho đến khi các node quay lại."
+ },
+ "cgdkg937": {
+  "en": "Use 3 or 5 nodes. Two nodes work, but both must agree, so one failure stops progress until you reconfigure by hand.",
+  "vi": "Hãy dùng 3 hoặc 5 node. Hai node vẫn chạy được, nhưng cả hai phải đồng ý, nên một sự cố sẽ làm ngừng tiến trình cho đến khi bạn cấu hình lại bằng tay."
+ },
+ "1avv1xfu": {
+  "en": "7. Writing a clustered service",
+  "vi": "7. Viết một clustered service"
+ },
+ "123s28j54": {
+  "en": "You implement the <code>ClusteredService</code> interface. The container calls it with lifecycle events and messages. This sketch shows the shape only, and the real signatures have more parameters.",
+  "vi": "Bạn hiện thực interface <code>ClusteredService</code>. Container gọi nó với các sự kiện vòng đời và message. Bản phác thảo này chỉ thể hiện hình dạng, các chữ ký thật có nhiều tham số hơn."
+ },
+ "390hk724": {
+  "en": "The timestamp comes from the cluster, which keeps the service deterministic.",
+  "vi": "Dấu thời gian đến từ cluster, giúp service giữ được tính tất định."
+ },
+ "t5xybwh": {
+  "en": "8. Ways to run it",
+  "vi": "8. Các cách vận hành"
+ },
+ "n44ilu4": {
+  "en": "Mode",
+  "vi": "Chế độ"
+ },
+ "1fn0bdg3": {
+  "en": "Use",
+  "vi": "Dùng khi"
+ },
+ "17qfy1nb": {
+  "en": "Single node",
+  "vi": "Một node"
+ },
+ "1s7e9zh20": {
+  "en": "Development, debugging, or when one sequenced and archived log is enough",
+  "vi": "Phát triển, gỡ lỗi, hoặc khi một log được sắp thứ tự và lưu trữ là đủ"
+ },
+ "1h0hc4gg": {
+  "en": "Appointed leader",
+  "vi": "Leader được chỉ định"
+ },
+ "1n7lw342l": {
+  "en": "The leader is set in configuration. A failure needs a manual change, so it is not recommended",
+  "vi": "Leader được đặt trong cấu hình. Sự cố đòi hỏi thay đổi thủ công, nên không được khuyến nghị"
+ },
+ "el7yioj": {
+  "en": "Automatic elections",
+  "vi": "Bầu cử tự động"
+ },
+ "6lr8rh21": {
+  "en": "The default. The cluster elects a leader from the most up-to-date members",
+  "vi": "Mặc định. Cluster bầu leader từ các thành viên cập nhật nhất"
+ },
+ "14gs7ic3c": {
+  "en": "Aeron Cluster also provides reliable distributed timers, messaging between services, and backup to a remote data centre.",
+  "vi": "Aeron Cluster cũng cung cấp timer phân tán tin cậy, nhắn tin giữa các service, và backup sang data centre ở xa."
+ },
+ "1e11fj4g": {
+  "en": "9. In production",
+  "vi": "9. Trong production"
+ },
+ "zoccpv8z": {
+  "en": "Aeron is open source and sponsored by Adaptive, which ships it as a suite of three parts: Transport for messaging, Archive for recording and replay, and Cluster as a fault-tolerant container for replicated state. Adaptive also sells Aeron Premium, extra components such as kernel bypass networking, with SLA-backed support.",
+  "vi": "Aeron là mã nguồn mở và được Adaptive tài trợ, công ty phát hành nó dưới dạng bộ ba phần: Transport cho nhắn tin, Archive cho ghi và phát lại, và Cluster là container chịu lỗi cho trạng thái nhân bản. Adaptive cũng bán Aeron Premium, các thành phần bổ sung như mạng kernel bypass, kèm hỗ trợ có SLA."
+ },
+ "x392lcr": {
+  "en": "SIX: Swiss instant payments",
+  "vi": "SIX: thanh toán tức thời của Thụy Sĩ"
+ },
+ "1lv6vm769": {
+  "en": "SIX runs the Swiss Interbank Clearing (SIC) system, Switzerland's central payment system, for the Swiss National Bank. Adding instant payments meant settling each payment in real time, final and irrevocable, around the clock.",
+  "vi": "SIX vận hành hệ thống Swiss Interbank Clearing (SIC), hệ thống thanh toán trung tâm của Thụy Sĩ, cho Ngân hàng Quốc gia Thụy Sĩ. Bổ sung thanh toán tức thời nghĩa là phải quyết toán từng khoản thanh toán theo thời gian thực, cuối cùng và không thể hủy ngang, suốt ngày đêm."
+ },
+ "131xnm0b": {
+  "en": "Requirement",
+  "vi": "Yêu cầu"
+ },
+ "12ohkdk6": {
+  "en": "Target",
+  "vi": "Mục tiêu"
+ },
+ "17vi2v5f": {
+  "en": "End-to-end time",
+  "vi": "Thời gian đầu-cuối"
+ },
+ "iyotkx17": {
+  "en": "At most 10 s, and at most 200 ms inside SIC",
+  "vi": "Tối đa 10 s, và tối đa 200 ms bên trong SIC"
+ },
+ "wg9oz36": {
+  "en": "Volume",
+  "vi": "Khối lượng"
+ },
+ "42rf3y1u": {
+  "en": "35 million payments a day, peaks near 2,000 per second for an hour",
+  "vi": "35 triệu khoản thanh toán mỗi ngày, đỉnh gần 2.000 khoản mỗi giây trong một giờ"
+ },
+ "m33a9ya": {
+  "en": "Durability",
+  "vi": "Độ bền dữ liệu"
+ },
+ "1ywpr2p1d": {
+  "en": "No lost transactions, even if a data centre fails",
+  "vi": "Không mất giao dịch nào, kể cả khi một data centre gặp sự cố"
+ },
+ "tv0wfqc": {
+  "en": "Availability",
+  "vi": "Tính sẵn sàng"
+ },
+ "1c1fkk5e": {
+  "en": "24/7, all year",
+  "vi": "24/7, quanh năm"
+ },
+ "skorihbd": {
+  "en": "The existing database-centric design would have needed heavy tuning from day one, hard upgrades and big changes to add redundancy. SIX built a new design instead: a processing cluster on Aeron Cluster holds account balances in memory and runs the settlement logic, with daily snapshots for persistence. A stateless gateway in front validates and authorises payments. The cluster nodes are spread across sites.",
+  "vi": "Thiết kế lấy cơ sở dữ liệu làm trung tâm hiện có sẽ cần tinh chỉnh nặng ngay từ ngày đầu, nâng cấp khó khăn và thay đổi lớn để bổ sung dự phòng. Thay vào đó SIX xây một thiết kế mới: một cluster xử lý trên Aeron Cluster giữ số dư tài khoản trong bộ nhớ và chạy logic quyết toán, với snapshot hằng ngày để lưu bền. Một gateway stateless phía trước kiểm tra và cấp quyền cho các khoản thanh toán. Các node của cluster được trải trên nhiều địa điểm."
+ },
+ "425fgk6b": {
+  "en": "SIX reported that it met the latency targets without performance tuning. Its lessons: upgrades of a system that never stops need careful planning and testing, and moving away from a database meant building new monitoring tools.",
+  "vi": "SIX cho biết họ đạt mục tiêu độ trễ mà không cần tinh chỉnh hiệu năng. Bài học của họ: nâng cấp một hệ thống không bao giờ dừng cần lập kế hoạch và kiểm thử cẩn thận, và rời bỏ cơ sở dữ liệu đồng nghĩa với việc phải xây công cụ giám sát mới."
+ },
+ "rtkau9f": {
+  "en": "Cloud benchmark",
+  "vi": "Benchmark trên cloud"
+ },
+ "bbkwb54z": {
+  "en": "In February 2024 Adaptive and Google tested Aeron 1.43.0 on Google Cloud C3 instances. Figures are 99th percentile round trip for 288-byte messages at 100,000 messages per second.",
+  "vi": "Tháng 2 năm 2024, Adaptive và Google đã thử nghiệm Aeron 1.43.0 trên các instance Google Cloud C3. Số liệu là round trip ở percentile thứ 99 cho message 288 byte với 100.000 message mỗi giây."
+ },
+ "e8fczzf": {
+  "en": "Cluster edition",
+  "vi": "Phiên bản Cluster"
+ },
+ "9w0oah7": {
+  "en": "Latency",
+  "vi": "Độ trễ"
+ },
+ "1o2hn4ul": {
+  "en": "Throughput under 1 ms",
+  "vi": "Thông lượng dưới 1 ms"
+ },
+ "18gxi32b": {
+  "en": "Open source",
+  "vi": "Mã nguồn mở"
+ },
+ "1scwr5l6": {
+  "en": "109 µs",
+  "vi": "109 µs"
+ },
+ "x80wc7i": {
+  "en": "Over 250,000 msg/s",
+  "vi": "Hơn 250.000 msg/s"
+ },
+ "dm5kgu7": {
+  "en": "Premium",
+  "vi": "Premium"
+ },
+ "o3be5c5": {
+  "en": "36 µs",
+  "vi": "36 µs"
+ },
+ "1vm4uakk": {
+  "en": "Over 2,200,000 msg/s",
+  "vi": "Hơn 2.200.000 msg/s"
+ },
+ "1vj4z5g2z": {
+  "en": "These are vendor numbers from one setup. Treat them as an order of magnitude and measure your own workload.",
+  "vi": "Đây là số liệu của nhà cung cấp từ một cấu hình. Hãy coi chúng là bậc độ lớn và tự đo workload của bạn."
+ },
+ "1q6acjg9r": {
+  "en": "Written from the Aeron project documentation: the <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/README.md\">aeron-cluster README</a>, the <a href=\"https://github.com/aeron-io/aeron/wiki/Cluster-Tutorial\">Cluster Tutorial</a> on the Aeron GitHub wiki, and the <a href=\"https://aeron.io/docs/\">Aeron documentation</a>. Section 9 draws on <a href=\"https://weareadaptive.com/aeron/\">Adaptive's Aeron page</a>, the <a href=\"https://aeron.io/case-studies/six-swiss-instant-payments-aeron-cluster/\">SIX case study</a> and the <a href=\"https://weareadaptive.com/trading-resources/blog/aeron-google-cloud-performance-testing/\">Google Cloud test results</a>. The text and the demo are original summaries. Aeron is open source, and its trademark belongs to its owner.",
+  "vi": "Được viết dựa trên tài liệu của dự án Aeron: <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/README.md\">README của aeron-cluster</a>, <a href=\"https://github.com/aeron-io/aeron/wiki/Cluster-Tutorial\">Cluster Tutorial</a> trên wiki GitHub của Aeron, và <a href=\"https://aeron.io/docs/\">tài liệu Aeron</a>. Mục 9 tham khảo <a href=\"https://weareadaptive.com/aeron/\">trang Aeron của Adaptive</a>, <a href=\"https://aeron.io/case-studies/six-swiss-instant-payments-aeron-cluster/\">case study của SIX</a> và <a href=\"https://weareadaptive.com/trading-resources/blog/aeron-google-cloud-performance-testing/\">kết quả thử nghiệm trên Google Cloud</a>. Nội dung và demo là bản tóm tắt nguyên gốc. Aeron là mã nguồn mở, và nhãn hiệu thuộc về chủ sở hữu."
+ }
+}

@@ -1,0 +1,818 @@
+{
+ "12925613": {
+  "en": "Shaping traffic to a fragile downstream",
+  "vi": "Điều tiết lưu lượng tới một hệ thống phía sau dễ quá tải"
+ },
+ "@title": {
+  "en": "Rate limiter strategies: a visual guide",
+  "vi": "Các chiến lược rate limiter: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "ul7udyr": {
+  "en": "Engineering · Rate limiting",
+  "vi": "Engineering · Rate limiting"
+ },
+ "1ii72l8n": {
+  "en": "Rate limiter strategies",
+  "vi": "Các chiến lược rate limiter"
+ },
+ "mth3ih9z": {
+  "en": "A rate limiter decides, for each request, whether it may go through now, wait, or be turned away. Every algorithm answers \"how many is too many, and over what span of time?\" a little differently. This page runs six of them on the same traffic, then covers concurrency limits, distributed counters, where to enforce limits and how to tell clients to slow down.",
+  "vi": "Rate limiter (bộ giới hạn tốc độ) quyết định, với mỗi request, rằng nó được đi qua ngay, phải chờ, hay bị từ chối. Mỗi thuật toán trả lời câu hỏi “bao nhiêu là quá nhiều, và trong khoảng thời gian nào?” theo một cách hơi khác nhau. Trang này chạy sáu thuật toán trên cùng một luồng lưu lượng, sau đó bàn về giới hạn đồng thời, bộ đếm phân tán, nơi áp dụng giới hạn và cách báo cho client chậm lại."
+ },
+ "pbtjrxi": {
+  "en": "Run the algorithms",
+  "vi": "Chạy các thuật toán"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "iqr3tt10": {
+  "en": "Six limiters, one stream of requests",
+  "vi": "Sáu bộ giới hạn, một luồng request"
+ },
+ "1l1h44z6": {
+  "en": "Steady",
+  "vi": "Đều đặn"
+ },
+ "iby8ja6": {
+  "en": "Bursts",
+  "vi": "Bùng nổ"
+ },
+ "c7o75ub": {
+  "en": "Window edge",
+  "vi": "Mép cửa sổ"
+ },
+ "i2496q6": {
+  "en": "Random",
+  "vi": "Ngẫu nhiên"
+ },
+ "1aeugy5": {
+  "en": "Clear",
+  "vi": "Xóa"
+ },
+ "16iyz9m9": {
+  "en": "Algorithm",
+  "vi": "Thuật toán"
+ },
+ "ojcn377": {
+  "en": "Allowed",
+  "vi": "Được chấp nhận"
+ },
+ "1uofzaf8": {
+  "en": "Rejected",
+  "vi": "Bị từ chối"
+ },
+ "152jjqyf": {
+  "en": "Max in any 10 s",
+  "vi": "Tối đa trong 10 s bất kỳ"
+ },
+ "5mau714": {
+  "en": "Note",
+  "vi": "Ghi chú"
+ },
+ "fikmf7c": {
+  "en": "Fixed window",
+  "vi": "Fixed window"
+ },
+ "12z1smyl": {
+  "en": "boundary burst: 6 &gt; 5",
+  "vi": "bùng nổ ở ranh giới: 6 &gt; 5"
+ },
+ "d2s2ozb": {
+  "en": "Sliding log",
+  "vi": "Sliding log"
+ },
+ "1txjlqpr": {
+  "en": "exact, stores up to 5 times",
+  "vi": "chính xác, lưu tối đa 5 mốc thời gian"
+ },
+ "bqir9xf": {
+  "en": "Sliding counter",
+  "vi": "Sliding counter"
+ },
+ "s3a9zrr": {
+  "en": "estimate of the sliding log",
+  "vi": "ước lượng của sliding log"
+ },
+ "efum1cc": {
+  "en": "Token bucket",
+  "vi": "Token bucket"
+ },
+ "8r8gv8p": {
+  "en": "burst 5, then 1 per 2.0 s",
+  "vi": "bùng nổ 5, sau đó 1 mỗi 2.0 s"
+ },
+ "mdfywtc": {
+  "en": "Leaky bucket",
+  "vi": "Leaky bucket"
+ },
+ "1jzq0lp16": {
+  "en": "avg wait 5.4 s, output never faster than r",
+  "vi": "chờ trung bình 5.4 s, đầu ra không bao giờ nhanh hơn r"
+ },
+ "psskki4": {
+  "en": "GCRA",
+  "vi": "GCRA"
+ },
+ "i5u89lu": {
+  "en": "same decisions as token bucket",
+  "vi": "quyết định giống hệt token bucket"
+ },
+ "ycomgu31": {
+  "en": "Click the timeline to add a request. Red count in \"max in any W\" means the limit was exceeded over some span.",
+  "vi": "Nhấp vào dòng thời gian để thêm một request. Số màu đỏ ở cột “tối đa trong W bất kỳ” nghĩa là giới hạn đã bị vượt trong một khoảng nào đó."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "p4l56ux": {
+  "en": "1. Why limit, and what to call it",
+  "vi": "1. Vì sao cần giới hạn, và gọi nó là gì"
+ },
+ "1yqmd5wbv": {
+  "en": "A service has finite capacity: threads, database connections, CPU, money for a downstream API billed per call. Without a limit, one client with a bug in a retry loop, one scraper, or one sudden viral moment can use all of it, and everyone else gets timeouts. A rate limiter caps how much each caller may use, so that overload hits the caller who causes it, early and cheaply, instead of hitting everyone deep inside the system.",
+  "vi": "Một dịch vụ có năng lực hữu hạn: thread, kết nối cơ sở dữ liệu, CPU, tiền trả cho một API phía sau tính phí theo từng lần gọi. Không có giới hạn, chỉ một client có bug trong vòng lặp retry, một scraper, hay một khoảnh khắc lan truyền bất ngờ cũng có thể dùng hết tất cả, và mọi người khác nhận timeout. Rate limiter giới hạn lượng tài nguyên mỗi bên gọi được dùng, để quá tải rơi vào chính bên gây ra nó, sớm và rẻ, thay vì đánh vào tất cả mọi người sâu bên trong hệ thống."
+ },
+ "1b33jz61q": {
+  "en": "<b>Protection.</b> Keep the service inside the load it was sized for.",
+  "vi": "<b>Bảo vệ.</b> Giữ dịch vụ trong mức tải mà nó được thiết kế để chịu."
+ },
+ "32uue31z": {
+  "en": "<b>Fairness.</b> Share capacity between tenants so one cannot starve the rest.",
+  "vi": "<b>Công bằng.</b> Chia sẻ năng lực giữa các tenant để một tenant không thể làm những tenant khác “chết đói”."
+ },
+ "m4sc1d1u": {
+  "en": "<b>Cost.</b> Cap spend on metered dependencies such as an LLM or SMS API.",
+  "vi": "<b>Chi phí.</b> Giới hạn chi tiêu cho các phụ thuộc tính phí theo lượng dùng như API LLM hay SMS."
+ },
+ "tmqzyt1y": {
+  "en": "<b>Abuse.</b> Slow down credential stuffing, scraping and enumeration of IDs.",
+  "vi": "<b>Lạm dụng.</b> Làm chậm credential stuffing, scraping và việc dò quét ID."
+ },
+ "1btf6mc1h": {
+  "en": "The words get mixed up, so it helps to separate them:",
+  "vi": "Các thuật ngữ hay bị dùng lẫn lộn, nên tách bạch chúng sẽ có ích:"
+ },
+ "9pdy474": {
+  "en": "Term",
+  "vi": "Thuật ngữ"
+ },
+ "1az3v8k7": {
+  "en": "Meaning",
+  "vi": "Ý nghĩa"
+ },
+ "55ja697": {
+  "en": "Example",
+  "vi": "Ví dụ"
+ },
+ "1ey95g4a": {
+  "en": "Rate limit",
+  "vi": "Rate limit"
+ },
+ "1b7ssf1j": {
+  "en": "Requests per unit of time, per key. Excess is rejected.",
+  "vi": "Số request trên mỗi đơn vị thời gian, theo từng key. Phần vượt bị từ chối."
+ },
+ "14tjaa3z": {
+  "en": "100 requests per minute per API key",
+  "vi": "100 request mỗi phút cho mỗi API key"
+ },
+ "hx4h29k": {
+  "en": "Throttling / shaping",
+  "vi": "Throttling / shaping"
+ },
+ "uziyop1r": {
+  "en": "Excess is delayed instead of rejected, so the output is smooth.",
+  "vi": "Phần vượt bị trì hoãn thay vì bị từ chối, nên đầu ra mượt mà."
+ },
+ "epn9kt15": {
+  "en": "A queue that sends 10 messages per second",
+  "vi": "Một hàng đợi gửi 10 thông điệp mỗi giây"
+ },
+ "o2genf5": {
+  "en": "Quota",
+  "vi": "Quota"
+ },
+ "1pfqytv1f": {
+  "en": "A budget over a long period, often tied to billing.",
+  "vi": "Một ngân sách trong khoảng thời gian dài, thường gắn với việc tính phí."
+ },
+ "1sply34p": {
+  "en": "1 million calls per month",
+  "vi": "1 triệu lần gọi mỗi tháng"
+ },
+ "jeo663h": {
+  "en": "Concurrency limit",
+  "vi": "Giới hạn đồng thời"
+ },
+ "75mxpb1g": {
+  "en": "Requests in flight at the same time, not per second.",
+  "vi": "Số request đang xử lý cùng lúc, không phải mỗi giây."
+ },
+ "ooqugay": {
+  "en": "At most 20 open queries per tenant",
+  "vi": "Tối đa 20 truy vấn đang mở cho mỗi tenant"
+ },
+ "mjygopd": {
+  "en": "Load shedding",
+  "vi": "Load shedding"
+ },
+ "1y49tq31s": {
+  "en": "The server drops work because it is overloaded, whoever sent it.",
+  "vi": "Server bỏ bớt công việc vì đang quá tải, bất kể ai gửi."
+ },
+ "1r1selp1d": {
+  "en": "Reject low-priority traffic when CPU is above 90%",
+  "vi": "Từ chối lưu lượng ưu tiên thấp khi CPU trên 90%"
+ },
+ "1eq06f446": {
+  "en": "A limit is a promise to the callers you keep, paid for by the callers you turn away. The algorithm decides how fair and how predictable that trade is.",
+  "vi": "Một giới hạn là lời hứa với những bên gọi bạn giữ lại, được trả giá bằng những bên gọi bạn từ chối. Thuật toán quyết định sự đánh đổi đó công bằng và dễ đoán đến mức nào."
+ },
+ "6n3uo1n": {
+  "en": "2. Fixed window counter",
+  "vi": "2. Fixed window counter (bộ đếm cửa sổ cố định)"
+ },
+ "nhy2uo8h": {
+  "en": "Cut time into windows of length <span>$W$</span>, for example whole minutes. Keep one counter per key per window. Each request increments it; if the count is above <span>$N$</span>, reject. When the window ends, start a new counter at zero. In Redis this is two commands, <code>INCR rl:42:1700000040</code> and an <code>EXPIRE</code> on the first increment.",
+  "vi": "Chia thời gian thành các cửa sổ có độ dài <span>$W$</span>, ví dụ từng phút tròn. Giữ một bộ đếm cho mỗi key trong mỗi cửa sổ. Mỗi request tăng nó lên; nếu số đếm vượt <span>$N$</span>, từ chối. Khi cửa sổ kết thúc, bắt đầu bộ đếm mới từ 0. Trong Redis việc này chỉ cần hai lệnh, <code>INCR rl:42:1700000040</code> và một <code>EXPIRE</code> ở lần tăng đầu tiên."
+ },
+ "1idf8rr2x": {
+  "en": "One integer per key, O(1) per request, trivial to explain to users (\"1000 per hour, resets on the hour\").",
+  "vi": "Một số nguyên cho mỗi key, O(1) cho mỗi request, rất dễ giải thích với người dùng (“1000 mỗi giờ, đặt lại vào đầu giờ”)."
+ },
+ "12p10yj2m": {
+  "en": "All clients get their reset at the same instant, so traffic spikes at the top of every window.",
+  "vi": "Mọi client được đặt lại cùng một thời điểm, nên lưu lượng tăng vọt ở đầu mỗi cửa sổ."
+ },
+ "1hb9ma52b": {
+  "en": "The boundary problem: a client can send <span>$N$</span> just before a reset and <span>$N$</span> just after.",
+  "vi": "Vấn đề ranh giới: một client có thể gửi <span>$N$</span> ngay trước lúc đặt lại và <span>$N$</span> ngay sau đó."
+ },
+ "5oprrr4g": {
+  "en": "A span of length <span>$W$</span> that straddles a boundary can hold the end of one window and the start of the next, so the fixed window lets through up to twice the limit:",
+  "vi": "Một khoảng dài <span>$W$</span> vắt qua ranh giới có thể chứa phần cuối của một cửa sổ và phần đầu của cửa sổ kế tiếp, nên fixed window cho qua tới gấp đôi giới hạn:"
+ },
+ "1qcstzav": {
+  "en": "Choose \"Window edge\" in Fig 1: the fixed window row accepts every request, and the table shows <span>$2N$</span> in one span of <span>$W$</span> seconds. The sliding log holds that span to exactly <span>$N$</span> and the sliding counter to about <span>$N$</span>. The token bucket and GCRA allow <span>$N$</span> plus whatever refilled during the span, by design, and the leaky queue keeps its output at <span>$N$</span> by delaying the excess instead of rejecting it.",
+  "vi": "Chọn “Mép cửa sổ” trong Hình 1: hàng fixed window chấp nhận mọi request, và bảng hiển thị <span>$2N$</span> trong một khoảng <span>$W$</span> giây. Sliding log giữ khoảng đó đúng bằng <span>$N$</span> và sliding counter giữ ở khoảng <span>$N$</span>. Token bucket và GCRA cho phép <span>$N$</span> cộng với lượng được nạp lại trong khoảng đó, theo thiết kế, còn hàng đợi leaky giữ đầu ra ở mức <span>$N$</span> bằng cách trì hoãn phần vượt thay vì từ chối."
+ },
+ "f8hrucl": {
+  "en": "3. Sliding window log",
+  "vi": "3. Sliding window log (nhật ký cửa sổ trượt)"
+ },
+ "vh5ku17p": {
+  "en": "Store the timestamp of every accepted request, per key. On a new request, drop timestamps older than <span>$t - W$</span>, count the rest, and accept if the count is below <span>$N$</span>. The window is anchored at \"now\", so there is no boundary to exploit, and the limit holds exactly over every span.",
+  "vi": "Lưu mốc thời gian của mọi request được chấp nhận, theo từng key. Khi có request mới, bỏ các mốc cũ hơn <span>$t - W$</span>, đếm phần còn lại, và chấp nhận nếu số đếm nhỏ hơn <span>$N$</span>. Cửa sổ được neo tại “bây giờ”, nên không có ranh giới nào để lợi dụng, và giới hạn được giữ chính xác trên mọi khoảng."
+ },
+ "1yibn0z96": {
+  "en": "It costs memory and time proportional to <span>$N$</span>: a limit of 10,000 per hour is up to 10,000 timestamps per key. In Redis it is usually a sorted set: <code>ZREMRANGEBYSCORE</code> to trim, <code>ZCARD</code> to count, <code>ZADD</code> to record, all in one Lua script or <code>MULTI</code>. Use it when limits are small and exactness matters, such as login attempts or password resets.",
+  "vi": "Nó tốn bộ nhớ và thời gian tỷ lệ với <span>$N$</span>: giới hạn 10,000 mỗi giờ nghĩa là tới 10,000 mốc thời gian cho mỗi key. Trong Redis nó thường là một sorted set: <code>ZREMRANGEBYSCORE</code> để cắt bớt, <code>ZCARD</code> để đếm, <code>ZADD</code> để ghi, tất cả trong một Lua script hoặc <code>MULTI</code>. Hãy dùng nó khi giới hạn nhỏ và độ chính xác quan trọng, như số lần đăng nhập hay đặt lại mật khẩu."
+ },
+ "n0na1k5s": {
+  "en": "A variant also records rejected requests. Then a client that keeps hammering stays blocked until it stops for a full window, which is a useful penalty for abuse but harsh for an honest client in a retry loop.",
+  "vi": "Một biến thể ghi cả các request bị từ chối. Khi đó một client cứ liên tục gửi dồn sẽ bị chặn cho tới khi nó ngừng trọn một cửa sổ, đây là hình phạt hữu ích với kẻ lạm dụng nhưng lại khắc nghiệt với một client trung thực đang kẹt trong vòng lặp retry."
+ },
+ "9xtk73p": {
+  "en": "4. Sliding window counter",
+  "vi": "4. Sliding window counter (bộ đếm cửa sổ trượt)"
+ },
+ "19b7co36v": {
+  "en": "A cheap approximation of the log. Keep the fixed window counters for the current and the previous window. Assume the previous window's requests were spread evenly, and count only the part of it that still overlaps the sliding window that ends now:",
+  "vi": "Một xấp xỉ rẻ của log. Giữ bộ đếm cửa sổ cố định cho cửa sổ hiện tại và cửa sổ trước đó. Giả sử các request của cửa sổ trước được phân bố đều, và chỉ tính phần của nó còn chồng lên cửa sổ trượt kết thúc tại thời điểm hiện tại:"
+ },
+ "1tiourw6q": {
+  "en": "where <span>$t_w$</span> is the start of the current window. Accept if <span>$\\hat n + 1 \\le N$</span>. For example, with <span>$N = 100$</span> per minute, 84 requests last minute and 36 so far this minute, 15 s into it: <span>$\\hat n = 84 \\cdot 0.75 + 36 = 99$</span>, so one more is allowed.",
+  "vi": "trong đó <span>$t_w$</span> là thời điểm bắt đầu cửa sổ hiện tại. Chấp nhận nếu <span>$\\hat n + 1 \\le N$</span>. Ví dụ, với <span>$N = 100$</span> mỗi phút, 84 request ở phút trước và 36 request tính tới giờ ở phút này, đã qua 15 s: <span>$\\hat n = 84 \\cdot 0.75 + 36 = 99$</span>, nên còn được phép thêm một request."
+ },
+ "eiitjg7i": {
+  "en": "Two integers per key, no boundary burst, and close to the exact log on real traffic, which is why Cloudflare and many API gateways use it. It is wrong when traffic in the previous window was very uneven: if all of it arrived in the last second, the estimate undercounts.",
+  "vi": "Hai số nguyên cho mỗi key, không có bùng nổ ở ranh giới, và gần với log chính xác trên lưu lượng thực tế, đó là lý do Cloudflare và nhiều API gateway dùng nó. Nó sai khi lưu lượng ở cửa sổ trước rất không đều: nếu tất cả đến trong giây cuối cùng, ước lượng sẽ đếm thiếu."
+ },
+ "1q4wwqzf": {
+  "en": "5. Token bucket",
+  "vi": "5. Token bucket"
+ },
+ "ebko0s8w": {
+  "en": "A bucket holds up to <span>$C$</span> tokens and is refilled at <span>$r$</span> tokens per second. Each request takes one token (or <span>$c$</span> tokens for an expensive call). If there are not enough tokens, reject. You do not need a timer to refill: store the token count and the time of the last update, and top up lazily when the next request arrives.",
+  "vi": "Một cái xô chứa tối đa <span>$C$</span> token và được nạp lại với tốc độ <span>$r$</span> token mỗi giây. Mỗi request lấy một token (hoặc <span>$c$</span> token với lời gọi tốn kém). Nếu không đủ token, từ chối. Bạn không cần timer để nạp lại: lưu số token và thời điểm cập nhật cuối cùng, rồi nạp bù một cách lười biếng khi request tiếp theo đến."
+ },
+ "1wcmk1xa4": {
+  "en": "Two numbers set two separate things: <span>$r$</span> is the sustained rate and <span>$C$</span> is the burst. Over any span of length <span>$\\Delta$</span>, the bucket accepts at most <span>$C + r\\Delta$</span> tokens' worth. That makes it a good fit for APIs where clients are idle, then send a short burst, and is why AWS API Gateway, Stripe and Envoy's local rate limit describe their limits as \"rate and burst\".",
+  "vi": "Hai con số điều khiển hai thứ riêng biệt: <span>$r$</span> là tốc độ duy trì và <span>$C$</span> là mức bùng nổ. Trên bất kỳ khoảng nào dài <span>$\\Delta$</span>, xô chấp nhận tối đa lượng tương ứng <span>$C + r\\Delta$</span> token. Điều đó khiến nó rất hợp với những API mà client nhàn rỗi rồi gửi một đợt bùng nổ ngắn, và là lý do AWS API Gateway, Stripe và local rate limit của Envoy mô tả giới hạn của họ bằng “tốc độ và mức bùng nổ”."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "1tbn9vjj": {
+  "en": "A live token bucket",
+  "vi": "Một token bucket đang chạy"
+ },
+ "cdqo711c": {
+  "en": "Tokens refill in real time while the clock runs.",
+  "vi": "Token được nạp lại theo thời gian thực khi đồng hồ chạy."
+ },
+ "19tbeg46": {
+  "en": "Send 1",
+  "vi": "Gửi 1"
+ },
+ "1cg834ie": {
+  "en": "Send 5 at once",
+  "vi": "Gửi 5 cùng lúc"
+ },
+ "cwj5qrb": {
+  "en": "Pause clock",
+  "vi": "Dừng đồng hồ"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Đặt lại"
+ },
+ "1neomi87e": {
+  "en": "Try it: press \"Send 5 at once\" with a full bucket of 5, then again right away. The first burst passes, the second gets five <code>429</code>s, each with a <code>Retry-After</code> computed from the refill rate. Switch the cost to 3 tokens to see how weighted requests drain the bucket faster.",
+  "vi": "Thử xem: nhấn “Gửi 5 cùng lúc” khi xô đầy 5 token, rồi nhấn lại ngay. Đợt đầu đi qua, đợt thứ hai nhận năm <code>429</code>, mỗi cái kèm một <code>Retry-After</code> tính từ tốc độ nạp lại. Đổi chi phí thành 3 token để thấy các request có trọng số làm cạn xô nhanh hơn thế nào."
+ },
+ "13nqtinf": {
+  "en": "6. Leaky bucket",
+  "vi": "6. Leaky bucket"
+ },
+ "1r5unzr20": {
+  "en": "The name covers two different things, and both appear in the literature.",
+  "vi": "Cái tên này chỉ hai thứ khác nhau, và cả hai đều xuất hiện trong tài liệu."
+ },
+ "1rnp07bs": {
+  "en": "As a queue (traffic shaping)",
+  "vi": "Dạng hàng đợi (traffic shaping)"
+ },
+ "1mcfnry9z": {
+  "en": "Requests enter a FIFO queue of size <span>$C$</span>. A worker takes one out every <span>$1/r$</span> seconds and passes it on. If the queue is full, new requests are dropped. The output is perfectly smooth, never faster than <span>$r$</span>, whatever the input looks like. In Fig 1 the leaky bucket row is this version: bursts become evenly spaced blue dots, and the table shows the average wait.",
+  "vi": "Các request vào một hàng đợi FIFO kích thước <span>$C$</span>. Một worker lấy ra một request mỗi <span>$1/r$</span> giây và chuyển tiếp nó. Nếu hàng đợi đầy, request mới bị bỏ. Đầu ra hoàn toàn đều đặn, không bao giờ nhanh hơn <span>$r$</span>, bất kể đầu vào trông thế nào. Trong Hình 1, hàng leaky bucket là phiên bản này: các đợt bùng nổ trở thành những chấm xanh cách đều nhau, và bảng hiển thị thời gian chờ trung bình."
+ },
+ "oc7ugda7": {
+  "en": "Good when the thing behind the limiter cannot take bursts at all: a legacy system, a hardware device, a partner API with a strict per-second limit. Bad for interactive APIs, because queued requests wait, and a client cannot tell a slow server from a long queue. Nginx <code>limit_req</code> works this way; with <code>burst=20 nodelay</code> it stops delaying and behaves like the meter below.",
+  "vi": "Tốt khi thứ đứng sau bộ giới hạn hoàn toàn không chịu được bùng nổ: một hệ thống cũ, một thiết bị phần cứng, một API đối tác có giới hạn mỗi giây nghiêm ngặt. Tệ với API tương tác, vì request trong hàng đợi phải chờ, và client không thể phân biệt server chậm với hàng đợi dài. Nginx <code>limit_req</code> hoạt động theo cách này; với <code>burst=20 nodelay</code> nó thôi trì hoãn và hoạt động như bộ đo bên dưới."
+ },
+ "1b3vq5xl": {
+  "en": "As a meter (policing)",
+  "vi": "Dạng bộ đo (policing)"
+ },
+ "1kd8lt77q": {
+  "en": "Keep a level that drains at rate <span>$r$</span>. Each request adds 1; if that would overflow capacity <span>$C$</span>, reject. Nothing is queued. This is the token bucket seen from the other side: the level is <span>$C - b$</span>, the used tokens instead of the free ones, and it makes exactly the same decisions.",
+  "vi": "Giữ một mức nước rút đi với tốc độ <span>$r$</span>. Mỗi request thêm 1; nếu việc đó làm tràn sức chứa <span>$C$</span>, từ chối. Không có gì được xếp hàng. Đây là token bucket nhìn từ phía bên kia: mức nước là <span>$C - b$</span>, tức số token đã dùng thay vì số token còn trống, và nó đưa ra đúng những quyết định giống hệt."
+ },
+ "dgavez7": {
+  "en": "7. GCRA",
+  "vi": "7. GCRA"
+ },
+ "89g11wb9": {
+  "en": "The Generic Cell Rate Algorithm comes from ATM networks and is the leaky bucket meter with a clever encoding: it stores one timestamp per key and no counter. Let <span>$T = 1/r$</span> be the spacing between requests at the sustained rate and <span>$\\tau = (C - 1)\\,T$</span> the burst tolerance. The state is the theoretical arrival time <span>$\\text{TAT}$</span>, the time the next request would be due if the client sent at exactly rate <span>$r$</span>.",
+  "vi": "Generic Cell Rate Algorithm xuất phát từ mạng ATM và chính là bộ đo leaky bucket với một cách mã hóa khéo léo: nó lưu một mốc thời gian cho mỗi key và không có bộ đếm. Gọi <span>$T = 1/r$</span> là khoảng cách giữa các request ở tốc độ duy trì và <span>$\\tau = (C - 1)\\,T$</span> là dung sai bùng nổ. Trạng thái là thời điểm đến lý thuyết <span>$\\text{TAT}$</span>, thời điểm request kế tiếp sẽ đến hạn nếu client gửi đúng với tốc độ <span>$r$</span>."
+ },
+ "1a1bplfda": {
+  "en": "A client ahead of schedule by more than <span>$\\tau$</span> is rejected. A rejected request does not change the state. Compare the token bucket and GCRA rows in Fig 1: they always agree, because they are the same limiter. GCRA wins in practice because it is one value to read and write, which fits an atomic compare-and-set and costs less memory in Redis. The <code>redis-cell</code> module and several gateway libraries implement it. The time to wait after a rejection is simply <span>$\\text{TAT} - \\tau - t$</span>.",
+  "vi": "Một client đi trước lịch hơn <span>$\\tau$</span> sẽ bị từ chối. Request bị từ chối không thay đổi trạng thái. So sánh các hàng token bucket và GCRA trong Hình 1: chúng luôn trùng nhau, vì chúng là cùng một bộ giới hạn. GCRA thắng trong thực tế vì chỉ có một giá trị để đọc và ghi, phù hợp với một thao tác compare-and-set nguyên tử và tốn ít bộ nhớ hơn trong Redis. Module <code>redis-cell</code> và nhiều thư viện gateway cài đặt nó. Thời gian cần chờ sau khi bị từ chối đơn giản là <span>$\\text{TAT} - \\tau - t$</span>."
+ },
+ "1pkbxevy": {
+  "en": "8. Concurrency and adaptive limits",
+  "vi": "8. Giới hạn đồng thời và giới hạn thích nghi"
+ },
+ "1ekydo88w": {
+  "en": "Rate is not the only resource. A request that takes 30 s holds a connection for 30 s, and 10 of those per second exhaust a pool that 10 fast requests per second would never touch. Little's law ties the three together: the number in flight <span>$L$</span> equals the arrival rate <span>$\\lambda$</span> times the time each one spends inside, <span>$d$</span>.",
+  "vi": "Tốc độ không phải tài nguyên duy nhất. Một request mất 30 s giữ một kết nối trong 30 s, và 10 request như vậy mỗi giây sẽ làm cạn một pool mà 10 request nhanh mỗi giây không bao giờ chạm tới. Định luật Little liên kết ba đại lượng: số request đang xử lý <span>$L$</span> bằng tốc độ đến <span>$\\lambda$</span> nhân với thời gian mỗi request nằm bên trong, <span>$d$</span>."
+ },
+ "1g1t18x8p": {
+  "en": "At 200 requests per second and 50 ms each, about 10 are in flight. If latency jumps to 2 s because a dependency is slow, the same rate means 400 in flight. A concurrency limit (a semaphore, a bulkhead, a connection pool) caps <span>$L$</span> directly and protects against exactly this case, which a per-second limit does not.",
+  "vi": "Ở 200 request mỗi giây và 50 ms mỗi request, khoảng 10 request đang xử lý. Nếu độ trễ tăng vọt lên 2 s vì một phụ thuộc chậm, cùng tốc độ đó nghĩa là 400 request đang xử lý. Giới hạn đồng thời (semaphore, bulkhead, connection pool) giới hạn trực tiếp <span>$L$</span> và bảo vệ chính trường hợp này, điều mà giới hạn theo giây không làm được."
+ },
+ "1to3xs9f": {
+  "en": "Adaptive limits",
+  "vi": "Giới hạn thích nghi"
+ },
+ "i0uab561": {
+  "en": "A fixed number goes stale as the code, hardware and dependencies change. An adaptive limiter measures and adjusts, like TCP congestion control. The simplest rule is AIMD, additive increase and multiplicative decrease:",
+  "vi": "Một con số cố định sẽ lỗi thời khi code, phần cứng và các phụ thuộc thay đổi. Bộ giới hạn thích nghi đo đạc và tự điều chỉnh, giống điều khiển tắc nghẽn của TCP. Quy tắc đơn giản nhất là AIMD, tăng cộng và giảm nhân:"
+ },
+ "kdrh28p": {
+  "en": "Netflix's <code>concurrency-limits</code> library and Envoy's adaptive concurrency filter grow the limit while latency stays near its minimum and shrink it when queueing shows up. Google's SRE book describes client-side adaptive throttling: each client tracks its own requests and accepts, and rejects locally with probability",
+  "vi": "Thư viện <code>concurrency-limits</code> của Netflix và bộ lọc adaptive concurrency của Envoy tăng giới hạn khi độ trễ còn gần mức tối thiểu và giảm nó khi bắt đầu xuất hiện xếp hàng. Cuốn sách SRE của Google mô tả adaptive throttling phía client: mỗi client theo dõi số request và số lần được chấp nhận của chính nó, và tự từ chối tại chỗ với xác suất"
+ },
+ "1jwakeg3o": {
+  "en": "with <span>$K$</span> around 2. When the backend starts refusing, clients stop sending most of the doomed requests before they reach the network.",
+  "vi": "với <span>$K$</span> vào khoảng 2. Khi backend bắt đầu từ chối, các client ngừng gửi phần lớn những request chắc chắn thất bại trước khi chúng lên mạng."
+ },
+ "7znakmp": {
+  "en": "Load shedding by priority",
+  "vi": "Load shedding theo độ ưu tiên"
+ },
+ "1r419y46r": {
+  "en": "When the server itself is overloaded, it should drop the least valuable work first: background syncs and prefetches before user clicks, and user clicks before checkout. Tag requests with a priority at the edge and let every limiter consult it.",
+  "vi": "Khi chính server bị quá tải, nó nên bỏ những công việc ít giá trị nhất trước: đồng bộ nền và prefetch trước các cú nhấp của người dùng, và cú nhấp của người dùng trước bước thanh toán. Gắn độ ưu tiên cho request ở edge và để mọi bộ giới hạn tham khảo nó."
+ },
+ "vz9fwss": {
+  "en": "9. Distributed rate limiting",
+  "vi": "9. Rate limiting phân tán"
+ },
+ "7tkcxb52": {
+  "en": "With one server, a limiter is a map in memory. With 20 servers behind a load balancer, a limit of 100 per minute per user must hold across all of them. There are three broad options.",
+  "vi": "Với một server, bộ giới hạn là một map trong bộ nhớ. Với 20 server sau một load balancer, giới hạn 100 mỗi phút cho mỗi người dùng phải đúng trên tất cả chúng. Có ba hướng chính."
+ },
+ "6f5qk46": {
+  "en": "Option",
+  "vi": "Phương án"
+ },
+ "rtxc193": {
+  "en": "How",
+  "vi": "Cách làm"
+ },
+ "1l2fx0h9": {
+  "en": "Trade-off",
+  "vi": "Đánh đổi"
+ },
+ "hvnki2a": {
+  "en": "Local only",
+  "vi": "Chỉ cục bộ"
+ },
+ "sx7vgv11": {
+  "en": "Each of <span>$K$</span> servers enforces <span>$N / K$</span>.",
+  "vi": "Mỗi server trong <span>$K$</span> server áp dụng <span>$N / K$</span>."
+ },
+ "z8lvwp2v": {
+  "en": "No network call. Wrong when load is uneven or <span>$K$</span> changes; a user pinned to one server gets only <span>$N/K$</span>.",
+  "vi": "Không có lời gọi mạng. Sai khi tải không đều hoặc <span>$K$</span> thay đổi; người dùng bị gắn với một server chỉ được <span>$N/K$</span>."
+ },
+ "70a6ind": {
+  "en": "Central store",
+  "vi": "Kho trung tâm"
+ },
+ "y0lvds1s": {
+  "en": "All servers update one counter in Redis per request, atomically.",
+  "vi": "Mọi server cập nhật một bộ đếm trong Redis cho mỗi request, một cách nguyên tử."
+ },
+ "1pepyia2i": {
+  "en": "Exact, but adds a round trip (about 0.3 ms) and makes Redis a dependency of every request.",
+  "vi": "Chính xác, nhưng thêm một vòng round trip (khoảng 0.3 ms) và biến Redis thành phụ thuộc của mọi request."
+ },
+ "wi9i4c": {
+  "en": "Local + sync",
+  "vi": "Cục bộ + đồng bộ"
+ },
+ "v6acg02q": {
+  "en": "Enforce locally and push usage to a shared store every few hundred ms, or lease batches of tokens.",
+  "vi": "Áp dụng cục bộ và đẩy lượng dùng lên kho chung mỗi vài trăm ms, hoặc thuê trước từng lô token."
+ },
+ "1l9buit1q": {
+  "en": "Cheap and fast; may overshoot by one sync interval of traffic.",
+  "vi": "Rẻ và nhanh; có thể vượt quá một lượng bằng lưu lượng của một chu kỳ đồng bộ."
+ },
+ "6p94d4q": {
+  "en": "The read-modify-write race",
+  "vi": "Race đọc-sửa-ghi"
+ },
+ "19hsn6r4v": {
+  "en": "A central counter is only correct if each update is atomic. Two gateways that read, compare and write in separate steps can both let a request through when only one should go:",
+  "vi": "Một bộ đếm trung tâm chỉ đúng nếu mỗi lần cập nhật là nguyên tử. Hai gateway đọc, so sánh và ghi trong các bước tách rời có thể cùng cho một request đi qua khi chỉ một trong hai được phép:"
+ },
+ "jtn9kf4": {
+  "en": "Step",
+  "vi": "Bước"
+ },
+ "qf4e9": {
+  "en": "Gateway A",
+  "vi": "Gateway A"
+ },
+ "1yruvej9": {
+  "en": "Gateway B",
+  "vi": "Gateway B"
+ },
+ "1agj8nwh": {
+  "en": "Counter (limit 5)",
+  "vi": "Bộ đếm (giới hạn 5)"
+ },
+ "cishkh7": {
+  "en": "<code>GET</code> → 4",
+  "vi": "<code>GET</code> → 4"
+ },
+ "1cjmi3kj": {
+  "en": "4 &lt; 5, allow, <code>SET 5</code>",
+  "vi": "4 &lt; 5, cho phép, <code>SET 5</code>"
+ },
+ "cmnjiel": {
+  "en": "5, but 6 were allowed",
+  "vi": "5, nhưng 6 đã được cho phép"
+ },
+ "1wt3rqfbp": {
+  "en": "Fix it by letting the store do the arithmetic. For a fixed window, <code>INCR</code> returns the new value atomically, so compare after incrementing. For a token bucket, sliding log or GCRA, put the read, the decision and the write in one Lua script (<code>EVALSHA</code>), which Redis runs without interleaving. Use the store's clock (<code>TIME</code> in the script) rather than each server's, so clock skew between servers does not create or destroy tokens.",
+  "vi": "Sửa bằng cách để kho tự làm phép tính. Với fixed window, <code>INCR</code> trả về giá trị mới một cách nguyên tử, nên hãy so sánh sau khi tăng. Với token bucket, sliding log hay GCRA, đặt việc đọc, quyết định và ghi vào một Lua script (<code>EVALSHA</code>), Redis sẽ chạy nó mà không xen kẽ. Dùng đồng hồ của kho (<code>TIME</code> trong script) thay vì đồng hồ của từng server, để độ lệch đồng hồ giữa các server không tạo ra hay làm mất token."
+ },
+ "mi2pqld": {
+  "en": "Failure modes",
+  "vi": "Các kiểu lỗi"
+ },
+ "7fuhal8d": {
+  "en": "<b>Fail open or closed.</b> If Redis is unreachable, allowing everything (fail open) keeps the API up but unprotected; rejecting everything (fail closed) turns a cache outage into a full outage. Most public APIs fail open with a local fallback limit, while security limits such as login attempts fail closed.",
+  "vi": "<b>Fail open hay fail closed.</b> Nếu không kết nối được Redis, cho phép tất cả (fail open) giữ API hoạt động nhưng không được bảo vệ; từ chối tất cả (fail closed) biến sự cố cache thành sự cố toàn bộ. Hầu hết API công khai fail open kèm một giới hạn cục bộ dự phòng, còn các giới hạn bảo mật như số lần đăng nhập thì fail closed."
+ },
+ "1343f2p4m": {
+  "en": "<b>Hot keys.</b> One tenant's counter lives on one Redis shard. A giant tenant can overload it; split the key into <span>$M$</span> sub-counters, each with <span>$N/M$</span>, and pick one at random.",
+  "vi": "<b>Hot key.</b> Bộ đếm của một tenant nằm trên một shard Redis. Một tenant khổng lồ có thể làm shard đó quá tải; hãy tách key thành <span>$M$</span> bộ đếm con, mỗi cái <span>$N/M$</span>, và chọn ngẫu nhiên một cái."
+ },
+ "6cx6714x": {
+  "en": "<b>Multiple regions.</b> A global counter across regions costs a cross-region round trip. Usually each region gets its own share, and the shares are rebalanced from usage now and then.",
+  "vi": "<b>Nhiều region.</b> Một bộ đếm toàn cục trải qua nhiều region tốn một round trip liên region. Thường mỗi region được một phần riêng, và các phần này được cân bằng lại theo lượng dùng theo định kỳ."
+ },
+ "12bt0es10": {
+  "en": "10. Keys, tiers and where to enforce",
+  "vi": "10. Key, hạng mức và nơi áp dụng"
+ },
+ "1tzji68g": {
+  "en": "What to count by",
+  "vi": "Đếm theo cái gì"
+ },
+ "4htmguer": {
+  "en": "The key decides who shares a budget. Common keys are the API key or OAuth client, the authenticated user, the tenant, the source IP (for anonymous traffic), and the endpoint. Real systems combine several, for example 1000 per minute per tenant and 20 per minute per user on <code>POST /login</code>. IP keys are weak: many users share one IP behind a corporate NAT or a mobile carrier, and an attacker with a botnet has thousands. Behind a proxy, read the client IP from a header that only your own proxy can set, otherwise anyone can forge it.",
+  "vi": "Key quyết định ai dùng chung một ngân sách. Các key phổ biến là API key hoặc OAuth client, người dùng đã xác thực, tenant, IP nguồn (cho lưu lượng ẩn danh), và endpoint. Hệ thống thực tế kết hợp nhiều key, ví dụ 1000 mỗi phút cho mỗi tenant và 20 mỗi phút cho mỗi người dùng trên <code>POST /login</code>. Key theo IP yếu: nhiều người dùng chung một IP sau NAT của công ty hay nhà mạng di động, và kẻ tấn công có botnet thì có hàng nghìn IP. Khi đứng sau proxy, hãy đọc IP client từ một header mà chỉ proxy của chính bạn mới đặt được, nếu không ai cũng có thể giả mạo nó."
+ },
+ "4h4qfe7s": {
+  "en": "Not all requests cost the same. A search across a year of data is worth more tokens than a lookup by ID. Weighted limits, where each request takes a cost <span>$c$</span> from the bucket, model this. GitHub's GraphQL API, for example, charges points per query based on the nodes it may return.",
+  "vi": "Không phải request nào cũng tốn như nhau. Một truy vấn tìm kiếm trên dữ liệu cả năm đáng nhiều token hơn một lần tra cứu theo ID. Giới hạn có trọng số, trong đó mỗi request lấy một chi phí <span>$c$</span> từ xô, mô hình hóa điều này. Ví dụ GraphQL API của GitHub tính điểm cho mỗi truy vấn dựa trên số node nó có thể trả về."
+ },
+ "1jyeuvg": {
+  "en": "Where to enforce",
+  "vi": "Áp dụng ở đâu"
+ },
+ "1csm4d25": {
+  "en": "Layer",
+  "vi": "Tầng"
+ },
+ "fffv9z8": {
+  "en": "Good for",
+  "vi": "Phù hợp cho"
+ },
+ "1na2t6m6": {
+  "en": "Client",
+  "vi": "Client"
+ },
+ "wmi2u71e": {
+  "en": "SDK with a local token bucket, adaptive throttling",
+  "vi": "SDK với token bucket cục bộ, adaptive throttling"
+ },
+ "1ve0mwx1b": {
+  "en": "Being a good citizen; avoids wasted round trips",
+  "vi": "Cư xử tử tế; tránh các round trip lãng phí"
+ },
+ "eyt37na": {
+  "en": "Edge / WAF",
+  "vi": "Edge / WAF"
+ },
+ "54k1dg10": {
+  "en": "Cloudflare, AWS WAF rate-based rules",
+  "vi": "Cloudflare, các rule rate-based của AWS WAF"
+ },
+ "10jr1g31e": {
+  "en": "Floods and abuse by IP, before traffic reaches you",
+  "vi": "Lũ request và lạm dụng theo IP, trước khi lưu lượng tới bạn"
+ },
+ "1t6bkvtb": {
+  "en": "API gateway",
+  "vi": "API gateway"
+ },
+ "zd0gdj1i": {
+  "en": "AWS API Gateway, Kong, Envoy global rate limit service",
+  "vi": "AWS API Gateway, Kong, dịch vụ global rate limit của Envoy"
+ },
+ "1yzbicu1j": {
+  "en": "Per API key and plan limits, one place for all services",
+  "vi": "Giới hạn theo API key và gói dịch vụ, một chỗ cho mọi service"
+ },
+ "1s5dzjqk": {
+  "en": "Service mesh sidecar",
+  "vi": "Sidecar của service mesh"
+ },
+ "1isz7r0t": {
+  "en": "Envoy local rate limit, Istio",
+  "vi": "Envoy local rate limit, Istio"
+ },
+ "19hp86d1e": {
+  "en": "Service-to-service protection without code changes",
+  "vi": "Bảo vệ giữa các service mà không cần sửa code"
+ },
+ "9mg0rpb": {
+  "en": "Application",
+  "vi": "Ứng dụng"
+ },
+ "a3d9hu1f": {
+  "en": "Middleware, a library like Bucket4j or Resilience4j",
+  "vi": "Middleware, một thư viện như Bucket4j hay Resilience4j"
+ },
+ "17jcpq61o": {
+  "en": "Limits that need business context: tenant plan, request cost",
+  "vi": "Giới hạn cần ngữ cảnh nghiệp vụ: gói của tenant, chi phí request"
+ },
+ "9wi7118": {
+  "en": "Resource",
+  "vi": "Tài nguyên"
+ },
+ "1u99zk814": {
+  "en": "Connection pool, semaphore, queue length",
+  "vi": "Connection pool, semaphore, độ dài hàng đợi"
+ },
+ "v36s121l": {
+  "en": "The last line: caps concurrency on what actually runs out",
+  "vi": "Tuyến phòng thủ cuối: giới hạn đồng thời trên thứ thực sự có thể cạn kiệt"
+ },
+ "1ypfjqr4t": {
+  "en": "Layers complement each other. The edge stops floods cheaply and coarsely, the gateway enforces the contract per customer, and the resource limits catch whatever got through.",
+  "vi": "Các tầng bổ sung cho nhau. Edge chặn lũ request một cách rẻ và thô, gateway thực thi hợp đồng với từng khách hàng, và giới hạn tài nguyên bắt những gì lọt qua."
+ },
+ "1ancmuwm": {
+  "en": "11. Telling the client",
+  "vi": "11. Báo cho client"
+ },
+ "qf833q7e": {
+  "en": "A rejected request should say so clearly: HTTP <code>429 Too Many Requests</code>, with a <code>Retry-After</code> header in seconds. Do not use <code>503</code> for a client exceeding its own limit; keep that for server overload, where the client is not at fault. gRPC uses the status <code>RESOURCE_EXHAUSTED</code>.",
+  "vi": "Một request bị từ chối nên nói rõ điều đó: HTTP <code>429 Too Many Requests</code>, kèm header <code>Retry-After</code> tính bằng giây. Đừng dùng <code>503</code> cho client vượt giới hạn của chính nó; hãy để mã đó cho tình trạng server quá tải, khi lỗi không nằm ở client. gRPC dùng trạng thái <code>RESOURCE_EXHAUSTED</code>."
+ },
+ "1xdqy0t97": {
+  "en": "Many APIs also advertise the remaining budget on every response. The de facto headers are <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code> and <code>X-RateLimit-Reset</code>. The IETF HTTPAPI working group is standardizing this in the <a href=\"https://www.ietf.org/archive/id/draft-ietf-httpapi-ratelimit-headers-11.html\">RateLimit header fields draft</a>, with a <code>RateLimit-Policy</code> field for the policy and a <code>RateLimit</code> field for the quota left:",
+  "vi": "Nhiều API còn công bố ngân sách còn lại trên mọi response. Các header thông dụng trên thực tế là <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code> và <code>X-RateLimit-Reset</code>. Nhóm làm việc IETF HTTPAPI đang chuẩn hóa việc này trong <a href=\"https://www.ietf.org/archive/id/draft-ietf-httpapi-ratelimit-headers-11.html\">bản nháp RateLimit header fields</a>, với trường <code>RateLimit-Policy</code> cho chính sách và trường <code>RateLimit</code> cho quota còn lại:"
+ },
+ "1fuq71l66": {
+  "en": "As an Internet-Draft it may still change; check the current version before relying on the exact syntax. The headers tell clients what is left, but a limit is still enforced on the server: a header is advice, never a grant.",
+  "vi": "Vì là một Internet-Draft nên nó vẫn có thể thay đổi; hãy kiểm tra phiên bản hiện hành trước khi dựa vào cú pháp chính xác. Các header cho client biết còn lại bao nhiêu, nhưng giới hạn vẫn được thực thi trên server: header chỉ là lời khuyên, không bao giờ là sự cấp phép."
+ },
+ "10b5w6hd": {
+  "en": "Retrying well",
+  "vi": "Retry đúng cách"
+ },
+ "1lxgldj7v": {
+  "en": "A client that retries a <code>429</code> immediately makes the overload worse, and a thousand clients that all wait exactly 2 s and retry together create a new spike. Honour <code>Retry-After</code> when it is present. Otherwise use exponential backoff with full jitter, where attempt <span>$k$</span> waits a random time:",
+  "vi": "Một client retry <code>429</code> ngay lập tức chỉ làm quá tải tệ hơn, và một nghìn client cùng chờ đúng 2 s rồi retry cùng lúc sẽ tạo ra một đỉnh mới. Hãy tôn trọng <code>Retry-After</code> khi có. Nếu không, dùng exponential backoff với full jitter, trong đó lần thử thứ <span>$k$</span> chờ một khoảng ngẫu nhiên:"
+ },
+ "orx7pt60": {
+  "en": "Cap the number of attempts, retry only idempotent requests (or send an idempotency key), and use a retry budget, for example \"retries may add at most 10% to traffic\", so retries cannot multiply load during an outage.",
+  "vi": "Giới hạn số lần thử, chỉ retry các request idempotent (hoặc gửi kèm idempotency key), và dùng một retry budget, ví dụ “retry chỉ được làm tăng lưu lượng tối đa 10%”, để retry không thể nhân tải lên trong lúc sự cố."
+ },
+ "qz73acp": {
+  "en": "12. Choosing an algorithm",
+  "vi": "12. Chọn thuật toán"
+ },
+ "y4fzhmd": {
+  "en": "State per key",
+  "vi": "Trạng thái mỗi key"
+ },
+ "u7ru848": {
+  "en": "Accuracy",
+  "vi": "Độ chính xác"
+ },
+ "dr9qif8": {
+  "en": "Good fit",
+  "vi": "Phù hợp cho"
+ },
+ "us3oh49": {
+  "en": "1 counter",
+  "vi": "1 bộ đếm"
+ },
+ "1cyc8krm": {
+  "en": "Up to 2N at a boundary",
+  "vi": "Tới 2N tại ranh giới"
+ },
+ "7901wh5": {
+  "en": "Loose",
+  "vi": "Lỏng"
+ },
+ "mbw15y19": {
+  "en": "Quotas, coarse limits, simplest possible code",
+  "vi": "Quota, giới hạn thô, code đơn giản nhất có thể"
+ },
+ "dtdcdki": {
+  "en": "Up to N timestamps",
+  "vi": "Tới N mốc thời gian"
+ },
+ "o19p5kd": {
+  "en": "None beyond N",
+  "vi": "Không vượt quá N"
+ },
+ "seps1w5": {
+  "en": "Exact",
+  "vi": "Chính xác"
+ },
+ "18r71z619": {
+  "en": "Small limits that must be exact: logins, OTPs",
+  "vi": "Giới hạn nhỏ cần chính xác: đăng nhập, OTP"
+ },
+ "13p0yaea": {
+  "en": "2 counters",
+  "vi": "2 bộ đếm"
+ },
+ "m9v2m8": {
+  "en": "Smoothed",
+  "vi": "Được làm mượt"
+ },
+ "1l0xxoj5": {
+  "en": "Close",
+  "vi": "Gần đúng"
+ },
+ "1it19jjx": {
+  "en": "General API limits at large scale",
+  "vi": "Giới hạn API chung ở quy mô lớn"
+ },
+ "iwscx6i": {
+  "en": "Tokens + timestamp",
+  "vi": "Token + mốc thời gian"
+ },
+ "16cpga9k": {
+  "en": "Up to C, then rate r",
+  "vi": "Tới C, sau đó tốc độ r"
+ },
+ "bqpm5wj": {
+  "en": "Exact for its model",
+  "vi": "Chính xác theo mô hình của nó"
+ },
+ "e36zcx14": {
+  "en": "APIs with bursty clients; weighted costs",
+  "vi": "API với client hay bùng nổ; chi phí có trọng số"
+ },
+ "1126gkrk": {
+  "en": "Leaky bucket (queue)",
+  "vi": "Leaky bucket (hàng đợi)"
+ },
+ "yr6ul6g": {
+  "en": "Queue of up to C",
+  "vi": "Hàng đợi tới C"
+ },
+ "6d7t4tl": {
+  "en": "Queued, output smooth",
+  "vi": "Xếp hàng, đầu ra đều đặn"
+ },
+ "1kk2pecb": {
+  "en": "1 timestamp",
+  "vi": "1 mốc thời gian"
+ },
+ "aqmya817": {
+  "en": "Token bucket semantics with the least state",
+  "vi": "Ngữ nghĩa token bucket với ít trạng thái nhất"
+ },
+ "1gas638f": {
+  "en": "In-flight count",
+  "vi": "Số request đang xử lý"
+ },
+ "17bb0l3e": {
+  "en": "Not about rate",
+  "vi": "Không liên quan tới tốc độ"
+ },
+ "3z17zl17": {
+  "en": "Slow or variable requests, pools, bulkheads",
+  "vi": "Request chậm hoặc thất thường, pool, bulkhead"
+ },
+ "1ch7ihva": {
+  "en": "Start here",
+  "vi": "Bắt đầu từ đây"
+ },
+ "1r0thsz1s": {
+  "en": "Two clear knobs, rate and burst, and one atomic script in Redis.",
+  "vi": "Hai núm vặn rõ ràng, tốc độ và mức bùng nổ, cùng một script nguyên tử trong Redis."
+ },
+ "kvkxm5d": {
+  "en": "Add behind it",
+  "vi": "Thêm phía sau"
+ },
+ "1n672j61q": {
+  "en": "Caps what is in flight when latency, not rate, is the problem.",
+  "vi": "Giới hạn số request đang xử lý khi vấn đề là độ trễ chứ không phải tốc độ."
+ },
+ "1b3igaab": {
+  "en": "Always send",
+  "vi": "Luôn gửi"
+ },
+ "1m1fhra12": {
+  "en": "And make clients back off with jitter.",
+  "vi": "Và buộc client lùi lại có jitter."
+ },
+ "1q0xmx9b": {
+  "en": "13. In code",
+  "vi": "13. Trong code"
+ },
+ "16pe2o651": {
+  "en": "A token bucket in a Redis Lua script. Redis runs the whole script atomically, so there is no race between servers, and it uses the Redis clock, so server clock skew does not matter:",
+  "vi": "Một token bucket trong Lua script của Redis. Redis chạy toàn bộ script một cách nguyên tử, nên không có race giữa các server, và nó dùng đồng hồ của Redis, nên độ lệch đồng hồ của server không quan trọng:"
+ },
+ "1vhotl443": {
+  "en": "And a middleware that calls it, keys by user or by IP, sets the headers and fails open if Redis is down, in JavaScript with node-redis and Express:",
+  "vi": "Và một middleware gọi nó, đặt key theo người dùng hoặc theo IP, gắn các header và fail open nếu Redis ngừng hoạt động, viết bằng JavaScript với node-redis và Express:"
+ },
+ "17ydds38u": {
+  "en": "Load the script once with <code>SCRIPT LOAD</code> to get its SHA, and reload it on a <code>NOSCRIPT</code> error after a Redis restart. On a Redis Cluster, every key a script touches must be in <code>KEYS</code> so it routes to the right shard. The fail-open branch keeps the API up during a Redis outage; for login or OTP limits, return <code>503</code> there instead.",
+  "vi": "Nạp script một lần bằng <code>SCRIPT LOAD</code> để lấy SHA của nó, và nạp lại khi gặp lỗi <code>NOSCRIPT</code> sau khi Redis khởi động lại. Trên Redis Cluster, mọi key mà script chạm tới phải nằm trong <code>KEYS</code> để được định tuyến tới đúng shard. Nhánh fail-open giữ API hoạt động trong lúc Redis gặp sự cố; với giới hạn đăng nhập hay OTP, hãy trả về <code>503</code> ở đó thay thế."
+ }
+}

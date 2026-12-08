@@ -1,0 +1,730 @@
+{
+ "@title": {
+  "en": "Total ordering architectures and the hot account problem",
+  "vi": "Kiến trúc thứ tự toàn phần và bài toán tài khoản nóng"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "hv82mhn": {
+  "en": "Engineering · Messaging",
+  "vi": "Engineering · Messaging"
+ },
+ "1am8jybs": {
+  "en": "Total ordering architectures",
+  "vi": "Kiến trúc thứ tự toàn phần"
+ },
+ "1xlys04by": {
+  "en": "A program running on one thread is easy to reason about: inputs arrive one at a time, in one order, and the same inputs always give the same state. Total ordering architectures keep that simplicity across many machines by putting every input into one agreed sequence. This page shows why order matters, the three ways to get it, and how Binance used it to escape the hot account problem that row locks create in a ledger database.",
+  "vi": "Một chương trình chạy trên một thread rất dễ suy luận: đầu vào đến lần lượt từng cái, theo một thứ tự, và cùng một chuỗi đầu vào luôn cho ra cùng một trạng thái. Kiến trúc thứ tự toàn phần (total ordering) giữ được sự đơn giản đó trên nhiều máy bằng cách đưa mọi đầu vào vào một chuỗi duy nhất mà tất cả cùng thống nhất. Trang này cho thấy vì sao thứ tự quan trọng, ba cách để có được nó, và cách Binance dùng nó để thoát khỏi bài toán tài khoản nóng (hot account) do khóa hàng (row lock) gây ra trong cơ sở dữ liệu sổ cái."
+ },
+ "1m47nqio": {
+  "en": "Order decides the result",
+  "vi": "Thứ tự quyết định kết quả"
+ },
+ "e4gr72a6": {
+  "en": "Three replicas of an account start at 100. Client A sends \"add 10\", client B sends \"apply 2× bonus\". The two commands do not commute: A then B gives 220, B then A gives 210. Press \"Send A and B\" a few times without ordering: the network delivers the two messages to each replica in whatever order it likes, and the replicas drift apart. Then switch on the sequencer.",
+  "vi": "Ba bản sao (replica) của một tài khoản bắt đầu ở 100. Client A gửi \"cộng 10\", client B gửi \"nhân thưởng 2×\". Hai lệnh này không giao hoán: A rồi B cho 220, B rồi A cho 210. Hãy bấm \"Gửi A và B\" vài lần khi chưa có thứ tự: mạng chuyển hai thông điệp tới từng replica theo bất kỳ thứ tự nào nó muốn, và các replica dần lệch nhau. Sau đó hãy bật sequencer."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "nenm151e": {
+  "en": "No ordering: each replica applies in arrival order",
+  "vi": "Không có thứ tự: mỗi replica áp dụng theo thứ tự đến"
+ },
+ "1bcdcrjv": {
+  "en": "A then B = 220 · B then A = 210",
+  "vi": "A rồi B = 220 · B rồi A = 210"
+ },
+ "127g77ub": {
+  "en": "No ordering",
+  "vi": "Không có thứ tự"
+ },
+ "1bkvuku9": {
+  "en": "Sequencer",
+  "vi": "Sequencer"
+ },
+ "mpp0v33": {
+  "en": "Each replica applies messages as they arrive. The network may deliver A and B in a different order to each one.",
+  "vi": "Mỗi replica áp dụng thông điệp ngay khi chúng đến. Mạng có thể chuyển A và B tới mỗi replica theo một thứ tự khác nhau."
+ },
+ "1s4gie7c": {
+  "en": "Send A and B",
+  "vi": "Gửi A và B"
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "1kan5zss": {
+  "en": "1. What total ordering means",
+  "vi": "1. Thứ tự toàn phần nghĩa là gì"
+ },
+ "1w9r4wn9w": {
+  "en": "A <b>total order</b> on a set of messages says, for every pair, which one comes first. A single-threaded process gets one for free: it reads one input, handles it completely, then reads the next. Its inputs have an implicit, predictable order, and that is why such a program is easier to reason about, more likely to be correct, and simpler to build and maintain.",
+  "vi": "Một <b>thứ tự toàn phần</b> trên một tập thông điệp cho biết, với mọi cặp, cái nào đứng trước. Một tiến trình đơn luồng có sẵn điều này: nó đọc một đầu vào, xử lý xong hoàn toàn, rồi mới đọc cái tiếp theo. Đầu vào của nó có một thứ tự ngầm định, dự đoán được, và đó là lý do một chương trình như vậy dễ suy luận hơn, dễ đúng hơn, và đơn giản hơn để xây dựng và bảo trì."
+ },
+ "1ikoy1aey": {
+  "en": "Distributed systems lose that for free. Messages from different senders travel different paths, so two receivers can see them in different orders, as in Fig 1. A <b>total ordering architecture</b> restores it: every input passes through a point that assigns it a position in one global sequence, and every component processes inputs strictly in that sequence. The goal, in the words of the Aeron documentation, is a distributed system that behaves as if it were one single-threaded, single-process system, with the same benefits plus resilience.",
+  "vi": "Hệ phân tán mất đi điều có sẵn đó. Thông điệp từ các bên gửi khác nhau đi theo các đường khác nhau, nên hai bên nhận có thể thấy chúng theo thứ tự khác nhau, như ở Hình 1. Một <b>kiến trúc thứ tự toàn phần</b> khôi phục lại nó: mọi đầu vào đi qua một điểm gán cho nó một vị trí trong một chuỗi toàn cục duy nhất, và mọi thành phần xử lý đầu vào đúng theo chuỗi đó. Mục tiêu, theo lời tài liệu Aeron, là một hệ phân tán hoạt động như thể nó là một hệ thống đơn luồng, đơn tiến trình, với cùng những lợi ích đó cộng thêm khả năng chịu lỗi."
+ },
+ "6r3k6ed": {
+  "en": "Partial order",
+  "vi": "Thứ tự bộ phận"
+ },
+ "1evh1ix2t": {
+  "en": "Only causally related messages are ordered (a reply after its question). Logical clocks capture this.",
+  "vi": "Chỉ các thông điệp có quan hệ nhân quả mới được sắp thứ tự (câu trả lời đứng sau câu hỏi của nó). Đồng hồ logic nắm bắt điều này."
+ },
+ "1uoc789b": {
+  "en": "Total order",
+  "vi": "Thứ tự toàn phần"
+ },
+ "1lajdcz2g": {
+  "en": "One sequence for all inputs, the same everywhere. Needed when operations do not commute.",
+  "vi": "Một chuỗi cho mọi đầu vào, giống nhau ở mọi nơi. Cần thiết khi các thao tác không giao hoán."
+ },
+ "ivrb7yd": {
+  "en": "Per-key order",
+  "vi": "Thứ tự theo khóa"
+ },
+ "iljpo12h": {
+  "en": "A total order inside each partition, none across them. Kafka partitions, sharded engines.",
+  "vi": "Thứ tự toàn phần bên trong mỗi partition, không có thứ tự giữa các partition. Partition của Kafka, các engine được chia shard."
+ },
+ "a2t0uxaw": {
+  "en": "Total ordering and consensus are different ideas. Consensus is getting nodes to agree on a value despite failures; total ordering is agreeing on a sequence. Each can be built from the other: a consensus protocol such as Raft agrees on the next log entry again and again, which yields a total order. Neither protects against a faulty or malicious process; that needs Byzantine fault tolerance.",
+  "vi": "Thứ tự toàn phần và đồng thuận (consensus) là hai ý tưởng khác nhau. Đồng thuận là làm cho các node thống nhất về một giá trị bất chấp lỗi; thứ tự toàn phần là thống nhất về một chuỗi. Cái này có thể được xây từ cái kia: một giao thức đồng thuận như Raft thống nhất về mục log tiếp theo hết lần này đến lần khác, từ đó cho ra một thứ tự toàn phần. Cả hai đều không bảo vệ trước một tiến trình bị lỗi hoặc độc hại; việc đó cần khả năng chịu lỗi Byzantine."
+ },
+ "1p2pow41m": {
+  "en": "2. Total order plus determinism: replicated state machines",
+  "vi": "2. Thứ tự toàn phần cộng tính tất định: máy trạng thái nhân bản"
+ },
+ "1xfu7u51f": {
+  "en": "A total order is useful because of one simple fact:",
+  "vi": "Thứ tự toàn phần hữu ích nhờ một sự thật đơn giản:"
+ },
+ "v41cs590": {
+  "en": "If the business logic <span>$f$</span> is <b>deterministic</b>, the state after message <span>$n$</span> depends only on the starting state <span>$S_0$</span> and the sequence <span>$m_1, \\dots, m_n$</span>. Give every replica the same sequence and they compute the same state, with no coordination beyond agreeing on the order. That is a <b>replicated state machine</b>, and it buys a lot:",
+  "vi": "Nếu logic nghiệp vụ <span>$f$</span> là <b>tất định</b>, trạng thái sau thông điệp <span>$n$</span> chỉ phụ thuộc vào trạng thái ban đầu <span>$S_0$</span> và chuỗi <span>$m_1, \\dots, m_n$</span>. Đưa cho mọi replica cùng một chuỗi và chúng sẽ tính ra cùng một trạng thái, không cần phối hợp gì ngoài việc thống nhất thứ tự. Đó là một <b>máy trạng thái nhân bản</b> (replicated state machine), và nó mang lại rất nhiều:"
+ },
+ "1n7vd652i": {
+  "en": "<b>Fault tolerance.</b> Any replica can take over, because it already holds the exact same state.",
+  "vi": "<b>Chịu lỗi.</b> Bất kỳ replica nào cũng có thể tiếp quản, vì nó đã giữ đúng trạng thái y hệt."
+ },
+ "i2pjbu2y": {
+  "en": "<b>Recovery by replay.</b> Load a snapshot taken at position <span>$k$</span>, then replay messages <span>$k+1$</span> onward from the log.",
+  "vi": "<b>Khôi phục bằng phát lại.</b> Nạp một snapshot chụp tại vị trí <span>$k$</span>, rồi phát lại các thông điệp từ <span>$k+1$</span> trở đi từ log."
+ },
+ "1dm13ro35": {
+  "en": "<b>No locks in the business logic.</b> One thread applies one message at a time, so there are no races to guard against.",
+  "vi": "<b>Không có lock trong logic nghiệp vụ.</b> Một thread áp dụng từng thông điệp một, nên không có race condition nào phải đề phòng."
+ },
+ "brwu432f": {
+  "en": "<b>Debugging.</b> Copy the log, replay it on a laptop, and reproduce a production bug exactly.",
+  "vi": "<b>Gỡ lỗi.</b> Sao chép log, phát lại trên laptop, và tái hiện chính xác một bug trên production."
+ },
+ "mqauh02p": {
+  "en": "<b>Audit.</b> The log is a complete, ordered history of every input; the state is a pure function of it.",
+  "vi": "<b>Kiểm toán.</b> Log là lịch sử đầy đủ, có thứ tự của mọi đầu vào; trạng thái là một hàm thuần túy của nó."
+ },
+ "azi48t4d": {
+  "en": "In every total ordering architecture, the ordered messages end up feeding a replicated state machine. The architectures differ in where the order comes from.",
+  "vi": "Trong mọi kiến trúc thứ tự toàn phần, các thông điệp đã sắp thứ tự cuối cùng đều được đưa vào một máy trạng thái nhân bản. Các kiến trúc khác nhau ở chỗ thứ tự đến từ đâu."
+ },
+ "6oml9cy": {
+  "en": "3. Three ways to get a total order",
+  "vi": "3. Ba cách để có thứ tự toàn phần"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "3wipiw1g": {
+  "en": "Atomic broadcast, consensus, external ordered queues",
+  "vi": "Atomic broadcast, đồng thuận, hàng đợi có thứ tự bên ngoài"
+ },
+ "1rgwdg82b": {
+  "en": "Fig 2 · Adapted from the Aeron documentation's \"Total Ordering Architectures\" page.",
+  "vi": "Hình 2 · Phỏng theo trang \"Total Ordering Architectures\" trong tài liệu Aeron."
+ },
+ "1dlid2vx": {
+  "en": "Atomic broadcast with a sequencer",
+  "vi": "Atomic broadcast với sequencer"
+ },
+ "1hmnkizfv": {
+  "en": "Gateways send every message onto an internal multicast network that all services receive. Services drop messages that have not been sequenced yet. A central <b>sequencer</b> stamps each message with the next sequence number and multicasts it again; services then process messages in sequence order, even if they arrived out of order. A service that misses a message asks for a replay on a secondary channel, typically TCP. A backup sequencer is kept up to date by the primary and takes over if it fails. Classic exchange architectures (and the sequencer in Fig 1) work this way.",
+  "vi": "Các gateway gửi mọi thông điệp lên một mạng multicast nội bộ mà tất cả các service đều nhận. Các service bỏ qua những thông điệp chưa được đánh số thứ tự. Một <b>sequencer</b> trung tâm đóng dấu mỗi thông điệp bằng số thứ tự tiếp theo và multicast lại nó; sau đó các service xử lý thông điệp theo số thứ tự, kể cả khi chúng đến không đúng thứ tự. Service nào bỏ lỡ một thông điệp sẽ yêu cầu phát lại qua một kênh phụ, thường là TCP. Một sequencer dự phòng được primary cập nhật liên tục và tiếp quản nếu primary hỏng. Các kiến trúc sàn giao dịch kinh điển (và sequencer ở Hình 1) hoạt động theo cách này."
+ },
+ "dw2ovpl": {
+  "en": "Distributed consensus",
+  "vi": "Đồng thuận phân tán"
+ },
+ "168netvd9": {
+  "en": "A formally proven protocol such as Raft delivers the order. Gateways send commands to the cluster <b>leader</b>, the leader appends them to its log and replicates them to <b>followers</b>, and the business logic sees a command only after a quorum has accepted it. The logic can live inside the cluster (Aeron Cluster, Binance's ledger below) or the cluster can act as a highly available sequencer for other services. Multicast is optional, which makes this approach a good fit for the cloud.",
+  "vi": "Một giao thức đã được chứng minh hình thức như Raft cung cấp thứ tự. Các gateway gửi lệnh tới <b>leader</b> của cluster, leader nối chúng vào log của mình và nhân bản sang các <b>follower</b>, và logic nghiệp vụ chỉ thấy một lệnh sau khi một quorum đã chấp nhận nó. Logic có thể nằm bên trong cluster (Aeron Cluster, sổ cái của Binance bên dưới) hoặc cluster có thể đóng vai trò sequencer có tính sẵn sàng cao cho các service khác. Multicast là tùy chọn, khiến cách này rất phù hợp với cloud."
+ },
+ "1lqjh29n": {
+  "en": "External ordered queues",
+  "vi": "Hàng đợi có thứ tự bên ngoài"
+ },
+ "1ehjnm7z": {
+  "en": "Where the business allows it, inputs are sharded across independent FIFO queues such as Kafka partitions, each totally ordered within itself. The queue service provides ordering, durability and replay; consumers must process each partition in order. There is no order between partitions.",
+  "vi": "Khi nghiệp vụ cho phép, đầu vào được chia shard qua các hàng đợi FIFO độc lập như partition của Kafka, mỗi hàng đợi có thứ tự toàn phần bên trong chính nó. Dịch vụ hàng đợi lo việc sắp thứ tự, độ bền và phát lại; consumer phải xử lý mỗi partition theo đúng thứ tự. Giữa các partition không có thứ tự nào."
+ },
+ "1tvf74p8": {
+  "en": "Approach",
+  "vi": "Cách tiếp cận"
+ },
+ "klj9219": {
+  "en": "Strengths",
+  "vi": "Điểm mạnh"
+ },
+ "1fknsmp5": {
+  "en": "Costs",
+  "vi": "Chi phí"
+ },
+ "1lzvrorg": {
+  "en": "Atomic broadcast",
+  "vi": "Atomic broadcast"
+ },
+ "h734f63j": {
+  "en": "Lowest latency: 99th percentile under 10 µs on specialised hardware and dedicated servers. Each service can be its own process.",
+  "vi": "Độ trễ thấp nhất: phân vị 99 dưới 10 µs trên phần cứng chuyên dụng và máy chủ riêng. Mỗi service có thể là một tiến trình riêng."
+ },
+ "x0d5zv4i": {
+  "en": "Slow recovery when more than a handful of messages are lost (long replays from disk). Hard to engineer, expensive, usually needs dedicated hardware and multicast.",
+  "vi": "Khôi phục chậm khi mất nhiều hơn vài thông điệp (phát lại dài từ đĩa). Khó thiết kế, đắt, thường cần phần cứng riêng và multicast."
+ },
+ "1wg2d3d26": {
+  "en": "Tunable resilience: choose how many node failures to tolerate. Cloud friendly.",
+  "vi": "Khả năng chịu lỗi điều chỉnh được: chọn số node hỏng muốn chịu đựng. Thân thiện với cloud."
+ },
+ "4bzfh03r": {
+  "en": "Extra network hops: 99th percentile around 30–40 µs on the same kind of hardware. The cluster running business logic is the bottleneck.",
+  "vi": "Thêm các bước mạng: phân vị 99 khoảng 30–40 µs trên cùng loại phần cứng. Cluster chạy logic nghiệp vụ là nút thắt cổ chai."
+ },
+ "1dlz6vu1z": {
+  "en": "High throughput through many partitions. Off-the-shelf (Kafka, Solace).",
+  "vi": "Thông lượng cao nhờ nhiều partition. Có sẵn trên thị trường (Kafka, Solace)."
+ },
+ "13dh1ll23": {
+  "en": "Latency of tens to hundreds of milliseconds. Order only within a partition.",
+  "vi": "Độ trễ hàng chục đến hàng trăm mili giây. Chỉ có thứ tự trong một partition."
+ },
+ "12vf9ze3d": {
+  "en": "The latency figures are the ones the Aeron documentation gives; treat them as orders of magnitude for well-tuned systems.",
+  "vi": "Các con số độ trễ là những gì tài liệu Aeron đưa ra; hãy xem chúng như bậc độ lớn cho các hệ thống được tinh chỉnh tốt."
+ },
+ "s1tnaiz": {
+  "en": "4. Scaling a totally ordered system",
+  "vi": "4. Mở rộng một hệ thống có thứ tự toàn phần"
+ },
+ "ugtpsk5n": {
+  "en": "One sequence means one place every message must pass through, and usually one thread applying them. A globally ordered system can rarely scale out and can only scale up so far. The usual ways to push it:",
+  "vi": "Một chuỗi nghĩa là có một nơi mà mọi thông điệp phải đi qua, và thường là một thread áp dụng chúng. Một hệ thống có thứ tự toàn cục hiếm khi scale out được và chỉ có thể scale up đến một mức nào đó. Những cách thường dùng để đẩy giới hạn:"
+ },
+ "17o1qxz79": {
+  "en": "<b>Shard by key, when the business allows it.</b> One ordered log per trading pair, per account range, per tenant. Operations that span shards then need a cross-shard protocol (a saga, or two-phase commit), so choose keys so that most operations stay inside one shard.",
+  "vi": "<b>Chia shard theo khóa, khi nghiệp vụ cho phép.</b> Một log có thứ tự cho mỗi cặp giao dịch, mỗi dải tài khoản, mỗi tenant. Các thao tác trải qua nhiều shard khi đó cần một giao thức liên shard (saga, hoặc two-phase commit), nên hãy chọn khóa sao cho phần lớn thao tác nằm gọn trong một shard."
+ },
+ "8u1t9r61": {
+  "en": "<b>Keep the ordered thread doing only business logic.</b> Network I/O, decoding, encryption, journaling and replication run on other threads and hand work over through lock-free queues such as the LMAX Disruptor ring buffer.",
+  "vi": "<b>Để thread có thứ tự chỉ làm logic nghiệp vụ.</b> I/O mạng, giải mã, mã hóa, ghi journal và nhân bản chạy trên các thread khác và chuyển việc qua các hàng đợi lock-free như ring buffer LMAX Disruptor."
+ },
+ "i4z6e75k": {
+  "en": "<b>Keep state in memory</b> in cache-friendly structures. A command that touches only RAM takes microseconds; one that waits for a disk or a remote call takes milliseconds and stalls every message behind it.",
+  "vi": "<b>Giữ trạng thái trong bộ nhớ</b> bằng các cấu trúc thân thiện với cache. Một lệnh chỉ chạm vào RAM mất vài micro giây; một lệnh phải chờ đĩa hoặc lời gọi từ xa mất vài mili giây và làm nghẽn mọi thông điệp phía sau."
+ },
+ "gy7ru339": {
+  "en": "<b>Batch the expensive parts.</b> Replicate and fsync many log entries per round trip, while still applying them one by one.",
+  "vi": "<b>Gom batch các phần tốn kém.</b> Nhân bản và fsync nhiều mục log trong mỗi lượt round trip, trong khi vẫn áp dụng chúng từng cái một."
+ },
+ "ced1ur5v": {
+  "en": "A single thread doing nothing but in-memory work can apply hundreds of thousands to millions of small commands per second. Most \"we need more parallelism\" problems are really \"we do I/O while holding the order\".",
+  "vi": "Một thread chỉ làm việc trong bộ nhớ có thể áp dụng từ hàng trăm nghìn đến hàng triệu lệnh nhỏ mỗi giây. Hầu hết vấn đề \"chúng ta cần song song hơn\" thực ra là \"chúng ta làm I/O trong khi đang giữ thứ tự\"."
+ },
+ "1ayf3tiq": {
+  "en": "5. The hot account problem",
+  "vi": "5. Bài toán tài khoản nóng"
+ },
+ "1m86vj1b3": {
+  "en": "Now the motivating case. A ledger stores account balances and the transactions between them, and it must offer high throughput at peak, run 24/7, and be accurate to the last bit: no lost funds, no wrong balances. The standard way to build one is a relational database, with each transfer as one transaction. Binance's engineering blog gives this example for moving 1 BTC from account 1 to account 2:",
+  "vi": "Giờ đến trường hợp thúc đẩy. Một sổ cái lưu số dư tài khoản và các giao dịch giữa chúng, và nó phải có thông lượng cao lúc cao điểm, chạy 24/7, và chính xác đến từng bit: không mất tiền, không sai số dư. Cách tiêu chuẩn để xây nó là một cơ sở dữ liệu quan hệ, với mỗi lần chuyển tiền là một giao dịch. Blog kỹ thuật của Binance đưa ra ví dụ này cho việc chuyển 1 BTC từ tài khoản 1 sang tài khoản 2:"
+ },
+ "12n64u8c5": {
+  "en": "This is correct: the atomic <code>UPDATE</code>s cannot lose an update and the <code>WHERE</code> prevents overdrafts (see <a href=\"../../databases/database-locking/database-locking.html\">Database Locking</a>). It is simple, supports read replicas and sharding, and operations teams know how to run it. Its weakness is the <b>row lock</b>. Each <code>UPDATE</code> takes an exclusive lock on the balance row and holds it until <code>COMMIT</code>. Transfers between unrelated accounts run in parallel, but every transfer that touches the same account waits in line.",
+  "vi": "Cách này đúng: các <code>UPDATE</code> nguyên tử không thể làm mất cập nhật và <code>WHERE</code> ngăn chặn rút quá số dư (xem <a href=\"../../databases/database-locking/database-locking.html\">Khóa trong cơ sở dữ liệu</a>). Nó đơn giản, hỗ trợ read replica và sharding, và đội vận hành biết cách chạy nó. Điểm yếu của nó là <b>khóa hàng</b>. Mỗi <code>UPDATE</code> lấy một khóa độc quyền trên hàng số dư và giữ nó cho đến <code>COMMIT</code>. Các lần chuyển tiền giữa những tài khoản không liên quan chạy song song, nhưng mọi lần chuyển chạm vào cùng một tài khoản đều phải xếp hàng chờ."
+ },
+ "17o8ees5": {
+  "en": "Fig 3",
+  "vi": "Hình 3"
+ },
+ "ej2znn1h": {
+  "en": "Transfers through one hot account wait for each other",
+  "vi": "Các lần chuyển qua một tài khoản nóng phải chờ nhau"
+ },
+ "1j7lerp3n": {
+  "en": "Fig 3 · t_lock runs from the first UPDATE to the end of COMMIT, including every network round trip and the commit flush in between.",
+  "vi": "Hình 3 · t_lock kéo dài từ UPDATE đầu tiên đến hết COMMIT, bao gồm mọi round trip mạng và lần flush commit ở giữa."
+ },
+ "3hs11y7h": {
+  "en": "A <b>hot account</b> is one that a large share of transactions touch: an exchange's fee account, a payment provider's settlement account, a popular market maker, an airdrop source. If each transaction holds the row lock for <span>$t_{\\text{lock}}$</span>, that account can complete at most",
+  "vi": "Một <b>tài khoản nóng</b> là tài khoản mà một tỷ lệ lớn giao dịch chạm vào: tài khoản phí của sàn, tài khoản thanh toán của nhà cung cấp dịch vụ thanh toán, một market maker phổ biến, một nguồn airdrop. Nếu mỗi giao dịch giữ khóa hàng trong <span>$t_{\\text{lock}}$</span>, tài khoản đó chỉ có thể hoàn tất tối đa"
+ },
+ "8zppkoer": {
+  "en": "where <span>$p$</span> is the share of all transactions that touch it. With <span>$t_{\\text{lock}} = 2\\ \\text{ms}$</span> (two statements, an audit insert and a durable commit), one account tops out at 500 transfers per second, however many cores the database has. If a fifth of the traffic touches it, the <i>whole ledger</i> is capped at 2,500 TPS. Binance reports that in its internal tests, throughput dropped by at least 10× in this situation. Retries, deadlocks between hot rows and connection-pool exhaustion while waiters pile up make it worse in practice.",
+  "vi": "trong đó <span>$p$</span> là tỷ lệ giao dịch chạm vào nó. Với <span>$t_{\\text{lock}} = 2\\ \\text{ms}$</span> (hai câu lệnh, một lần insert kiểm toán và một commit bền vững), một tài khoản đạt trần ở 500 lần chuyển mỗi giây, bất kể cơ sở dữ liệu có bao nhiêu nhân. Nếu một phần năm lưu lượng chạm vào nó, <i>toàn bộ sổ cái</i> bị giới hạn ở 2,500 TPS. Binance cho biết trong các bài kiểm thử nội bộ, thông lượng giảm ít nhất 10× trong tình huống này. Retry, deadlock giữa các hàng nóng và việc cạn connection pool khi các bên chờ dồn lại khiến thực tế còn tệ hơn."
+ },
+ "17e8spt5": {
+  "en": "Fig 4",
+  "vi": "Hình 4"
+ },
+ "139m5qz11": {
+  "en": "Throughput as one account gets hotter",
+  "vi": "Thông lượng khi một tài khoản ngày càng nóng"
+ },
+ "yycqprb": {
+  "en": "hot share p",
+  "vi": "tỷ lệ nóng p"
+ },
+ "lc0ohdd": {
+  "en": "row lock held",
+  "vi": "thời gian giữ khóa hàng"
+ },
+ "17xjpvhe": {
+  "en": "sub-accounts k",
+  "vi": "số tài khoản con k"
+ },
+ "a02b2ig": {
+  "en": "cost per command",
+  "vi": "chi phí mỗi lệnh"
+ },
+ "ve6zqt5f": {
+  "en": "One row can commit at most 500 transfers per second at 2 ms per lock, so with 20% of traffic on it the whole ledger is capped at 2.5k TPS. The sequenced ledger does not care which account is hot.",
+  "vi": "Một hàng chỉ commit được tối đa 500 lần chuyển mỗi giây với 2 ms mỗi lần khóa, nên khi 20% lưu lượng dồn vào nó thì toàn bộ sổ cái bị giới hạn ở 2.5k TPS. Sổ cái được sắp thứ tự không quan tâm tài khoản nào nóng."
+ },
+ "b8zj3m5r": {
+  "en": "Fig 4 · A simple bound, not a benchmark. The database is assumed to manage 20,000 TPS when nothing contends; the sequenced line ignores replication, which adds latency but is batched off the critical thread.",
+  "vi": "Hình 4 · Một cận đơn giản, không phải benchmark. Giả định cơ sở dữ liệu đạt 20,000 TPS khi không có tranh chấp; đường sổ cái sắp thứ tự bỏ qua việc nhân bản, vốn làm tăng độ trễ nhưng được gom batch ra khỏi thread quan trọng."
+ },
+ "1tsvmgg13": {
+  "en": "6. Database-side fixes and their limits",
+  "vi": "6. Các cách sửa phía cơ sở dữ liệu và giới hạn của chúng"
+ },
+ "ct9djs52": {
+  "en": "Before redesigning the ledger, teams usually try these. They are common industry techniques, not ones the Binance article discusses, and each moves the limit rather than removing it.",
+  "vi": "Trước khi thiết kế lại sổ cái, các đội thường thử những cách này. Chúng là kỹ thuật phổ biến trong ngành, không phải những gì bài viết của Binance bàn tới, và mỗi cách chỉ dời giới hạn chứ không loại bỏ nó."
+ },
+ "tmfbah9": {
+  "en": "Technique",
+  "vi": "Kỹ thuật"
+ },
+ "1ret2euc": {
+  "en": "How it helps",
+  "vi": "Giúp ích thế nào"
+ },
+ "dbnj3ud": {
+  "en": "What it costs",
+  "vi": "Cái giá phải trả"
+ },
+ "tc7vpkg": {
+  "en": "Shorten the lock",
+  "vi": "Rút ngắn thời gian khóa"
+ },
+ "1j8z6rp50": {
+  "en": "Do all reads and checks first and the hot <code>UPDATE</code> last, right before <code>COMMIT</code>; run the transaction as one round trip or a stored procedure. Lower <span>$t_{\\text{lock}}$</span> raises the ceiling.",
+  "vi": "Làm mọi thao tác đọc và kiểm tra trước, đặt <code>UPDATE</code> nóng sau cùng, ngay trước <code>COMMIT</code>; chạy giao dịch trong một round trip hoặc một stored procedure. <span>$t_{\\text{lock}}$</span> thấp hơn thì trần cao hơn."
+ },
+ "1h0kstp2a": {
+  "en": "Still bounded by commit latency, which includes fsync and synchronous replication.",
+  "vi": "Vẫn bị giới hạn bởi độ trễ commit, gồm cả fsync và nhân bản đồng bộ."
+ },
+ "1fz5p8kn": {
+  "en": "Split into sub-accounts",
+  "vi": "Tách thành tài khoản con"
+ },
+ "zert502x": {
+  "en": "Spread the hot balance over <span>$k$</span> rows and pick one at random per transaction: up to <span>$k / t_{\\text{lock}}$</span>.",
+  "vi": "Rải số dư nóng ra <span>$k$</span> hàng và chọn ngẫu nhiên một hàng cho mỗi giao dịch: tối đa <span>$k / t_{\\text{lock}}$</span>."
+ },
+ "1pjq4xb3m": {
+  "en": "The balance is a sum over rows. A debit can fail on one sub-account while others have funds; rebalancing and reporting get harder.",
+  "vi": "Số dư là tổng qua các hàng. Một lần ghi nợ có thể thất bại ở một tài khoản con trong khi các tài khoản khác vẫn còn tiền; việc cân bằng lại và báo cáo trở nên khó hơn."
+ },
+ "ft6h9so": {
+  "en": "Buffer and batch credits",
+  "vi": "Đệm và gom batch các khoản ghi có"
+ },
+ "e3fsc42d": {
+  "en": "Queue credits to the hot account and apply them in one update every few milliseconds.",
+  "vi": "Xếp hàng các khoản ghi có vào tài khoản nóng và áp dụng chúng trong một lần cập nhật sau mỗi vài mili giây."
+ },
+ "148v5hs3a": {
+  "en": "The balance lags. Works for accounts that mostly receive (fees); not for ones that must check funds before each debit.",
+  "vi": "Số dư bị trễ. Hợp với tài khoản chủ yếu nhận tiền (phí); không hợp với tài khoản phải kiểm tra số dư trước mỗi lần ghi nợ."
+ },
+ "dlmdh4n": {
+  "en": "Asynchronous settlement",
+  "vi": "Thanh toán bất đồng bộ"
+ },
+ "1nhmup91q": {
+  "en": "Accept the transfer, settle the hot leg later through a queue.",
+  "vi": "Chấp nhận lệnh chuyển, sau đó thanh toán vế nóng qua một hàng đợi."
+ },
+ "11dq7l327": {
+  "en": "An intermediate state that must be reconciled; overdraft checks move elsewhere.",
+  "vi": "Một trạng thái trung gian cần phải đối soát; việc kiểm tra rút quá số dư chuyển sang nơi khác."
+ },
+ "120uug9i": {
+  "en": "Optimistic locking",
+  "vi": "Khóa lạc quan"
+ },
+ "1y1lu88o": {
+  "en": "No lock while computing.",
+  "vi": "Không khóa trong lúc tính toán."
+ },
+ "wugmdf1u": {
+  "en": "On a hot row most versions conflict, so it collapses into retries.",
+  "vi": "Trên một hàng nóng, hầu hết các phiên bản đều xung đột, nên nó sụp thành một loạt retry."
+ },
+ "943jab7m": {
+  "en": "All of them keep the core problem: many threads contend for one piece of state, and the database serializes them with locks. The total ordering answer is to serialize them <i>on purpose</i>, once, before they reach the state, and then apply them on one thread with no locks at all.",
+  "vi": "Tất cả các cách này vẫn giữ nguyên vấn đề cốt lõi: nhiều thread tranh nhau một mẩu trạng thái, và cơ sở dữ liệu tuần tự hóa chúng bằng khóa. Câu trả lời của thứ tự toàn phần là tuần tự hóa chúng <i>một cách có chủ đích</i>, một lần, trước khi chúng chạm đến trạng thái, rồi áp dụng chúng trên một thread mà không cần khóa nào."
+ },
+ "1aqmzapx": {
+  "en": "7. How Binance's ledger solved it",
+  "vi": "7. Sổ cái của Binance đã giải quyết thế nào"
+ },
+ "ln786cds": {
+  "en": "In \"How Binance Ledger Powers Your Binance Experience\" (Binance engineering blog, February 2023), the team describes replacing the multi-threaded, lock-based model with a <b>single-threaded state machine</b>. Their words: converting \"the multi-threaded model to a single-threaded mode … avoids the race condition problem, and, as a result, there won't be a hot account issue.\" With strictly serial processing there are no locks and no race conditions, so a hot account is processed as fast as any other.",
+  "vi": "Trong bài \"How Binance Ledger Powers Your Binance Experience\" (blog kỹ thuật của Binance, tháng 2/2023), đội ngũ mô tả việc thay mô hình đa luồng dựa trên khóa bằng một <b>máy trạng thái đơn luồng</b>. Theo lời họ: chuyển \"mô hình đa luồng sang chế độ đơn luồng … tránh được vấn đề race condition, và kết quả là sẽ không còn vấn đề tài khoản nóng.\" Với xử lý tuần tự nghiêm ngặt thì không có khóa và không có race condition, nên một tài khoản nóng được xử lý nhanh như bất kỳ tài khoản nào khác."
+ },
+ "174970u5": {
+  "en": "Fig 5",
+  "vi": "Hình 5"
+ },
+ "jm8i81j": {
+  "en": "The ledger pipeline",
+  "vi": "Pipeline của sổ cái"
+ },
+ "1qp16l727": {
+  "en": "Fig 5 · Redrawn from the description in Binance's engineering blog post (2023).",
+  "vi": "Hình 5 · Vẽ lại theo mô tả trong bài blog kỹ thuật của Binance (2023)."
+ },
+ "1bm74wva": {
+  "en": "The pieces",
+  "vi": "Các thành phần"
+ },
+ "12e43iy36": {
+  "en": "<b>Network layer, multi-threaded.</b> Decodes RPCs and encodes responses, the parallel work that does not touch balances.",
+  "vi": "<b>Tầng mạng, đa luồng.</b> Giải mã RPC và mã hóa phản hồi, phần việc song song không chạm vào số dư."
+ },
+ "cn3zcw43": {
+  "en": "<b>Ledger layer, single-threaded.</b> The state machine: balances in memory, RocksDB for local storage. Every transfer is applied here, one after another.",
+  "vi": "<b>Tầng sổ cái, đơn luồng.</b> Máy trạng thái: số dư trong bộ nhớ, RocksDB để lưu trữ cục bộ. Mọi lần chuyển tiền được áp dụng ở đây, lần lượt từng cái."
+ },
+ "5xn1d59k": {
+  "en": "<b>Raft layer.</b> The <b>leader</b> handles all client requests and replicates each operation to the <b>followers</b>; if it fails, a follower is elected. A <b>learner</b> is a non-voting member that forwards each change record to other services. In Raft terms, the replicated state machines are ledger nodes, the state is the balances, and each command is a transaction.",
+  "vi": "<b>Tầng Raft.</b> <b>Leader</b> xử lý mọi request từ client và nhân bản từng thao tác sang các <b>follower</b>; nếu nó hỏng, một follower được bầu lên. Một <b>learner</b> là thành viên không bỏ phiếu, chuyển tiếp từng bản ghi thay đổi sang các service khác. Theo thuật ngữ Raft, các máy trạng thái nhân bản là các node sổ cái, trạng thái là số dư, và mỗi lệnh là một giao dịch."
+ },
+ "9fyh9w53": {
+  "en": "<b>Disruptor queues.</b> Lock-free ring buffers carry work between the multi-threaded layers and the single-threaded state machine, so the hand-offs themselves do not reintroduce contention.",
+  "vi": "<b>Hàng đợi Disruptor.</b> Các ring buffer lock-free chuyển việc giữa các tầng đa luồng và máy trạng thái đơn luồng, để chính việc bàn giao không đưa tranh chấp trở lại."
+ },
+ "7bl9l759": {
+  "en": "<b>View domain (CQRS).</b> Consumes the learner's stream and stores transactions and balances in MySQL for external queries. Writes go through Raft and memory; reads come from the relational copy.",
+  "vi": "<b>View domain (CQRS).</b> Tiêu thụ luồng của learner và lưu giao dịch cùng số dư vào MySQL cho các truy vấn bên ngoài. Ghi đi qua Raft và bộ nhớ; đọc lấy từ bản sao quan hệ."
+ },
+ "1ljc5zcr": {
+  "en": "One request, five hand-offs",
+  "vi": "Một request, năm lần bàn giao"
+ },
+ "1ockg1520": {
+  "en": "The network layer deserializes the RPC and puts it on the request queue.",
+  "vi": "Tầng mạng giải tuần tự hóa RPC và đặt nó vào request queue."
+ },
+ "u42rth2p": {
+  "en": "The ledger layer takes it, prepares the request context, and puts the metadata on the raft queue.",
+  "vi": "Tầng sổ cái lấy nó, chuẩn bị ngữ cảnh request, và đặt metadata vào raft queue."
+ },
+ "173iiz02f": {
+  "en": "The Raft layer replicates it to the followers, then puts the result on the apply queue.",
+  "vi": "Tầng Raft nhân bản nó sang các follower, rồi đặt kết quả vào apply queue."
+ },
+ "rn9smg2l": {
+  "en": "The ledger layer applies it to the state machine and puts the response on the response queue.",
+  "vi": "Tầng sổ cái áp dụng nó vào máy trạng thái và đặt phản hồi vào response queue."
+ },
+ "1rfwucs1z": {
+  "en": "The network layer serializes the response and returns it to the client.",
+  "vi": "Tầng mạng tuần tự hóa phản hồi và trả về cho client."
+ },
+ "17drlu67p": {
+  "en": "Note the order: a transfer is applied only after Raft has replicated it, so an acknowledged transfer survives the loss of the leader. Total order comes from the Raft log; the single ledger thread makes applying it race-free; the Disruptor keeps everything else off that thread.",
+  "vi": "Hãy để ý thứ tự: một lần chuyển chỉ được áp dụng sau khi Raft đã nhân bản nó, nên một lần chuyển đã được xác nhận vẫn tồn tại khi mất leader. Thứ tự toàn phần đến từ log Raft; thread sổ cái duy nhất giúp việc áp dụng không có race; Disruptor đẩy mọi thứ khác ra khỏi thread đó."
+ },
+ "1fbj7nuo": {
+  "en": "Correctness and recovery",
+  "vi": "Tính đúng đắn và khôi phục"
+ },
+ "tijicj4c": {
+  "en": "<b>Replication.</b> Raft keeps nodes identical; there are as many data copies as non-leader nodes, and the system works while more than half the nodes are healthy.",
+  "vi": "<b>Nhân bản.</b> Raft giữ các node giống hệt nhau; số bản sao dữ liệu bằng số node không phải leader, và hệ thống vẫn chạy khi hơn một nửa số node còn khỏe."
+ },
+ "xbqiq85x": {
+  "en": "<b>Consistent snapshots.</b> Every node periodically snapshots its state at the same Raft log index, so the snapshots must match exactly. They are uploaded to S3, where a checker verifies them, and kept as a cold backup.",
+  "vi": "<b>Snapshot nhất quán.</b> Mỗi node định kỳ chụp snapshot trạng thái tại cùng một chỉ số log Raft, nên các snapshot phải khớp chính xác. Chúng được tải lên S3, nơi một bộ kiểm tra xác minh chúng, và được giữ làm bản sao lưu lạnh."
+ },
+ "1isatme4q": {
+  "en": "<b>Restart.</b> A node loads its local snapshot, replays its local Raft log, then catches up from the leader; if its snapshot or log is missing, it fetches them from the leader.",
+  "vi": "<b>Khởi động lại.</b> Một node nạp snapshot cục bộ, phát lại log Raft cục bộ, rồi bắt kịp từ leader; nếu thiếu snapshot hoặc log, nó lấy chúng từ leader."
+ },
+ "4tg4yz6v": {
+  "en": "<b>Disasters.</b> Nodes span availability zones. With more than half healthy, nothing is lost and failover completes in about one second. If the whole cluster is lost, it restores from the S3 snapshot and recovers the newest data from downstream systems.",
+  "vi": "<b>Thảm họa.</b> Các node trải trên nhiều availability zone. Khi hơn một nửa còn khỏe, không mất gì và failover hoàn tất trong khoảng một giây. Nếu mất cả cluster, nó khôi phục từ snapshot trên S3 và lấy lại dữ liệu mới nhất từ các hệ thống hạ nguồn."
+ },
+ "md1d2wk": {
+  "en": "Reported performance",
+  "vi": "Hiệu năng được công bố"
+ },
+ "fuf8u7a": {
+  "en": "throughput",
+  "vi": "thông lượng"
+ },
+ "uanyf027": {
+  "en": "Including for a hot account, since processing is strictly serial with no locks.",
+  "vi": "Kể cả với tài khoản nóng, vì việc xử lý là tuần tự nghiêm ngặt, không có khóa."
+ },
+ "1vf313t7": {
+  "en": "latency",
+  "vi": "độ trễ"
+ },
+ "1glgu921p": {
+  "en": "Slower transactions within 25 ms, including Raft replication.",
+  "vi": "Các giao dịch chậm hơn vẫn trong vòng 25 ms, đã gồm nhân bản Raft."
+ },
+ "1h7dxsd7": {
+  "en": "cluster",
+  "vi": "cluster"
+ },
+ "1wt06je2b": {
+  "en": "1 leader, 2 followers, 1 learner on AWS m6i.4xlarge (16 vCPU, 64 GiB), gp3 storage.",
+  "vi": "1 leader, 2 follower, 1 learner trên AWS m6i.4xlarge (16 vCPU, 64 GiB), lưu trữ gp3."
+ },
+ "cjqqcfag": {
+  "en": "The post presents these as results, not as a controlled benchmark against the database design, and does not list trade-offs. The implied ones are the general costs of the pattern: one thread caps each state machine, so everything on it must stay in memory and fast; and a separate read store must be kept in sync through the learner, so queries see the ledger slightly behind.",
+  "vi": "Bài viết trình bày những con số này như kết quả, không phải một benchmark có kiểm soát so với thiết kế cơ sở dữ liệu, và không liệt kê đánh đổi. Những đánh đổi ngầm định là chi phí chung của mẫu này: một thread giới hạn mỗi máy trạng thái, nên mọi thứ trên đó phải nằm trong bộ nhớ và nhanh; và một kho đọc riêng phải được giữ đồng bộ qua learner, nên các truy vấn thấy sổ cái chậm hơn một chút."
+ },
+ "1x4thzf15": {
+  "en": "8. Rules for deterministic business logic",
+  "vi": "8. Quy tắc cho logic nghiệp vụ tất định"
+ },
+ "mav8xu4b": {
+  "en": "Replicas stay identical only if the state machine is a pure function of the ordered log. Everything that could differ between nodes must come from the log.",
+  "vi": "Các replica chỉ giống hệt nhau nếu máy trạng thái là một hàm thuần túy của log có thứ tự. Mọi thứ có thể khác nhau giữa các node đều phải đến từ log."
+ },
+ "yi4uer4": {
+  "en": "Rule",
+  "vi": "Quy tắc"
+ },
+ "y9m5zt3": {
+  "en": "Why",
+  "vi": "Lý do"
+ },
+ "1vjqrckd": {
+  "en": "No wall clock",
+  "vi": "Không dùng đồng hồ hệ thống"
+ },
+ "1brb0jp4o": {
+  "en": "Use the timestamp the leader or sequencer wrote into the log entry (Aeron Cluster passes it to the service). <code>System.currentTimeMillis()</code> differs per node and per replay.",
+  "vi": "Dùng timestamp mà leader hoặc sequencer đã ghi vào mục log (Aeron Cluster truyền nó cho service). <code>System.currentTimeMillis()</code> khác nhau trên mỗi node và mỗi lần phát lại."
+ },
+ "1pjazq3m": {
+  "en": "No unseeded randomness",
+  "vi": "Không dùng ngẫu nhiên không có seed"
+ },
+ "1yw3ew125": {
+  "en": "Seed from the log, or have the gateway put the random value into the message.",
+  "vi": "Lấy seed từ log, hoặc để gateway đưa giá trị ngẫu nhiên vào thông điệp."
+ },
+ "bwmv6wn": {
+  "en": "No I/O inside the logic",
+  "vi": "Không có I/O trong logic"
+ },
+ "146cz9y4b": {
+  "en": "Do not call databases, HTTP services or files from the state machine. Send requests out as output messages; feed the answers back in as new input messages.",
+  "vi": "Không gọi cơ sở dữ liệu, dịch vụ HTTP hay file từ máy trạng thái. Gửi request ra ngoài dưới dạng thông điệp đầu ra; đưa câu trả lời trở lại dưới dạng thông điệp đầu vào mới."
+ },
+ "1nt4aeen": {
+  "en": "Deterministic iteration",
+  "vi": "Duyệt tất định"
+ },
+ "yhsefl3w": {
+  "en": "Iterating a hash map with identity-based ordering, or relying on thread scheduling, can differ across JVMs and runs. Use ordered structures.",
+  "vi": "Duyệt một hash map có thứ tự dựa trên identity, hoặc dựa vào lập lịch thread, có thể khác nhau giữa các JVM và các lần chạy. Hãy dùng cấu trúc có thứ tự."
+ },
+ "584yhbo": {
+  "en": "Bounded work per message",
+  "vi": "Giới hạn khối lượng việc mỗi thông điệp"
+ },
+ "1a644kv35": {
+  "en": "One slow command delays every message behind it. Split large jobs into steps that each come back through the log.",
+  "vi": "Một lệnh chậm làm trễ mọi thông điệp phía sau nó. Chia việc lớn thành các bước, mỗi bước quay lại qua log."
+ },
+ "it582t": {
+  "en": "Version the code with the log",
+  "vi": "Quản lý phiên bản code cùng với log"
+ },
+ "1ocnw6e3s": {
+  "en": "Replaying old entries with new logic can give a different state. Snapshot before upgrades, and gate behaviour changes on a log position.",
+  "vi": "Phát lại các mục cũ bằng logic mới có thể cho ra trạng thái khác. Chụp snapshot trước khi nâng cấp, và gắn các thay đổi hành vi với một vị trí trong log."
+ },
+ "1tj29qi": {
+  "en": "Idempotent clients",
+  "vi": "Client idempotent"
+ },
+ "xsv1oa3f": {
+  "en": "Clients retry after timeouts. Give each request a client id and sequence number, and let the state machine drop duplicates.",
+  "vi": "Client sẽ retry sau timeout. Gán cho mỗi request một client id và số thứ tự, và để máy trạng thái loại bỏ bản trùng."
+ },
+ "tag9rht": {
+  "en": "9. Where you see this pattern",
+  "vi": "9. Bạn gặp mẫu này ở đâu"
+ },
+ "jf94zn5t": {
+  "en": "<b>Exchange matching engines.</b> Each order book is a single-threaded state machine fed by a sequenced stream; LMAX described processing millions of orders per second on one business-logic thread with the Disruptor.",
+  "vi": "<b>Matching engine của sàn giao dịch.</b> Mỗi sổ lệnh là một máy trạng thái đơn luồng được cấp bởi một luồng đã sắp thứ tự; LMAX từng mô tả việc xử lý hàng triệu lệnh mỗi giây trên một thread logic nghiệp vụ với Disruptor."
+ },
+ "1e69rgf3n": {
+  "en": "<b>Aeron Cluster.</b> Raft over Aeron transport with a replicated, deterministic service; see <a href=\"../aeron/aeron.html\">Aeron Cluster</a> and <a href=\"../aeron-archive/aeron-archive.html\">Aeron Archive</a> for the log.",
+  "vi": "<b>Aeron Cluster.</b> Raft trên transport Aeron với một service tất định được nhân bản; xem <a href=\"../aeron/aeron.html\">Aeron Cluster</a> và <a href=\"../aeron-archive/aeron-archive.html\">Aeron Archive</a> về log."
+ },
+ "14lylgd36": {
+  "en": "<b>Redis.</b> Commands execute on one thread, so a Lua script runs atomically without locks: a small total-order machine.",
+  "vi": "<b>Redis.</b> Các lệnh thực thi trên một thread, nên một script Lua chạy nguyên tử mà không cần khóa: một cỗ máy thứ tự toàn phần thu nhỏ."
+ },
+ "19vhf8g32": {
+  "en": "<b>VoltDB and partitioned engines.</b> Each partition is single-threaded; transactions inside a partition never lock.",
+  "vi": "<b>VoltDB và các engine phân vùng.</b> Mỗi partition là đơn luồng; giao dịch trong một partition không bao giờ phải khóa."
+ },
+ "qbxf2y2u": {
+  "en": "<b>Kafka-based event sourcing.</b> Per-key ordering with one consumer per partition rebuilds state by replay.",
+  "vi": "<b>Event sourcing dựa trên Kafka.</b> Thứ tự theo khóa với một consumer mỗi partition dựng lại trạng thái bằng phát lại."
+ },
+ "7x8kn32r": {
+  "en": "<b>Coordination stores.</b> etcd, ZooKeeper and Consul are replicated state machines over a consensus log.",
+  "vi": "<b>Kho điều phối.</b> etcd, ZooKeeper và Consul là các máy trạng thái nhân bản trên một log đồng thuận."
+ },
+ "1mhh3iqx": {
+  "en": "10. Trade-offs and misconceptions",
+  "vi": "10. Đánh đổi và hiểu lầm"
+ },
+ "wc9tihj": {
+  "en": "Lock-based database",
+  "vi": "Cơ sở dữ liệu dựa trên khóa"
+ },
+ "9h8j2ft": {
+  "en": "Totally ordered state machine",
+  "vi": "Máy trạng thái có thứ tự toàn phần"
+ },
+ "1xzytpil": {
+  "en": "Contention on one key",
+  "vi": "Tranh chấp trên một khóa"
+ },
+ "4fzyl915": {
+  "en": "Throughput falls to <span>$1 / t_{\\text{lock}}$</span>",
+  "vi": "Thông lượng giảm xuống <span>$1 / t_{\\text{lock}}$</span>"
+ },
+ "qsza8p13": {
+  "en": "No effect; every message costs the same",
+  "vi": "Không ảnh hưởng; mọi thông điệp có cùng chi phí"
+ },
+ "1rcu670f": {
+  "en": "Peak throughput",
+  "vi": "Thông lượng đỉnh"
+ },
+ "1kcdc7716": {
+  "en": "Scales with cores when keys are spread out",
+  "vi": "Tăng theo số nhân khi các khóa phân tán đều"
+ },
+ "1nwiqacu": {
+  "en": "Capped by one thread per shard",
+  "vi": "Bị giới hạn bởi một thread mỗi shard"
+ },
+ "e96dkkl": {
+  "en": "Queries and reporting",
+  "vi": "Truy vấn và báo cáo"
+ },
+ "1a48j41k": {
+  "en": "SQL on the live data",
+  "vi": "SQL trên dữ liệu trực tiếp"
+ },
+ "1p8pfur17": {
+  "en": "Separate read model (CQRS), slightly behind",
+  "vi": "Mô hình đọc riêng (CQRS), chậm hơn một chút"
+ },
+ "hdb1xqi": {
+  "en": "Engineering effort",
+  "vi": "Công sức kỹ thuật"
+ },
+ "1ql9fv8x": {
+  "en": "Familiar tooling, easy operations",
+  "vi": "Công cụ quen thuộc, vận hành dễ"
+ },
+ "1ru78n81m": {
+  "en": "Determinism discipline, snapshots, replay, custom recovery",
+  "vi": "Kỷ luật tất định, snapshot, phát lại, khôi phục tùy biến"
+ },
+ "qm3ihxg": {
+  "en": "Bug reproduction",
+  "vi": "Tái hiện bug"
+ },
+ "2dsr1on": {
+  "en": "Hard: depends on timing",
+  "vi": "Khó: phụ thuộc thời điểm"
+ },
+ "1lo7jph17": {
+  "en": "Replay the log and get the exact same state",
+  "vi": "Phát lại log và có đúng trạng thái y hệt"
+ },
+ "1qfxykv4n": {
+  "en": "<b>\"Single-threaded means slow.\"</b> Not if the thread only does in-memory work; it is often faster than many threads fighting over locks and cache lines (see <a href=\"../../concurrency/false-sharing/false-sharing.html\">False Sharing</a>).",
+  "vi": "<b>\"Đơn luồng nghĩa là chậm.\"</b> Không đúng nếu thread chỉ làm việc trong bộ nhớ; nó thường nhanh hơn nhiều thread tranh nhau khóa và cache line (xem <a href=\"../../concurrency/false-sharing/false-sharing.html\">False Sharing</a>)."
+ },
+ "w6jx9i3o": {
+  "en": "<b>\"Total ordering is the same as consensus.\"</b> Consensus is one way to produce a total order; a sequencer with a hot standby is another.",
+  "vi": "<b>\"Thứ tự toàn phần chính là đồng thuận.\"</b> Đồng thuận là một cách tạo ra thứ tự toàn phần; một sequencer có hot standby là một cách khác."
+ },
+ "1iybl9t2w": {
+  "en": "<b>\"Kafka gives me total order.\"</b> Only within one partition. Two partitions can be read in any interleaving.",
+  "vi": "<b>\"Kafka cho tôi thứ tự toàn phần.\"</b> Chỉ trong một partition. Hai partition có thể được đọc xen kẽ theo bất kỳ cách nào."
+ },
+ "1a1n4rw3i": {
+  "en": "<b>\"Raft makes my logic consistent.\"</b> It makes the log consistent. Non-deterministic logic on top of a perfect log still diverges.",
+  "vi": "<b>\"Raft làm logic của tôi nhất quán.\"</b> Nó làm log nhất quán. Logic không tất định chạy trên một log hoàn hảo vẫn bị lệch."
+ },
+ "1deh62c63": {
+  "en": "<b>\"Most systems need this.\"</b> The Aeron documentation itself opens by noting that most systems do not need distributed state at all. Use it where correctness under contention, latency or replay justify the engineering cost.",
+  "vi": "<b>\"Hầu hết hệ thống đều cần cái này.\"</b> Chính tài liệu Aeron mở đầu bằng việc lưu ý rằng hầu hết hệ thống hoàn toàn không cần trạng thái phân tán. Hãy dùng nó ở nơi mà tính đúng dưới tranh chấp, độ trễ hoặc khả năng phát lại xứng đáng với chi phí kỹ thuật."
+ },
+ "195ydw17": {
+  "en": "Sources",
+  "vi": "Nguồn tham khảo"
+ },
+ "ff8vwy2q": {
+  "en": "Aeron documentation, <a href=\"https://aeron.io/docs/distributed-systems-basics/total-ordering/\" rel=\"noopener\">Total Ordering Architectures</a>, and the related <a href=\"https://aeron.io/docs/distributed-systems-basics/replicated-state-machines/\" rel=\"noopener\">Replicated State Machines</a> page.",
+  "vi": "Tài liệu Aeron, <a href=\"https://aeron.io/docs/distributed-systems-basics/total-ordering/\" rel=\"noopener\">Total Ordering Architectures</a>, và trang liên quan <a href=\"https://aeron.io/docs/distributed-systems-basics/replicated-state-machines/\" rel=\"noopener\">Replicated State Machines</a>."
+ },
+ "r63fpa2b": {
+  "en": "Binance engineering blog, <a href=\"https://www.binance.com/en/blog/tech/5409682424466769892\" rel=\"noopener\">How Binance Ledger Powers Your Binance Experience</a> (2023).",
+  "vi": "Blog kỹ thuật của Binance, <a href=\"https://www.binance.com/en/blog/tech/5409682424466769892\" rel=\"noopener\">How Binance Ledger Powers Your Binance Experience</a> (2023)."
+ }
+}

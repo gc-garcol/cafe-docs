@@ -1,5 +1,5 @@
 // Builds search-index.js (full-text index of every doc, split by heading) and makes sure
-// every doc page loads search-highlight.js. Run it after adding or editing a doc:
+// every doc page loads lang.js and search-highlight.js. Run it after adding or editing a doc:
 //   node build-search.mjs
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep, posix } from 'node:path';
@@ -49,15 +49,15 @@ for (const f of files) {
   const secs = sections(html);
   index.push({ p: path, s: secs.map(s => (s.h ? [s.h, s.t] : ['', s.t])) });
 
-  // make sure the page loads the highlighter (idempotent)
+  // make sure the page loads lang.js (EN/VI switch) and the highlighter (idempotent)
   const depth = path.split('/').length - 1;
-  const src = '../'.repeat(depth) + SCRIPT_NAME;
-  const tag = `<script src="${src}" defer></script>`;
-  if (!html.includes(`${SCRIPT_NAME}"`)) {
-    const next = html.replace(/<\/body>/i, `${tag}\n</body>`);
-    if (next === html) { console.warn('no </body> in', path); continue; }
-    writeFileSync(f, next); injected++;
+  const up = '../'.repeat(depth);
+  let next = html;
+  for (const name of ['lang.js', SCRIPT_NAME]) {
+    if (next.includes(`${name}"`)) continue;
+    next = next.replace(/<\/body>/i, `<script src="${up}${name}" defer></script>\n</body>`);
   }
+  if (next !== html) { writeFileSync(f, next); injected++; }
 }
 
 writeFileSync(join(ROOT, 'search-index.js'), 'window.SEARCH_INDEX=' + JSON.stringify(index) + ';\n');

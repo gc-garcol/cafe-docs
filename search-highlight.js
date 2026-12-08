@@ -68,7 +68,7 @@
     var heading = null;
     if (sec) {
       var hs = root.querySelectorAll('h2,h3');
-      for (var i = 0; i < hs.length; i++) if (norm(hs[i].textContent) === norm(sec)) { heading = hs[i]; break; }
+      for (var i = 0; i < hs.length; i++) if (norm(hs[i].dataset.enText || hs[i].textContent) === norm(sec)) { heading = hs[i]; break; }
     }
     function inSection(el) {
       if (!heading) return false;
