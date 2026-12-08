@@ -1313,9 +1313,9 @@ const DOCS = [
     topic: 'Linear algebra',
     order: 9,
     level: 'Beginner',
-    tags: ['matrix', 'matrices', 'linear algebra', 'matrix multiplication', 'transpose', 'identity', 'inverse', 'vectors'],
-    summary: 'A matrix is a grid of numbers that acts on vectors. Edit two small matrices, add, scale, transpose and multiply them, and see why AB and BA differ.',
-    related: ['Determinants', 'Linear Maps', 'Matrix Rank'],
+    tags: ['matrix', 'matrices', 'linear algebra', 'matrix multiplication', 'transpose', 'identity', 'inverse', 'vectors', 'change of basis', 'similar matrices'],
+    summary: 'A matrix is a grid of numbers that acts on vectors. Edit two small matrices, add, scale, transpose and multiply them, see why AB and BA differ, and change basis with P⁻¹AP.',
+    related: ['Determinants', 'Linear Maps', 'Matrix Rank', 'Matrix of a Linear Map', 'Matrix Diagonalization'],
   },
   {
     title: 'Determinants',
