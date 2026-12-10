@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logical clocks: Lamport and vector clocks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8; --link-tint:rgba(46,90,168,.08); --green:#2f7d4f; --amber:#8a6100;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg .ev:focus{outline:none}
+svg .ev:focus-visible circle{stroke:var(--accent);stroke-width:3}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;margin:0 auto;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 16px 12px}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden;margin-bottom:6px}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.desc{font-size:14px;color:var(--muted);margin:6px 0 12px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;min-height:9em}
+.inflight{display:flex;flex-wrap:wrap;gap:8px;min-height:34px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono);font-size:11px;color:var(--soft)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:2px solid var(--ink);background:#fff}
+.legend .lp{border-color:var(--link);background:rgba(46,90,168,.18)}
+.legend .lf{border-color:var(--amber);background:rgba(138,97,0,.18)}
+.legend .lc{border-color:var(--rule-solid);border-style:dashed}
+.legend .ls{border-color:var(--accent);background:var(--accent)}
+
+.vin{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin:8px 0}
+.vin label{font-family:var(--mono);font-size:12px}
+.vin input{min-height:38px;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff;width:100%}
+.verdict{font-family:var(--serif);font-size:24px;line-height:1.2;margin:4px 0 8px}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic} .t{color:var(--link)}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:26px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{font-weight:600}
+.tw{overflow-x:auto}
+ul.tight,ol.tight{padding-left:22px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.2em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+.check{list-style:none;padding:0;margin:12px 0 0;max-width:640px}
+.check li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.check li.done a{color:var(--soft);text-decoration:line-through}
+.prog{font-family:var(--mono);font-size:12px;color:var(--soft)}
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+@media (max-width:860px){.controls,.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Messaging</div>
+  <h1>Logical clocks</h1>
+  <p class="lede">Machines in a distributed system cannot agree on what time it is, but they can agree on what happened before what. Logical clocks are counters that travel with messages and capture exactly that. This page builds Lamport clocks and vector clocks from their rules, shows what each can and cannot tell you, and lets you draw your own message diagrams to test them.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=logical%20clock">#logical clock</a><a href="../../../../index.html#tag=lamport%20clock">#lamport clock</a><a href="../../../../index.html#tag=vector%20clock">#vector clock</a><a href="../../../../index.html#tag=happened-before">#happened-before</a></nav>
+</header>
+
+<section>
+  <h2>Clock lab</h2>
+  <p>Three processes A, B and C exchange messages. Every event carries its <b>Lamport timestamp</b> above the dot and its <b>vector clock</b> below it. The diagram starts with an example; add local events, send messages, and deliver them in any order you like. Then click one event to see its causal past and future, and a second event to compare the two.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Space-time diagram</span></div>
+    <div class="scroll">
+      <svg id="st" width="720" height="300" viewBox="0 0 720 300" style="min-width:640px" role="img" aria-labelledby="st-title st-desc">
+        <title id="st-title">Space-time diagram of three processes exchanging messages</title>
+        <desc id="st-desc">Three horizontal timelines for processes A, B and C, with time running left to right. Each event is a dot labelled with its name. Above each dot is its Lamport timestamp, below it its vector clock with one entry per process. Arrows between timelines are messages, from the send event to the receive event; dashed arrows are messages still in flight. When an event is selected, events in its causal past are blue, events in its causal future are amber, and concurrent events are dashed grey.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="legend"><span><i class="ls"></i>selected</span><span><i class="lp"></i>happened before it</span><span><i class="lf"></i>happened after it</span><span><i class="lc"></i>concurrent</span></span><span class="live" id="stLive"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <div class="group-label">Process</div>
+      <div class="seg" role="group" aria-label="Process">
+        <button type="button" data-p="0" aria-pressed="true">A</button>
+        <button type="button" data-p="1" aria-pressed="false">B</button>
+        <button type="button" data-p="2" aria-pressed="false">C</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn sm" id="bLocal">Local event</button>
+        <button type="button" class="btn sm" data-to="0">Send to A</button>
+        <button type="button" class="btn sm" data-to="1">Send to B</button>
+        <button type="button" class="btn sm" data-to="2">Send to C</button>
+      </div>
+      <div class="group-label">Messages in flight (click to deliver)</div>
+      <div class="inflight" id="inflight"></div>
+      <div class="group-label">Diagram</div>
+      <div class="row">
+        <button type="button" class="btn sm" id="bExample">Load the example</button>
+        <button type="button" class="btn sm" id="bClear">Start empty</button>
+        <button type="button" class="btn sm" id="bUnsel">Clear selection</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="group-label">What the clocks say</div>
+      <pre class="readout" id="stOut" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Contents</h2>
+  <div class="prog" id="prog" aria-live="polite"></div>
+  <ol class="check">
+    <li><input type="checkbox" id="c-why" aria-label="Mark Why not use real clocks as done"><a href="#why">Why not use real clocks</a></li>
+    <li><input type="checkbox" id="c-hb" aria-label="Mark The happened-before relation as done"><a href="#hb">The happened-before relation</a></li>
+    <li><input type="checkbox" id="c-lam" aria-label="Mark Lamport clocks as done"><a href="#lamport">Lamport clocks</a></li>
+    <li><input type="checkbox" id="c-tot" aria-label="Mark From partial to total order as done"><a href="#total">From partial to total order</a></li>
+    <li><input type="checkbox" id="c-vec" aria-label="Mark Vector clocks as done"><a href="#vector">Vector clocks</a></li>
+    <li><input type="checkbox" id="c-cmp" aria-label="Mark Comparing vector clocks as done"><a href="#compare">Comparing vector clocks</a></li>
+    <li><input type="checkbox" id="c-var" aria-label="Mark Costs and variants as done"><a href="#variants">Costs and variants</a></li>
+    <li><input type="checkbox" id="c-use" aria-label="Mark Where logical clocks are used as done"><a href="#uses">Where logical clocks are used</a></li>
+    <li><input type="checkbox" id="c-myth" aria-label="Mark Misconceptions as done"><a href="#myths">Misconceptions</a></li>
+  </ol>
+</section>
+
+<section id="why">
+  <h2>1. Why not use real clocks</h2>
+  <p>The obvious way to order events across machines is to stamp each one with the local wall-clock time and sort. It does not work reliably. Quartz oscillators drift by tens of parts per million, which is a few seconds a day. NTP pulls clocks back together, but typically only to within a millisecond on a LAN and tens of milliseconds over the internet, and it can step a clock backwards. Leap seconds, virtual machine pauses and misconfigured hosts add more error. A message can leave machine X at 10:00:00.005 by X's clock and arrive at machine Y at 10:00:00.002 by Y's: received before it was sent.</p>
+  <p>In 1978 Leslie Lamport's paper "Time, Clocks, and the Ordering of Events in a Distributed System" reframed the problem with three observations:</p>
+  <ol class="tight">
+    <li>If two servers never interact, their clocks need no synchronising at all: no one could ever observe the difference.</li>
+    <li>What a distributed system usually needs is agreement on the <b>order</b> of events, not on the time at which they happened.</li>
+    <li>That order can be computed from the messages themselves, giving a partial causal order, and extended to a total order.</li>
+  </ol>
+  <p class="callout">Lamport and vector clocks have nothing to do with physical time. A Lamport timestamp of 7 does not mean 7 seconds or 7 milliseconds; it cannot be converted to a wall-clock time.</p>
+  <p>They are useful whenever events from several processes or streams must be put in a consistent order, and they let you build reliable distributed systems without a consensus cluster such as Aeron Cluster.</p>
+</section>
+
+<section id="hb">
+  <h2>2. The happened-before relation</h2>
+  <p>Model each process as a sequence of events: local steps, message sends and message receives. Lamport defined <b>happened-before</b>, written $a \to b$, as the smallest relation with three rules:</p>
+  <ol class="tight">
+    <li><b>Same process.</b> If $a$ and $b$ occur in the same process and $a$ comes first, then $a \to b$.</li>
+    <li><b>Messages.</b> If $a$ sends a message and $b$ receives that message, then $a \to b$.</li>
+    <li><b>Transitivity.</b> If $a \to b$ and $b \to c$, then $a \to c$.</li>
+  </ol>
+  <p>Read $a \to b$ as "$a$ could have influenced $b$": information can flow from $a$ to $b$ along process timelines and message arrows. When neither $a \to b$ nor $b \to a$ holds, the events are <b>concurrent</b>, written $a \parallel b$. Concurrent does not mean simultaneous; it means neither could have known about the other.</p>
+  <div class="formula">$$a \parallel b \iff \neg(a \to b) \,\wedge\, \neg(b \to a)$$</div>
+  <p>Because some pairs are ordered and others are not, happened-before is a <b>partial order</b>. In Fig 1, click event <code>c1</code>: the message from C reaches B at <code>b3</code>, so <code>c1 → b3</code>, but nothing connects <code>c1</code> to anything on A, so they are concurrent.</p>
+  <p>A logical clock assigns each event a value $C(e)$ that respects this order. The minimum requirement is the <b>clock condition</b>:</p>
+  <div class="formula">$$a \to b \;\Longrightarrow\; C(a) < C(b)$$</div>
+</section>
+
+<section id="lamport">
+  <h2>3. Lamport clocks</h2>
+  <p>A Lamport clock is a single integer counter per process. It is incremented on every event; the sender attaches its value to each outgoing message, and the receiver moves its own counter past the incoming value before handing the message to the business logic. The value an event receives is its <b>Lamport timestamp</b>.</p>
+  <pre><span class="c2">// one counter per process, starting at 0</span>
+<span class="k">long</span> time = <span class="t">0</span>;
+
+<span class="k">void</span> onLocalEvent() {
+  time = time + <span class="t">1</span>;
+}
+
+<span class="k">void</span> send(Message m) {
+  time = time + <span class="t">1</span>;
+  m.timestamp = time;                       <span class="c2">// the clock travels with the message</span>
+  transport.send(m);
+}
+
+<span class="k">void</span> onReceive(Message m) {
+  time = Math.max(m.timestamp, time) + <span class="t">1</span>; <span class="c2">// jump past everything the sender knew</span>
+  process(m, time);
+}</pre>
+  <p>The receive rule is the whole trick. Written for process $j$ receiving a message stamped $t_m$:</p>
+  <div class="formula">$$L_j \leftarrow \max(L_j,\, t_m) + 1$$</div>
+  <p>Each rule makes the clock larger than the event before it on the same process, and the receive rule makes it larger than the send. By transitivity, the clock condition holds: if $a \to b$ then $L(a) &lt; L(b)$. All processes therefore agree that an event with a smaller timestamp did not happen <i>after</i> one with a larger timestamp along any causal chain.</p>
+
+  <h3>What the example shows</h3>
+  <p>In the example of Fig 1 (load it again if you changed the diagram):</p>
+  <ul class="tight">
+    <li>The causal chain <code>a2 → b1 → b2 → a3</code> has timestamps 2, 3, 4, 5: strictly increasing, as promised.</li>
+    <li><code>b1</code> and <code>c3</code> both have timestamp 3, and <code>a3</code> and <code>b3</code> both have 5. <b>Duplicates across processes are normal</b>.</li>
+    <li><code>c3</code> has timestamp 3 and <code>a3</code> has 5, yet <code>c3</code> could not have influenced <code>a3</code>: no message path leads from one to the other. Select both and the lab says so.</li>
+  </ul>
+  <h3>The one-way guarantee</h3>
+  <p>The clock condition only works in one direction:</p>
+  <div class="formula">$$a \to b \;\Longrightarrow\; L(a) < L(b) \qquad\text{but}\qquad L(a) < L(b) \;\not\Longrightarrow\; a \to b$$</div>
+  <p>A smaller Lamport timestamp tells you that $b$ did not happen before $a$, nothing more. Lamport clocks cannot detect concurrency, and they cannot tell you whether one event caused another. That is exactly the gap vector clocks fill.</p>
+</section>
+
+<section id="total">
+  <h2>4. From partial to total order</h2>
+  <p>Sorting by Lamport timestamp almost gives a total order; only the duplicates are left. Break ties with something unique and fixed per process, such as a process number or an IP address, and compare pairs:</p>
+  <div class="formula">$$(L(a), i) < (L(b), j) \iff L(a) < L(b) \;\lor\; \big(L(a) = L(b) \,\wedge\, i < j\big)$$</div>
+  <p>where $i$ and $j$ are the ids of the processes on which $a$ and $b$ occurred. Every process that sees the same events sorts them into the same sequence, and the sequence is consistent with causality. In the example, ties at 3 and 5 are broken by process id (A &lt; B &lt; C), giving:</p>
+  <pre>a1(1,A)  c1(1,C)  a2(2,A)  c2(2,C)  b1(3,B)  c3(3,C)  b2(4,B)  a3(5,A)  b3(5,B)</pre>
+  <p>Lamport used this order to build a distributed <b>mutual exclusion</b> algorithm: every process broadcasts a timestamped request, keeps all requests in a queue sorted by $(L, id)$, and enters the critical section when its own request is at the head and it has heard a later-stamped message from every other process.</p>
+  <p>Two caveats. The order is arbitrary between concurrent events: it may disagree with the real-time order in which they happened. And to know that no earlier event is still coming, a process must hear from every other process, so one slow or failed process stalls everyone. Production systems that need a total order usually get it from a sequencer or a consensus log instead (see <a href="../total-ordering/total-ordering.html">Total Ordering Architectures</a>).</p>
+</section>
+
+<section id="vector">
+  <h2>5. Vector clocks</h2>
+  <p>A vector clock replaces the single counter with one counter per process. In a system of $N$ processes, every process holds a vector $V = [c_1, c_2, \dots, c_N]$, each process owning a fixed position in it.</p>
+  <ul class="tight">
+    <li>The entry at a process's own position is its <b>local logical clock</b>: how many events it has had.</li>
+    <li>The whole vector is its <b>global logical clock</b>: entry $k$ says how many of process $k$'s events it has heard about, directly or through other messages.</li>
+  </ul>
+  <p>The rules mirror Lamport's, applied entry by entry:</p>
+  <ol class="tight">
+    <li><b>Local event:</b> increment your own entry.</li>
+    <li><b>Send:</b> increment your own entry, then attach the whole vector to the message.</li>
+    <li><b>Receive:</b> increment your own entry, then set every other entry to the maximum of your value and the message's value. Process the message afterwards.</li>
+  </ol>
+  <pre><span class="k">final int</span>[] clock = <span class="k">new int</span>[N];
+<span class="k">final int</span> self;                              <span class="c2">// this process's position, e.g. 2</span>
+
+<span class="k">void</span> onLocalEvent() { clock[self]++; }
+
+<span class="k">int</span>[] onSend() {
+  clock[self]++;
+  <span class="k">return</span> clock.clone();                       <span class="c2">// sent with the message</span>
+}
+
+<span class="k">void</span> onReceive(<span class="k">int</span>[] incoming, Message m) {
+  clock[self]++;
+  <span class="k">for</span> (<span class="k">int</span> k = <span class="t">0</span>; k &lt; N; k++) {
+    <span class="k">if</span> (k != self) clock[k] = Math.max(clock[k], incoming[k]);
+  }
+  process(m, clock);
+}</pre>
+  <p>Some texts merge first and increment afterwards; the result is the same, because no one can know more about a process's own events than the process itself.</p>
+  <h3>Following the example</h3>
+  <p>With positions A, B, C: <code>a2</code> sends <code>[2,0,0]</code> to B. B's first event <code>b1</code> increments to <code>[0,1,0]</code> and merges to <code>[2,1,0]</code>: B now knows about two of A's events. B sends <code>[2,2,0]</code> to A. Meanwhile C reached <code>[0,0,2]</code> and sent it to B, so <code>b3</code> becomes <code>[2,3,2]</code>, and A's receive <code>a3</code> becomes <code>[3,2,0]</code>. Notice that A still shows 0 for C: nothing C did has reached A yet.</p>
+</section>
+
+<section id="compare">
+  <h2>6. Comparing vector clocks</h2>
+  <p>Vector clocks are compared entry by entry. $V$ is at most $W$ if no entry of $V$ is larger, and strictly before $W$ if, in addition, at least one entry is smaller:</p>
+  <div class="formula">$$V \le W \iff \forall k:\ V[k] \le W[k] \qquad\qquad V < W \iff V \le W \,\wedge\, \exists k:\ V[k] < W[k]$$</div>
+  <p>Unlike Lamport clocks, this captures causality exactly, in both directions:</p>
+  <div class="formula">$$a \to b \iff V(a) < V(b) \qquad\qquad a \parallel b \iff V(a) \not< V(b) \,\wedge\, V(b) \not< V(a)$$</div>
+  <p>So two vectors are in one of three states: one is before the other, the other way round, or they are concurrent because each has an entry larger than the other's. (Two distinct events never have equal vectors.) Try a few pairs:</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Vector clock comparator</span></div>
+    <div class="controls" style="margin:0;padding:0 16px 16px">
+      <div>
+        <div class="vin"><label for="vA">clock V</label><input id="vA" value="0,0,3" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+        <div class="vin"><label for="vB">clock W</label><input id="vB" value="3,2,0" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="btn sm" data-pair="2,0,0|2,3,2">Before</button>
+          <button type="button" class="btn sm" data-pair="2,3,2|2,1,0">After</button>
+          <button type="button" class="btn sm" data-pair="3,2,0|2,3,2">Concurrent</button>
+          <button type="button" class="btn sm" data-pair="1,4,2,0|1,4,2,0">Equal</button>
+        </div>
+        <p class="hint">Comma-separated counts, same length on both sides.</p>
+      </div>
+      <div aria-live="polite" id="cmpBox">
+        <div class="verdict" id="cmpVerdict"></div>
+        <pre class="readout" id="cmpDetail" style="min-height:6em"></pre>
+      </div>
+    </div>
+  </figure>
+
+  <h3>Worked examples</h3>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Pair</th><th>Entry by entry</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><code>[2,0,0]</code> vs <code>[2,3,2]</code></td><td>2 = 2, 0 &lt; 3, 0 &lt; 2</td><td><code>a2 → b3</code>: A's send reached B before b3.</td></tr>
+      <tr><td><code>[0,0,1]</code> vs <code>[3,2,0]</code></td><td>0 &lt; 3, 0 &lt; 2, 1 &gt; 0</td><td>Concurrent: a3 never heard from C.</td></tr>
+      <tr><td><code>[0,0,3]</code> vs <code>[3,2,0]</code></td><td>0 &lt; 3, 0 &lt; 2, 3 &gt; 0</td><td>Concurrent, even though the Lamport timestamps 3 &lt; 5 suggest an order.</td></tr>
+      <tr><td><code>[3,2,0]</code> vs <code>[2,3,2]</code></td><td>3 &gt; 2, 2 &lt; 3, 0 &lt; 2</td><td>Concurrent: the same Lamport timestamp 5, and no causal link.</td></tr>
+    </tbody>
+  </table></div>
+  <p>This is what makes vector clocks useful for <b>conflict detection</b>. If two replicas update the same key and the updates' vectors are ordered, the later one simply wins. If they are concurrent, neither replica saw the other's write, and the system must keep both or merge them. Vector clocks are also a good tool for <b>tracing</b> how messages flowed through a system: the vector on any event names exactly which events on other processes could have influenced it.</p>
+</section>
+
+<section id="variants">
+  <h2>7. Costs and variants</h2>
+  <p>Vector clocks buy exact causality with size: every message carries $N$ counters, and $N$ must be known. That is fine for a handful of replicas and awkward for thousands of clients that come and go. Several variants trade off differently:</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Clock</th><th>Size</th><th>What it tells you</th><th>Typical use</th></tr></thead>
+    <tbody>
+      <tr><td>Physical (NTP)</td><td>1 number</td><td>Approximate real time; can go backwards, no causal guarantee.</td><td>Logs, timeouts, last-writer-wins with a known risk.</td></tr>
+      <tr><td>Lamport</td><td>1 number</td><td>$a \to b \Rightarrow L(a) &lt; L(b)$; with a tie-break, a total order.</td><td>Total ordering, mutual exclusion, fencing tokens.</td></tr>
+      <tr><td>Vector</td><td>$N$ numbers</td><td>Exact happened-before and concurrency between events.</td><td>Causal messaging, debugging and tracing.</td></tr>
+      <tr><td>Version vector</td><td>1 entry per replica</td><td>Whether one replica's copy of an object supersedes another's.</td><td>Replicated key-value stores, file sync.</td></tr>
+      <tr><td>Dotted version vector</td><td>Version vector + one dot</td><td>Same, without false conflicts when many clients write through one replica.</td><td>Riak.</td></tr>
+      <tr><td>Hybrid logical clock (HLC)</td><td>Physical time + a small counter</td><td>Lamport's guarantee while staying close to wall-clock time.</td><td>CockroachDB, MongoDB cluster time, YugabyteDB.</td></tr>
+    </tbody>
+  </table></div>
+  <p>A <b>version vector</b> looks like a vector clock but counts updates to one object rather than all events of a process. Replicas compare version vectors to decide whether to overwrite, discard or keep siblings. A <b>hybrid logical clock</b> stores the largest physical time seen so far plus a counter that breaks ties, so its values stay comparable to real time and fit in 64 bits, while still obeying the clock condition.</p>
+</section>
+
+<section id="uses">
+  <h2>8. Where logical clocks are used</h2>
+  <ul class="tight">
+    <li><b>Dynamo-style stores.</b> Amazon's Dynamo paper used vector clocks to detect conflicting writes and return the siblings to the client to reconcile; Riak uses dotted version vectors for the same purpose. Cassandra chose not to and uses per-cell timestamps with last-writer-wins.</li>
+    <li><b>Distributed databases.</b> CockroachDB and MongoDB use hybrid logical clocks so that causally related transactions get increasing timestamps without perfectly synchronised clocks. Google Spanner takes the opposite route: TrueTime bounds clock error with GPS and atomic clocks and waits out the uncertainty.</li>
+    <li><b>Fencing tokens and epochs.</b> A lock service that hands out increasing numbers (a ZooKeeper zxid, a Raft term, an Aeron Cluster leadership term) is a Lamport clock in disguise: a storage system rejects writes carrying an older number.</li>
+    <li><b>CRDTs and collaborative editing.</b> Replicated data types tag operations with Lamport timestamps or vectors so that every replica can merge concurrent edits to the same result.</li>
+    <li><b>Debugging and tracing.</b> Tools such as ShiViz draw vector-clock-stamped logs as space-time diagrams like Fig 1, exposing which events could have influenced a failure.</li>
+    <li><b>Aeron Cluster.</b> Inside a cluster you rarely need your own logical clock: the Raft log already gives every message a single position, and the leader writes a timestamp into each entry that every replica sees identically. Logical clocks matter at the edges, when you order events from several independent Aeron streams or processes yourself.</li>
+  </ul>
+</section>
+
+<section id="myths">
+  <h2>9. Misconceptions</h2>
+  <ul class="tight">
+    <li><b>"A larger Lamport timestamp means it happened later."</b> Only along a causal chain. Between concurrent events the order is arbitrary, and it may disagree with real time.</li>
+    <li><b>"Equal Lamport timestamps mean simultaneous."</b> They mean nothing: the events may be minutes apart. Ties are broken arbitrarily by process id.</li>
+    <li><b>"Concurrent means at the same time."</b> It means neither could have known about the other. Two events a minute apart are concurrent if no message connected them.</li>
+    <li><b>"Vector clocks order everything."</b> They give a partial order. When two vectors are concurrent, you still need a rule (merge, keep both, or a tie-break) to decide what to do.</li>
+    <li><b>"Logical clocks replace physical ones."</b> Timeouts, leases and anything users read as a date still need real time. Logical clocks answer a different question.</li>
+    <li><b>"You only update the clock on messages."</b> Every local action that matters must increment it too; otherwise two different events on one process share a value.</li>
+  </ul>
+  <h3>Sources</h3>
+  <ul class="tight">
+    <li>Aeron documentation, <a href="https://aeron.io/docs/distributed-systems-basics/logical-clocks/" rel="noopener">Logical Clocks</a>, part of the Distributed Systems Basics series, and its example code in the <a href="https://github.com/aeron-io/aeron-cookbook-code/tree/main/theory/src/main/java/com/aeroncookbook/lamport" rel="noopener">aeron-cookbook-code theory project</a>.</li>
+    <li>L. Lamport, "Time, clocks, and the ordering of events in a distributed system", <i>Communications of the ACM</i> 21(7), 558–565, 1978. <a href="https://doi.org/10.1145/359545.359563" rel="noopener">doi:10.1145/359545.359563</a></li>
+    <li>M. Raynal and M. Singhal, "Logical time: capturing causality in distributed systems", <i>Computer</i> 29(2), 49–56, 1996. <a href="https://doi.org/10.1109/2.485846" rel="noopener">doi:10.1109/2.485846</a></li>
+  </ul>
+</section>
+
+</main>
+
+<script>
+(function () {
+  var NSV = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(n, a, p) { var e = document.createElementNS(NSV, n); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(p, x, y, s, a) { var t = el('text', Object.assign({ x: x, y: y, 'font-family': 'Geist Mono, monospace', 'font-size': 11, fill: '#2d3142', 'text-anchor': 'middle' }, a || {}), p); t.textContent = s; return t; }
+  var BLUE = '#2e5aa8', RED = '#bf4520', INK = '#2d3142', SOFT = '#5a6580', AMBER = '#8a6100', RULE = '#bfc0c0';
+  var P = ['A', 'B', 'C'], N = 3, ROWY = [64, 154, 244], X0 = 80, DX = 64;
+
+  // ---------------- model ----------------
+  var events, inflight, L, V, count, msgNo, cur = 0, sel = [];
+  function reset() { events = []; inflight = []; L = [0, 0, 0]; V = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; count = [0, 0, 0]; msgNo = 0; sel = []; }
+  function add(p, type, extra) {
+    count[p]++;
+    var e = Object.assign({ p: p, type: type, name: P[p].toLowerCase() + count[p], L: L[p], V: V[p].slice(), col: events.length }, extra || {});
+    events.push(e); return e;
+  }
+  function local(p) { L[p]++; V[p][p]++; add(p, 'local'); }
+  function send(p, q) {
+    L[p]++; V[p][p]++;
+    msgNo++;
+    var e = add(p, 'send', { to: q, msg: 'm' + msgNo });
+    inflight.push({ id: 'm' + msgNo, from: p, to: q, L: L[p], V: V[p].slice(), src: e });
+  }
+  function deliver(id) {
+    var i = inflight.findIndex(function (m) { return m.id === id; }); if (i < 0) return;
+    var m = inflight.splice(i, 1)[0], q = m.to;
+    L[q] = Math.max(L[q], m.L) + 1;
+    V[q][q]++;
+    for (var k = 0; k < N; k++) if (k !== q) V[q][k] = Math.max(V[q][k], m.V[k]);
+    add(q, 'recv', { from: m.src, msg: m.id });
+  }
+  function example() {
+    reset();
+    local(0); send(0, 1); local(2); send(2, 1);
+    deliver('m1'); send(1, 0); local(2); deliver('m2'); deliver('m3');
+  }
+
+  // ---------------- causality ----------------
+  function leq(a, b) { for (var k = 0; k < a.length; k++) if (a[k] > b[k]) return false; return true; }
+  function before(a, b) { return leq(a, b) && a.join() !== b.join(); }
+  function rel(a, b) { return before(a.V, b.V) ? 'before' : before(b.V, a.V) ? 'after' : 'concurrent'; }
+  function vs(v) { return '[' + v.join(',') + ']'; }
+
+  // ---------------- drawing ----------------
+  var svg = $('st');
+  function draw() {
+    while (svg.lastChild && svg.lastChild.nodeName !== 'desc') svg.removeChild(svg.lastChild);
+    var cols = events.length + (inflight.length ? 1 : 0);
+    var W = Math.max(720, X0 + cols * DX + 60);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' 300'); svg.setAttribute('width', W);
+    svg.style.minWidth = Math.min(W, 900) + 'px';
+    var defs = el('defs', {}, svg);
+    [['ah', INK], ['ahd', SOFT]].forEach(function (d) {
+      var mk = el('marker', { id: d[0], viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+      el('path', { d: 'M0 0 L10 5 L0 10z', fill: d[1] }, mk);
+    });
+    var g = el('g', {}, svg);
+    for (var p = 0; p < N; p++) {
+      txt(g, 24, ROWY[p] + 4, P[p], { 'font-size': 14, 'font-weight': 600 });
+      el('line', { x1: 44, y1: ROWY[p], x2: W - 16, y2: ROWY[p], stroke: RULE, 'stroke-width': 1.5 }, g);
+    }
+    txt(g, W - 40, 22, 'time →', { fill: SOFT });
+    var xs = function (e) { return X0 + e.col * DX; };
+    // messages
+    events.forEach(function (e) {
+      if (e.type !== 'recv') return;
+      var s = e.from;
+      el('line', { x1: xs(s), y1: ROWY[s.p], x2: xs(e), y2: ROWY[e.p] + (ROWY[e.p] > ROWY[s.p] ? -11 : 11), stroke: INK, 'stroke-width': 1.3, 'marker-end': 'url(#ah)' }, g);
+      txt(g, (xs(s) + xs(e)) / 2 + 10, (ROWY[s.p] + ROWY[e.p]) / 2, e.msg, { fill: SOFT, 'font-size': 10 });
+    });
+    var fx = X0 + events.length * DX;
+    inflight.forEach(function (m, i) {
+      var s = m.src, ty = ROWY[m.to] + (ROWY[m.to] > ROWY[s.p] ? -11 : 11);
+      el('line', { x1: xs(s), y1: ROWY[s.p], x2: fx + i * 6, y2: ty, stroke: SOFT, 'stroke-width': 1.3, 'stroke-dasharray': '5 4', 'marker-end': 'url(#ahd)' }, g);
+      txt(g, (xs(s) + fx) / 2 + 12, (ROWY[s.p] + ty) / 2, m.id + ' ' + vs(m.V), { fill: SOFT, 'font-size': 10 });
+    });
+    // events
+    var a = sel[0] != null ? events[sel[0]] : null;
+    events.forEach(function (e, i) {
+      var x = xs(e), y = ROWY[e.p];
+      var fill = '#fff', stroke = INK, dash = null, tc = INK;
+      if (a) {
+        if (i === sel[0] || i === sel[1]) { fill = RED; stroke = RED; tc = '#fff'; }
+        else {
+          var r = rel(e, a);
+          if (r === 'before') { fill = 'rgba(46,90,168,.18)'; stroke = BLUE; }
+          else if (r === 'after') { fill = 'rgba(138,97,0,.18)'; stroke = AMBER; }
+          else { stroke = RULE; dash = '3 2'; tc = SOFT; }
+        }
+      }
+      var eg = el('g', { class: 'ev', tabindex: 0, role: 'button', 'data-i': i, style: 'cursor:pointer',
+        'aria-label': 'Event ' + e.name + ' on ' + P[e.p] + ', ' + e.type + ', Lamport ' + e.L + ', vector ' + vs(e.V) }, g);
+      var c = el('circle', { cx: x, cy: y, r: 11, fill: fill, stroke: stroke, 'stroke-width': 2 }, eg);
+      if (dash) c.setAttribute('stroke-dasharray', dash);
+      txt(eg, x, y + 3.5, e.name, { 'font-size': 9, fill: tc, 'font-weight': 600 });
+      txt(eg, x, y - 18, String(e.L), { fill: RED, 'font-weight': 600 });
+      txt(eg, x, y + 28, vs(e.V), { fill: BLUE, 'font-size': 10 });
+      eg.addEventListener('click', function () { pick(i); });
+      eg.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(i); } });
+    });
+    if (!events.length) txt(g, W / 2, 290, 'Empty diagram: pick a process and add events', { fill: SOFT });
+    // in-flight buttons
+    var box = $('inflight'); box.textContent = '';
+    if (!inflight.length) box.textContent = 'none';
+    inflight.forEach(function (m) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm';
+      b.textContent = 'Deliver ' + m.id + ' ' + P[m.from] + '→' + P[m.to];
+      b.addEventListener('click', function () { deliver(m.id); sel = []; draw(); explain(); });
+      box.appendChild(b);
+    });
+    $('stLive').textContent = events.length + ' events · ' + inflight.length + ' in flight';
+  }
+
+  function pick(i) {
+    if (sel.length === 0 || sel.length === 2) sel = [i];
+    else if (sel[0] === i) sel = [];
+    else sel = [sel[0], i];
+    draw(); explain();
+    var f = svg.querySelector('.ev[data-i="' + i + '"]'); if (f) f.focus();
+  }
+
+  function explain() {
+    var o = [];
+    if (!sel.length) {
+      o.push('Click an event to see what it knows.');
+      o.push('');
+      o.push('Current clocks:');
+      for (var p = 0; p < N; p++) o.push('  ' + P[p] + '  Lamport ' + L[p] + '   vector ' + vs(V[p]));
+    } else {
+      var a = events[sel[0]];
+      var past = events.filter(function (e) { return e !== a && rel(e, a) === 'before'; }).map(function (e) { return e.name; });
+      var fut = events.filter(function (e) { return e !== a && rel(e, a) === 'after'; }).map(function (e) { return e.name; });
+      var conc = events.filter(function (e) { return e !== a && rel(e, a) === 'concurrent'; }).map(function (e) { return e.name; });
+      o.push(a.name + ' on ' + P[a.p] + ' (' + a.type + ')   L=' + a.L + '   V=' + vs(a.V));
+      o.push('  happened before it: ' + (past.join(', ') || 'none'));
+      o.push('  happened after it:  ' + (fut.join(', ') || 'none'));
+      o.push('  concurrent with it: ' + (conc.join(', ') || 'none'));
+      if (sel.length === 2) {
+        var b = events[sel[1]], r = rel(a, b);
+        o.push('');
+        o.push('Compare ' + a.name + ' with ' + b.name + ':');
+        o.push('  vector  ' + vs(a.V) + ' vs ' + vs(b.V));
+        if (r === 'before') o.push('  → ' + a.name + ' happened before ' + b.name);
+        else if (r === 'after') o.push('  → ' + b.name + ' happened before ' + a.name);
+        else o.push('  → concurrent: neither could have known about the other');
+        o.push('  Lamport ' + a.L + ' vs ' + b.L + (a.L === b.L ? '  (a tie, broken by process id)' : ''));
+        if (r === 'concurrent' && a.L !== b.L) {
+          var lo = a.L < b.L ? a : b, hi = lo === a ? b : a;
+          o.push('  Lamport puts ' + lo.name + ' first, but that is not causality:');
+          o.push('  a smaller timestamp only rules out ' + hi.name + ' → ' + lo.name + '.');
+        }
+      } else o.push('\nClick a second event to compare.');
+    }
+    $('stOut').textContent = o.join('\n');
+  }
+
+  // ---------------- controls ----------------
+  var segBtns = document.querySelectorAll('[data-p]'), toBtns = document.querySelectorAll('[data-to]');
+  function setCur(p) {
+    cur = p;
+    segBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.p === p)); });
+    toBtns.forEach(function (b) { b.disabled = +b.dataset.to === p; });
+  }
+  segBtns.forEach(function (b) { b.addEventListener('click', function () { setCur(+b.dataset.p); }); });
+  toBtns.forEach(function (b) { b.addEventListener('click', function () { send(cur, +b.dataset.to); sel = []; draw(); explain(); }); });
+  $('bLocal').addEventListener('click', function () { local(cur); sel = []; draw(); explain(); });
+  $('bExample').addEventListener('click', function () { example(); draw(); explain(); });
+  $('bClear').addEventListener('click', function () { reset(); draw(); explain(); });
+  $('bUnsel').addEventListener('click', function () { sel = []; draw(); explain(); });
+  setCur(0); example(); draw(); explain();
+
+  // ---------------- Fig 2: comparator ----------------
+  function parse(s) { var a = s.split(/[\s,;\[\]]+/).filter(Boolean).map(Number); return a.length && a.every(function (x) { return Number.isInteger(x) && x >= 0; }) ? a : null; }
+  function compare() {
+    var a = parse($('vA').value), b = parse($('vB').value), d = [];
+    if (!a || !b) { $('cmpVerdict').textContent = 'Enter non-negative whole numbers'; $('cmpDetail').textContent = ''; return; }
+    if (a.length !== b.length) { $('cmpVerdict').textContent = 'Lengths differ (' + a.length + ' vs ' + b.length + ')'; $('cmpDetail').textContent = 'Both clocks need one entry per process.'; return; }
+    var lt = 0, gt = 0;
+    a.forEach(function (x, k) { var y = b[k], s = x < y ? '<' : x > y ? '>' : '='; if (s === '<') lt++; if (s === '>') gt++; d.push('  entry ' + (k + 1) + ':  ' + x + ' ' + s + ' ' + y); });
+    var v = !lt && !gt ? 'V = W: the same event' : !gt ? 'V → W: V happened before W' : !lt ? 'W → V: W happened before V' : 'V ∥ W: concurrent';
+    d.push('');
+    d.push(lt && gt ? 'Each side has an entry larger than the other.' : !lt && !gt ? 'All entries equal.' : 'No entry of the earlier clock is larger, at least one is smaller.');
+    $('cmpVerdict').textContent = v;
+    $('cmpVerdict').style.color = lt && gt ? AMBER : !lt && !gt ? SOFT : BLUE;
+    $('cmpDetail').textContent = d.join('\n');
+  }
+  ['vA', 'vB'].forEach(function (id) { $(id).addEventListener('input', compare); });
+  document.querySelectorAll('[data-pair]').forEach(function (b) {
+    b.addEventListener('click', function () { var p = b.dataset.pair.split('|'); $('vA').value = p[0]; $('vB').value = p[1]; compare(); });
+  });
+  compare();
+})();
+
+(function () {
+  var key = 'logical-clocks-check:' + location.pathname, saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var boxes = document.querySelectorAll('.check input'), out = document.getElementById('prog');
+  function upd() {
+    var n = 0, o = {};
+    boxes.forEach(function (b) { if (b.checked) { n++; o[b.id] = 1; } b.closest('li').classList.toggle('done', b.checked); });
+    out.textContent = n + '/' + boxes.length + ' completed';
+    try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
+  }
+  boxes.forEach(function (b) { b.checked = !!saved[b.id]; b.addEventListener('change', upd); });
+  upd();
+})();
+
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.renderMathInElement) return;
+  renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>

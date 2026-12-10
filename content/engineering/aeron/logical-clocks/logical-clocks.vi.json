@@ -1,0 +1,546 @@
+{
+ "@title": {
+  "en": "Logical clocks: Lamport and vector clocks",
+  "vi": "Đồng hồ logic: đồng hồ Lamport và vector clock"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về mục Engineering"
+ },
+ "hv82mhn": {
+  "en": "Engineering · Messaging",
+  "vi": "Engineering · Messaging"
+ },
+ "15v6luze": {
+  "en": "Logical clocks",
+  "vi": "Đồng hồ logic"
+ },
+ "1x36wyla1": {
+  "en": "Machines in a distributed system cannot agree on what time it is, but they can agree on what happened before what. Logical clocks are counters that travel with messages and capture exactly that. This page builds Lamport clocks and vector clocks from their rules, shows what each can and cannot tell you, and lets you draw your own message diagrams to test them.",
+  "vi": "Các máy trong một hệ phân tán không thể thống nhất bây giờ là mấy giờ, nhưng lại có thể thống nhất việc gì xảy ra trước việc gì. Đồng hồ logic là những bộ đếm đi kèm theo message và ghi lại đúng điều đó. Trang này dựng đồng hồ Lamport và vector clock từ chính các quy tắc của chúng, chỉ ra mỗi loại cho bạn biết được gì và không biết được gì, rồi để bạn tự vẽ sơ đồ message để kiểm chứng."
+ },
+ "2g1e2e9": {
+  "en": "Clock lab",
+  "vi": "Phòng thí nghiệm đồng hồ"
+ },
+ "b28zuy9c": {
+  "en": "Three processes A, B and C exchange messages. Every event carries its <b>Lamport timestamp</b> above the dot and its <b>vector clock</b> below it. The diagram starts with an example; add local events, send messages, and deliver them in any order you like. Then click one event to see its causal past and future, and a second event to compare the two.",
+  "vi": "Ba process A, B và C trao đổi message với nhau. Mỗi sự kiện có <b>Lamport timestamp</b> ghi phía trên chấm tròn và <b>vector clock</b> ghi phía dưới. Sơ đồ có sẵn một ví dụ; bạn thêm sự kiện cục bộ, gửi message rồi giao chúng theo thứ tự nào tùy thích. Sau đó bấm vào một sự kiện để xem quá khứ và tương lai nhân quả của nó, bấm thêm sự kiện thứ hai để so sánh hai cái."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "3j205si": {
+  "en": "Space-time diagram",
+  "vi": "Sơ đồ không gian – thời gian"
+ },
+ "1h8b6n4b": {
+  "en": "Local event",
+  "vi": "Sự kiện cục bộ"
+ },
+ "18j9afz9": {
+  "en": "Send to A",
+  "vi": "Gửi cho A"
+ },
+ "18t8w4y9": {
+  "en": "Send to B",
+  "vi": "Gửi cho B"
+ },
+ "1938htx9": {
+  "en": "Send to C",
+  "vi": "Gửi cho C"
+ },
+ "ykfq84g": {
+  "en": "Load the example",
+  "vi": "Nạp lại ví dụ"
+ },
+ "dj1zuub": {
+  "en": "Start empty",
+  "vi": "Bắt đầu từ trống"
+ },
+ "mdlo0wf": {
+  "en": "Clear selection",
+  "vi": "Bỏ chọn"
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "yja915q": {
+  "en": "1. Why not use real clocks",
+  "vi": "1. Sao không dùng đồng hồ thật"
+ },
+ "49ajdbgl": {
+  "en": "The obvious way to order events across machines is to stamp each one with the local wall-clock time and sort. It does not work reliably. Quartz oscillators drift by tens of parts per million, which is a few seconds a day. NTP pulls clocks back together, but typically only to within a millisecond on a LAN and tens of milliseconds over the internet, and it can step a clock backwards. Leap seconds, virtual machine pauses and misconfigured hosts add more error. A message can leave machine X at 10:00:00.005 by X's clock and arrive at machine Y at 10:00:00.002 by Y's: received before it was sent.",
+  "vi": "Cách hiển nhiên nhất để sắp thứ tự sự kiện giữa các máy là đóng dấu mỗi sự kiện bằng giờ hệ thống của máy đó rồi sắp xếp. Cách này không đáng tin. Thạch anh trong đồng hồ trôi vài chục phần triệu, tức là lệch vài giây mỗi ngày. NTP kéo các đồng hồ lại gần nhau, nhưng thường chỉ sai lệch dưới một mili giây trong mạng LAN và vài chục mili giây qua internet, lại còn có thể đẩy đồng hồ lùi lại. Giây nhuận, máy ảo bị tạm dừng hay máy cấu hình sai còn làm sai số lớn thêm. Một message có thể rời máy X lúc 10:00:00.005 theo đồng hồ của X và tới máy Y lúc 10:00:00.002 theo đồng hồ của Y: nhận được trước cả khi gửi."
+ },
+ "19lb88b3z": {
+  "en": "In 1978 Leslie Lamport's paper \"Time, Clocks, and the Ordering of Events in a Distributed System\" reframed the problem with three observations:",
+  "vi": "Năm 1978, bài báo \"Time, Clocks, and the Ordering of Events in a Distributed System\" của Leslie Lamport nhìn lại bài toán qua ba nhận xét:"
+ },
+ "1yaryve37": {
+  "en": "If two servers never interact, their clocks need no synchronising at all: no one could ever observe the difference.",
+  "vi": "Nếu hai server không bao giờ tương tác thì đồng hồ của chúng chẳng cần đồng bộ: không ai có thể quan sát được sự chênh lệch."
+ },
+ "1dj2z3j38": {
+  "en": "What a distributed system usually needs is agreement on the <b>order</b> of events, not on the time at which they happened.",
+  "vi": "Thứ một hệ phân tán thường cần là thống nhất về <b>thứ tự</b> các sự kiện, chứ không phải thời điểm chúng xảy ra."
+ },
+ "1mql70i3a": {
+  "en": "That order can be computed from the messages themselves, giving a partial causal order, and extended to a total order.",
+  "vi": "Thứ tự ấy có thể tính ra từ chính các message, cho ta một thứ tự nhân quả bộ phận, rồi mở rộng thành thứ tự toàn phần."
+ },
+ "1m2ukg74x": {
+  "en": "Lamport and vector clocks have nothing to do with physical time. A Lamport timestamp of 7 does not mean 7 seconds or 7 milliseconds; it cannot be converted to a wall-clock time.",
+  "vi": "Đồng hồ Lamport và vector clock không liên quan gì tới thời gian vật lý. Lamport timestamp bằng 7 không có nghĩa là 7 giây hay 7 mili giây, và cũng không đổi ra giờ thực được."
+ },
+ "1ig63gi5n": {
+  "en": "They are useful whenever events from several processes or streams must be put in a consistent order, and they let you build reliable distributed systems without a consensus cluster such as Aeron Cluster.",
+  "vi": "Chúng hữu ích mỗi khi cần xếp sự kiện từ nhiều process hay nhiều stream theo một thứ tự nhất quán, và cho phép bạn xây hệ phân tán đáng tin cậy mà không cần một cluster đồng thuận như Aeron Cluster."
+ },
+ "1saqgd3v": {
+  "en": "2. The happened-before relation",
+  "vi": "2. Quan hệ happened-before"
+ },
+ "l2fwpl57": {
+  "en": "Model each process as a sequence of events: local steps, message sends and message receives. Lamport defined <b>happened-before</b>, written <span>$a \\to b$</span>, as the smallest relation with three rules:",
+  "vi": "Hãy xem mỗi process là một chuỗi sự kiện: bước xử lý cục bộ, gửi message và nhận message. Lamport định nghĩa quan hệ <b>happened-before</b> (xảy ra trước), ký hiệu <span>$a \\to b$</span>, là quan hệ nhỏ nhất thỏa ba quy tắc:"
+ },
+ "1cvg0pw2j": {
+  "en": "<b>Same process.</b> If <span>$a$</span> and <span>$b$</span> occur in the same process and <span>$a$</span> comes first, then <span>$a \\to b$</span>.",
+  "vi": "<b>Cùng process.</b> Nếu <span>$a$</span> và <span>$b$</span> xảy ra trong cùng một process và <span>$a$</span> đến trước thì <span>$a \\to b$</span>."
+ },
+ "1h9omi027": {
+  "en": "<b>Messages.</b> If <span>$a$</span> sends a message and <span>$b$</span> receives that message, then <span>$a \\to b$</span>.",
+  "vi": "<b>Message.</b> Nếu <span>$a$</span> gửi một message và <span>$b$</span> nhận chính message đó thì <span>$a \\to b$</span>."
+ },
+ "1ht9cul1l": {
+  "en": "<b>Transitivity.</b> If <span>$a \\to b$</span> and <span>$b \\to c$</span>, then <span>$a \\to c$</span>.",
+  "vi": "<b>Bắc cầu.</b> Nếu <span>$a \\to b$</span> và <span>$b \\to c$</span> thì <span>$a \\to c$</span>."
+ },
+ "mhqkxy8t": {
+  "en": "Read <span>$a \\to b$</span> as \"<span>$a$</span> could have influenced <span>$b$</span>\": information can flow from <span>$a$</span> to <span>$b$</span> along process timelines and message arrows. When neither <span>$a \\to b$</span> nor <span>$b \\to a$</span> holds, the events are <b>concurrent</b>, written <span>$a \\parallel b$</span>. Concurrent does not mean simultaneous; it means neither could have known about the other.",
+  "vi": "Hãy đọc <span>$a \\to b$</span> là \"<span>$a$</span> có thể đã ảnh hưởng tới <span>$b$</span>\": thông tin đi được từ <span>$a$</span> tới <span>$b$</span> theo trục thời gian của các process và các mũi tên message. Khi cả <span>$a \\to b$</span> lẫn <span>$b \\to a$</span> đều không đúng thì hai sự kiện là <b>đồng thời</b> (concurrent), ký hiệu <span>$a \\parallel b$</span>. Đồng thời ở đây không có nghĩa là cùng lúc, mà là không bên nào có thể biết về bên kia."
+ },
+ "krlu2r6a": {
+  "en": "Because some pairs are ordered and others are not, happened-before is a <b>partial order</b>. In Fig 1, click event <code>c1</code>: the message from C reaches B at <code>b3</code>, so <code>c1 → b3</code>, but nothing connects <code>c1</code> to anything on A, so they are concurrent.",
+  "vi": "Vì có cặp so được thứ tự, có cặp thì không, nên happened-before là một <b>thứ tự bộ phận</b> (partial order). Ở Hình 1, bấm vào sự kiện <code>c1</code>: message từ C tới B tại <code>b3</code> nên <code>c1 → b3</code>, nhưng không có gì nối <code>c1</code> với các sự kiện trên A, vì vậy chúng đồng thời."
+ },
+ "3hc3cx3f": {
+  "en": "A logical clock assigns each event a value <span>$C(e)$</span> that respects this order. The minimum requirement is the <b>clock condition</b>:",
+  "vi": "Đồng hồ logic gán cho mỗi sự kiện một giá trị <span>$C(e)$</span> tôn trọng thứ tự này. Yêu cầu tối thiểu là <b>điều kiện đồng hồ</b> (clock condition):"
+ },
+ "m117fsh": {
+  "en": "3. Lamport clocks",
+  "vi": "3. Đồng hồ Lamport"
+ },
+ "1j4yvbc8p": {
+  "en": "A Lamport clock is a single integer counter per process. It is incremented on every event; the sender attaches its value to each outgoing message, and the receiver moves its own counter past the incoming value before handing the message to the business logic. The value an event receives is its <b>Lamport timestamp</b>.",
+  "vi": "Đồng hồ Lamport chỉ là một bộ đếm số nguyên cho mỗi process. Cứ có sự kiện là nó tăng lên; bên gửi đính giá trị của nó vào mỗi message gửi đi, còn bên nhận đẩy bộ đếm của mình vượt qua giá trị nhận được rồi mới chuyển message cho business logic. Giá trị mà một sự kiện nhận được gọi là <b>Lamport timestamp</b> của nó."
+ },
+ "1q52sbd2n": {
+  "en": "The receive rule is the whole trick. Written for process <span>$j$</span> receiving a message stamped <span>$t_m$</span>:",
+  "vi": "Mấu chốt nằm hết ở quy tắc nhận. Viết cho process <span>$j$</span> nhận một message mang dấu <span>$t_m$</span>:"
+ },
+ "1q0q2u09p": {
+  "en": "Each rule makes the clock larger than the event before it on the same process, and the receive rule makes it larger than the send. By transitivity, the clock condition holds: if <span>$a \\to b$</span> then <span>$L(a) &lt; L(b)$</span>. All processes therefore agree that an event with a smaller timestamp did not happen <i>after</i> one with a larger timestamp along any causal chain.",
+  "vi": "Quy tắc nào cũng làm đồng hồ lớn hơn sự kiện liền trước trên cùng process, còn quy tắc nhận thì làm nó lớn hơn sự kiện gửi. Nhờ tính bắc cầu, điều kiện đồng hồ được thỏa: nếu <span>$a \\to b$</span> thì <span>$L(a) &lt; L(b)$</span>. Vì vậy mọi process đều đồng ý rằng trên bất kỳ chuỗi nhân quả nào, sự kiện có timestamp nhỏ hơn không xảy ra <i>sau</i> sự kiện có timestamp lớn hơn."
+ },
+ "7c4ed4m": {
+  "en": "What the example shows",
+  "vi": "Ví dụ cho thấy gì"
+ },
+ "19qxrbv1v": {
+  "en": "In the example of Fig 1 (load it again if you changed the diagram):",
+  "vi": "Trong ví dụ ở Hình 1 (nạp lại nếu bạn đã sửa sơ đồ):"
+ },
+ "1tknbbj2n": {
+  "en": "The causal chain <code>a2 → b1 → b2 → a3</code> has timestamps 2, 3, 4, 5: strictly increasing, as promised.",
+  "vi": "Chuỗi nhân quả <code>a2 → b1 → b2 → a3</code> có timestamp 2, 3, 4, 5: tăng ngặt, đúng như đã hứa."
+ },
+ "6y8b8l2r": {
+  "en": "<code>b1</code> and <code>c3</code> both have timestamp 3, and <code>a3</code> and <code>b3</code> both have 5. <b>Duplicates across processes are normal</b>.",
+  "vi": "<code>b1</code> và <code>c3</code> cùng có timestamp 3, <code>a3</code> và <code>b3</code> cùng có 5. <b>Trùng giá trị giữa các process là chuyện bình thường</b>."
+ },
+ "q3uquf43": {
+  "en": "<code>c3</code> has timestamp 3 and <code>a3</code> has 5, yet <code>c3</code> could not have influenced <code>a3</code>: no message path leads from one to the other. Select both and the lab says so.",
+  "vi": "<code>c3</code> có timestamp 3 còn <code>a3</code> có 5, thế nhưng <code>c3</code> không thể ảnh hưởng tới <code>a3</code>: không có đường message nào nối từ cái này sang cái kia. Chọn cả hai, phòng thí nghiệm sẽ chỉ ra điều đó."
+ },
+ "dgnq2kl": {
+  "en": "The one-way guarantee",
+  "vi": "Bảo đảm chỉ theo một chiều"
+ },
+ "b0bn1t1c": {
+  "en": "The clock condition only works in one direction:",
+  "vi": "Điều kiện đồng hồ chỉ đúng theo một chiều:"
+ },
+ "g6utxc6g": {
+  "en": "A smaller Lamport timestamp tells you that <span>$b$</span> did not happen before <span>$a$</span>, nothing more. Lamport clocks cannot detect concurrency, and they cannot tell you whether one event caused another. That is exactly the gap vector clocks fill.",
+  "vi": "Lamport timestamp nhỏ hơn chỉ cho bạn biết <span>$b$</span> không xảy ra trước <span>$a$</span>, ngoài ra không gì thêm. Đồng hồ Lamport không phát hiện được tính đồng thời, cũng không cho biết sự kiện này có gây ra sự kiện kia hay không. Đó chính là khoảng trống mà vector clock lấp vào."
+ },
+ "1rrf2zbu": {
+  "en": "4. From partial to total order",
+  "vi": "4. Từ thứ tự bộ phận tới thứ tự toàn phần"
+ },
+ "h8rsjb5o": {
+  "en": "Sorting by Lamport timestamp almost gives a total order; only the duplicates are left. Break ties with something unique and fixed per process, such as a process number or an IP address, and compare pairs:",
+  "vi": "Sắp theo Lamport timestamp gần như đã cho thứ tự toàn phần, chỉ còn lại các giá trị trùng. Phá thế hòa bằng một thứ cố định và duy nhất cho mỗi process, như số hiệu process hay địa chỉ IP, rồi so sánh theo cặp:"
+ },
+ "3dnr7b7p": {
+  "en": "where <span>$i$</span> and <span>$j$</span> are the ids of the processes on which <span>$a$</span> and <span>$b$</span> occurred. Every process that sees the same events sorts them into the same sequence, and the sequence is consistent with causality. In the example, ties at 3 and 5 are broken by process id (A &lt; B &lt; C), giving:",
+  "vi": "trong đó <span>$i$</span> và <span>$j$</span> là id của process nơi <span>$a$</span> và <span>$b$</span> xảy ra. Process nào thấy cùng tập sự kiện cũng sắp chúng thành cùng một dãy, và dãy đó khớp với quan hệ nhân quả. Trong ví dụ, các chỗ hòa ở 3 và 5 được phá bằng id process (A &lt; B &lt; C), ta có:"
+ },
+ "mxt0vf8k": {
+  "en": "Lamport used this order to build a distributed <b>mutual exclusion</b> algorithm: every process broadcasts a timestamped request, keeps all requests in a queue sorted by <span>$(L, id)$</span>, and enters the critical section when its own request is at the head and it has heard a later-stamped message from every other process.",
+  "vi": "Lamport dùng thứ tự này để xây thuật toán <b>loại trừ tương hỗ</b> (mutual exclusion) phân tán: mỗi process broadcast một yêu cầu có đóng dấu thời gian, giữ mọi yêu cầu trong một hàng đợi sắp theo <span>$(L, id)$</span>, và chỉ vào vùng găng khi yêu cầu của chính nó đứng đầu hàng và nó đã nhận được từ mọi process khác một message có dấu muộn hơn."
+ },
+ "pzyh4gbd": {
+  "en": "Two caveats. The order is arbitrary between concurrent events: it may disagree with the real-time order in which they happened. And to know that no earlier event is still coming, a process must hear from every other process, so one slow or failed process stalls everyone. Production systems that need a total order usually get it from a sequencer or a consensus log instead (see <a href=\"../total-ordering/total-ordering.html\">Total Ordering Architectures</a>).",
+  "vi": "Có hai điểm cần lưu ý. Giữa các sự kiện đồng thời thì thứ tự là tùy ý, có thể ngược với thứ tự thực tế chúng xảy ra. Ngoài ra, muốn chắc rằng không còn sự kiện nào sớm hơn đang trên đường tới, một process phải nghe được từ mọi process khác, nên chỉ một process chậm hay bị lỗi là cả hệ đứng lại. Vì thế các hệ thống production cần thứ tự toàn phần thường lấy nó từ một sequencer hoặc một log đồng thuận (xem <a href=\"../total-ordering/total-ordering.html\">Total Ordering Architectures</a>)."
+ },
+ "2ecrx4g": {
+  "en": "5. Vector clocks",
+  "vi": "5. Vector clock"
+ },
+ "1l88y3m5p": {
+  "en": "A vector clock replaces the single counter with one counter per process. In a system of <span>$N$</span> processes, every process holds a vector <span>$V = [c_1, c_2, \\dots, c_N]$</span>, each process owning a fixed position in it.",
+  "vi": "Vector clock thay bộ đếm duy nhất bằng một bộ đếm cho mỗi process. Trong hệ có <span>$N$</span> process, process nào cũng giữ một vector <span>$V = [c_1, c_2, \\dots, c_N]$</span>, mỗi process sở hữu một vị trí cố định trong đó."
+ },
+ "1rp4rye2l": {
+  "en": "The entry at a process's own position is its <b>local logical clock</b>: how many events it has had.",
+  "vi": "Phần tử ở vị trí của chính process là <b>đồng hồ logic cục bộ</b> của nó: nó đã có bao nhiêu sự kiện."
+ },
+ "gwm0u45": {
+  "en": "The whole vector is its <b>global logical clock</b>: entry <span>$k$</span> says how many of process <span>$k$</span>'s events it has heard about, directly or through other messages.",
+  "vi": "Cả vector là <b>đồng hồ logic toàn cục</b> của nó: phần tử thứ <span>$k$</span> cho biết nó đã nghe về bao nhiêu sự kiện của process <span>$k$</span>, trực tiếp hoặc qua các message khác."
+ },
+ "1nniq1j1f": {
+  "en": "The rules mirror Lamport's, applied entry by entry:",
+  "vi": "Các quy tắc giống của Lamport, chỉ là áp dụng cho từng phần tử:"
+ },
+ "13k9enk12": {
+  "en": "<b>Local event:</b> increment your own entry.",
+  "vi": "<b>Sự kiện cục bộ:</b> tăng phần tử của chính mình."
+ },
+ "k3r3nf24": {
+  "en": "<b>Send:</b> increment your own entry, then attach the whole vector to the message.",
+  "vi": "<b>Gửi:</b> tăng phần tử của chính mình, rồi đính cả vector vào message."
+ },
+ "c6t8xh43": {
+  "en": "<b>Receive:</b> increment your own entry, then set every other entry to the maximum of your value and the message's value. Process the message afterwards.",
+  "vi": "<b>Nhận:</b> tăng phần tử của chính mình, rồi đặt mỗi phần tử còn lại bằng giá trị lớn hơn giữa giá trị của mình và giá trị trong message. Xong mới xử lý message."
+ },
+ "1x9nnrp4b": {
+  "en": "Some texts merge first and increment afterwards; the result is the same, because no one can know more about a process's own events than the process itself.",
+  "vi": "Có tài liệu gộp trước rồi mới tăng; kết quả vẫn như nhau, vì không ai biết về các sự kiện của một process nhiều hơn chính process đó."
+ },
+ "1dg07zhl": {
+  "en": "Following the example",
+  "vi": "Theo dõi ví dụ"
+ },
+ "12khkjg9i": {
+  "en": "With positions A, B, C: <code>a2</code> sends <code>[2,0,0]</code> to B. B's first event <code>b1</code> increments to <code>[0,1,0]</code> and merges to <code>[2,1,0]</code>: B now knows about two of A's events. B sends <code>[2,2,0]</code> to A. Meanwhile C reached <code>[0,0,2]</code> and sent it to B, so <code>b3</code> becomes <code>[2,3,2]</code>, and A's receive <code>a3</code> becomes <code>[3,2,0]</code>. Notice that A still shows 0 for C: nothing C did has reached A yet.",
+  "vi": "Với thứ tự vị trí A, B, C: <code>a2</code> gửi <code>[2,0,0]</code> cho B. Sự kiện đầu tiên của B là <code>b1</code> tăng lên <code>[0,1,0]</code> rồi gộp thành <code>[2,1,0]</code>: lúc này B biết về hai sự kiện của A. B gửi <code>[2,2,0]</code> cho A. Trong lúc đó C đã lên <code>[0,0,2]</code> và gửi cho B, nên <code>b3</code> thành <code>[2,3,2]</code>, còn sự kiện nhận <code>a3</code> của A thành <code>[3,2,0]</code>. Để ý rằng A vẫn ghi 0 cho C: chưa có việc gì của C tới được A."
+ },
+ "155sxqvq": {
+  "en": "6. Comparing vector clocks",
+  "vi": "6. So sánh vector clock"
+ },
+ "wppv2x4j": {
+  "en": "Vector clocks are compared entry by entry. <span>$V$</span> is at most <span>$W$</span> if no entry of <span>$V$</span> is larger, and strictly before <span>$W$</span> if, in addition, at least one entry is smaller:",
+  "vi": "Vector clock được so sánh từng phần tử một. <span>$V$</span> không vượt quá <span>$W$</span> nếu không phần tử nào của <span>$V$</span> lớn hơn, và đứng hẳn trước <span>$W$</span> nếu thêm vào đó có ít nhất một phần tử nhỏ hơn:"
+ },
+ "b2zo6h23": {
+  "en": "Unlike Lamport clocks, this captures causality exactly, in both directions:",
+  "vi": "Khác với đồng hồ Lamport, phép so sánh này nắm chính xác quan hệ nhân quả theo cả hai chiều:"
+ },
+ "1irejoj6b": {
+  "en": "So two vectors are in one of three states: one is before the other, the other way round, or they are concurrent because each has an entry larger than the other's. (Two distinct events never have equal vectors.) Try a few pairs:",
+  "vi": "Như vậy hai vector chỉ rơi vào một trong ba trường hợp: cái này trước cái kia, ngược lại, hoặc đồng thời vì mỗi bên đều có một phần tử lớn hơn bên kia. (Hai sự kiện khác nhau không bao giờ có vector bằng nhau.) Thử vài cặp xem:"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "7wmsy4n": {
+  "en": "Vector clock comparator",
+  "vi": "Bộ so sánh vector clock"
+ },
+ "11cy6v77": {
+  "en": "clock V",
+  "vi": "đồng hồ V"
+ },
+ "112yl687": {
+  "en": "clock W",
+  "vi": "đồng hồ W"
+ },
+ "afxo4e6": {
+  "en": "Before",
+  "vi": "Trước"
+ },
+ "1akqxyh5": {
+  "en": "After",
+  "vi": "Sau"
+ },
+ "8d7lxwa": {
+  "en": "Concurrent",
+  "vi": "Đồng thời"
+ },
+ "ec9zj5": {
+  "en": "Equal",
+  "vi": "Bằng nhau"
+ },
+ "m6dnny1e": {
+  "en": "Comma-separated counts, same length on both sides.",
+  "vi": "Các số đếm cách nhau bằng dấu phẩy, hai bên cùng độ dài."
+ },
+ "120f4v4f": {
+  "en": "Worked examples",
+  "vi": "Ví dụ có lời giải"
+ },
+ "1r0ubip4": {
+  "en": "Pair",
+  "vi": "Cặp"
+ },
+ "1ql29e4e": {
+  "en": "Entry by entry",
+  "vi": "Từng phần tử"
+ },
+ "ma0s3o6": {
+  "en": "Result",
+  "vi": "Kết quả"
+ },
+ "120vznzi": {
+  "en": "<code>[2,0,0]</code> vs <code>[2,3,2]</code>",
+  "vi": "<code>[2,0,0]</code> so với <code>[2,3,2]</code>"
+ },
+ "eqxkc012": {
+  "en": "<code>a2 → b3</code>: A's send reached B before b3.",
+  "vi": "<code>a2 → b3</code>: lần gửi của A đã tới B trước b3."
+ },
+ "1alj3dwi": {
+  "en": "<code>[0,0,1]</code> vs <code>[3,2,0]</code>",
+  "vi": "<code>[0,0,1]</code> so với <code>[3,2,0]</code>"
+ },
+ "1er3kqhy": {
+  "en": "Concurrent: a3 never heard from C.",
+  "vi": "Đồng thời: a3 chưa từng nghe gì từ C."
+ },
+ "15x62e2i": {
+  "en": "<code>[0,0,3]</code> vs <code>[3,2,0]</code>",
+  "vi": "<code>[0,0,3]</code> so với <code>[3,2,0]</code>"
+ },
+ "ng08051y": {
+  "en": "Concurrent, even though the Lamport timestamps 3 &lt; 5 suggest an order.",
+  "vi": "Đồng thời, dù Lamport timestamp 3 &lt; 5 trông như có thứ tự."
+ },
+ "r7q2gqi": {
+  "en": "<code>[3,2,0]</code> vs <code>[2,3,2]</code>",
+  "vi": "<code>[3,2,0]</code> so với <code>[2,3,2]</code>"
+ },
+ "16b5pju1p": {
+  "en": "Concurrent: the same Lamport timestamp 5, and no causal link.",
+  "vi": "Đồng thời: cùng Lamport timestamp 5 và không có liên hệ nhân quả."
+ },
+ "1oztxzacl": {
+  "en": "This is what makes vector clocks useful for <b>conflict detection</b>. If two replicas update the same key and the updates' vectors are ordered, the later one simply wins. If they are concurrent, neither replica saw the other's write, and the system must keep both or merge them. Vector clocks are also a good tool for <b>tracing</b> how messages flowed through a system: the vector on any event names exactly which events on other processes could have influenced it.",
+  "vi": "Chính điều này làm vector clock hữu ích cho việc <b>phát hiện xung đột</b>. Hai replica cùng cập nhật một key: nếu vector của hai lần cập nhật so được thứ tự thì lần sau thắng, đơn giản vậy thôi. Nếu chúng đồng thời thì không replica nào thấy lần ghi của bên kia, và hệ thống phải giữ cả hai hoặc gộp lại. Vector clock cũng là công cụ tốt để <b>truy vết</b> đường đi của message trong hệ thống: vector trên mỗi sự kiện chỉ đích danh những sự kiện nào ở các process khác có thể đã ảnh hưởng tới nó."
+ },
+ "1a78cwfl": {
+  "en": "7. Costs and variants",
+  "vi": "7. Chi phí và các biến thể"
+ },
+ "janzbn6l": {
+  "en": "Vector clocks buy exact causality with size: every message carries <span>$N$</span> counters, and <span>$N$</span> must be known. That is fine for a handful of replicas and awkward for thousands of clients that come and go. Several variants trade off differently:",
+  "vi": "Vector clock đổi kích thước lấy quan hệ nhân quả chính xác: mỗi message mang theo <span>$N$</span> bộ đếm, và phải biết trước <span>$N$</span>. Với vài replica thì ổn, nhưng với hàng nghìn client ra vào liên tục thì khá phiền. Các biến thể sau đánh đổi theo những cách khác nhau:"
+ },
+ "1fzm7zx5": {
+  "en": "Clock",
+  "vi": "Đồng hồ"
+ },
+ "1a4x3zw4": {
+  "en": "Size",
+  "vi": "Kích thước"
+ },
+ "abxworh": {
+  "en": "What it tells you",
+  "vi": "Cho bạn biết gì"
+ },
+ "1kvw0dcb": {
+  "en": "Typical use",
+  "vi": "Dùng điển hình"
+ },
+ "5v43n1e": {
+  "en": "Physical (NTP)",
+  "vi": "Vật lý (NTP)"
+ },
+ "5rb3z98": {
+  "en": "1 number",
+  "vi": "1 số"
+ },
+ "dkf7ih1p": {
+  "en": "Approximate real time; can go backwards, no causal guarantee.",
+  "vi": "Thời gian thực xấp xỉ; có thể chạy lùi, không bảo đảm gì về nhân quả."
+ },
+ "1jce6bd1f": {
+  "en": "Logs, timeouts, last-writer-wins with a known risk.",
+  "vi": "Log, timeout, last-writer-wins khi chấp nhận rủi ro."
+ },
+ "j7j73u7": {
+  "en": "Lamport",
+  "vi": "Lamport"
+ },
+ "6toxa61v": {
+  "en": "<span>$a \\to b \\Rightarrow L(a) &lt; L(b)$</span>; with a tie-break, a total order.",
+  "vi": "<span>$a \\to b \\Rightarrow L(a) &lt; L(b)$</span>; thêm luật phá hòa thì thành thứ tự toàn phần."
+ },
+ "can1qj1d": {
+  "en": "Total ordering, mutual exclusion, fencing tokens.",
+  "vi": "Thứ tự toàn phần, loại trừ tương hỗ, fencing token."
+ },
+ "1g90zky6": {
+  "en": "Vector",
+  "vi": "Vector"
+ },
+ "1newx57b": {
+  "en": "<span>$N$</span> numbers",
+  "vi": "<span>$N$</span> số"
+ },
+ "14m9n8w1h": {
+  "en": "Exact happened-before and concurrency between events.",
+  "vi": "Chính xác quan hệ happened-before và tính đồng thời giữa các sự kiện."
+ },
+ "hq4wr14": {
+  "en": "Causal messaging, debugging and tracing.",
+  "vi": "Truyền message theo nhân quả, debug và truy vết."
+ },
+ "99bf9ue": {
+  "en": "Version vector",
+  "vi": "Version vector"
+ },
+ "15tszwfj": {
+  "en": "1 entry per replica",
+  "vi": "1 phần tử cho mỗi replica"
+ },
+ "vtb0zi1p": {
+  "en": "Whether one replica's copy of an object supersedes another's.",
+  "vi": "Bản sao một object ở replica này có thay thế được bản ở replica kia hay không."
+ },
+ "sdq1yy13": {
+  "en": "Replicated key-value stores, file sync.",
+  "vi": "Key-value store có nhân bản, đồng bộ file."
+ },
+ "1u69qywl": {
+  "en": "Dotted version vector",
+  "vi": "Dotted version vector"
+ },
+ "1n9dg60o": {
+  "en": "Version vector + one dot",
+  "vi": "Version vector + một dot"
+ },
+ "hsph1q22": {
+  "en": "Same, without false conflicts when many clients write through one replica.",
+  "vi": "Như trên, nhưng không báo xung đột giả khi nhiều client cùng ghi qua một replica."
+ },
+ "c59rnq5": {
+  "en": "Riak.",
+  "vi": "Riak."
+ },
+ "1xa16vaq": {
+  "en": "Hybrid logical clock (HLC)",
+  "vi": "Hybrid logical clock (HLC)"
+ },
+ "b76ks4v": {
+  "en": "Physical time + a small counter",
+  "vi": "Thời gian vật lý + một bộ đếm nhỏ"
+ },
+ "190dg3l1n": {
+  "en": "Lamport's guarantee while staying close to wall-clock time.",
+  "vi": "Bảo đảm của Lamport mà vẫn bám sát giờ thực."
+ },
+ "wggzbb1a": {
+  "en": "CockroachDB, MongoDB cluster time, YugabyteDB.",
+  "vi": "CockroachDB, cluster time của MongoDB, YugabyteDB."
+ },
+ "zdyt2cbc": {
+  "en": "A <b>version vector</b> looks like a vector clock but counts updates to one object rather than all events of a process. Replicas compare version vectors to decide whether to overwrite, discard or keep siblings. A <b>hybrid logical clock</b> stores the largest physical time seen so far plus a counter that breaks ties, so its values stay comparable to real time and fit in 64 bits, while still obeying the clock condition.",
+  "vi": "<b>Version vector</b> trông giống vector clock, nhưng đếm số lần cập nhật một object chứ không đếm mọi sự kiện của process. Các replica so version vector để quyết định ghi đè, bỏ đi hay giữ lại các bản anh em (sibling). <b>Hybrid logical clock</b> lưu thời gian vật lý lớn nhất từng thấy cộng với một bộ đếm để phá hòa, nhờ vậy giá trị của nó vẫn so được với giờ thực và vừa trong 64 bit, mà vẫn thỏa điều kiện đồng hồ."
+ },
+ "9bucitw": {
+  "en": "8. Where logical clocks are used",
+  "vi": "8. Đồng hồ logic được dùng ở đâu"
+ },
+ "4ilref7k": {
+  "en": "<b>Dynamo-style stores.</b> Amazon's Dynamo paper used vector clocks to detect conflicting writes and return the siblings to the client to reconcile; Riak uses dotted version vectors for the same purpose. Cassandra chose not to and uses per-cell timestamps with last-writer-wins.",
+  "vi": "<b>Store kiểu Dynamo.</b> Bài báo Dynamo của Amazon dùng vector clock để phát hiện các lần ghi xung đột và trả các bản sibling về cho client tự hòa giải; Riak dùng dotted version vector cho cùng mục đích. Cassandra thì không, mà dùng timestamp cho từng ô kèm last-writer-wins."
+ },
+ "1av94x88e": {
+  "en": "<b>Distributed databases.</b> CockroachDB and MongoDB use hybrid logical clocks so that causally related transactions get increasing timestamps without perfectly synchronised clocks. Google Spanner takes the opposite route: TrueTime bounds clock error with GPS and atomic clocks and waits out the uncertainty.",
+  "vi": "<b>Cơ sở dữ liệu phân tán.</b> CockroachDB và MongoDB dùng hybrid logical clock để các transaction có quan hệ nhân quả nhận timestamp tăng dần mà không cần đồng hồ đồng bộ hoàn hảo. Google Spanner đi đường ngược lại: TrueTime giới hạn sai số đồng hồ bằng GPS và đồng hồ nguyên tử, rồi chờ cho hết khoảng bất định."
+ },
+ "1f7m95l6f": {
+  "en": "<b>Fencing tokens and epochs.</b> A lock service that hands out increasing numbers (a ZooKeeper zxid, a Raft term, an Aeron Cluster leadership term) is a Lamport clock in disguise: a storage system rejects writes carrying an older number.",
+  "vi": "<b>Fencing token và epoch.</b> Một dịch vụ khóa phát ra các số tăng dần (zxid của ZooKeeper, term của Raft, leadership term của Aeron Cluster) thực chất là một đồng hồ Lamport đội lốt: hệ lưu trữ sẽ từ chối các lần ghi mang số cũ hơn."
+ },
+ "11md9454t": {
+  "en": "<b>CRDTs and collaborative editing.</b> Replicated data types tag operations with Lamport timestamps or vectors so that every replica can merge concurrent edits to the same result.",
+  "vi": "<b>CRDT và soạn thảo cộng tác.</b> Các kiểu dữ liệu nhân bản gắn Lamport timestamp hoặc vector vào từng thao tác, để replica nào cũng gộp các chỉnh sửa đồng thời ra cùng một kết quả."
+ },
+ "1keiejn4k": {
+  "en": "<b>Debugging and tracing.</b> Tools such as ShiViz draw vector-clock-stamped logs as space-time diagrams like Fig 1, exposing which events could have influenced a failure.",
+  "vi": "<b>Debug và truy vết.</b> Các công cụ như ShiViz vẽ log có đóng dấu vector clock thành sơ đồ không gian – thời gian như Hình 1, cho thấy những sự kiện nào có thể đã dẫn tới một lỗi."
+ },
+ "3t27n29e": {
+  "en": "<b>Aeron Cluster.</b> Inside a cluster you rarely need your own logical clock: the Raft log already gives every message a single position, and the leader writes a timestamp into each entry that every replica sees identically. Logical clocks matter at the edges, when you order events from several independent Aeron streams or processes yourself.",
+  "vi": "<b>Aeron Cluster.</b> Bên trong cluster bạn hiếm khi cần đồng hồ logic riêng: Raft log đã cho mỗi message một vị trí duy nhất, và leader ghi vào mỗi entry một timestamp mà mọi replica đều thấy giống hệt nhau. Đồng hồ logic có ý nghĩa ở phần rìa, khi chính bạn phải xếp thứ tự sự kiện từ nhiều stream hay process Aeron độc lập."
+ },
+ "146w9qkh": {
+  "en": "9. Misconceptions",
+  "vi": "9. Những hiểu lầm thường gặp"
+ },
+ "1ckgz7t4m": {
+  "en": "<b>\"A larger Lamport timestamp means it happened later.\"</b> Only along a causal chain. Between concurrent events the order is arbitrary, and it may disagree with real time.",
+  "vi": "<b>\"Lamport timestamp lớn hơn nghĩa là xảy ra sau.\"</b> Chỉ đúng trên một chuỗi nhân quả. Giữa các sự kiện đồng thời thì thứ tự là tùy ý, có khi còn ngược với thời gian thực."
+ },
+ "1cfwlug3w": {
+  "en": "<b>\"Equal Lamport timestamps mean simultaneous.\"</b> They mean nothing: the events may be minutes apart. Ties are broken arbitrarily by process id.",
+  "vi": "<b>\"Lamport timestamp bằng nhau nghĩa là cùng lúc.\"</b> Chẳng có nghĩa gì cả: hai sự kiện có thể cách nhau vài phút. Thế hòa được phá tùy ý bằng id process."
+ },
+ "1twunq04e": {
+  "en": "<b>\"Concurrent means at the same time.\"</b> It means neither could have known about the other. Two events a minute apart are concurrent if no message connected them.",
+  "vi": "<b>\"Đồng thời nghĩa là cùng một lúc.\"</b> Nghĩa đúng là không bên nào có thể biết về bên kia. Hai sự kiện cách nhau một phút vẫn là đồng thời nếu không có message nào nối chúng."
+ },
+ "puesu84s": {
+  "en": "<b>\"Vector clocks order everything.\"</b> They give a partial order. When two vectors are concurrent, you still need a rule (merge, keep both, or a tie-break) to decide what to do.",
+  "vi": "<b>\"Vector clock xếp được thứ tự mọi thứ.\"</b> Nó chỉ cho thứ tự bộ phận. Khi hai vector đồng thời, bạn vẫn cần một luật (gộp, giữ cả hai, hoặc phá hòa) để quyết định làm gì."
+ },
+ "ib58dh4c": {
+  "en": "<b>\"Logical clocks replace physical ones.\"</b> Timeouts, leases and anything users read as a date still need real time. Logical clocks answer a different question.",
+  "vi": "<b>\"Đồng hồ logic thay được đồng hồ vật lý.\"</b> Timeout, lease và bất cứ thứ gì người dùng đọc như một ngày giờ vẫn cần thời gian thực. Đồng hồ logic trả lời một câu hỏi khác."
+ },
+ "1fmkdfj4c": {
+  "en": "<b>\"You only update the clock on messages.\"</b> Every local action that matters must increment it too; otherwise two different events on one process share a value.",
+  "vi": "<b>\"Chỉ cần cập nhật đồng hồ khi có message.\"</b> Mọi hành động cục bộ quan trọng cũng phải tăng đồng hồ; nếu không, hai sự kiện khác nhau trên cùng process sẽ mang cùng một giá trị."
+ },
+ "195ydw17": {
+  "en": "Sources",
+  "vi": "Nguồn tham khảo"
+ },
+ "1vekbgd43": {
+  "en": "Aeron documentation, <a href=\"https://aeron.io/docs/distributed-systems-basics/logical-clocks/\" rel=\"noopener\">Logical Clocks</a>, part of the Distributed Systems Basics series, and its example code in the <a href=\"https://github.com/aeron-io/aeron-cookbook-code/tree/main/theory/src/main/java/com/aeroncookbook/lamport\" rel=\"noopener\">aeron-cookbook-code theory project</a>.",
+  "vi": "Tài liệu Aeron, trang <a href=\"https://aeron.io/docs/distributed-systems-basics/logical-clocks/\" rel=\"noopener\">Logical Clocks</a> thuộc loạt Distributed Systems Basics, cùng code ví dụ trong <a href=\"https://github.com/aeron-io/aeron-cookbook-code/tree/main/theory/src/main/java/com/aeroncookbook/lamport\" rel=\"noopener\">project theory của aeron-cookbook-code</a>."
+ },
+ "eb8g8e49": {
+  "en": "L. Lamport, \"Time, clocks, and the ordering of events in a distributed system\", <i>Communications of the ACM</i> 21(7), 558–565, 1978. <a href=\"https://doi.org/10.1145/359545.359563\" rel=\"noopener\">doi:10.1145/359545.359563</a>",
+  "vi": "L. Lamport, \"Time, clocks, and the ordering of events in a distributed system\", <i>Communications of the ACM</i> 21(7), 558–565, 1978. <a href=\"https://doi.org/10.1145/359545.359563\" rel=\"noopener\">doi:10.1145/359545.359563</a>"
+ },
+ "an5rcc3r": {
+  "en": "M. Raynal and M. Singhal, \"Logical time: capturing causality in distributed systems\", <i>Computer</i> 29(2), 49–56, 1996. <a href=\"https://doi.org/10.1109/2.485846\" rel=\"noopener\">doi:10.1109/2.485846</a>",
+  "vi": "M. Raynal và M. Singhal, \"Logical time: capturing causality in distributed systems\", <i>Computer</i> 29(2), 49–56, 1996. <a href=\"https://doi.org/10.1109/2.485846\" rel=\"noopener\">doi:10.1109/2.485846</a>"
+ }
+}
