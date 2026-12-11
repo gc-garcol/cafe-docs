@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative Adversarial Network: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:24px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+svg.fig{display:block;width:100%;height:auto;background:#fff}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:110px 1fr 52px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+select{font:500 13px var(--mono);min-height:32px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.primary:hover{background:var(--accent);border-color:var(--accent)}
+.big-answer{font-family:var(--serif);font-size:44px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.2em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:820px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Generative models</div>
+  <h1>Generative Adversarial Network</h1>
+  <p class="lede">Two networks play a game. The generator turns random noise into fake samples. The discriminator looks at real and fake samples and tries to tell them apart. Each one trains against the other, and if all goes well the fakes become indistinguishable from the real data.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=gan">#gan</a><a href="../../../../index.html#tag=generative%20model">#generative model</a><a href="../../../../index.html#tag=generator">#generator</a><a href="../../../../index.html#tag=discriminator">#discriminator</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>A real GAN, trained live in your browser on one-dimensional data. The grey histogram is the real data. The blue histogram is what the generator produces from noise $z\sim\mathcal{N}(0,1)$. The orange curve is the discriminator's belief $D(x)$ that a sample at $x$ is real. Press <b>Train</b>.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Real data, fakes and the discriminator</span></div>
+    <svg id="plot" class="fig" viewBox="0 0 720 300" role="img" aria-labelledby="p-title p-desc">
+      <title id="p-title">One-dimensional GAN training</title>
+      <desc id="p-desc">Horizontal axis is the sample value from minus 4 to 4. Grey bars are a histogram of real samples. Blue bars are a histogram of generated samples. An orange curve shows the discriminator output D of x between 0 and 1, with a dashed line at one half. As training goes on, the blue histogram moves onto the grey one and the orange curve flattens toward one half.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Grey: real · Blue: generated · Orange: D(x), dashed at 0.5</span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="target">Real data</label>
+        <select id="target">
+          <option value="one">one bump at 1.5</option>
+          <option value="two">two bumps at ±2</option>
+          <option value="wide">wide bump</option>
+        </select><span></span></div>
+      <div class="row"><label for="lr">Learning rate</label><input type="range" id="lr" min="0.0005" max="0.01" step="0.0005" value="0.001"><output id="o-lr" for="lr"></output></div>
+      <div class="row"><label for="kd">D speed</label><input type="range" id="kd" min="1" max="5" step="1" value="3"><output id="o-kd" for="kd"></output></div>
+      <div class="btns">
+        <button type="button" class="btn primary" id="train">Train</button>
+        <button type="button" class="btn" id="step">+100 steps</button>
+        <button type="button" class="btn" id="reset">Reset</button>
+        <button type="button" class="btn" id="collapse">Unstable settings</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Mean D on real / fake</div>
+      <div class="big-answer" id="answer"></div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p>With one bump the blue histogram slides over and settles, and $D(x)$ flattens toward $0.5$: the discriminator can no longer tell. With <b>two bumps</b> the generator has to split its noise in two and send each half to a different place. <b>D speed</b> is how many times larger the discriminator's learning rate is than the generator's. Now press <b>Unstable settings</b>: equal speeds and a learning rate six times higher. The fakes usually shrink into a narrow spike that wanders around: every sample is nearly the same. That is <b>mode collapse</b> in miniature, the most famous GAN failure. Reset a few times: results change with luck, which is typical of GAN training.</p>
+</section>
+
+<section>
+  <h2>1. The two players</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Generator against discriminator</span></div>
+    <svg id="arch" class="fig" viewBox="0 0 720 240" role="img" aria-labelledby="a-title a-desc">
+      <title id="a-title">GAN architecture</title>
+      <desc id="a-desc">On the left, random noise z enters the generator G, which outputs fake samples G of z. Real samples x come in from below. Both real and fake samples enter the discriminator D, which outputs a probability of real versus fake. The discriminator's error flows back to both networks.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Black: data · Blue: networks</span></div>
+  </figure>
+  <ul class="tight">
+    <li><b>Generator</b> $G_\theta(z)$: a network that maps a random vector $z$, usually Gaussian, to a sample. It never sees the real data directly. It only learns through the discriminator's gradient.</li>
+    <li><b>Discriminator</b> $D_\phi(x)$: a classifier that outputs the probability that $x$ is real. It is trained on real samples labeled 1 and generated samples labeled 0.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>2. The minimax game</h2>
+  <p>The original GAN objective is one value that $D$ tries to raise and $G$ tries to lower:</p>
+  <div class="formula">$$\min_G \max_D\; V(D,G) = \mathbb{E}_{x\sim p_{\text{data}}}\big[\log D(x)\big] + \mathbb{E}_{z\sim p_z}\big[\log\big(1 - D(G(z))\big)\big]$$</div>
+  <p>For a fixed generator, the best discriminator has a closed form. It compares the two densities at each point:</p>
+  <div class="formula">$$D^*(x) = \frac{p_{\text{data}}(x)}{p_{\text{data}}(x) + p_g(x)}$$</div>
+  <p>Plug it back in and the generator is minimizing $2\,\mathrm{JS}(p_{\text{data}}\,\|\,p_g) - \log 4$, where JS is the Jensen–Shannon divergence. The game ends when $p_g = p_{\text{data}}$, and then $D^*(x) = \tfrac12$ everywhere: the flat orange line in the lab.</p>
+  <p class="callout">The discriminator is a learned loss function. It tells the generator, point by point, which way is more real.</p>
+</section>
+
+<section>
+  <h2>3. Training in practice</h2>
+  <ol class="tight">
+    <li>Sample a batch of real data and a batch of noise; make fakes $G(z)$.</li>
+    <li><b>Update $D$</b> with binary cross-entropy: real labeled 1, fake labeled 0.</li>
+    <li><b>Update $G$</b> to make $D(G(z))$ large. In practice $G$ minimizes $-\log D(G(z))$ instead of $\log(1 - D(G(z)))$. Both have the same goal, but the second one has almost no gradient early on, when $D$ easily rejects every fake. This is the <b>non-saturating</b> loss the lab uses.</li>
+    <li>Repeat, alternating. Neither loss needs to go to zero; the two losses usually oscillate.</li>
+  </ol>
+  <table class="ops">
+    <thead><tr><th>Problem</th><th>What you see</th><th>Common fix</th></tr></thead>
+    <tbody>
+      <tr><td>Mode collapse</td><td>All fakes look alike; some kinds of real data never appear</td><td>Minibatch features, unrolled GANs, WGAN, more data diversity</td></tr>
+      <tr><td>Discriminator too strong</td><td>$D$ rejects everything, $G$ gets no useful gradient</td><td>Non-saturating loss, label smoothing, fewer $D$ steps</td></tr>
+      <tr><td>Oscillation</td><td>Samples cycle without settling</td><td>Lower learning rates, Adam with $\beta_1 = 0.5$, spectral normalization</td></tr>
+      <tr><td>No single metric</td><td>Losses do not say how good the samples are</td><td>Look at samples; track FID or Inception Score</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>4. Famous variants</h2>
+  <table class="ops">
+    <thead><tr><th>Model</th><th>Idea</th></tr></thead>
+    <tbody>
+      <tr><td>DCGAN (2015)</td><td>Convolutional generator and discriminator with batch norm; first stable image GAN</td></tr>
+      <tr><td>Conditional GAN</td><td>Feed a label to both networks to generate a chosen class, such as "make a 3"</td></tr>
+      <tr><td>WGAN (2017)</td><td>Replace JS with the Wasserstein distance; the critic's loss tracks sample quality and training is steadier</td></tr>
+      <tr><td>Pix2Pix, CycleGAN</td><td>Image-to-image translation: sketch to photo, horse to zebra, with or without paired data</td></tr>
+      <tr><td>StyleGAN (2019–2021)</td><td>Style-based generator; photorealistic faces at 1024 × 1024</td></tr>
+    </tbody>
+  </table>
+  <p>Since about 2021 <a href="../diffusion-model/diffusion-model.html">diffusion models</a> have overtaken GANs for most image generation because they train stably and cover every mode. GANs are still used where speed matters, since they generate in one forward pass, and as the adversarial loss inside other models, such as the decoders of image tokenizers and audio vocoders.</p>
+</section>
+
+<section>
+  <h2>5. The same thing in code</h2>
+  <pre class="code"><span class="k">for</span> real <span class="k">in</span> loader:
+    z = torch.randn(real.size(<span class="t">0</span>), <span class="t">64</span>)
+    fake = G(z)
+
+    <span class="c"># 1) discriminator: real -> 1, fake -> 0</span>
+    d_loss = bce(D(real), ones) + bce(D(fake.detach()), zeros)
+    opt_D.zero_grad(); d_loss.backward(); opt_D.step()
+
+    <span class="c"># 2) generator: make D call the fakes real (non-saturating loss)</span>
+    g_loss = bce(D(fake), ones)
+    opt_G.zero_grad(); g_loss.backward(); opt_G.step()</pre>
+  <p>Related: <a href="../../machine-learning/autoencoder/autoencoder.html">Autoencoder</a>, <a href="../diffusion-model/diffusion-model.html">Diffusion Model</a>, <a href="../convolutional-neural-network/convolutional-neural-network.html">Convolutional Neural Network</a> and <a href="../../machine-learning/logistic-regression/logistic-regression.html">Logistic Regression</a> for the discriminator's loss.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, attrs) {
+    var a = { x: x, y: y, 'text-anchor': 'middle', 'font-size': 12, fill: '#2d3142', 'font-family': 'Geist, sans-serif' };
+    for (var k in attrs || {}) a[k] = attrs[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var nm = (c.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(c);
+    });
+  }
+
+  /* ---------- Fig 2 ---------- */
+  (function () {
+    var svg = $('arch');
+    var defs = el('defs', {}, svg);
+    var m = el('marker', { id: 'ah', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#2d3142' }, m);
+    function arrow(x1, y1, x2, y2, dash) { el('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: '#2d3142', 'stroke-width': 1.6, 'marker-end': 'url(#ah)', 'stroke-dasharray': dash || '' }, svg); }
+    [0, 1, 2].forEach(function (i) { el('circle', { cx: 50, cy: 70 + i * 22, r: 8, fill: '#2d3142' }, svg); });
+    el('rect', { x: 36, y: 54, width: 28, height: 76, rx: 6, fill: 'none', stroke: '#2d3142' }, svg);
+    txt(svg, 50, 38, 'noise z');
+    arrow(68, 92, 118, 92);
+    el('path', { d: 'M120,50 L230,70 L230,114 L120,134 Z', fill: '#cfe0fa', stroke: '#2e5aa8', 'stroke-width': 1.5 }, svg);
+    txt(svg, 175, 97, 'Generator G', { 'font-weight': 600 });
+    arrow(232, 92, 282, 92);
+    el('rect', { x: 286, y: 64, width: 56, height: 56, fill: '#2d3142' }, svg);
+    txt(svg, 314, 104, '3', { 'font-size': 36, fill: '#fff', 'font-weight': 600 });
+    txt(svg, 314, 50, 'fake G(z)');
+    el('rect', { x: 286, y: 150, width: 56, height: 56, fill: '#2d3142' }, svg);
+    txt(svg, 314, 190, '3', { 'font-size': 36, fill: '#fff', 'font-weight': 600 });
+    txt(svg, 278, 183, 'real x', { 'text-anchor': 'end' });
+    arrow(344, 92, 420, 120); arrow(344, 178, 420, 150);
+    el('path', { d: 'M424,96 L534,76 L534,194 L424,174 Z', fill: '#cfe0fa', stroke: '#2e5aa8', 'stroke-width': 1.5 }, svg);
+    txt(svg, 479, 140, 'Discriminator D', { 'font-weight': 600 });
+    arrow(536, 135, 590, 135);
+    el('circle', { cx: 604, cy: 110, r: 7, fill: '#2d3142' }, svg); txt(svg, 618, 114, 'real', { 'text-anchor': 'start' });
+    el('circle', { cx: 604, cy: 160, r: 7, fill: '#2d3142' }, svg); txt(svg, 618, 164, 'fake', { 'text-anchor': 'start' });
+    el('line', { x1: 604, y1: 117, x2: 604, y2: 153, stroke: '#2d3142' }, svg);
+    el('path', { d: 'M479,196 C479,236 175,236 175,136', fill: 'none', stroke: '#bf4520', 'stroke-width': 1.4, 'stroke-dasharray': '5 4', 'marker-end': 'url(#ah)' }, svg);
+    txt(svg, 500, 222, 'gradient of D\'s verdict trains G', { 'font-size': 11, fill: '#bf4520', 'text-anchor': 'start' });
+  })();
+
+  /* ---------- Fig 1: 1D GAN ---------- */
+  var H = 16, seed = 1;
+  function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  function randn() { var u = rand() || 1e-9, v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function sampleReal() {
+    var t = $('target').value;
+    if (t === 'one') return 1.5 + 0.5 * randn();
+    if (t === 'wide') return -0.5 + 1.2 * randn();
+    return (rand() < 0.5 ? -2 : 2) + 0.4 * randn();
+  }
+  function mlp(scale) {
+    var p = { w1: [], b1: [], w2: [], b2: 0 };
+    for (var i = 0; i < H; i++) { p.w1.push(randn() * scale); p.b1.push(randn() * 0.5); p.w2.push(randn() * 0.3); }
+    return p;
+  }
+  function adam(p) { var n = 3 * H + 1; return { m: new Float64Array(n), v: new Float64Array(n), t: 0 }; }
+  function flat(p) { return p.w1.concat(p.b1, p.w2, [p.b2]); }
+  function apply(p, o, g, lr) {
+    o.t++; var b1 = 0.5, b2 = 0.999, th = flat(p);
+    for (var j = 0; j < th.length; j++) {
+      o.m[j] = b1 * o.m[j] + (1 - b1) * g[j];
+      o.v[j] = b2 * o.v[j] + (1 - b2) * g[j] * g[j];
+      th[j] -= lr * (o.m[j] / (1 - Math.pow(b1, o.t))) / (Math.sqrt(o.v[j] / (1 - Math.pow(b2, o.t))) + 1e-8);
+    }
+    p.w1 = th.slice(0, H); p.b1 = th.slice(H, 2 * H); p.w2 = th.slice(2 * H, 3 * H); p.b2 = th[3 * H];
+  }
+  function fwd(p, x) {
+    var h = [], y = p.b2;
+    for (var i = 0; i < H; i++) { var a = Math.tanh(p.w1[i] * x + p.b1[i]); h.push(a); y += p.w2[i] * a; }
+    return { h: h, y: y };
+  }
+  function sig(v) { return 1 / (1 + Math.exp(-v)); }
+  var G, D, oG, oD, steps;
+  function reset() {
+    seed = 1 + Math.floor(Math.random() * 100000);
+    G = mlp(1.0); D = mlp(1.0); G.b2 = -1.5; oG = adam(G); oD = adam(D); steps = 0;
+  }
+  // D sees x/4 so its input stays near [-1, 1]
+  function Dout(x) { return fwd(D, x / 4); }
+  function trainStep() {
+    var B = 64, lr = +$('lr').value, dmult = +$('kd').value, j, i;
+    for (var s = 0; s < 1; s++) {
+      var g = new Float64Array(3 * H + 1);
+      for (j = 0; j < 2 * B; j++) {
+        var real = j < B, x = real ? sampleReal() : fwd(G, randn()).y;
+        var f = Dout(x), d = sig(f.y), dl = (real ? d - 1 : d) / B;
+        for (i = 0; i < H; i++) {
+          g[2 * H + i] += dl * f.h[i];
+          var dz = dl * D.w2[i] * (1 - f.h[i] * f.h[i]);
+          g[i] += dz * x / 4; g[H + i] += dz;
+        }
+        g[3 * H] += dl;
+      }
+      apply(D, oD, g, lr * dmult);
+    }
+    var gg = new Float64Array(3 * H + 1);
+    for (j = 0; j < B; j++) {
+      var z = randn(), fg = fwd(G, z), xf = fg.y, fd = Dout(xf), dd = sig(fd.y);
+      var dlog = (dd - 1) / B, dx = 0;
+      for (i = 0; i < H; i++) dx += dlog * D.w2[i] * (1 - fd.h[i] * fd.h[i]) * D.w1[i] / 4;
+      for (i = 0; i < H; i++) {
+        gg[2 * H + i] += dx * fg.h[i];
+        var dzg = dx * G.w2[i] * (1 - fg.h[i] * fg.h[i]);
+        gg[i] += dzg * z; gg[H + i] += dzg;
+      }
+      gg[3 * H] += dx;
+    }
+    apply(G, oG, gg, lr);
+    steps++;
+  }
+  var NB = 48, LO = -4, HI = 4;
+  function hist(samples) {
+    var h = new Array(NB).fill(0);
+    samples.forEach(function (x) { var b = Math.floor((x - LO) / (HI - LO) * NB); if (b >= 0 && b < NB) h[b]++; });
+    return h.map(function (c) { return c / samples.length; });
+  }
+  function draw() {
+    var svg = $('plot'); clear(svg);
+    var L = 40, R = 700, top = 16, bot = 250;
+    function sx(x) { return L + (x - LO) / (HI - LO) * (R - L); }
+    var save = seed; seed = 777;
+    var rs = [], fs = [], i;
+    for (i = 0; i < 2000; i++) { rs.push(sampleReal()); fs.push(fwd(G, randn()).y); }
+    seed = save;
+    var hr = hist(rs), hf = hist(fs), mx = 0.02;
+    hr.concat(hf).forEach(function (v) { mx = Math.max(mx, v); });
+    var bw = (R - L) / NB;
+    for (i = 0; i < NB; i++) {
+      var hgt = hr[i] / mx * (bot - top - 20);
+      el('rect', { x: L + i * bw + 1, y: bot - hgt, width: bw - 2, height: hgt, fill: '#9aa0ad', 'fill-opacity': .7 }, svg);
+      hgt = hf[i] / mx * (bot - top - 20);
+      el('rect', { x: L + i * bw + 3, y: bot - hgt, width: bw - 6, height: hgt, fill: '#5b8fd9', 'fill-opacity': .75 }, svg);
+    }
+    el('line', { x1: L, y1: bot, x2: R, y2: bot, stroke: '#2d3142' }, svg);
+    var half = bot - 0.5 * (bot - top);
+    el('line', { x1: L, y1: half, x2: R, y2: half, stroke: '#bf4520', 'stroke-dasharray': '4 4', 'stroke-opacity': .6 }, svg);
+    var d = '';
+    for (i = 0; i <= 200; i++) { var x = LO + (HI - LO) * i / 200; d += (i ? 'L' : 'M') + sx(x).toFixed(1) + ',' + (bot - sig(Dout(x).y) * (bot - top)).toFixed(1); }
+    el('path', { d: d, fill: 'none', stroke: '#bf4520', 'stroke-width': 2.4 }, svg);
+    [-4, -2, 0, 2, 4].forEach(function (v) { txt(svg, sx(v), bot + 18, String(v), { 'font-size': 10, fill: '#5a6580', 'font-family': 'Geist Mono, monospace' }); });
+    txt(svg, L - 6, top + 4, '1', { 'font-size': 10, fill: '#bf4520', 'text-anchor': 'end', 'font-family': 'Geist Mono, monospace' });
+    txt(svg, L - 6, half + 4, '½', { 'font-size': 10, fill: '#bf4520', 'text-anchor': 'end', 'font-family': 'Geist Mono, monospace' });
+    var dr = 0, df = 0;
+    for (i = 0; i < 400; i++) { dr += sig(Dout(rs[i]).y); df += sig(Dout(fs[i]).y); }
+    dr /= 400; df /= 400;
+    var mean = fs.reduce(function (a, b) { return a + b; }, 0) / fs.length;
+    var sd = Math.sqrt(fs.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / fs.length);
+    var neg = fs.filter(function (v) { return v < 0; }).length / fs.length;
+    $('answer').textContent = dr.toFixed(2) + ' / ' + df.toFixed(2);
+    $('live').textContent = 'step ' + steps;
+    $('readout').textContent =
+      'steps              = ' + steps + '\n' +
+      'fake mean, spread  = ' + mean.toFixed(2) + ', ' + sd.toFixed(2) + '\n' +
+      'fakes below zero   = ' + (100 * neg).toFixed(0) + '%' + ($('target').value === 'two' ? '  (real: 50%)' : '') + '\n' +
+      (steps === 0 ? 'Press Train.' : sd < 0.2 ? 'Collapsed: the fakes are almost all the same.' : Math.abs(dr - df) < 0.08 ? 'D can barely tell real from fake.' : dr > df ? 'D still separates them.' : 'D is confused the wrong way round.');
+  }
+  var running = false;
+  function loop() {
+    if (!running) return;
+    for (var i = 0; i < 20; i++) trainStep();
+    draw();
+    if (steps >= 6000) running = false;
+    if (running) requestAnimationFrame(loop);
+  }
+  $('train').addEventListener('click', function () {
+    if (reduce) { for (var i = 0; i < 3000; i++) trainStep(); draw(); return; }
+    running = !running; if (running) requestAnimationFrame(loop);
+  });
+  $('step').addEventListener('click', function () { for (var i = 0; i < 100; i++) trainStep(); draw(); });
+  $('reset').addEventListener('click', function () { running = false; reset(); draw(); });
+  $('target').addEventListener('change', function () { running = false; reset(); draw(); });
+  function outs() { $('o-lr').textContent = (+$('lr').value).toFixed(4); $('o-kd').textContent = '× ' + $('kd').value; }
+  $('lr').addEventListener('input', outs);
+  $('kd').addEventListener('input', outs);
+  $('collapse').addEventListener('click', function () {
+    $('lr').value = 0.006; $('kd').value = 1; $('target').value = 'one'; outs();
+    running = false; reset(); draw();
+  });
+  outs();
+  reset(); draw();
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
