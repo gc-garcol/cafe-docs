@@ -78,6 +78,13 @@ p .katex,td .katex,li .katex{font-size:1.05em}
 .stat.focal{border-color:var(--accent);background:var(--accent-tint)}
 ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
 
+h3{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.2;margin:32px 0 8px}
+.planes{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--rule)}
+.planes>*{display:block;width:100%;height:auto;background:#fff}
+.planes>*+*{border-left:1px solid var(--rule)}
+#readout3{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+@media (max-width:560px){.planes{grid-template-columns:1fr}.planes>*+*{border-left:0;border-top:1px solid var(--rule)}}
 @media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
 
@@ -156,6 +163,12 @@ ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margi
 <section>
   <h2>1. Why drop dimensions</h2>
   <p>Real data often has many features that move together, such as height and weight, or neighboring pixels. The cloud is flat in practice, with a few directions that matter and many that are almost noise. PCA finds a new set of axes aligned with the cloud, ordered from most to least spread, so you can keep the first few. That gives faster models, less noise, and data you can plot in 2D.</p>
+  <p>The goal, in one sentence: find <b>orthogonal directions</b> that capture as much of the variance as possible.</p>
+  <ul class="tight">
+    <li><b>PC1</b>, the first principal component, is the direction with the largest variance.</li>
+    <li><b>PC2</b> has the next largest variance among the directions perpendicular to PC1. PC3 is perpendicular to both, and so on.</li>
+    <li>Together they form a new coordinate system. PCA simply <b>rotates the axes</b> to line up with the data's natural directions. Nothing is stretched or bent.</li>
+  </ul>
   <p class="callout">Keep the directions where the data actually moves.</p>
 </section>
 
@@ -175,19 +188,105 @@ ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margi
 </section>
 
 <section>
-  <h2>4. Recipe</h2>
+  <h2>4. The full pipeline in matrix form</h2>
+  <p>Fig 1 had two features, so we could turn a line by hand. With $d$ features we do the same thing with matrices, in five steps. The lab below runs them on a 3D cloud.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">From 3D to k dimensions</span></div>
+    <div class="planes">
+      <svg id="cube" viewBox="0 0 360 320" role="img" aria-labelledby="cube-title cube-desc">
+        <title id="cube-title">A 3D point cloud with its principal components</title>
+        <desc id="cube-desc">A rotatable box with axes x1, x2 and x3 holds an elongated cloud of blue points. Three arrows from the mean show the principal components, scaled by the spread along each one. When fewer than three components are kept, orange marks show each point's reconstruction on the kept line or plane, joined to the original point by a gray segment.</desc>
+      </svg>
+      <svg id="proj" viewBox="0 0 360 320" role="img" aria-labelledby="proj-title proj-desc">
+        <title id="proj-title">The data in principal component coordinates</title>
+        <desc id="proj-desc">A scatter plot of the projected data Z. With two or three components kept, the horizontal axis is PC1 and the vertical axis is PC2. With one component kept, every point sits on the PC1 axis.</desc>
+      </svg>
+    </div>
+    <div class="planes">
+      <svg id="heat" viewBox="0 0 360 230" role="img" aria-labelledby="heat-title heat-desc">
+        <title id="heat-title">The covariance matrix as a heatmap</title>
+        <desc id="heat-desc">A three by three grid of the sample covariance matrix. Diagonal cells are the variances of x1, x2 and x3, and off-diagonal cells are the covariances. Red cells are large positive values, blue cells are negative, and pale cells are near zero. The matrix is symmetric across its diagonal.</desc>
+      </svg>
+      <svg id="scree" viewBox="0 0 360 230" role="img" aria-labelledby="scree-title scree-desc">
+        <title id="scree-title">Eigenvalues, largest first</title>
+        <desc id="scree-desc">A bar chart of the three eigenvalues of the covariance matrix, sorted from largest to smallest, with the share of total variance written above each bar. Bars for the kept components are solid and the dropped ones are faded.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">Top: the cloud and its projection · Bottom: covariance and eigenvalues</span><span class="live" id="live3"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="yaw">view</label><input type="range" id="yaw" min="0" max="359" step="1" value="35"><output id="o-yaw"></output></div>
+      <div class="group-label">Components kept</div>
+      <div class="btns" style="margin-top:0">
+        <button type="button" class="btn" data-k="1" aria-pressed="false">k = 1</button>
+        <button type="button" class="btn" data-k="2" aria-pressed="true">k = 2</button>
+        <button type="button" class="btn" data-k="3" aria-pressed="false">k = 3</button>
+        <button type="button" class="btn" id="data3">New data</button>
+      </div>
+      <div class="legend" aria-label="Legend">
+        <span><i class="sw" style="background:#2e5aa8"></i>data</span>
+        <span><i class="sw" style="background:#bf4520"></i>reconstruction</span>
+        <span><i class="sw" style="background:#2d3142"></i>principal components</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Variance explained</div>
+      <div class="big-answer" id="answer3"></div>
+      <pre class="readout3" id="readout3" aria-live="polite"></pre>
+    </div>
+  </div>
+
+  <h3>Step 1. Arrange the data matrix</h3>
+  <p>Stack the $n$ samples as rows of a matrix. Each column is one feature:</p>
+  <div class="formula">$$X = \begin{bmatrix} x_1^\top \\ x_2^\top \\ \vdots \\ x_n^\top \end{bmatrix} \in \mathbb{R}^{n\times d}, \qquad n = \text{number of samples}, \quad d = \text{number of features}$$</div>
+
+  <h3>Step 2. Center the data</h3>
+  <p>Subtract the mean of each column, so the cloud sits at the origin. Here $1_n$ is a column of $n$ ones, so $1_n\mu^\top$ copies the mean into every row:</p>
+  <div class="formula">$$\mu = \frac{1}{n}\sum_{i=1}^{n} x_i, \qquad X_c = X - 1_n\,\mu^\top$$</div>
+  <p>Without centering, the first "component" would mostly point from the origin to the middle of the cloud, which says where the data is, not how it varies. If the features use different units, also divide each column by its standard deviation.</p>
+
+  <h3>Step 3. Compute the covariance matrix</h3>
+  <div class="formula">$$\Sigma = \frac{1}{n-1}\, X_c^\top X_c \;\in\; \mathbb{R}^{d\times d}$$</div>
+  <ul class="tight">
+    <li>The diagonal entry $\Sigma_{jj} = \sigma_j^2$ is the variance of feature $j$. The entry $\Sigma_{jk} = \sigma_{jk}$ is the covariance of features $j$ and $k$: positive when they rise together, negative when one rises as the other falls. See the heatmap in Fig 3.</li>
+    <li>$\Sigma$ is <b>symmetric</b>, $\Sigma = \Sigma^\top$, and <b>positive semidefinite</b>, $\Sigma \succeq 0$, because $u^\top\Sigma u$ is a variance and can never be negative.</li>
+    <li>Section 2 divided by $n$ and this step divides by $n-1$, the unbiased sample version. The scale changes, but the eigenvectors and the explained-variance ratios are exactly the same.</li>
+  </ul>
+
+  <h3>Step 4. Eigen-decomposition</h3>
+  <p>Because $\Sigma$ is symmetric, it can always be written as</p>
+  <div class="formula">$$\Sigma = V\Lambda V^\top, \qquad V = \begin{bmatrix} v_1 & v_2 & \cdots & v_d \end{bmatrix}, \qquad \Lambda = \operatorname{diag}(\lambda_1, \dots, \lambda_d)$$</div>
+  <ul class="tight">
+    <li>The columns of $V$ are orthonormal eigenvectors: these are the <b>principal components</b>. $V^\top V = I$, so $V$ is a pure rotation (possibly with a flip).</li>
+    <li>The eigenvalues are sorted $\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_d \ge 0$. Each $\lambda_j$ is the variance of the data along $v_j$. The bar chart of the eigenvalues, the <b>scree plot</b>, shows how quickly the variance runs out.</li>
+  </ul>
+
+  <h3>Step 5. Reduce the dimension</h3>
+  <p>Keep the top $k$ eigenvectors, $V_k = [v_1, \dots, v_k]$ with $k &lt; d$, and project the centered data onto them:</p>
+  <div class="formula">$$Z = X_c V_k \;\in\; \mathbb{R}^{n\times k}$$</div>
+  <p>Row $i$ of $Z$ is sample $i$ described by $k$ numbers instead of $d$. To go back to the original space, map the coordinates through $V_k^\top$ and add the mean again:</p>
+  <div class="formula">$$\hat X = Z V_k^\top + 1_n\,\mu^\top$$</div>
+  <p>$\hat X$ is only an approximation, the orange marks in Fig 3. The average squared reconstruction error, measured with the same $n-1$ scaling as $\Sigma$, is exactly the sum of the dropped eigenvalues, $\lambda_{k+1} + \dots + \lambda_d$. With $k = d$ nothing is dropped and $\hat X = X$.</p>
+</section>
+
+<section>
+  <h2>5. Recipe</h2>
   <ol class="tight">
-    <li>Center the data, and usually scale each feature to unit variance.</li>
-    <li>Compute the covariance matrix $C$.</li>
-    <li>Find its eigenvectors and eigenvalues, and sort them from large to small.</li>
-    <li>Keep the top $m$ eigenvectors, enough to explain, say, 95% of the variance.</li>
-    <li>Project: the new coordinates are $z = U_m^\top x$.</li>
+    <li>Arrange the samples as the rows of $X$, then center it: $X_c = X - 1_n\mu^\top$. Usually also scale each feature to unit variance.</li>
+    <li>Compute the covariance matrix $\Sigma = \frac{1}{n-1}X_c^\top X_c$.</li>
+    <li>Decompose $\Sigma = V\Lambda V^\top$ and sort the eigenvalues from large to small.</li>
+    <li>Keep the top $k$ eigenvectors, enough to explain, say, 95% of the variance.</li>
+    <li>Project: $Z = X_c V_k$. For one new sample $x$, that is $z = V_k^\top (x - \mu)$.</li>
   </ol>
   <p>In practice libraries use the singular value decomposition instead of forming $C$, which is more accurate and faster for wide data.</p>
 </section>
 
 <section>
-  <h2>5. The same thing in code</h2>
+  <h2>6. The same thing in code</h2>
+  <p>The two-feature version, with the closed-form eigenvalues from section 3:</p>
   <pre class="code"><span class="k">function</span> pca2d(points) {
   <span class="k">const</span> n = points.length;
   <span class="k">const</span> mx = sum(points.map(p =&gt; p.x)) / n, my = sum(points.map(p =&gt; p.y)) / n;
@@ -202,10 +301,28 @@ ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margi
   <span class="k">const</span> theta = <span class="t">0.5</span> * Math.atan2(<span class="t">2</span> * b, a - d);               <span class="c">// first component</span>
   <span class="k">return</span> { theta, lambda1, lambda2, explained: lambda1 / (lambda1 + lambda2) };
 }</pre>
+  <p>The general version follows the five steps of section 4. Any symmetric eigen-solver works for <code>eigSym</code>; the lab above uses the Jacobi method.</p>
+  <pre class="code"><span class="k">function</span> pca(X, k) {                                   <span class="c">// X: n rows, d columns</span>
+  <span class="k">const</span> n = X.length, d = X[<span class="t">0</span>].length;
+  <span class="k">const</span> mu = range(d).map(j =&gt; sum(X.map(r =&gt; r[j])) / n);
+  <span class="k">const</span> Xc = X.map(r =&gt; r.map((v, j) =&gt; v - mu[j]));      <span class="c">// step 2: center</span>
+
+  <span class="k">const</span> S = range(d).map(a =&gt; range(d).map(b =&gt;          <span class="c">// step 3: covariance</span>
+    sum(Xc.map(r =&gt; r[a] * r[b])) / (n - <span class="t">1</span>)));
+
+  <span class="k">const</span> { values, vectors } = eigSym(S);                <span class="c">// step 4: sorted, largest first</span>
+  <span class="k">const</span> Vk = vectors.slice(<span class="t">0</span>, k);                         <span class="c">// top k eigenvectors</span>
+
+  <span class="k">const</span> Z = Xc.map(r =&gt; Vk.map(v =&gt; dot(r, v)));          <span class="c">// step 5: Z = Xc Vk</span>
+  <span class="k">const</span> Xhat = Z.map(z =&gt; mu.map((m, j) =&gt;                <span class="c">// Z Vk' + mean</span>
+    m + Vk.reduce((s, v, c) =&gt; s + z[c] * v[j], <span class="t">0</span>)));
+  <span class="k">const</span> explained = sum(values.slice(<span class="t">0</span>, k)) / sum(values);
+  <span class="k">return</span> { Z, Xhat, explained };
+}</pre>
 </section>
 
 <section>
-  <h2>6. Limits</h2>
+  <h2>7. Limits</h2>
   <ul class="tight">
     <li><b>Linear only.</b> PCA finds straight directions. A curled cloud, like a spiral, needs a nonlinear method such as t-SNE or an autoencoder.</li>
     <li><b>Variance is not importance.</b> A direction with large spread may be useless for predicting your label, and a small one may be the key.</li>
@@ -344,6 +461,240 @@ document.addEventListener('DOMContentLoaded', function () {
       throwOnError: false
     });
   }
+});
+</script>
+<script>
+/* Fig 3: the matrix pipeline on a 3D cloud */
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  var INK = '#2d3142', ACC = '#bf4520', BLUE = '#2e5aa8', SOFT = '#5a6580';
+  var N = 220, D = 3, BOX = 4, PITCH = 22 * Math.PI / 180;
+  var st = { seed: 5, k: 2, X: [], mu: [], S: [], vals: [], vecs: [] };
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var nm = (c.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(c);
+    });
+  }
+  function text(g, x, y, s, opt) {
+    opt = opt || {};
+    var t = el('text', { x: x, y: y, 'text-anchor': opt.anchor || 'middle', 'font-size': opt.size || 11, fill: opt.fill || SOFT, 'font-family': opt.font || 'Geist Mono, monospace', 'font-weight': opt.weight || 400 }, g);
+    t.textContent = s;
+    return t;
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function matmul(A, B) { return A.map(function (row) { return [0, 1, 2].map(function (j) { return row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]; }); }); }
+
+  // symmetric eigen-solver (Jacobi rotations); returns eigenpairs sorted largest first
+  function eigSym(S) {
+    var A = S.map(function (r) { return r.slice(); }), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    for (var sweep = 0; sweep < 60; sweep++) {
+      var off = Math.abs(A[0][1]) + Math.abs(A[0][2]) + Math.abs(A[1][2]);
+      if (off < 1e-12) break;
+      for (var p = 0; p < 2; p++) for (var q = p + 1; q < 3; q++) {
+        if (Math.abs(A[p][q]) < 1e-15) continue;
+        var th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+        var t = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+        var c = 1 / Math.sqrt(t * t + 1), s = t * c, k, x, y;
+        for (k = 0; k < 3; k++) { x = A[k][p]; y = A[k][q]; A[k][p] = c * x - s * y; A[k][q] = s * x + c * y; }
+        for (k = 0; k < 3; k++) { x = A[p][k]; y = A[q][k]; A[p][k] = c * x - s * y; A[q][k] = s * x + c * y; }
+        for (k = 0; k < 3; k++) { x = V[k][p]; y = V[k][q]; V[k][p] = c * x - s * y; V[k][q] = s * x + c * y; }
+      }
+    }
+    var pairs = [0, 1, 2].map(function (j) {
+      var v = [V[0][j], V[1][j], V[2][j]], big = 0;
+      v.forEach(function (c, i) { if (Math.abs(c) > Math.abs(v[big])) big = i; });
+      if (v[big] < 0) v = v.map(function (c) { return -c; });
+      return { val: Math.max(0, A[j][j]), vec: v };
+    });
+    pairs.sort(function (a, b) { return b.val - a.val; });
+    return pairs;
+  }
+
+  function makeData() {
+    var r = rng(st.seed), a = r() * Math.PI, b = (r() - 0.5) * 1.2, c = (r() - 0.5) * 1.2;
+    var Rz = [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+    var Ry = [[Math.cos(b), 0, Math.sin(b)], [0, 1, 0], [-Math.sin(b), 0, Math.cos(b)]];
+    var Rx = [[1, 0, 0], [0, Math.cos(c), -Math.sin(c)], [0, Math.sin(c), Math.cos(c)]];
+    var R = matmul(matmul(Rz, Ry), Rx), sd = [1.55, 0.7, 0.22], shift = [0.6, -0.4, 0.5];
+    st.X = [];
+    for (var i = 0; i < N; i++) {
+      var z = sd.map(function (s) { return s * gauss(r); });
+      st.X.push([0, 1, 2].map(function (j) { return shift[j] + R[j][0] * z[0] + R[j][1] * z[1] + R[j][2] * z[2]; }));
+    }
+    // step 2: center; step 3: covariance; step 4: eigen-decomposition
+    st.mu = [0, 1, 2].map(function (j) { var s = 0; st.X.forEach(function (x) { s += x[j]; }); return s / N; });
+    var Xc = st.X.map(function (x) { return x.map(function (v, j) { return v - st.mu[j]; }); });
+    st.S = [0, 1, 2].map(function (p) { return [0, 1, 2].map(function (q) { var s = 0; Xc.forEach(function (x) { s += x[p] * x[q]; }); return s / (N - 1); }); });
+    var pairs = eigSym(st.S);
+    st.vals = pairs.map(function (p) { return p.val; });
+    st.vecs = pairs.map(function (p) { return p.vec; });
+  }
+
+  function camera(yawDeg) {
+    var y = yawDeg * Math.PI / 180, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(PITCH), sp = Math.sin(PITCH), SC = 23;
+    return function (p) {
+      var a = p[0] * cy - p[1] * sy, b = p[0] * sy + p[1] * cy;
+      return { x: 180 + a * SC, y: 168 - (p[2] * cp - b * sp) * SC, depth: b * cp + p[2] * sp };
+    };
+  }
+  function recon(x) {
+    var xc = x.map(function (v, j) { return v - st.mu[j]; }), out = st.mu.slice();
+    for (var c = 0; c < st.k; c++) {
+      var z = dot(xc, st.vecs[c]);
+      for (var j = 0; j < 3; j++) out[j] += z * st.vecs[c][j];
+    }
+    return out;
+  }
+
+  function drawCube(yaw) {
+    var svg = $('cube'); clear(svg);
+    var P = camera(yaw), g = el('g', {}, svg), i;
+    var corners = [];
+    for (i = 0; i < 8; i++) corners.push([(i & 1 ? 1 : -1) * BOX, (i & 2 ? 1 : -1) * BOX, (i & 4 ? 1 : -1) * BOX]);
+    for (i = 0; i < 8; i++) for (var j = i + 1; j < 8; j++) {
+      var diff = (i ^ j);
+      if (diff === 1 || diff === 2 || diff === 4) {
+        var a = P(corners[i]), b = P(corners[j]);
+        el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'rgba(45,49,66,.13)' }, g);
+      }
+    }
+    [['x1', [BOX, 0, 0]], ['x2', [0, BOX, 0]], ['x3', [0, 0, BOX]]].forEach(function (ax) {
+      var o = P([0, 0, 0]), e = P(ax[1]), lab = P(ax[1].map(function (v) { return v * 1.12; }));
+      el('line', { x1: o.x, y1: o.y, x2: e.x, y2: e.y, stroke: 'rgba(45,49,66,.35)', 'stroke-dasharray': '3 3' }, g);
+      text(g, lab.x, lab.y + 4, ax[0], { fill: INK });
+    });
+    var items = st.X.map(function (x) { var r = st.k < 3 ? recon(x) : null; return { x: x, r: r, s: P(x), rs: r ? P(r) : null }; });
+    items.sort(function (a, b) { return a.s.depth - b.s.depth; });
+    if (st.k < 3) items.forEach(function (it) { el('line', { x1: it.s.x, y1: it.s.y, x2: it.rs.x, y2: it.rs.y, stroke: SOFT, 'stroke-width': 0.7, opacity: 0.45 }, g); });
+    items.forEach(function (it) { el('circle', { cx: it.s.x, cy: it.s.y, r: 2.6, fill: BLUE, opacity: 0.75 }, g); });
+    if (st.k < 3) items.forEach(function (it) { el('circle', { cx: it.rs.x, cy: it.rs.y, r: 1.6, fill: ACC }, g); });
+    var m = P(st.mu);
+    st.vecs.forEach(function (v, c) {
+      var len = 2.2 * Math.sqrt(st.vals[c]) + 0.35;
+      var tip = P(st.mu.map(function (u, j) { return u + v[j] * len; }));
+      var lab = P(st.mu.map(function (u, j) { return u + v[j] * (len + 0.45); }));
+      var kept = c < st.k;
+      el('line', { x1: m.x, y1: m.y, x2: tip.x, y2: tip.y, stroke: INK, 'stroke-width': kept ? 2.6 : 1.4, opacity: kept ? 1 : 0.45, 'marker-end': 'url(#pc-arrow)' }, g);
+      text(g, lab.x, lab.y + 4, 'PC' + (c + 1), { fill: INK, weight: 600, size: 11 });
+    });
+    var defs = el('defs', {}, svg), mk = el('marker', { id: 'pc-arrow', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: INK }, mk);
+  }
+
+  function drawProj() {
+    var svg = $('proj'); clear(svg);
+    var g = el('g', {}, svg), cx = 180, cy = 160, half = 3.2 * Math.sqrt(st.vals[0]), SC = 150 / half;
+    el('line', { x1: 20, x2: 340, y1: cy, y2: cy, stroke: INK, 'stroke-width': 1.2 }, g);
+    text(g, 338, cy - 8, 'PC1', { anchor: 'end', fill: INK, weight: 600 });
+    if (st.k >= 2) {
+      el('line', { x1: cx, x2: cx, y1: 14, y2: 306, stroke: INK, 'stroke-width': 1.2 }, g);
+      text(g, cx + 8, 24, 'PC2', { anchor: 'start', fill: INK, weight: 600 });
+    }
+    st.X.forEach(function (x) {
+      var xc = x.map(function (v, j) { return v - st.mu[j]; });
+      var z1 = dot(xc, st.vecs[0]), z2 = st.k >= 2 ? dot(xc, st.vecs[1]) : 0;
+      el('circle', { cx: cx + z1 * SC, cy: cy - z2 * SC, r: 2.6, fill: BLUE, opacity: st.k >= 2 ? 0.7 : 0.35 }, g);
+    });
+    text(g, 20, 300, 'Z = Xc Vk  (' + N + ' x ' + st.k + ')', { anchor: 'start' });
+  }
+
+  function drawHeat() {
+    var svg = $('heat'); clear(svg);
+    var g = el('g', {}, svg), x0 = 70, y0 = 34, cs = 52, max = 0, i, j;
+    st.S.forEach(function (r) { r.forEach(function (v) { max = Math.max(max, Math.abs(v)); }); });
+    text(g, x0 + 1.5 * cs, 20, 'Σ = Xcᵀ Xc / (n − 1)', { fill: INK });
+    for (i = 0; i < 3; i++) {
+      text(g, x0 - 14, y0 + i * cs + cs / 2 + 4, 'x' + (i + 1), { fill: INK });
+      text(g, x0 + i * cs + cs / 2, y0 + 3 * cs + 18, 'x' + (i + 1), { fill: INK });
+      for (j = 0; j < 3; j++) {
+        var v = st.S[i][j], t = Math.abs(v) / max;
+        var fill = v >= 0 ? 'rgba(191,69,32,' + (0.08 + 0.72 * t).toFixed(3) + ')' : 'rgba(46,90,168,' + (0.08 + 0.72 * t).toFixed(3) + ')';
+        el('rect', { x: x0 + j * cs, y: y0 + i * cs, width: cs - 2, height: cs - 2, rx: 3, fill: fill, stroke: i === j ? INK : 'none', 'stroke-width': 1 }, g);
+        text(g, x0 + j * cs + cs / 2 - 1, y0 + i * cs + cs / 2 + 4, v.toFixed(2), { fill: t > 0.6 ? '#fff' : INK });
+      }
+    }
+    var gx = 262, gy = y0, gh = 3 * cs - 2;
+    var defs = el('defs', {}, svg), lg = el('linearGradient', { id: 'heat-grad', x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+    el('stop', { offset: '0', 'stop-color': 'rgba(191,69,32,.8)' }, lg);
+    el('stop', { offset: '0.5', 'stop-color': 'rgba(255,255,255,1)' }, lg);
+    el('stop', { offset: '1', 'stop-color': 'rgba(46,90,168,.8)' }, lg);
+    el('rect', { x: gx, y: gy, width: 14, height: gh, fill: 'url(#heat-grad)', stroke: 'rgba(45,49,66,.2)' }, g);
+    text(g, gx + 22, gy + 9, '+' + max.toFixed(2), { anchor: 'start', size: 10 });
+    text(g, gx + 22, gy + gh / 2 + 4, '0', { anchor: 'start', size: 10 });
+    text(g, gx + 22, gy + gh, '−' + max.toFixed(2), { anchor: 'start', size: 10 });
+  }
+
+  function drawScree() {
+    var svg = $('scree'); clear(svg);
+    var g = el('g', {}, svg), L = 56, R = 330, T = 30, B = 186, total = st.vals[0] + st.vals[1] + st.vals[2];
+    el('line', { x1: L, x2: R, y1: B, y2: B, stroke: INK }, g);
+    el('line', { x1: L, x2: L, y1: T - 10, y2: B, stroke: INK }, g);
+    text(g, L - 10, T - 2, 'λi', { anchor: 'end', fill: INK, size: 12 });
+    var bw = 54, gap = (R - L - 3 * bw) / 4;
+    st.vals.forEach(function (v, i) {
+      var h = v / st.vals[0] * (B - T), x = L + gap + i * (bw + gap);
+      el('rect', { x: x, y: B - h, width: bw, height: Math.max(h, 1), fill: BLUE, opacity: i < st.k ? 0.9 : 0.25 }, g);
+      text(g, x + bw / 2, B - h - 6, (v / total * 100).toFixed(1) + '%', { fill: INK });
+      text(g, x + bw / 2, B + 16, String(i + 1), { fill: INK });
+    });
+    text(g, (L + R) / 2, B + 34, 'component index i');
+  }
+
+  function render() {
+    var yaw = +$('yaw').value, total = st.vals[0] + st.vals[1] + st.vals[2], kept = 0, i;
+    for (i = 0; i < st.k; i++) kept += st.vals[i];
+    $('o-yaw').textContent = yaw + '°';
+    drawCube(yaw); drawProj(); drawHeat(); drawScree();
+    $('answer3').textContent = (kept / total * 100).toFixed(1) + '%';
+    $('live3').textContent = 'k = ' + st.k + ' of d = 3';
+    $('readout3').textContent =
+      'lambda1..3      = ' + st.vals.map(function (v) { return v.toFixed(3); }).join(', ') + '\n' +
+      'PC1 = v1        = (' + st.vecs[0].map(function (v) { return v.toFixed(2); }).join(', ') + ')\n' +
+      'Z               = ' + N + ' x ' + st.k + ' (was ' + N + ' x 3)\n' +
+      'recon. error    = ' + (total - kept).toFixed(3) + ' = sum of dropped lambdas';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
+      b.setAttribute('aria-pressed', String(+b.getAttribute('data-k') === st.k));
+    });
+  }
+
+  $('yaw').addEventListener('input', render);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (b) {
+    b.addEventListener('click', function () { st.k = +b.getAttribute('data-k'); render(); });
+  });
+  // start from the view where the PC1-PC2 plane looks widest on screen
+  function bestView() {
+    var best = 0, area = -1;
+    for (var yaw = 0; yaw < 360; yaw += 5) {
+      var P = camera(yaw), o = P([0, 0, 0]);
+      var a = P(st.vecs[0].map(function (v) { return v * Math.sqrt(st.vals[0]); }));
+      var b = P(st.vecs[1].map(function (v) { return v * Math.sqrt(st.vals[1]); }));
+      var s = Math.abs((a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x));
+      if (s > area) { area = s; best = yaw; }
+    }
+    $('yaw').value = best;
+  }
+  $('data3').addEventListener('click', function () { st.seed = Math.floor(Math.random() * 100000) + 1; makeData(); bestView(); render(); });
+  makeData(); bestView(); render();
 });
 </script>
 <script src="../../../../search-highlight.js" defer></script>
