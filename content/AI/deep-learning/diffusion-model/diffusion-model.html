@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffusion Model: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:24px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+svg.fig{display:block;width:100%;height:auto;background:#fff}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:8px 16px 4px;align-items:end}
+.strip canvas{width:100%;max-width:120px;image-rendering:pixelated;border:1px solid var(--rule-solid);display:block;margin:0 auto}
+.strip .cap{display:block;text-align:center;font-family:var(--mono);font-size:11px;color:var(--soft);margin-top:4px}
+.arrow-line{height:2px;background:var(--link);margin:10px 16px 0;position:relative}
+.arrow-line::after{content:"";position:absolute;right:-2px;top:-5px;border-left:10px solid var(--link);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:110px 1fr 60px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+select{font:500 13px var(--mono);min-height:32px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.primary:hover{background:var(--accent);border-color:var(--accent)}
+.big-answer{font-family:var(--serif);font-size:44px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.2em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:820px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Generative models</div>
+  <h1>Diffusion Model</h1>
+  <p class="lede">Destroy data with noise, one small step at a time, then train a network to undo one step. To generate, start from pure noise and run the undo step over and over until a clean sample appears. This is how Stable Diffusion, DALL·E and most modern image and video generators work.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=diffusion%20model">#diffusion model</a><a href="../../../../index.html#tag=denoising">#denoising</a><a href="../../../../index.html#tag=generative%20model">#generative model</a><a href="../../../../index.html#tag=ddpm">#ddpm</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>Press <b>Generate</b>. An $8\times8$ image of pure Gaussian noise is denoised step by step. The six frames are snapshots along the way, from random noise $x_T$ on the left to the generated sample $x_0$ on the right. Each press starts from new noise, so you get a different digit.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">From noise to a digit</span></div>
+    <div class="strip" id="strip" data-no-i18n></div>
+    <div class="arrow-line" aria-hidden="true"></div>
+    <div class="card-bottom"><span class="hint">Iterative denoising: the reverse process</span><span class="live" id="live"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="steps">Steps</label><input type="range" id="steps" min="2" max="100" step="1" value="50"><output id="o-steps" for="steps"></output></div>
+      <div class="row"><label for="sampler">Sampler</label>
+        <select id="sampler">
+          <option value="ddpm">DDPM (adds fresh noise)</option>
+          <option value="ddim">DDIM (deterministic)</option>
+        </select><span></span></div>
+      <div class="btns">
+        <button type="button" class="btn primary" id="gen">Generate</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Closest training digit</div>
+      <div class="big-answer" id="answer"></div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p>The denoiser here is not a trained network. It is the exact best denoiser for a tiny training set of five digit images, which is what a perfect network would learn. That has a surprising consequence: it can only reproduce the training digits. Real networks are imperfect in a useful way, and that is what lets them produce new images instead of copies.</p>
+</section>
+
+<section>
+  <h2>1. Two processes</h2>
+  <ul class="tight">
+    <li><b>Forward process</b> $q$: fixed, no learning. Add a little Gaussian noise to the data, then a little more, for $T$ steps (often $T = 1000$). At the end the data is indistinguishable from pure noise $\mathcal{N}(0, I)$.</li>
+    <li><b>Reverse process</b> $p_\theta$: learned. A network takes a noisy $x_t$ and the step number $t$ and predicts how to make it slightly cleaner. Chained from $t = T$ down to $0$, it turns noise into data.</li>
+  </ul>
+  <p>Fig 2 shows both on a 2D dataset. The left panel is the forward process: slide $t$ and the shape dissolves into a round Gaussian cloud. The right panel runs the reverse process on fresh noise.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Forward noising and reverse denoising in 2D</span></div>
+    <svg id="two" class="fig" viewBox="0 0 720 340" role="img" aria-labelledby="t-title t-desc">
+      <title id="t-title">Forward and reverse diffusion on 2D points</title>
+      <desc id="t-desc">Two square panels. Left: the training points, such as a spiral, after adding noise up to step t; at large t they form a round blob. Right: 400 samples that started as pure noise, shown at the current reverse step; as the steps run they gather onto the shape, which is drawn faintly for reference.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Grey: training data · Orange: noised data x<sub>t</sub> · Blue: generated samples</span><span class="live" id="live2"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="shape">Data</label>
+        <select id="shape">
+          <option value="spiral">spiral</option>
+          <option value="moons">two moons</option>
+          <option value="ring">ring</option>
+        </select><span></span></div>
+      <div class="row"><label for="tf">Forward t</label><input type="range" id="tf" min="0" max="1000" step="10" value="300"><output id="o-tf" for="tf"></output></div>
+      <div class="btns"><button type="button" class="btn primary" id="gen2">Run reverse process</button></div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Signal left at t</div>
+      <div class="big-answer" id="answer2"></div>
+      <pre class="readout" id="readout2" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. The forward process in one formula</h2>
+  <p>Each step shrinks the data slightly and adds noise with variance $\beta_t$, a small number from a schedule such as $10^{-4}$ rising to $0.02$:</p>
+  <div class="formula">$$q(x_t \mid x_{t-1}) = \mathcal{N}\big(\sqrt{1-\beta_t}\,x_{t-1},\ \beta_t I\big)$$</div>
+  <p>Because Gaussians add up to a Gaussian, you can jump straight to any step. With $\alpha_t = 1 - \beta_t$ and $\bar\alpha_t = \prod_{s\le t}\alpha_s$:</p>
+  <div class="formula">$$x_t = \sqrt{\bar\alpha_t}\,x_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon,\qquad \varepsilon \sim \mathcal{N}(0, I)$$</div>
+  <p>$\sqrt{\bar\alpha_t}$ is how much signal is left; it falls from 1 to almost 0. The readout under Fig 2 shows it for the chosen $t$. This shortcut is what makes training cheap: no need to simulate the chain.</p>
+</section>
+
+<section>
+  <h2>3. Training: predict the noise</h2>
+  <p>The network $\varepsilon_\theta(x_t, t)$ is shown a noisy image and asked which noise was added. The loss is plain squared error:</p>
+  <div class="formula">$$\mathcal{L}(\theta) = \mathbb{E}_{x_0,\ t,\ \varepsilon}\Big[\big\|\,\varepsilon - \varepsilon_\theta\big(\sqrt{\bar\alpha_t}\,x_0 + \sqrt{1-\bar\alpha_t}\,\varepsilon,\ t\big)\big\|^2\Big]$$</div>
+  <ol class="tight">
+    <li>Pick a training image $x_0$, a random step $t$ and random noise $\varepsilon$.</li>
+    <li>Make $x_t$ with the shortcut formula.</li>
+    <li>Ask the network for $\varepsilon_\theta(x_t, t)$ and take a gradient step on the squared error.</li>
+  </ol>
+  <p>That is the whole training loop. There is no adversary, as in a <a href="../generative-adversarial-network/generative-adversarial-network.html">GAN</a>, so training is stable, and every image teaches at every noise level, so no mode is left out. Predicting $\varepsilon$ is equivalent to predicting the clean image $\hat x_0 = (x_t - \sqrt{1-\bar\alpha_t}\,\varepsilon_\theta)/\sqrt{\bar\alpha_t}$, and to estimating the <b>score</b> $\nabla_x \log p_t(x)$, the direction toward more likely data.</p>
+  <p class="callout">A diffusion model never learns to draw. It learns to tidy up, a little, at every level of mess.</p>
+</section>
+
+<section>
+  <h2>4. Sampling</h2>
+  <p>Start with $x_T \sim \mathcal{N}(0, I)$ and step backward. One DDPM step is</p>
+  <div class="formula">$$x_{t-1} = \frac{1}{\sqrt{\alpha_t}}\left(x_t - \frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\varepsilon_\theta(x_t, t)\right) + \sigma_t z,\qquad z\sim\mathcal{N}(0, I)$$</div>
+  <ul class="tight">
+    <li><b>DDPM</b> removes the predicted noise and adds back a little fresh noise $\sigma_t z$. It needs many steps, often hundreds.</li>
+    <li><b>DDIM</b> sets $\sigma_t = 0$ and can skip steps, so 20 to 50 steps are enough, and the same starting noise always gives the same image.</li>
+    <li>Newer samplers (DPM-Solver, flow matching, consistency models) get good images in 1 to 10 steps.</li>
+  </ul>
+  <p>In Fig 1, drop the steps to 2 or 3 with DDIM: the result can land between digits as a blurry mix. The denoiser's best guess at high noise is an average of all digits, and with too few steps there is no chance to refine it.</p>
+</section>
+
+<section>
+  <h2>5. From toy to Stable Diffusion</h2>
+  <table class="ops">
+    <thead><tr><th>Ingredient</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>U-Net or DiT denoiser</td><td>A <a href="../convolutional-neural-network/convolutional-neural-network.html">CNN</a> U-Net with skip connections, or a <a href="../transformer/transformer.html">transformer</a> on image patches (DiT), predicts the noise. The step $t$ enters as an embedding.</td></tr>
+      <tr><td>Latent diffusion</td><td>A <a href="../../machine-learning/autoencoder/autoencoder.html">VAE</a> first compresses a $512\times512$ image to a $64\times64\times4$ latent. Diffusion runs there, about 48 times fewer numbers, and the decoder turns the result into pixels.</td></tr>
+      <tr><td>Text conditioning</td><td>A text encoder turns the prompt into vectors; the denoiser reads them through cross-attention at every step.</td></tr>
+      <tr><td>Classifier-free guidance</td><td>Predict the noise with and without the prompt and push away from the unconditional one: $\hat\varepsilon = \varepsilon_\varnothing + w\,(\varepsilon_{\text{text}} - \varepsilon_\varnothing)$. A larger $w$ follows the prompt more closely, with less variety.</td></tr>
+    </tbody>
+  </table>
+  <table class="ops">
+    <thead><tr><th></th><th>GAN</th><th>VAE</th><th>Diffusion</th></tr></thead>
+    <tbody>
+      <tr><td>Sample quality</td><td>Sharp</td><td>Often blurry</td><td>Sharp</td></tr>
+      <tr><td>Covers all modes</td><td>Often not</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td>Training</td><td>Unstable two-player game</td><td>Stable</td><td>Stable, simple loss</td></tr>
+      <tr><td>Generation speed</td><td>One pass</td><td>One pass</td><td>Many passes, one per step</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>6. The same thing in code</h2>
+  <pre class="code"><span class="c"># training step</span>
+x0 = batch                                         <span class="c"># images scaled to [-1, 1]</span>
+t = torch.randint(<span class="t">0</span>, T, (x0.size(<span class="t">0</span>),))
+eps = torch.randn_like(x0)
+a = alpha_bar[t].view(<span class="t">-1</span>, <span class="t">1</span>, <span class="t">1</span>, <span class="t">1</span>)
+xt = a.sqrt() * x0 + (<span class="t">1</span> - a).sqrt() * eps
+loss = ((eps - model(xt, t)) ** <span class="t">2</span>).mean()
+
+<span class="c"># DDIM sampling with a few steps</span>
+x = torch.randn(shape)
+<span class="k">for</span> t, t_prev <span class="k">in</span> zip(ts[:<span class="t">-1</span>], ts[<span class="t">1</span>:]):              <span class="c"># e.g. 999, 979, ..., 0</span>
+    eps = model(x, t)
+    x0_hat = (x - (<span class="t">1</span> - alpha_bar[t]).sqrt() * eps) / alpha_bar[t].sqrt()
+    x = alpha_bar[t_prev].sqrt() * x0_hat + (<span class="t">1</span> - alpha_bar[t_prev]).sqrt() * eps</pre>
+  <p>Related: <a href="../generative-adversarial-network/generative-adversarial-network.html">Generative Adversarial Network</a>, <a href="../../machine-learning/autoencoder/autoencoder.html">Autoencoder</a>, <a href="../transformer/transformer.html">Transformer</a> and <a href="../../../math/gaussian-distribution/gaussian-distribution.html">Gaussian Distribution</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var nm = (c.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(c);
+    });
+  }
+  var seed = Math.floor(Math.random() * 1e6) + 1;
+  function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  function randn() { var u = rand() || 1e-9, v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  /* ---------- schedule ---------- */
+  var T = 1000, ABAR = [];
+  (function () { var a = 1; for (var t = 0; t < T; t++) { var b = 1e-4 + (0.02 - 1e-4) * t / (T - 1); a *= 1 - b; ABAR.push(a); } })();
+  function abar(t) { return t < 0 ? 1 : ABAR[t]; }
+
+  /* ideal denoiser for a finite training set: E[x0 | xt] */
+  function denoise(x, t, data, dim) {
+    var a = abar(t), sa = Math.sqrt(a), v = 1 - a, logw = [], m = -Infinity, i, k;
+    for (i = 0; i < data.length; i++) {
+      var d = 0;
+      for (k = 0; k < dim; k++) { var e = x[k] - sa * data[i][k]; d += e * e; }
+      logw.push(-d / (2 * v)); if (logw[i] > m) m = logw[i];
+    }
+    var out = new Float64Array(dim), z = 0;
+    for (i = 0; i < data.length; i++) { var w = Math.exp(logw[i] - m); z += w; for (k = 0; k < dim; k++) out[k] += w * data[i][k]; }
+    for (k = 0; k < dim; k++) out[k] /= z;
+    return out;
+  }
+  function stepTo(x, t, tp, x0, stochastic, dim) {
+    var a = abar(t), ap = abar(tp), eps = new Float64Array(dim), out = new Float64Array(dim), k;
+    for (k = 0; k < dim; k++) eps[k] = (x[k] - Math.sqrt(a) * x0[k]) / Math.sqrt(1 - a);
+    var sig = stochastic && tp >= 0 ? Math.sqrt((1 - ap) / (1 - a) * (1 - a / ap)) : 0;
+    var c = Math.sqrt(Math.max(0, 1 - ap - sig * sig));
+    for (k = 0; k < dim; k++) out[k] = Math.sqrt(ap) * x0[k] + c * eps[k] + sig * randn();
+    return out;
+  }
+  function schedule(n) { var ts = []; for (var i = 0; i < n; i++) ts.push(Math.round((T - 1) * (1 - i / n))); ts.push(-1); return ts; }
+
+  /* ---------- Fig 1: digits ---------- */
+  var GLYPHS = [
+    ['..####..', '.#....#.', '.#...##.', '.#..#.#.', '.#.#..#.', '.##...#.', '.#....#.', '..####..'],
+    ['...##...', '..###...', '.#.##...', '...##...', '...##...', '...##...', '...##...', '.######.'],
+    ['..####..', '.#....#.', '......#.', '.....#..', '....#...', '...#....', '..#.....', '.######.'],
+    ['.#####..', '......#.', '......#.', '..####..', '......#.', '......#.', '......#.', '.#####..'],
+    ['....##..', '...#.#..', '..#..#..', '.#...#..', '.######.', '.....#..', '.....#..', '.....#..']
+  ];
+  var DIGITS = GLYPHS.map(function (g) { var v = []; for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) v.push(g[y][x] === '#' ? 1 : -1); return v; });
+  var canv = [], CAPS = ['noise x_T', '', '', '', '', 'sample x_0'];
+  (function () {
+    var box = $('strip');
+    for (var i = 0; i < 6; i++) {
+      var w = document.createElement('div'), c = document.createElement('canvas');
+      c.width = 8; c.height = 8; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Denoising snapshot ' + (i + 1) + ' of 6');
+      var cap = document.createElement('span'); cap.className = 'cap'; cap.id = 'cap' + i; cap.textContent = CAPS[i];
+      w.appendChild(c); w.appendChild(cap); box.appendChild(w); canv.push(c);
+    }
+  })();
+  function paint(c, v) {
+    var ctx = c.getContext('2d'), im = ctx.createImageData(8, 8);
+    for (var i = 0; i < 64; i++) {
+      var a = Math.max(0, Math.min(1, (v[i] + 1) / 2));
+      var g = Math.round(255 * a);
+      im.data[4 * i] = g; im.data[4 * i + 1] = g; im.data[4 * i + 2] = g; im.data[4 * i + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+  }
+  var busy = false;
+  function generate() {
+    if (busy) return;
+    var n = +$('steps').value, stoch = $('sampler').value === 'ddpm', ts = schedule(n);
+    var x = new Float64Array(64); for (var k = 0; k < 64; k++) x[k] = randn();
+    var snaps = [0, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.7), Math.round(n * 0.85), n];
+    var i = 0, shot = 0;
+    paint(canv[0], x); $('cap0').textContent = 't = ' + (T - 1);
+    for (var s = 1; s < 6; s++) { canv[s].getContext('2d').clearRect(0, 0, 8, 8); $('cap' + s).textContent = ''; }
+    busy = true;
+    function tick() {
+      var per = reduce ? n : Math.max(1, Math.round(n / 40));
+      for (var r = 0; r < per && i < n; r++) {
+        var x0 = denoise(x, ts[i], DIGITS, 64);
+        x = stepTo(x, ts[i], ts[i + 1], x0, stoch, 64);
+        i++;
+        for (var s2 = 1; s2 < 6; s2++) if (snaps[s2] === i) { paint(canv[s2], x); $('cap' + s2).textContent = i === n ? 'x_0' : 't = ' + ts[i]; }
+      }
+      $('live').textContent = 'step ' + i + ' / ' + n;
+      if (i < n) { requestAnimationFrame(tick); return; }
+      busy = false;
+      var best = 0, bd = Infinity, dists = [];
+      DIGITS.forEach(function (d, j) { var e = 0; for (var k2 = 0; k2 < 64; k2++) e += Math.pow(x[k2] - d[k2], 2); dists.push(Math.sqrt(e / 64)); if (dists[j] < bd) { bd = dists[j]; best = j; } });
+      $('answer').textContent = String(best);
+      $('readout').textContent =
+        'sampler          = ' + (stoch ? 'DDPM' : 'DDIM') + ', ' + n + ' steps\n' +
+        'RMS distance to each digit:\n  ' + dists.map(function (d, j) { return j + ': ' + d.toFixed(2); }).join('  ') + '\n' +
+        (bd < 0.15 ? 'A clean copy of digit ' + best + '.' : 'Not a clean digit: a blend. Try more steps.');
+    }
+    requestAnimationFrame(tick);
+  }
+  $('gen').addEventListener('click', generate);
+  $('steps').addEventListener('input', function () { $('o-steps').textContent = $('steps').value; });
+  $('o-steps').textContent = $('steps').value;
+
+  /* ---------- Fig 2: 2D ---------- */
+  var N = 300, DATA2 = [], NOISE2 = [], SAMPLES = null, revStep = 0, revTotal = 0;
+  function makeData() {
+    var s = $('shape').value, save = seed; seed = 4242; DATA2 = []; NOISE2 = [];
+    for (var i = 0; i < N; i++) {
+      var p;
+      if (s === 'spiral') { var r = 0.25 + 1.35 * i / N, a = 3.4 * Math.PI * i / N; p = [r * Math.cos(a) + 0.04 * randn(), r * Math.sin(a) + 0.04 * randn()]; }
+      else if (s === 'moons') { var u = Math.PI * rand(); p = i % 2 ? [Math.cos(u) - 0.5, Math.sin(u) - 0.25] : [0.5 - Math.cos(u), 0.25 - Math.sin(u)]; p = [p[0] * 1.1 + 0.04 * randn(), p[1] * 1.1 + 0.04 * randn()]; }
+      else { var b = 2 * Math.PI * rand(); p = [1.2 * Math.cos(b) + 0.04 * randn(), 1.2 * Math.sin(b) + 0.04 * randn()]; }
+      DATA2.push(p); NOISE2.push([randn(), randn()]);
+    }
+    seed = save; SAMPLES = null;
+  }
+  function draw2() {
+    var svg = $('two'); clear(svg);
+    var t = Math.min(T - 1, +$('tf').value), a = abar(t);
+    $('o-tf').textContent = t;
+    function panel(ox) {
+      el('rect', { x: ox, y: 10, width: 320, height: 320, fill: '#fff', stroke: '#bfc0c0' }, svg);
+      return function (p) { return [ox + 160 + p[0] * 62, 170 - p[1] * 62]; };
+    }
+    var L = panel(20), R = panel(380);
+    DATA2.forEach(function (p) { var q = L(p); el('circle', { cx: q[0], cy: q[1], r: 2, fill: '#c9ccd3' }, svg); q = R(p); el('circle', { cx: q[0], cy: q[1], r: 2, fill: '#e2e4e8' }, svg); });
+    DATA2.forEach(function (p, i) {
+      var x = [Math.sqrt(a) * p[0] + Math.sqrt(1 - a) * NOISE2[i][0], Math.sqrt(a) * p[1] + Math.sqrt(1 - a) * NOISE2[i][1]], q = L(x);
+      if (q[0] > 22 && q[0] < 338 && q[1] > 12 && q[1] < 328) el('circle', { cx: q[0], cy: q[1], r: 2.4, fill: '#bf4520', 'fill-opacity': .75 }, svg);
+    });
+    if (SAMPLES) SAMPLES.forEach(function (x) { var q = R(x); if (q[0] > 382 && q[0] < 698 && q[1] > 12 && q[1] < 328) el('circle', { cx: q[0], cy: q[1], r: 2.4, fill: '#2e5aa8', 'fill-opacity': .8 }, svg); });
+    var lab = el('text', { x: 30, y: 28, 'font-size': 12, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' }, svg); lab.textContent = 'forward  t = ' + t;
+    var lab2 = el('text', { x: 390, y: 28, 'font-size': 12, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' }, svg); lab2.textContent = SAMPLES ? 'reverse  step ' + revStep + ' / ' + revTotal : 'reverse: press Run';
+    $('answer2').textContent = Math.sqrt(a).toFixed(3);
+    $('readout2').textContent =
+      'signal  sqrt(abar_t)   = ' + Math.sqrt(a).toFixed(3) + '\n' +
+      'noise   sqrt(1-abar_t) = ' + Math.sqrt(1 - a).toFixed(3) + '\n' +
+      'signal-to-noise ratio  = ' + (a / (1 - a)).toExponential(2);
+    $('live2').textContent = SAMPLES ? (revStep === revTotal ? 'done: samples sit on the data' : 'denoising…') : '';
+  }
+  var running2 = false;
+  function runReverse() {
+    if (running2) return;
+    var n = 60, ts = schedule(n);
+    SAMPLES = []; for (var i = 0; i < 400; i++) SAMPLES.push(new Float64Array([randn(), randn()]));
+    revStep = 0; revTotal = n; running2 = true;
+    function tick() {
+      var per = reduce ? n : 1;
+      for (var r = 0; r < per && revStep < n; r++) {
+        SAMPLES = SAMPLES.map(function (x) { return stepTo(x, ts[revStep], ts[revStep + 1], denoise(x, ts[revStep], DATA2, 2), true, 2); });
+        revStep++;
+      }
+      draw2();
+      if (revStep < n) requestAnimationFrame(tick); else running2 = false;
+    }
+    requestAnimationFrame(tick);
+  }
+  $('tf').addEventListener('input', draw2);
+  $('shape').addEventListener('change', function () { if (running2) return; makeData(); draw2(); });
+  $('gen2').addEventListener('click', runReverse);
+  makeData(); draw2();
+  generate();
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
