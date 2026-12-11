@@ -1621,9 +1621,9 @@ const DOCS = [
     topic: 'Dimensionality reduction',
     order: 22,
     level: 'Intermediate',
-    tags: ['unsupervised', 'neural network', 'bottleneck', 'reconstruction', 'self-supervised', 'manifold'],
-    summary: 'Train a tiny autoencoder to squeeze a curve to one number. Linear layers find a line, nonlinear ones bend.',
-    related: ['Principal Component Analysis', 't-SNE', 'Backpropagation'],
+    tags: ['unsupervised', 'neural network', 'bottleneck', 'reconstruction', 'self-supervised', 'manifold', 'latent space', 'denoising', 'vae', 'encoder decoder'],
+    summary: 'Train a tiny autoencoder to squeeze a curve to one number: linear layers find a line, nonlinear ones bend. Then stack a deep encoder and decoder, denoise 8 × 8 glyphs through a k-number code, and see how a VAE makes the latent space something you can sample.',
+    related: ['Principal Component Analysis', 't-SNE', 'Backpropagation', 'Feedforward Neural Network', 'Generative Adversarial Network', 'Diffusion Model'],
   },
   {
     title: 'Apriori',
