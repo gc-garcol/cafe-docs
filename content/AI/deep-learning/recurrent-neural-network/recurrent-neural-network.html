@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recurrent Neural Network: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:24px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+svg.fig{display:block;width:100%;height:auto;background:#fff}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:96px 1fr 52px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+select{font:500 13px var(--mono);min-height:32px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.big-answer{font-family:var(--serif);font-size:44px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:820px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Deep learning</div>
+  <h1>Recurrent Neural Network</h1>
+  <p class="lede">A network with a memory. It reads a sequence one step at a time and carries a hidden state $h$ from each step to the next, using the same weights every time. That loop is what lets it handle text, audio and time series of any length, and also what makes it hard to train.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=rnn">#rnn</a><a href="../../../../index.html#tag=recurrent%20neural%20network">#recurrent neural network</a><a href="../../../../index.html#tag=hidden%20state">#hidden state</a><a href="../../../../index.html#tag=bptt">#bptt</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>A one-number RNN reads twelve inputs $x_1,\dots,x_{12}$. At every step it mixes the previous state with the new input, $h_t = \tanh(w\,h_{t-1} + u\,x_t)$. The cells are colored by $h_t$: orange for positive, blue for negative. The bars under the plot show how much the last state $h_{12}$ still depends on each earlier state, which is the size of the gradient that flows back to that step.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">The RNN unrolled over time</span></div>
+    <svg id="unroll" class="fig" viewBox="0 0 720 360" role="img" aria-labelledby="u-title u-desc">
+      <title id="u-title">Unrolled RNN with hidden state and gradient bars</title>
+      <desc id="u-desc">Twelve cells labeled h in a row, each receiving an input x from below and passing its state to the right. Cell color shows the hidden value. Below, a line plot of the hidden state over time, and bars showing how strongly the final state depends on each earlier state. The values are also listed in the readout panel.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Cells: h<sub>t</sub> · Line: h over time · Bars: |∂h<sub>12</sub>/∂h<sub>t</sub>| on a log scale</span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="seq">Input</label>
+        <select id="seq">
+          <option value="pulse">one pulse at t = 2</option>
+          <option value="step">step from t = 4</option>
+          <option value="alt">alternating ±1</option>
+          <option value="noise">noisy</option>
+        </select><span></span></div>
+      <div class="row"><label for="w">Recurrent w</label><input type="range" id="w" min="0" max="3" step="0.05" value="0.9"><output id="o-w" for="w"></output></div>
+      <div class="row"><label for="u">Input u</label><input type="range" id="u" min="0" max="3" step="0.05" value="1"><output id="o-u" for="u"></output></div>
+      <div class="btns">
+        <button type="button" class="btn" data-w="0.5">w = 0.5: forgets fast</button>
+        <button type="button" class="btn" data-w="1">w = 1: holds longer</button>
+        <button type="button" class="btn" data-w="2.5">w = 2.5: saturates</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Gradient reaching t = 1</div>
+      <div class="big-answer" id="answer"></div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p>With the pulse input and $w = 0.5$, the memory of the pulse is gone within a few steps and the gradient to $t = 1$ is tiny: the network cannot learn that early inputs matter. With $w$ near 1 the pulse lingers. Push $w$ to 2.5 and the state sticks at $\pm1$, where tanh is flat, so the gradient vanishes again for a different reason. Without the tanh squashing, $w &gt; 1$ would make the gradient explode instead.</p>
+</section>
+
+<section>
+  <h2>1. The recurrence</h2>
+  <p>A feedforward network maps one fixed-size input to one output. A sequence has a different length every time and its order matters. An RNN handles this with one small network applied at every step, plus a state that carries information forward:</p>
+  <div class="formula">$$\mathbf{h}_t = \tanh\big(W_{hh}\,\mathbf{h}_{t-1} + W_{xh}\,\mathbf{x}_t + \mathbf{b}_h\big),\qquad \hat{\mathbf{y}}_t = W_{hy}\,\mathbf{h}_t + \mathbf{b}_y$$</div>
+  <ul class="tight">
+    <li>$\mathbf{h}_t$ is the <b>hidden state</b>: a summary of everything read so far. It starts at $\mathbf{h}_0 = \mathbf{0}$.</li>
+    <li>The same three matrices $W_{xh}, W_{hh}, W_{hy}$ are used at every step. That is <b>weight sharing over time</b>, the same idea as a CNN sharing a filter over space.</li>
+    <li>The parameter count does not depend on the sequence length, so one model handles sentences of 5 words or 500.</li>
+  </ul>
+  <div class="callout">Unrolled, an RNN is just a very deep feedforward network whose layers all share one set of weights.</div>
+</section>
+
+<section>
+  <h2>2. Shapes of sequence tasks</h2>
+  <table class="ops">
+    <thead><tr><th>Pattern</th><th>Reads</th><th>Writes</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>Many to one</td><td>a whole sequence</td><td>one output at the end</td><td>Sentiment of a review; next-day return from a price window</td></tr>
+      <tr><td>One to many</td><td>one input</td><td>a sequence</td><td>Caption from an image feature</td></tr>
+      <tr><td>Many to many, aligned</td><td>a sequence</td><td>one output per step</td><td>Part-of-speech tags; next character at every position</td></tr>
+      <tr><td>Many to many, encoder–decoder</td><td>a sequence</td><td>a sequence of another length</td><td>Translation: an encoder RNN reads, a decoder RNN writes</td></tr>
+    </tbody>
+  </table>
+  <p>Two common variations: a <b>bidirectional</b> RNN runs one pass left to right and another right to left and joins their states, so each position sees both sides. A <b>stacked</b> RNN feeds the state sequence of one layer as the input sequence of the next.</p>
+</section>
+
+<section>
+  <h2>3. Training: backpropagation through time</h2>
+  <p>Unroll the loop over the $T$ steps, sum the losses of every step, and run ordinary <a href="../backpropagation/backpropagation.html">backpropagation</a> on the unrolled graph. Because the weights are shared, each weight collects one gradient contribution per step. This is called backpropagation through time (BPTT).</p>
+  <p>The trouble is in the chain rule. The gradient from step $T$ back to step $t$ passes through every state in between:</p>
+  <div class="formula">$$\frac{\partial \mathbf{h}_T}{\partial \mathbf{h}_t} = \prod_{k=t+1}^{T} \frac{\partial \mathbf{h}_k}{\partial \mathbf{h}_{k-1}} = \prod_{k=t+1}^{T} \operatorname{diag}\!\big(1 - \mathbf{h}_k^2\big)\,W_{hh}$$</div>
+  <p>In the one-number lab this is $\prod w\,(1 - h_k^2)$. A product of many factors either shrinks toward zero or blows up:</p>
+  <ul class="tight">
+    <li><b>Vanishing gradients</b> when the factors are below 1, because $|w| &lt; 1$ or tanh is saturated. Early steps get almost no learning signal, so a plain RNN struggles to use anything more than 10 to 20 steps back.</li>
+    <li><b>Exploding gradients</b> when the factors are above 1. One huge update can wreck the weights. The fix is <b>gradient clipping</b>: rescale the gradient whenever its norm exceeds a threshold.</li>
+  </ul>
+  <p>In practice, long sequences are also cut into chunks and the gradient is stopped at chunk boundaries (truncated BPTT), which saves memory and time.</p>
+</section>
+
+<section>
+  <h2>4. What came after</h2>
+  <p>Vanishing gradients are the reason the plain RNN was replaced. The fixes keep the recurrence but change how the state is updated:</p>
+  <ul class="tight">
+    <li><a href="../lstm-network/lstm-network.html">LSTM</a> adds a separate cell state that is updated by <em>adding</em>, with gates that decide what to forget, write and read.</li>
+    <li><a href="../gru-network/gru-network.html">GRU</a> merges this into two gates and one state, with fewer parameters.</li>
+    <li>The <a href="../transformer/transformer.html">transformer</a> drops recurrence entirely and lets every position look at every other through attention, which also trains in parallel.</li>
+  </ul>
+  <p>RNNs are still useful where the input arrives one step at a time and memory must stay small: streaming audio, on-device models and control loops. Recent state-space models such as Mamba bring back a recurrent form for fast inference.</p>
+</section>
+
+<section>
+  <h2>5. The same thing in code</h2>
+  <pre class="code"><span class="k">import</span> numpy <span class="k">as</span> np
+
+<span class="k">def</span> rnn_forward(xs, Wxh, Whh, Why, bh, by):
+    h = np.zeros(Whh.shape[<span class="t">0</span>])
+    hs, ys = [], []
+    <span class="k">for</span> x <span class="k">in</span> xs:                            <span class="c"># one step at a time</span>
+        h = np.tanh(Wxh @ x + Whh @ h + bh)    <span class="c"># same weights every step</span>
+        hs.append(h); ys.append(Why @ h + by)
+    <span class="k">return</span> hs, ys
+
+<span class="c"># PyTorch: nn.RNN(input_size=8, hidden_size=32, batch_first=True)</span>
+<span class="c"># clip before the optimizer step:</span>
+<span class="c"># torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</span></pre>
+  <p>Related: <a href="../sequence-models-transformers/sequence-models-transformers.html">Sequence Models and Transformers</a>, <a href="../feedforward-neural-network/feedforward-neural-network.html">Feedforward Neural Network</a> and <a href="../activation-functions/activation-functions.html">Activation Functions</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, attrs) {
+    var a = { x: x, y: y, 'text-anchor': 'middle', 'font-size': 12, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' };
+    for (var k in attrs || {}) a[k] = attrs[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  var T = 12;
+  var NOISE = [0.3, -0.8, 0.5, 0.9, -0.2, -0.6, 0.7, 0.1, -0.9, 0.4, 0.2, -0.5];
+  function inputs() {
+    var s = $('seq').value, xs = [];
+    for (var t = 1; t <= T; t++) {
+      if (s === 'pulse') xs.push(t === 2 ? 1 : 0);
+      else if (s === 'step') xs.push(t >= 4 ? 0.6 : 0);
+      else if (s === 'alt') xs.push(t % 2 ? 1 : -1);
+      else xs.push(NOISE[t - 1]);
+    }
+    return xs;
+  }
+  function color(v) {
+    var a = Math.min(1, Math.abs(v));
+    return v >= 0 ? 'rgba(191,69,32,' + (0.08 + 0.85 * a).toFixed(3) + ')' : 'rgba(46,90,168,' + (0.08 + 0.85 * a).toFixed(3) + ')';
+  }
+  function render() {
+    var w = +$('w').value, u = +$('u').value, xs = inputs(), hs = [0];
+    $('o-w').textContent = w.toFixed(2); $('o-u').textContent = u.toFixed(2);
+    for (var t = 1; t <= T; t++) hs.push(Math.tanh(w * hs[t - 1] + u * xs[t - 1]));
+    // gradient dh_T/dh_t for t = 1..T
+    var g = [];
+    for (t = 1; t <= T; t++) {
+      var p = 1;
+      for (var k = t + 1; k <= T; k++) p *= w * (1 - hs[k] * hs[k]);
+      g.push(Math.abs(p));
+    }
+    var svg = $('unroll');
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var nm = (c.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(c);
+    });
+    var x0 = 60, dx = 54;
+    function cx(t) { return x0 + (t - 1) * dx; }
+    // arrows between cells
+    for (t = 1; t <= T; t++) {
+      var x = cx(t);
+      if (t > 1) { el('line', { x1: x - dx + 20, y1: 60, x2: x - 22, y2: 60, stroke: '#2e5aa8', 'stroke-width': 1.6 }, svg); el('path', { d: 'M' + (x - 20) + ',60 l-7,-4 v8 z', fill: '#2e5aa8' }, svg); }
+      el('line', { x1: x, y1: 104, x2: x, y2: 82, stroke: '#2d3142', 'stroke-width': 1.2 }, svg);
+      el('line', { x1: x, y1: 38, x2: x, y2: 20, stroke: '#2e5aa8', 'stroke-width': 1.2 }, svg);
+      el('rect', { x: x - 20, y: 40, width: 40, height: 40, rx: 6, fill: color(hs[t]), stroke: '#2e5aa8', 'stroke-width': 1.5 }, svg);
+      txt(svg, x, 65, hs[t].toFixed(2), { 'font-size': 11, 'font-weight': 600, fill: Math.abs(hs[t]) > 0.55 ? '#fff' : '#2d3142' });
+      txt(svg, x, 16, 'h' + t, { 'font-size': 10, fill: '#5a6580' });
+      el('circle', { cx: x, cy: 112, r: 7, fill: xs[t - 1] === 0 ? '#fff' : '#2d3142', stroke: '#2d3142' }, svg);
+      txt(svg, x, 134, xs[t - 1].toFixed(1), { 'font-size': 10, fill: '#5a6580' });
+    }
+    txt(svg, 22, 64, 'h', { 'font-size': 13, 'font-weight': 600 });
+    txt(svg, 22, 116, 'x', { 'font-size': 13, 'font-weight': 600 });
+    // line plot of h
+    var py0 = 150, py1 = 240, mid = (py0 + py1) / 2;
+    el('line', { x1: cx(1) - 20, y1: mid, x2: cx(T) + 20, y2: mid, stroke: '#bfc0c0' }, svg);
+    txt(svg, 22, py0 + 4, '+1', { 'font-size': 10, fill: '#5a6580' });
+    txt(svg, 22, py1 + 4, '−1', { 'font-size': 10, fill: '#5a6580' });
+    var d = '';
+    for (t = 1; t <= T; t++) d += (t > 1 ? 'L' : 'M') + cx(t) + ',' + (mid - hs[t] * (py1 - py0) / 2).toFixed(1);
+    el('path', { d: d, fill: 'none', stroke: '#bf4520', 'stroke-width': 2.2 }, svg);
+    for (t = 1; t <= T; t++) el('circle', { cx: cx(t), cy: (mid - hs[t] * (py1 - py0) / 2).toFixed(1), r: 3, fill: '#bf4520' }, svg);
+    // gradient bars, log scale 1e-6 .. 1e2
+    var b0 = 340, bh = 80;
+    txt(svg, 22, b0 - bh + 4, '10²', { 'font-size': 9, fill: '#5a6580' });
+    txt(svg, 22, b0 + 4, '10⁻⁶', { 'font-size': 9, fill: '#5a6580' });
+    var oneY = b0 - bh * 6 / 8;
+    el('line', { x1: cx(1) - 20, y1: oneY, x2: cx(T) + 20, y2: oneY, stroke: '#bfc0c0', 'stroke-dasharray': '3 3' }, svg);
+    txt(svg, cx(T) + 34, oneY + 4, '1', { 'font-size': 9, fill: '#5a6580' });
+    for (t = 1; t <= T; t++) {
+      var lg = Math.max(-6, Math.min(2, Math.log10(g[t - 1] || 1e-12)));
+      var hgt = Math.max(1, (lg + 6) / 8 * bh);
+      el('rect', { x: cx(t) - 12, y: b0 - hgt, width: 24, height: hgt, fill: g[t - 1] > 1 ? '#bf4520' : '#5b8fd9' }, svg);
+    }
+    var g1 = g[0];
+    $('answer').textContent = g1 < 1e-4 ? g1.toExponential(1) : g1.toFixed(4);
+    $('live').textContent = 'w = ' + w.toFixed(2) + ' · h12 = ' + hs[T].toFixed(3);
+    var verdict = g1 < 1e-3 ? 'vanished: step 1 gets almost no signal' : g1 > 10 ? 'exploding: clip it' : 'healthy: step 1 still matters';
+    $('readout').textContent =
+      '|dh12/dh1|  = ' + (g1 < 1e-4 ? g1.toExponential(2) : g1.toFixed(4)) + '\n' +
+      '|dh12/dh6|  = ' + (g[5] < 1e-4 ? g[5].toExponential(2) : g[5].toFixed(4)) + '\n' +
+      'h12         = ' + hs[T].toFixed(4) + '\n' +
+      verdict;
+  }
+  ['w', 'u'].forEach(function (id) { $(id).addEventListener('input', render); });
+  $('seq').addEventListener('change', render);
+  document.querySelectorAll('[data-w]').forEach(function (b) {
+    b.addEventListener('click', function () { $('w').value = b.getAttribute('data-w'); render(); });
+  });
+  render();
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
