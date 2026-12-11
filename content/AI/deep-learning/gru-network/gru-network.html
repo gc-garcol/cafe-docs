@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRU Network: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:24px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+svg.fig{display:block;width:100%;height:auto;background:#fff}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:110px 1fr 52px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+select{font:500 13px var(--mono);min-height:32px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.big-answer{font-family:var(--serif);font-size:44px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.2em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:820px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.nums td{font-family:var(--mono);font-size:12.5px}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Deep learning</div>
+  <h1>GRU Network</h1>
+  <p class="lede">The Gated Recurrent Unit is a slimmer LSTM. It keeps one state instead of two and two gates instead of three: a reset gate that decides how much of the past to use when proposing a new state, and an update gate that blends the old state with the proposal.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=gru">#gru</a><a href="../../../../index.html#tag=gates">#gates</a><a href="../../../../index.html#tag=update%20gate">#update gate</a><a href="../../../../index.html#tag=reset%20gate">#reset gate</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>A one-unit GRU reads a noisy signal whose true level jumps twice. Its job is to track the level: ignore the noise, follow the jumps. With a <b>fixed</b> update gate, $z$ is the same at every step and the GRU is a plain moving average, so you must choose between smooth and fast. With a <b>gated</b> update, $z$ depends on how surprising the input is, which is the kind of rule a trained GRU learns.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Tracking a noisy level</span></div>
+    <svg id="plot" class="fig" viewBox="0 0 720 280" role="img" aria-labelledby="p-title p-desc">
+      <title id="p-title">GRU state following a noisy signal</title>
+      <desc id="p-desc">Forty steps on the horizontal axis. Grey dots are the noisy inputs. A dashed dark line is the true level, which jumps at steps 14 and 28. The orange line is the GRU state. Bars along the bottom show the update gate z at each step: tall bars keep the old state, short bars take the new candidate. The tracking error is printed in the panel.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Dots: input x<sub>t</sub> · Dashed: true level · Orange: h<sub>t</sub> · Bars: update gate z<sub>t</sub></span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="mode">Update gate</label>
+        <select id="mode">
+          <option value="gated">gated (depends on input)</option>
+          <option value="fixed">fixed</option>
+        </select><span></span></div>
+      <div class="row"><label for="z">Keep level</label><input type="range" id="z" min="0" max="0.98" step="0.01" value="0.85"><output id="o-z" for="z"></output></div>
+      <div class="row"><label for="r">Reset gate r</label><input type="range" id="r" min="0" max="1" step="0.05" value="0"><output id="o-r" for="r"></output></div>
+      <div class="row"><label for="noise">Noise</label><input type="range" id="noise" min="0" max="0.5" step="0.01" value="0.25"><output id="o-noise" for="noise"></output></div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Tracking error (RMSE)</div>
+      <div class="big-answer" id="answer"></div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p>In fixed mode, a keep level near 0.95 gives a smooth line that takes many steps to catch up after each jump. A keep level near 0.3 catches up at once but copies the noise. Switch to gated mode: $z$ stays high while the input agrees with the state and drops at the jumps, so you get both. Raise the reset gate and the candidate leans on the old state too, which slows the reaction to a jump.</p>
+</section>
+
+<section>
+  <h2>1. The equations</h2>
+  <p>With $[\mathbf{h}_{t-1}, \mathbf{x}_t]$ the previous state and the input stacked together:</p>
+  <div class="formula">$$\begin{aligned}
+  \mathbf{z}_t &= \sigma\big(W_z[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_z\big) &&\text{update gate}\\
+  \mathbf{r}_t &= \sigma\big(W_r[\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_r\big) &&\text{reset gate}\\
+  \tilde{\mathbf{h}}_t &= \tanh\big(W_h[\mathbf{r}_t \odot \mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_h\big) &&\text{candidate}\\
+  \mathbf{h}_t &= (1 - \mathbf{z}_t)\odot\tilde{\mathbf{h}}_t + \mathbf{z}_t\odot\mathbf{h}_{t-1} &&\text{new state}
+  \end{aligned}$$</div>
+  <p>The last line is the heart of the GRU: the new state is a weighted average of the old state and the candidate, with the update gate as the weight, separately for every unit. Some papers and libraries swap the roles of $z$ and $1 - z$. The idea is the same.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Inside the GRU cell</span></div>
+    <svg id="cell" class="fig" viewBox="0 0 720 260" role="img" aria-labelledby="c-title c-desc">
+      <title id="c-title">GRU cell diagram</title>
+      <desc id="c-desc">The previous state h t-1 enters at the left. It feeds the reset gate r and the update gate z, both sigmoids. The reset gate multiplies h t-1 before it enters the tanh candidate block together with x t. The update gate splits into z and 1 minus z: 1 minus z multiplies the candidate, z multiplies h t-1, and the two products are added to give h t on the right.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">One state, two gates, one blend</span></div>
+  </figure>
+  <table class="ops">
+    <thead><tr><th>Gate</th><th>Near 0</th><th>Near 1</th></tr></thead>
+    <tbody>
+      <tr><td>Update $z_t$</td><td>Replace the state with the candidate</td><td>Keep the old state; skip this step</td></tr>
+      <tr><td>Reset $r_t$</td><td>Propose a candidate from the input alone, as if starting fresh</td><td>Use the full old state when proposing</td></tr>
+    </tbody>
+  </table>
+  <p class="callout">When $z = 1$ the state is copied unchanged, so the gradient flows straight back, just like an LSTM forget gate at 1.</p>
+</section>
+
+<section>
+  <h2>2. GRU versus LSTM</h2>
+  <table class="ops">
+    <thead><tr><th></th><th>LSTM</th><th>GRU</th></tr></thead>
+    <tbody>
+      <tr><td>States</td><td>Cell $C_t$ and output $h_t$</td><td>One state $h_t$</td></tr>
+      <tr><td>Gates</td><td>Forget, input, output</td><td>Update, reset</td></tr>
+      <tr><td>Keep vs write</td><td>Independent: $f$ and $i$ can both be 1</td><td>Coupled: $z$ and $1-z$ always sum to 1</td></tr>
+      <tr><td>Output exposure</td><td>Output gate can hide the memory</td><td>The whole state is always visible</td></tr>
+      <tr><td>Parameters per layer</td><td>$4\,m\,(m+n+1)$</td><td>$3\,m\,(m+n+1)$</td></tr>
+    </tbody>
+  </table>
+  <p>Benchmarks show no clear winner: GRUs are a little faster and do well on smaller datasets, while LSTMs sometimes win on tasks that need precise counting or very long memory. In practice, try both.</p>
+  <div class="panel">
+    <div class="row"><label for="n">Input n</label><input type="range" id="n" min="1" max="512" step="1" value="64"><output id="o-n" for="n"></output></div>
+    <div class="row"><label for="m">Hidden m</label><input type="range" id="m" min="1" max="1024" step="1" value="128"><output id="o-m" for="m"></output></div>
+    <table class="ops nums" aria-label="Parameter counts">
+      <thead><tr><th>Layer</th><th>Parameters</th><th>vs RNN</th></tr></thead>
+      <tbody id="ptable" data-no-i18n></tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>3. Training tips</h2>
+  <ul class="tight">
+    <li><b>Clip gradients.</b> Gates prevent vanishing along the state, but exploding gradients can still happen through the weight matrices.</li>
+    <li><b>Initialize the update gate toward keeping.</b> A positive bias on $z$ makes a fresh GRU remember by default, the same trick as the LSTM forget bias.</li>
+    <li><b>Normalize inputs.</b> Saturated sigmoid gates learn slowly. Scale features to roughly unit variance.</li>
+    <li><b>Use cuDNN kernels.</b> Library GRU layers fuse the three matrix products into one, which is several times faster than a hand-written loop.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>4. The same thing in code</h2>
+  <pre class="code"><span class="k">import</span> numpy <span class="k">as</span> np
+sig = <span class="k">lambda</span> v: <span class="t">1</span> / (<span class="t">1</span> + np.exp(-v))
+
+<span class="k">def</span> gru_step(x, h, Wz, Wr, Wh, bz, br, bh):
+    hx = np.concatenate([h, x])
+    z = sig(Wz @ hx + bz)                              <span class="c"># update gate</span>
+    r = sig(Wr @ hx + br)                              <span class="c"># reset gate</span>
+    h_tilde = np.tanh(Wh @ np.concatenate([r * h, x]) + bh)
+    <span class="k">return</span> (<span class="t">1</span> - z) * h_tilde + z * h                  <span class="c"># blend</span>
+
+<span class="c"># PyTorch: nn.GRU(input_size=8, hidden_size=64, batch_first=True)</span></pre>
+  <p>Related: <a href="../lstm-network/lstm-network.html">LSTM Network</a>, <a href="../recurrent-neural-network/recurrent-neural-network.html">Recurrent Neural Network</a> and <a href="../sequence-models-transformers/sequence-models-transformers.html">Sequence Models and Transformers</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, attrs) {
+    var a = { x: x, y: y, 'text-anchor': 'middle', 'font-size': 12, fill: '#2d3142', 'font-family': 'Geist Mono, monospace', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' };
+    for (var k in attrs || {}) a[k] = attrs[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var nm = (c.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(c);
+    });
+  }
+  function sig(v) { return 1 / (1 + Math.exp(-v)); }
+
+  /* ---------- Fig 2: cell diagram ---------- */
+  (function () {
+    var svg = $('cell');
+    var defs = el('defs', {}, svg);
+    var mk = el('marker', { id: 'ah', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#2d3142' }, mk);
+    el('rect', { x: 120, y: 20, width: 480, height: 200, rx: 16, fill: '#eef3fc', stroke: '#2e5aa8', 'stroke-width': 1.5 }, svg);
+    function line(pts, arrow, col) {
+      el('path', { d: 'M' + pts.map(function (p) { return p.join(','); }).join(' L'), fill: 'none', stroke: col || '#2d3142', 'stroke-width': 1.5, 'marker-end': arrow === false ? '' : 'url(#ah)' }, svg);
+    }
+    function op(x, y, s) { el('circle', { cx: x, cy: y, r: 13, fill: '#fff', stroke: '#2e5aa8', 'stroke-width': 1.5 }, svg); txt(svg, x, y + 5, s, { 'font-size': 14, fill: '#2e5aa8', stroke: 'none' }); }
+    function block(x, y, s, name) {
+      el('rect', { x: x - 28, y: y - 16, width: 56, height: 32, rx: 7, fill: '#5b8fd9', stroke: '#2e5aa8' }, svg);
+      txt(svg, x, y + 5, s, { 'font-size': 13, fill: '#fff', stroke: 'none', 'font-family': 'Geist, sans-serif', 'font-weight': 600 });
+      txt(svg, x - 2, y + 30, name, { 'font-size': 10, fill: '#5a6580', 'text-anchor': 'start' });
+    }
+    var hy = 60;
+    line([[40, hy], [527, hy]], true, '#bf4520');
+    txt(svg, 40, hy - 10, 'h(t-1)', { 'text-anchor': 'start', fill: '#bf4520' });
+    line([[40, 200], [406, 200]], false);
+    txt(svg, 40, 218, 'x(t)', { 'text-anchor': 'start' });
+    block(200, 150, 'σ', 'reset r'); block(300, 150, 'σ', 'update z');
+    line([[175, hy], [175, 134]]); line([[275, hy], [275, 134]]);
+    line([[186, 200], [186, 168]]); line([[286, 200], [286, 168]]);
+    op(240, 100, '×');
+    line([[215, 134], [232, 112]]); line([[240, hy], [240, 86]]);
+    block(420, 150, 'tanh', 'candidate h̃');
+    line([[253, 100], [420, 100], [420, 132]]); line([[406, 200], [406, 168]]);
+    op(420, hy, '×'); op(540, hy, '+'); op(480, 150, '×');
+    txt(svg, 352, 112, '1 − z', { 'font-size': 10, fill: '#5a6580' });
+    line([[325, 140], [380, 118], [466, 146]]);
+    line([[300, 134], [300, 90], [420, 90], [420, 74]]);
+    line([[448, 150], [467, 150]]);
+    line([[480, 137], [530, 70]]);
+    line([[553, hy], [680, hy]], true, '#2e5aa8');
+    txt(svg, 680, hy - 10, 'h(t)', { 'text-anchor': 'end', fill: '#2e5aa8', 'font-weight': 600 });
+    txt(svg, 470, 40, 'z ⊙ h(t-1)', { 'font-size': 10, fill: '#5a6580' });
+  })();
+
+  /* ---------- Fig 1: tracking lab ---------- */
+  var T = 40, seed = 3, RAW = [];
+  function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (var i = 0; i < T; i++) RAW.push(rand() * 2 - 1);
+  function level(t) { return t < 14 ? 0.5 : t < 28 ? -0.4 : 0.3; }
+  function run() {
+    var mode = $('mode').value, keep = +$('z').value, r = +$('r').value, nz = +$('noise').value;
+    var h = 0, out = [], err = 0, lag = 0;
+    var bias = Math.log(Math.max(keep, 1e-3) / Math.max(1 - keep, 1e-3));
+    for (var t = 0; t < T; t++) {
+      var x = level(t) + nz * RAW[t];
+      var z = mode === 'fixed' ? keep : sig(bias + 4.5 - 18 * Math.abs(x - h));
+      var cand = Math.tanh(1.1 * x + 1.2 * r * h);
+      h = (1 - z) * cand + z * h;
+      out.push({ x: x, z: z, h: h, c: cand });
+      if (t >= 2) err += Math.pow(h - level(t), 2);
+    }
+    return { pts: out, rmse: Math.sqrt(err / (T - 2)) };
+  }
+  function render() {
+    var mode = $('mode').value;
+    $('o-z').textContent = (+$('z').value).toFixed(2); $('o-r').textContent = (+$('r').value).toFixed(2); $('o-noise').textContent = (+$('noise').value).toFixed(2);
+    var R = run(), svg = $('plot'); clear(svg);
+    var L = 50, Rx = 700, top = 16, bot = 200;
+    function sx(t) { return L + t / (T - 1) * (Rx - L); }
+    function sy(v) { return top + (1 - v) / 2 * (bot - top); }
+    el('line', { x1: L, y1: sy(0), x2: Rx, y2: sy(0), stroke: '#bfc0c0' }, svg);
+    [1, -1].forEach(function (v) { txt(svg, L - 8, sy(v) + 4, (v > 0 ? '+' : '−') + '1', { 'text-anchor': 'end', 'font-size': 10, fill: '#5a6580' }); });
+    var d = '';
+    for (var t = 0; t < T; t++) d += (t ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(level(t)).toFixed(1);
+    el('path', { d: d, fill: 'none', stroke: '#2d3142', 'stroke-width': 1.6, 'stroke-dasharray': '6 5' }, svg);
+    R.pts.forEach(function (p, t) {
+      el('circle', { cx: sx(t), cy: sy(Math.max(-1, Math.min(1, p.x))), r: 3.2, fill: '#9aa0ad' }, svg);
+      el('rect', { x: sx(t) - 5, y: 262 - p.z * 48, width: 10, height: p.z * 48, fill: '#5b8fd9', 'fill-opacity': .85 }, svg);
+    });
+    txt(svg, L - 8, 262, 'z', { 'text-anchor': 'end', 'font-size': 11, fill: '#5a6580' });
+    el('line', { x1: L, y1: 262, x2: Rx, y2: 262, stroke: '#bfc0c0' }, svg);
+    d = '';
+    R.pts.forEach(function (p, t) { d += (t ? 'L' : 'M') + sx(t).toFixed(1) + ',' + sy(p.h).toFixed(1); });
+    el('path', { d: d, fill: 'none', stroke: '#bf4520', 'stroke-width': 2.4 }, svg);
+    // steps to catch up after the first jump
+    var catchUp = '—';
+    for (t = 14; t < 28; t++) if (Math.abs(R.pts[t].h - level(t)) < 0.15) { catchUp = String(t - 14); break; }
+    var wig = 0;
+    for (t = 4; t < 13; t++) wig += Math.abs(R.pts[t].h - R.pts[t - 1].h);
+    $('answer').textContent = R.rmse.toFixed(3);
+    $('live').textContent = mode + ' · mean z ' + (R.pts.reduce(function (a, p) { return a + p.z; }, 0) / T).toFixed(2);
+    $('readout').textContent =
+      'steps to catch the jump at t=14 : ' + catchUp + '\n' +
+      'wiggle on the flat part          : ' + wig.toFixed(3) + '\n' +
+      'z at the jump (t=14)             : ' + R.pts[14].z.toFixed(2) + '\n' +
+      'z on the flat part (t=8)         : ' + R.pts[8].z.toFixed(2);
+  }
+  ['z', 'r', 'noise'].forEach(function (id) { $(id).addEventListener('input', render); });
+  $('mode').addEventListener('change', render);
+  render();
+
+  /* ---------- parameter counter ---------- */
+  function counter() {
+    var n = +$('n').value, m = +$('m').value, base = m * (m + n + 1);
+    $('o-n').textContent = n; $('o-m').textContent = m;
+    $('ptable').innerHTML = [['RNN', 1], ['GRU', 3], ['LSTM', 4]].map(function (r) {
+      return '<tr><td>' + r[0] + '</td><td>' + (r[1] * base).toLocaleString('en-US') + '</td><td>× ' + r[1] + '</td></tr>';
+    }).join('');
+  }
+  ['n', 'm'].forEach(function (id) { $(id).addEventListener('input', counter); });
+  counter();
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
