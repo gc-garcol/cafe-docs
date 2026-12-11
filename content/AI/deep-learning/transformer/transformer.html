@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:24px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+svg.fig{display:block;width:100%;height:auto;background:#fff}
+.tokens{display:flex;gap:8px;flex-wrap:wrap;padding:4px 16px 0}
+.tok{min-height:40px;min-width:56px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font:500 15px var(--mono);cursor:pointer}
+.tok[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:110px 1fr 70px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+select{font:500 13px var(--mono);min-height:32px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.check{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:12px;margin-top:12px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.big-answer{font-family:var(--serif);font-size:44px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.2em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:820px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.nums td{font-family:var(--mono);font-size:12.5px}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Deep learning</div>
+  <h1>Transformer</h1>
+  <p class="lede">The architecture behind modern language models. No recurrence and no convolution: every token looks at every other token through self-attention, in parallel, and a stack of identical blocks turns plain token embeddings into contextualized ones.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=transformer">#transformer</a><a href="../../../../index.html#tag=self-attention">#self-attention</a><a href="../../../../index.html#tag=multi-head%20attention">#multi-head attention</a><a href="../../../../index.html#tag=positional%20encoding">#positional encoding</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>Two attention heads read the sentence <i>The cat sat on mat</i>. Their queries and keys are hand-designed so you can see what each one does. Head 1 looks at the previous token, which tracks word order. Head 2 looks for grammatical partners: the verb looks for a noun, nouns look for the verb, and <i>on</i> looks for its object. Click a token to see where it attends. Each row of a matrix sums to 1.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Two heads, two kinds of relation</span></div>
+    <div class="tokens" id="tokens" role="group" aria-label="Choose the query token"></div>
+    <svg id="heads" class="fig" viewBox="0 0 720 320" role="img" aria-labelledby="h-title h-desc">
+      <title id="h-title">Attention weight matrices for two heads</title>
+      <desc id="h-desc">Two five by five heatmaps side by side, one per head. Rows are the query tokens, columns are the key tokens, and darker cells mean more attention. The row of the selected token is outlined. With the causal mask on, every cell above the diagonal is empty. The selected row's weights are also listed in the readout.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Row: the token that asks · Column: the token it looks at · Darker: more weight</span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="beta">Sharpness</label><input type="range" id="beta" min="0" max="6" step="0.1" value="3"><output id="o-beta" for="beta"></output></div>
+      <label class="check"><input type="checkbox" id="mask"> causal mask (a decoder: no peeking ahead)</label>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Output of the selected token</div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p>Set sharpness to 0 and both heads spread evenly: the scores no longer matter. Turn on the causal mask and click <i>sat</i>: head 2 can still find <i>cat</i>, but <i>on</i> can no longer see <i>mat</i>, which comes later. A real model learns dozens of heads per layer, and each picks up its own relation.</p>
+</section>
+
+<section>
+  <h2>1. The big picture</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">One transformer block, stacked N times</span></div>
+    <svg id="block" class="fig" viewBox="0 0 720 420" role="img" aria-labelledby="b-title b-desc">
+      <title id="b-title">Transformer block</title>
+      <desc id="b-desc">From the bottom: input tokens become token embeddings, and positional encodings are added. The sum enters a block made of multi-head self-attention followed by add and layer norm, then a feed-forward network followed by add and layer norm. Residual arrows skip around each sublayer. The block repeats N times. At the top, a linear layer and softmax give next-token probabilities, or the vectors are used as contextualized embeddings.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Blue: learned layers · Black: data · Curved arrows: residual connections</span></div>
+  </figure>
+  <ol class="tight">
+    <li><b>Tokenize and embed.</b> Text is split into tokens, and each token id picks a learned vector of size $d_{\text{model}}$ from an embedding table.</li>
+    <li><b>Add position.</b> Attention by itself ignores order, so a positional encoding is added to each vector.</li>
+    <li><b>Run $N$ identical blocks.</b> Each block lets tokens exchange information (attention) and then processes each token on its own (feed-forward).</li>
+    <li><b>Read out.</b> For a language model, a final linear layer maps each vector to a score per vocabulary word, and softmax turns scores into next-token probabilities.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>2. Scaled dot-product attention</h2>
+  <p>Every token vector $\mathbf{x}_i$ is projected three ways: a query $\mathbf{q}_i = W_Q\mathbf{x}_i$ (what am I looking for?), a key $\mathbf{k}_i = W_K\mathbf{x}_i$ (what do I offer?) and a value $\mathbf{v}_i = W_V\mathbf{x}_i$ (what do I pass on?). Stacking all tokens as rows:</p>
+  <div class="formula">$$\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^{\mathsf T}}{\sqrt{d_k}} + M\right)V$$</div>
+  <ul class="tight">
+    <li>$QK^{\mathsf T}$ is an $n\times n$ table of scores, one per pair of tokens. These are the matrices in Fig 1.</li>
+    <li>Dividing by $\sqrt{d_k}$ keeps the scores from growing with the vector size. Without it, softmax saturates into a one-hot choice and the gradients vanish. The sharpness slider plays the role of this scale.</li>
+    <li>$M$ is the mask: $0$ where allowed and $-\infty$ where not. A causal mask blocks every key after the query, so a decoder cannot read the future it is trying to predict.</li>
+    <li>Softmax makes each row a set of weights that sum to 1, and the output for token $i$ is the weighted average of the values.</li>
+  </ul>
+  <p class="callout">An RNN passes information along a chain, one step at a time. Attention connects every pair of tokens in a single step.</p>
+</section>
+
+<section>
+  <h2>3. Multi-head attention</h2>
+  <p>One set of weights averages everything into one relation. Multi-head attention runs $h$ smaller attentions in parallel, each with its own $W_Q, W_K, W_V$ of width $d_k = d_{\text{model}}/h$, and joins the results:</p>
+  <div class="formula">$$\operatorname{MultiHead}(X) = \big[\,\text{head}_1;\ \dots;\ \text{head}_h\,\big]\,W_O,\qquad \text{head}_j = \operatorname{Attention}(XW_Q^{j}, XW_K^{j}, XW_V^{j})$$</div>
+  <p>The cost is the same as one full-width head, but now one head can track position, another syntax, another coreference ("it" → "cat"). Studies of trained models find heads like these, along with many that are hard to interpret.</p>
+</section>
+
+<section>
+  <h2>4. Positional encoding</h2>
+  <p>Shuffle the tokens and attention gives the same set of outputs, just reordered. To know that <i>cat</i> comes before <i>sat</i>, each position gets its own vector added to the embedding. The original transformer uses sines and cosines at geometrically spaced frequencies:</p>
+  <div class="formula">$$PE_{(p,\,2i)} = \sin\!\left(\frac{p}{10000^{2i/d}}\right),\qquad PE_{(p,\,2i+1)} = \cos\!\left(\frac{p}{10000^{2i/d}}\right)$$</div>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Sinusoidal positional encoding</span></div>
+    <svg id="pe" class="fig" viewBox="0 0 720 260" role="img" aria-labelledby="pe-title pe-desc">
+      <title id="pe-title">Positional encoding heatmap and similarity</title>
+      <desc id="pe-desc">Left: a heatmap with positions 0 to 49 down the rows and encoding dimensions across the columns. Early dimensions oscillate fast, later ones slowly. Right: the dot product between the encoding of the chosen position and every other position, highest at the chosen position and falling off with distance.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Orange: positive · Blue: negative · Right: similarity to the chosen position</span><span class="live" id="pe-live"></span></div>
+  </figure>
+  <div class="panel" style="margin-top:16px">
+    <div class="row"><label for="pos">Position p</label><input type="range" id="pos" min="0" max="49" step="1" value="20"><output id="o-pos" for="pos"></output></div>
+    <div class="row"><label for="dm">Dimension d</label><input type="range" id="dm" min="8" max="128" step="8" value="64"><output id="o-dm" for="dm"></output></div>
+  </div>
+  <p>Fast dimensions tell neighbors apart and slow dimensions tell far-apart regions apart, much like the digits of a clock. Nearby positions get similar vectors. Most modern LLMs instead use <b>rotary position embeddings</b> (RoPE), which rotate the queries and keys by an angle that depends on position, so the attention score depends on the relative distance.</p>
+</section>
+
+<section>
+  <h2>5. Residuals, LayerNorm and the feed-forward network</h2>
+  <p>Each block wraps its two sublayers in the same pattern. In the pre-norm form used by most current models:</p>
+  <div class="formula">$$\mathbf{x} \leftarrow \mathbf{x} + \operatorname{MultiHead}\big(\operatorname{LN}(\mathbf{x})\big),\qquad \mathbf{x} \leftarrow \mathbf{x} + \operatorname{FFN}\big(\operatorname{LN}(\mathbf{x})\big)$$</div>
+  <ul class="tight">
+    <li><b>Residual connection.</b> Each sublayer adds a correction to $\mathbf{x}$ instead of replacing it, so gradients reach the bottom of a 100-layer stack, as in ResNet and the LSTM cell state.</li>
+    <li><b>Layer normalization</b> rescales each token vector to zero mean and unit variance, then applies a learned scale and shift. It keeps activations in range at every depth.</li>
+    <li><b>Feed-forward network.</b> A two-layer <a href="../feedforward-neural-network/feedforward-neural-network.html">MLP</a> applied to each token separately: $\operatorname{FFN}(\mathbf{x}) = W_2\,f(W_1\mathbf{x} + \mathbf{b}_1) + \mathbf{b}_2$, with a hidden width of about $4\,d_{\text{model}}$ and a GELU or SwiGLU <a href="../activation-functions/activation-functions.html">activation</a>. Attention mixes information across tokens; the FFN processes it within each token, and it holds about two thirds of the parameters.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. Three families</h2>
+  <table class="ops">
+    <thead><tr><th>Family</th><th>Attention</th><th>Trained to</th><th>Examples</th></tr></thead>
+    <tbody>
+      <tr><td>Encoder-only</td><td>Bidirectional: every token sees all others</td><td>Fill in masked tokens</td><td>BERT, RoBERTa; embeddings and classification</td></tr>
+      <tr><td>Decoder-only</td><td>Causal: each token sees only earlier ones</td><td>Predict the next token</td><td>GPT, Llama, Claude; chat and code</td></tr>
+      <tr><td>Encoder–decoder</td><td>Encoder bidirectional, decoder causal plus cross-attention to the encoder</td><td>Map one sequence to another</td><td>Original Transformer, T5; translation, summarization</td></tr>
+    </tbody>
+  </table>
+  <p>The same block also works outside text. A Vision Transformer cuts an image into $16\times16$ patches and treats each patch as a token. Audio, protein sequences and the denoiser inside many <a href="../diffusion-model/diffusion-model.html">diffusion models</a> use it too.</p>
+</section>
+
+<section>
+  <h2>7. Count the parameters</h2>
+  <p>Per block, attention has four $d\times d$ matrices ($W_Q, W_K, W_V, W_O$) and the FFN has two $d\times 4d$ matrices, so a block holds about $12\,d^2$ weights. Add the embedding table, $V\times d$ for a vocabulary of $V$ tokens.</p>
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="L">Layers N</label><input type="range" id="L" min="1" max="96" step="1" value="12"><output id="o-L" for="L"></output></div>
+      <div class="row"><label for="d">d_model</label><input type="range" id="d" min="64" max="12288" step="64" value="768"><output id="o-d" for="d"></output></div>
+      <div class="row"><label for="V">Vocabulary</label><input type="range" id="V" min="1000" max="256000" step="1000" value="50000"><output id="o-V" for="V"></output></div>
+      <div class="btns">
+        <button type="button" class="btn" data-preset="12,768,50257,1024">GPT-2 small</button>
+        <button type="button" class="btn" data-preset="48,1600,50257,1024">GPT-2 XL</button>
+        <button type="button" class="btn" data-preset="96,12288,50257,2048">GPT-3</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Total parameters</div>
+      <div class="big-answer" id="pc"></div>
+      <pre class="readout" id="pc-detail" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p>The GPT-2 small preset gives about 124 million, its published size. The count grows with $N d^2$, but attention's compute also grows with the square of the context length $n$, because every token scores every other: $O(n^2 d)$ per layer. That is why long contexts are expensive and why tricks such as FlashAttention, sliding windows and KV caches matter.</p>
+</section>
+
+<section>
+  <h2>8. The same thing in code</h2>
+  <pre class="code"><span class="k">import</span> torch, torch.nn <span class="k">as</span> nn, torch.nn.functional <span class="k">as</span> F
+
+<span class="k">class</span> Block(nn.Module):
+    <span class="k">def</span> __init__(self, d, h):
+        super().__init__()
+        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.qkv, self.out = nn.Linear(d, <span class="t">3</span> * d), nn.Linear(d, d)
+        self.ffn = nn.Sequential(nn.Linear(d, <span class="t">4</span> * d), nn.GELU(), nn.Linear(<span class="t">4</span> * d, d))
+        self.h = h
+
+    <span class="k">def</span> forward(self, x):                       <span class="c"># x: (batch, n, d)</span>
+        B, n, d = x.shape
+        q, k, v = self.qkv(self.ln1(x)).split(d, dim=<span class="t">-1</span>)
+        q, k, v = (t.view(B, n, self.h, d // self.h).transpose(<span class="t">1</span>, <span class="t">2</span>) <span class="k">for</span> t <span class="k">in</span> (q, k, v))
+        a = F.scaled_dot_product_attention(q, k, v, is_causal=<span class="k">True</span>)
+        x = x + self.out(a.transpose(<span class="t">1</span>, <span class="t">2</span>).reshape(B, n, d))   <span class="c"># residual 1</span>
+        <span class="k">return</span> x + self.ffn(self.ln2(x))                          <span class="c"># residual 2</span></pre>
+  <p>Related: <a href="../sequence-models-transformers/sequence-models-transformers.html">Sequence Models and Transformers</a>, <a href="../line-to-llm/line-to-llm.html">From a Line to an LLM</a>, <a href="../lstm-network/lstm-network.html">LSTM Network</a> and <a href="../../../math/matrices/matrices.html">Matrices</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, attrs) {
+    var a = { x: x, y: y, 'text-anchor': 'middle', 'font-size': 12, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' };
+    for (var k in attrs || {}) a[k] = attrs[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var nm = (c.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(c);
+    });
+  }
+
+  /* ---------- Fig 1: two heads ---------- */
+  var TOK = ['The', 'cat', 'sat', 'on', 'mat'];
+  var TYPE = ['det', 'noun', 'verb', 'prep', 'noun'];
+  // head 2 features: [noun, verb, prep]; query says what a token looks for, key says what it is
+  var KEY = { det: [0, 0, 0], noun: [1, 0, 0], verb: [0, 1, 0], prep: [0, 0, 1] };
+  var QUERY = { det: [1, 0, 0], noun: [0, 1, 0.4], verb: [1, 0, 0], prep: [1, 0, 0] };
+  var sel = 2;
+  function softmaxRow(s) {
+    var m = -Infinity; s.forEach(function (v) { if (v > m) m = v; });
+    var e = s.map(function (v) { return v === -Infinity ? 0 : Math.exp(v - m); }), z = e.reduce(function (a, b) { return a + b; }, 0);
+    return e.map(function (v) { return v / z; });
+  }
+  function weights(head) {
+    var beta = +$('beta').value, masked = $('mask').checked, W = [];
+    for (var i = 0; i < 5; i++) {
+      var s = [];
+      for (var j = 0; j < 5; j++) {
+        var sc;
+        if (head === 0) sc = j === i - 1 ? 1 : (i === 0 && j === 0 ? 1 : 0);
+        else { var q = QUERY[TYPE[i]], k = KEY[TYPE[j]]; sc = q[0] * k[0] + q[1] * k[1] + q[2] * k[2]; if (i === j) sc -= 0.5; }
+        s.push(masked && j > i ? -Infinity : beta * sc);
+      }
+      W.push(softmaxRow(s));
+    }
+    return W;
+  }
+  (function () {
+    var box = $('tokens');
+    TOK.forEach(function (t, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'tok'; b.textContent = t; b.setAttribute('data-no-i18n', '');
+      b.addEventListener('click', function () { sel = i; renderHeads(); });
+      box.appendChild(b);
+    });
+  })();
+  function renderHeads() {
+    $('o-beta').textContent = (+$('beta').value).toFixed(1);
+    Array.prototype.forEach.call($('tokens').children, function (b, i) { b.setAttribute('aria-pressed', i === sel ? 'true' : 'false'); });
+    var svg = $('heads'); clear(svg);
+    var Ws = [weights(0), weights(1)], cell = 46, names = ['Head 1: previous token', 'Head 2: grammatical partner'];
+    Ws.forEach(function (W, h) {
+      var ox = 90 + h * 340, oy = 50;
+      txt(svg, ox + 2.5 * cell, 22, names[h], { 'font-family': 'Geist, sans-serif', 'font-size': 13, 'font-weight': 600 });
+      TOK.forEach(function (t, j) { txt(svg, ox + j * cell + cell / 2, oy - 8, t, { 'font-size': 11, fill: '#5a6580' }); });
+      TOK.forEach(function (t, i) { txt(svg, ox - 8, oy + i * cell + cell / 2 + 4, t, { 'font-size': 11, fill: i === sel ? '#bf4520' : '#5a6580', 'text-anchor': 'end', 'font-weight': i === sel ? 600 : 400 }); });
+      for (var i = 0; i < 5; i++) for (var j = 0; j < 5; j++) {
+        var w = W[i][j], blocked = $('mask').checked && j > i;
+        el('rect', { x: ox + j * cell, y: oy + i * cell, width: cell - 2, height: cell - 2, fill: blocked ? '#f1f1f1' : 'rgba(46,90,168,' + (0.06 + 0.9 * w).toFixed(3) + ')', stroke: '#fff' }, svg);
+        if (!blocked) txt(svg, ox + j * cell + cell / 2 - 1, oy + i * cell + cell / 2 + 3, w.toFixed(2), { 'font-size': 10, fill: w > 0.5 ? '#fff' : '#2d3142' });
+      }
+      el('rect', { x: ox - 2, y: oy + sel * cell - 2, width: 5 * cell + 2, height: cell + 2, fill: 'none', stroke: '#bf4520', 'stroke-width': 2.5, rx: 3 }, svg);
+    });
+    txt(svg, 360, 312, 'columns: keys · rows: queries', { 'font-size': 10, fill: '#5a6580' });
+    function top(W) { var r = W[sel], b = 0; r.forEach(function (v, j) { if (v > r[b]) b = j; }); return TOK[b] + ' (' + r[b].toFixed(2) + ')'; }
+    $('live').textContent = TOK[sel] + ' → head 1: ' + top(Ws[0]) + ' · head 2: ' + top(Ws[1]);
+    var lines = ['query token: ' + TOK[sel], ''];
+    [0, 1].forEach(function (h) {
+      lines.push('head ' + (h + 1) + ' mixes values:');
+      lines.push('  ' + TOK.map(function (t, j) { return t + ' ' + Ws[h][sel][j].toFixed(2); }).join('  '));
+    });
+    lines.push('', 'output = [head 1 ; head 2] · W_O');
+    $('readout').textContent = lines.join('\n');
+  }
+  $('beta').addEventListener('input', renderHeads);
+  $('mask').addEventListener('change', renderHeads);
+  renderHeads();
+
+  /* ---------- Fig 2: block diagram ---------- */
+  (function () {
+    var svg = $('block');
+    var defs = el('defs', {}, svg);
+    var m = el('marker', { id: 'ah', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#2d3142' }, m);
+    function box(x, y, w, h, s, fill, col) {
+      el('rect', { x: x, y: y, width: w, height: h, rx: 8, fill: fill || '#cfe0fa', stroke: '#2e5aa8', 'stroke-width': 1.5 }, svg);
+      txt(svg, x + w / 2, y + h / 2 + 5, s, { 'font-family': 'Geist, sans-serif', 'font-size': 13, fill: col || '#2d3142', 'font-weight': 600 });
+    }
+    function up(x, y1, y2) { el('line', { x1: x, y1: y1, x2: x, y2: y2 + 4, stroke: '#2d3142', 'stroke-width': 1.5, 'marker-end': 'url(#ah)' }, svg); }
+    var cx = 360, w = 260, x = cx - w / 2;
+    ['The', 'cat', 'sat', 'on', 'mat'].forEach(function (t, i) {
+      el('rect', { x: 240 + i * 50, y: 392, width: 42, height: 22, fill: '#fff', stroke: '#2d3142' }, svg);
+      txt(svg, 261 + i * 50, 407, t, { 'font-size': 11 });
+    });
+    up(cx, 390, 366);
+    box(x, 336, w, 30, 'Token embedding', '#fff');
+    up(cx, 336, 316);
+    el('circle', { cx: cx, cy: 304, r: 11, fill: '#fff', stroke: '#2d3142' }, svg); txt(svg, cx, 309, '+', { 'font-size': 15 });
+    txt(svg, cx + 22, 308, 'positional encoding', { 'text-anchor': 'start', 'font-size': 11, fill: '#5a6580' });
+    up(cx, 293, 272);
+    el('rect', { x: x - 40, y: 70, width: w + 80, height: 200, rx: 14, fill: '#eef3fc', stroke: '#2e5aa8', 'stroke-dasharray': '6 4' }, svg);
+    txt(svg, x + w + 30, 90, '× N', { 'font-size': 16, 'font-weight': 600, fill: '#2e5aa8', 'font-family': 'Geist, sans-serif' });
+    box(x, 220, w, 36, 'Multi-head self-attention');
+    box(x, 178, w, 26, 'Add & LayerNorm', '#fff');
+    box(x, 124, w, 36, 'Feed-forward network');
+    box(x, 82, w, 26, 'Add & LayerNorm', '#fff');
+    up(cx, 220, 204); up(cx, 178, 160); up(cx, 124, 108);
+    el('path', { d: 'M' + (x - 4) + ',262 C' + (x - 34) + ',262 ' + (x - 34) + ',191 ' + (x - 2) + ',191', fill: 'none', stroke: '#bf4520', 'stroke-width': 1.6, 'marker-end': 'url(#ah)' }, svg);
+    el('path', { d: 'M' + (x - 4) + ',170 C' + (x - 34) + ',170 ' + (x - 34) + ',95 ' + (x - 2) + ',95', fill: 'none', stroke: '#bf4520', 'stroke-width': 1.6, 'marker-end': 'url(#ah)' }, svg);
+    txt(svg, x - 44, 230, 'residual', { 'font-size': 10, fill: '#bf4520', 'text-anchor': 'end' });
+    up(cx, 82, 56);
+    box(x, 22, w, 32, 'Linear + softmax → next token', '#5b8fd9', '#fff');
+  })();
+
+  /* ---------- Fig 3: positional encoding ---------- */
+  function pe(p, i, d) { var k = Math.floor(i / 2), f = Math.pow(10000, 2 * k / d); return i % 2 ? Math.cos(p / f) : Math.sin(p / f); }
+  function renderPE() {
+    var p = +$('pos').value, d = +$('dm').value, P = 50;
+    $('o-pos').textContent = p; $('o-dm').textContent = d;
+    var svg = $('pe'); clear(svg);
+    var ox = 40, oy = 14, W = 380, Hh = 230, cw = W / d, ch = Hh / P;
+    for (var r = 0; r < P; r++) for (var i = 0; i < d; i++) {
+      var v = pe(r, i, d);
+      el('rect', { x: ox + i * cw, y: oy + r * ch, width: cw + 0.3, height: ch + 0.3, fill: v >= 0 ? 'rgba(191,69,32,' + (0.08 + 0.85 * v).toFixed(3) + ')' : 'rgba(46,90,168,' + (0.08 - 0.85 * v).toFixed(3) + ')' }, svg);
+    }
+    el('rect', { x: ox - 1, y: oy + p * ch - 1, width: W + 2, height: ch + 2, fill: 'none', stroke: '#2d3142', 'stroke-width': 1.5 }, svg);
+    txt(svg, ox - 6, oy + 8, '0', { 'font-size': 10, fill: '#5a6580', 'text-anchor': 'end' });
+    txt(svg, ox - 6, oy + Hh, '49', { 'font-size': 10, fill: '#5a6580', 'text-anchor': 'end' });
+    txt(svg, ox + W / 2, oy + Hh + 14, 'dimension →', { 'font-size': 10, fill: '#5a6580' });
+    // similarity
+    var sx0 = 460, sw = 240, sims = [], mx = 0, mn = 0;
+    for (r = 0; r < P; r++) { var s = 0; for (i = 0; i < d; i++) s += pe(p, i, d) * pe(r, i, d); sims.push(s); mx = Math.max(mx, s); mn = Math.min(mn, s); }
+    el('line', { x1: sx0, y1: oy, x2: sx0, y2: oy + Hh, stroke: '#bfc0c0' }, svg);
+    var path = '';
+    sims.forEach(function (s, r2) { var X = sx0 + (s - Math.min(0, mn)) / (mx - Math.min(0, mn)) * sw; path += (r2 ? 'L' : 'M') + X.toFixed(1) + ',' + (oy + r2 * ch + ch / 2).toFixed(1); });
+    el('path', { d: path, fill: 'none', stroke: '#bf4520', 'stroke-width': 2 }, svg);
+    el('circle', { cx: sx0 + (sims[p] - Math.min(0, mn)) / (mx - Math.min(0, mn)) * sw, cy: oy + p * ch + ch / 2, r: 4, fill: '#bf4520' }, svg);
+    txt(svg, sx0 + sw / 2, oy + Hh + 14, 'PE(p) · PE(row)', { 'font-size': 10, fill: '#5a6580' });
+    $('pe-live').textContent = 'p = ' + p + ' · neighbor similarity ' + (sims[Math.min(P - 1, p + 1)] / sims[p]).toFixed(2) + ' · 10 away ' + (sims[Math.min(P - 1, p + 10)] / sims[p]).toFixed(2);
+  }
+  $('pos').addEventListener('input', renderPE); $('dm').addEventListener('input', renderPE);
+  renderPE();
+
+  /* ---------- parameter counter ---------- */
+  var CTX = 1024, VEX = null;
+  function fmt(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : (n / 1e3).toFixed(0) + 'K'; }
+  function renderPC() {
+    var L = +$('L').value, d = +$('d').value, V = VEX || +$('V').value;
+    $('o-L').textContent = L; $('o-d').textContent = d; $('o-V').textContent = V.toLocaleString('en-US');
+    var attn = 4 * d * d + 4 * d, ffn = 8 * d * d + 5 * d, ln = 4 * d, block = attn + ffn + ln;
+    var emb = V * d + CTX * d, total = L * block + emb + 2 * d;
+    $('pc').textContent = fmt(total);
+    $('pc-detail').textContent =
+      'per block      = ' + fmt(block) + '  (attention ' + fmt(attn) + ', FFN ' + fmt(ffn) + ')\n' +
+      'all ' + L + ' blocks  = ' + fmt(L * block) + '\n' +
+      'embeddings     = ' + fmt(emb) + '  (tokens + ' + CTX + ' positions, output tied)\n' +
+      'FFN share      = ' + (100 * L * ffn / total).toFixed(0) + '% of all weights';
+  }
+  ['L', 'd', 'V'].forEach(function (id) { $(id).addEventListener('input', function () { CTX = 1024; VEX = null; renderPC(); }); });
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = b.getAttribute('data-preset').split(',').map(Number);
+      $('L').value = p[0]; $('d').value = p[1]; $('V').value = p[2]; VEX = p[2]; CTX = p[3];
+      renderPC();
+    });
+  });
+  renderPC();
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
