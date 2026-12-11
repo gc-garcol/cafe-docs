@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Underfitting vs Overfitting: the bias-variance trade-off</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.2;margin:28px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.planes{display:grid;grid-template-columns:1fr 1fr}
+.planes>*{display:block;width:100%;height:auto;background:#fff}
+.planes>*+*{border-left:1px solid var(--rule)}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:72px 1fr 64px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.big-answer{font-family:var(--serif);font-size:44px;line-height:1.1;margin:4px 0 8px;color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:880px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+/* the 3 x 3 gallery */
+.gallery{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));border-top:1px solid var(--rule)}
+.gallery>div{padding:12px 14px;border-bottom:1px solid var(--rule)}
+.gallery>div+div{border-left:1px solid var(--rule)}
+.gallery .colhead{padding:10px 14px;background:var(--paper-2)}
+.gallery .colhead .card-title{font-size:19px}
+.gallery .rowhead{display:flex;flex-direction:column;justify-content:center;gap:4px}
+.gallery .rowhead .card-title{font-size:19px}
+.gallery .rowhead p{margin:0}
+.gallery svg{display:block;width:100%;height:auto}
+.gallery .cell p{margin:8px 0 0;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.gallery .regime{display:none;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
+.under{color:#8a5a00}.good{color:#2f7a4d}.over{color:var(--accent)}
+.takeaways{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:16px}
+@media (max-width:860px){.controls,.takeaways{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:760px){
+  .gallery{grid-template-columns:1fr}
+  .gallery>div+div{border-left:0}
+  .gallery .colhead{display:none}
+  .gallery .rowhead{background:var(--paper-2)}
+  .gallery .regime{display:block}
+}
+@media (max-width:560px){.planes{grid-template-columns:1fr}.planes>*+*{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Model evaluation</div>
+  <h1>Underfitting vs Overfitting</h1>
+  <p class="lede">A model can fail in two opposite ways: too simple to see the pattern, or so flexible that it learns the noise. See both in regression, classification and deep learning, then split the test error into bias, variance and noise.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=underfitting">#underfitting</a><a href="../../../../index.html#tag=overfitting">#overfitting</a><a href="../../../../index.html#tag=bias-variance">#bias-variance</a><a href="../../../../index.html#tag=generalization">#generalization</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>The dashed curve is the true pattern. We draw 30 different training sets of 15 noisy points from it and fit a polynomial of the chosen degree to each one. The thin lines are the 30 fits and the thick line is their average. If the average misses the truth, that miss is <b>bias</b>. If the thin lines scatter far from their average, that spread is <b>variance</b>. Move the degree and watch one shrink while the other grows.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Many fits of one model, and the error split by degree</span></div>
+    <div class="planes">
+      <svg id="fits" viewBox="0 0 360 300" role="img" aria-labelledby="fits-title fits-desc">
+        <title id="fits-title">Thirty polynomial fits from thirty training sets</title>
+        <desc id="fits-desc">A gray dashed curve shows the true function. Thirty thin blue curves are fits from different noisy training sets, and a thick dark curve is their average. Orange dots show one of the training sets. At low degree the curves agree with each other but miss the truth; at high degree they swing apart.</desc>
+      </svg>
+      <svg id="curve" viewBox="0 0 360 300" role="img" aria-labelledby="curve-title curve-desc">
+        <title id="curve-title">Bias squared, variance and total error by polynomial degree</title>
+        <desc id="curve-desc">A line chart with degree from 1 to 10 on the horizontal axis and error on a logarithmic vertical axis. The orange bias squared line falls as degree grows, the blue variance line rises, and the dark total error line is U-shaped with a minimum in the middle. A dashed gray line marks the noise floor and a vertical marker shows the chosen degree.</desc>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">Left: 30 fits and their mean · Right: error parts vs degree</span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="deg">Degree</label><input type="range" id="deg" min="1" max="10" step="1" value="1"><output id="o-deg" for="deg"></output></div>
+      <div class="row"><label for="noise">Noise σ</label><input type="range" id="noise" min="1" max="6" step="1" value="3"><output id="o-noise" for="noise"></output></div>
+      <div class="btns">
+        <button type="button" class="btn" data-deg="1">Underfit (1)</button>
+        <button type="button" class="btn" data-deg="3">Good (3)</button>
+        <button type="button" class="btn" data-deg="9">Overfit (9)</button>
+        <button type="button" class="btn" id="redraw">New training sets</button>
+      </div>
+      <div class="legend" aria-label="Legend">
+        <span><i class="sw" style="background:#bf4520"></i>bias²</span>
+        <span><i class="sw" style="background:#2e5aa8"></i>variance</span>
+        <span><i class="sw" style="background:#2d3142"></i>total</span>
+        <span><i class="sw" style="background:#8a8f9c"></i>noise σ²</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow">Expected test error</div>
+      <div class="big-answer" id="answer"></div>
+      <pre class="readout" id="readout" aria-live="polite"></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. One idea, three settings</h2>
+  <p>Underfitting and overfitting look different depending on the task, but the story is always the same. The columns go from too simple, to just right, to too flexible.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Underfitting, a good fit and overfitting</span></div>
+    <div class="gallery">
+      <div class="colhead"></div>
+      <div class="colhead"><span class="card-title under">Underfitting</span></div>
+      <div class="colhead"><span class="card-title good">Good fit</span></div>
+      <div class="colhead"><span class="card-title over">Overfitting</span></div>
+
+      <div class="rowhead"><span class="card-title">Regression</span><p class="hint">fit a continuous value</p></div>
+      <div class="cell">
+        <p class="regime under">Underfitting</p>
+        <svg id="g-reg-under" viewBox="0 0 220 150" role="img" aria-labelledby="gru-t gru-d"><title id="gru-t">A straight line through U-shaped data</title><desc id="gru-d">Points follow a U shape, but the fitted model is a straight line that misses both ends and the bottom.</desc></svg>
+        <p>The model is too simple to capture the pattern.</p>
+      </div>
+      <div class="cell">
+        <p class="regime good">Good fit</p>
+        <svg id="g-reg-good" viewBox="0 0 220 150" role="img" aria-labelledby="grg-t grg-d"><title id="grg-t">A parabola through U-shaped data</title><desc id="grg-d">The fitted curve is a smooth parabola that follows the U shape and passes between the noisy points.</desc></svg>
+        <p>The model captures the true pattern in the data.</p>
+      </div>
+      <div class="cell">
+        <p class="regime over">Overfitting</p>
+        <svg id="g-reg-over" viewBox="0 0 220 150" role="img" aria-labelledby="gro-t gro-d"><title id="gro-t">A jagged line through every point</title><desc id="gro-d">The fitted curve zigzags through every single point, following the noise instead of the U shape.</desc></svg>
+        <p>The model is too complex and fits the noise.</p>
+      </div>
+
+      <div class="rowhead"><span class="card-title">Classification</span><p class="hint">separate classes</p></div>
+      <div class="cell">
+        <p class="regime under">Underfitting</p>
+        <svg id="g-cls-under" viewBox="0 0 220 150" role="img" aria-labelledby="gcu-t gcu-d"><title id="gcu-t">A straight decision boundary</title><desc id="gcu-d">Blue and red points are separated by a curved true boundary, but the model splits the plane with a straight line, so many points fall on the wrong side.</desc></svg>
+        <p>A boundary that is too simple, such as a straight line.</p>
+      </div>
+      <div class="cell">
+        <p class="regime good">Good fit</p>
+        <svg id="g-cls-good" viewBox="0 0 220 150" role="img" aria-labelledby="gcg-t gcg-d"><title id="gcg-t">A smooth curved decision boundary</title><desc id="gcg-d">A smooth curve separates the blue region from the red region. A few mislabeled points sit on the wrong side, which is fine.</desc></svg>
+        <p>A smooth boundary that follows how the classes really split.</p>
+      </div>
+      <div class="cell">
+        <p class="regime over">Overfitting</p>
+        <svg id="g-cls-over" viewBox="0 0 220 150" role="img" aria-labelledby="gco-t gco-d"><title id="gco-t">A ragged decision boundary with islands</title><desc id="gco-d">A one-nearest-neighbor classifier carves small islands around every mislabeled point, giving a ragged boundary that fits the training data too closely.</desc></svg>
+        <p>A ragged boundary with islands around every noisy label.</p>
+      </div>
+
+      <div class="rowhead"><span class="card-title">Deep learning</span><p class="hint">training vs validation error</p></div>
+      <div class="cell">
+        <p class="regime under">Underfitting</p>
+        <svg id="g-dl-under" viewBox="0 0 220 150" role="img" aria-labelledby="gdu-t gdu-d"><title id="gdu-t">Both error curves stay high</title><desc id="gdu-d">Training and validation error fall a little and then flatten at a high level, close to each other.</desc></svg>
+        <p>Training and validation error are both high and close.</p>
+      </div>
+      <div class="cell">
+        <p class="regime good">Good fit</p>
+        <svg id="g-dl-good" viewBox="0 0 220 150" role="img" aria-labelledby="gdg-t gdg-d"><title id="gdg-t">Both error curves fall low</title><desc id="gdg-d">Training and validation error both fall to a low level, with a small gap between them.</desc></svg>
+        <p>Both errors are low and the model generalizes.</p>
+      </div>
+      <div class="cell">
+        <p class="regime over">Overfitting</p>
+        <svg id="g-dl-over" viewBox="0 0 220 150" role="img" aria-labelledby="gdo-t gdo-d"><title id="gdo-t">Validation error turns upward</title><desc id="gdo-d">Training error keeps falling toward zero, while validation error reaches a minimum, marked by a dashed line, and then rises.</desc></svg>
+        <p>Training error keeps falling, but validation error turns up.</p>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="hint">Orange: model · Gray dashed: truth · Red / blue: training / validation error</span></div>
+  </figure>
+
+  <p>Read each column across the rows:</p>
+  <ul class="tight">
+    <li><b>Underfitting.</b> A straight line through a U, a straight wall between two classes that curve around each other, a network too small to drive even its training error down. The model is wrong on the data it has already seen.</li>
+    <li><b>Good fit.</b> The model has about as much flexibility as the real pattern needs. It still misses some points, because those misses are noise, and no model should chase noise.</li>
+    <li><b>Overfitting.</b> The model bends to every point, including the noisy ones. It is nearly perfect on its training data and worse on anything new.</li>
+  </ul>
+  <div class="callout">Underfitting is wrong everywhere. Overfitting is right only where it has looked.</div>
+</section>
+
+<section>
+  <h2>2. The bias-variance decomposition</h2>
+  <p>Say the data come from $y = f(x) + \varepsilon$, where $f$ is the true pattern and $\varepsilon$ is noise with mean $0$ and variance $\sigma^2$. Train a model on a random training set and call its prediction $\hat f(x)$. Because the training set is random, $\hat f(x)$ is random too. Its expected squared error at a point $x$ splits into three parts:</p>
+  <div class="formula">$$\mathbb{E}\Big[\big(y-\hat f(x)\big)^2\Big] \;=\; \underbrace{\Big(\mathbb{E}\big[\hat f(x)\big]-f(x)\Big)^2}_{\text{Bias}^2} \;+\; \underbrace{\mathbb{E}\Big[\big(\hat f(x)-\mathbb{E}[\hat f(x)]\big)^2\Big]}_{\text{Variance}} \;+\; \underbrace{\sigma^2}_{\text{noise}}$$</div>
+  <ul class="tight">
+    <li><b>Bias</b> is how far the <em>average</em> model is from the truth. It comes from assumptions that are too simple, for example "the answer is a straight line". This is underfitting.</li>
+    <li><b>Variance</b> is how much the model changes when you swap the training set for another one from the same source. It comes from too much flexibility. This is overfitting.</li>
+    <li><b>Noise</b> $\sigma^2$ is the irreducible error. No model can predict the random part of $y$, so even the perfect model $\hat f = f$ pays it.</li>
+  </ul>
+
+  <h3>Where the formula comes from</h3>
+  <p>Write $\bar f(x) = \mathbb{E}[\hat f(x)]$ for the average prediction. Add and subtract $f(x)$ and $\bar f(x)$ inside the square:</p>
+  <div class="formula">$$y-\hat f = \underbrace{\varepsilon}_{\text{noise}} + \underbrace{\big(f-\bar f\big)}_{\text{bias}} + \underbrace{\big(\bar f-\hat f\big)}_{\text{spread}}$$</div>
+  <p>Square it and take the expectation. The noise $\varepsilon$ is independent of the training set and has mean $0$, and the spread $\bar f-\hat f$ has mean $0$ by definition. So every cross term has expectation $0$, and only the three squares are left: $\sigma^2$, the squared bias, and the variance.</p>
+
+  <h3>The trade-off</h3>
+  <p>As a model gets more flexible, its bias goes down and its variance goes up. Total error is their sum plus a constant floor, so it traces a U shape, which is the dark curve in Fig 1. The bottom of the U is the best capacity for this amount of data and this much noise. Try raising the noise in the lab: the best degree moves left, because noisy data reward a simpler model.</p>
+  <table class="ops">
+    <thead><tr><th>Regime</th><th>Bias</th><th>Variance</th><th>Training error</th><th>Validation error</th></tr></thead>
+    <tbody>
+      <tr><td><b class="under">Underfitting</b></td><td>High</td><td>Low</td><td>High</td><td>High, close to training</td></tr>
+      <tr><td><b class="good">Good fit</b></td><td>Low enough</td><td>Low enough</td><td>Low</td><td>Low, small gap</td></tr>
+      <tr><td><b class="over">Overfitting</b></td><td>Low</td><td>High</td><td>Very low</td><td>High, large gap</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>3. Diagnose it from the learning curves</h2>
+  <p>In practice you never see $f$, so you cannot measure bias and variance directly. You see training error and validation error, and that is enough.</p>
+  <ul class="tight">
+    <li><b>Training error is high.</b> The model cannot even fit what it has seen: underfitting, high bias. More data will not help.</li>
+    <li><b>Training error is low but validation error is much higher.</b> The gap is the generalization gap: overfitting, high variance. More data usually helps.</li>
+    <li><b>Validation error falls and then rises during training.</b> The network starts to memorize after the turning point. Keep the weights from the epoch with the lowest validation error. This is early stopping.</li>
+  </ul>
+
+  <h3>What to do about it</h3>
+  <table class="ops">
+    <thead><tr><th>If you are underfitting (high bias)</th><th>If you are overfitting (high variance)</th></tr></thead>
+    <tbody>
+      <tr><td>Use a bigger or more flexible model: higher degree, deeper tree, more layers</td><td>Use a smaller or simpler model, or prune the tree</td></tr>
+      <tr><td>Add better features, or feature interactions</td><td>Remove noisy or leaky features</td></tr>
+      <tr><td>Weaken regularization: smaller $\lambda$, less dropout</td><td>Strengthen regularization: L2 or L1 penalty, dropout</td></tr>
+      <tr><td>Train longer, or tune the learning rate</td><td>Stop early, at the lowest validation error</td></tr>
+      <tr><td>More data alone will not fix it</td><td>Get more data, or augment it</td></tr>
+      <tr><td>Boosting reduces bias by adding weak models in sequence</td><td>Bagging and random forests reduce variance by averaging many models</td></tr>
+    </tbody>
+  </table>
+  <p>One caution for very large neural networks: past the point where they can fit the training set exactly, test error can fall again as the model keeps growing. This is called <b>double descent</b>. It does not break the decomposition, it means that training choices such as gradient descent and weight decay pick a smooth solution among the many that fit, which keeps variance in check.</p>
+</section>
+
+<section>
+  <h2>4. Measuring bias and variance in code</h2>
+  <p>When you can draw as many training sets as you like, as in a simulation, you can estimate each term directly. This is exactly what the lab above does.</p>
+  <pre class="code"><span class="c">// truth(x): the real pattern; fit(xs, ys, degree): returns a predict(x) function</span>
+<span class="k">function</span> biasVariance(degree, sigma, sets = <span class="t">30</span>, n = <span class="t">15</span>) {
+  <span class="k">const</span> grid = Array.from({ length: <span class="t">60</span> }, (_, i) =&gt; -<span class="t">1</span> + <span class="t">2</span> * i / <span class="t">59</span>);
+  <span class="k">const</span> preds = [];                                    <span class="c">// preds[k][m]</span>
+  <span class="k">for</span> (<span class="k">let</span> k = <span class="t">0</span>; k &lt; sets; k++) {
+    <span class="k">const</span> xs = Array.from({ length: n }, () =&gt; Math.random() * <span class="t">2</span> - <span class="t">1</span>);
+    <span class="k">const</span> ys = xs.map(x =&gt; truth(x) + sigma * randn());
+    <span class="k">const</span> model = fit(xs, ys, degree);
+    preds.push(grid.map(model));
+  }
+  <span class="k">let</span> bias2 = <span class="t">0</span>, variance = <span class="t">0</span>;
+  grid.forEach((x, m) =&gt; {
+    <span class="k">const</span> mean = preds.reduce((s, p) =&gt; s + p[m], <span class="t">0</span>) / sets;
+    bias2    += (mean - truth(x)) ** <span class="t">2</span>;
+    variance += preds.reduce((s, p) =&gt; s + (p[m] - mean) ** <span class="t">2</span>, <span class="t">0</span>) / sets;
+  });
+  <span class="k">return</span> { bias2: bias2 / grid.length, variance: variance / grid.length, noise: sigma ** <span class="t">2</span> };
+}</pre>
+</section>
+
+<section>
+  <h2>5. Key takeaways</h2>
+  <div class="takeaways">
+    <div class="panel">
+      <ul class="tight">
+        <li><b class="under">Underfitting:</b> high bias, low variance. Wrong on training and validation data alike.</li>
+        <li><b class="good">Good fit:</b> a balance of bias and variance, at the bottom of the U.</li>
+        <li><b class="over">Overfitting:</b> low bias, high variance. Great on training data, poor on new data.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <ul class="tight">
+        <li><b>Bias:</b> error from assumptions that are too simple.</li>
+        <li><b>Variance:</b> error from too much sensitivity to the training set.</li>
+        <li><b>Noise $\sigma^2$:</b> error no model can remove.</li>
+      </ul>
+    </div>
+  </div>
+  <p style="margin-top:24px">Related: <a href="../linear-regression/linear-regression.html">Linear Regression</a>, <a href="../ridge-lasso-regression/ridge-lasso-regression.html">Ridge and Lasso Regression</a>, <a href="../random-forest/random-forest.html">Random Forest</a>, <a href="../k-nearest-neighbors/k-nearest-neighbors.html">k-Nearest Neighbors</a> and <a href="../../deep-learning/overfitting-regularization/overfitting-regularization.html">Overfitting and Regularization</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  var INK = '#2d3142', ACC = '#bf4520', BLUE = '#2e5aa8', GRAY = '#8a8f9c', RED = '#c0392b';
+
+  function rng(s) {
+    return function () {
+      s |= 0; s = s + 0x6D2B79F5 | 0;
+      var t = Math.imul(s ^ s >>> 15, 1 | s);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { var u = 1 - r(), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (c) {
+      var nm = (c.localName || '').toLowerCase();
+      if (nm !== 'title' && nm !== 'desc') svg.removeChild(c);
+    });
+  }
+  function label(g, x, y, txt, anchor, col) {
+    var t = el('text', { x: x, y: y, 'text-anchor': anchor || 'start', 'font-size': 10, fill: col || '#5a6580', 'font-family': 'Geist Mono, monospace' }, g);
+    t.textContent = txt;
+  }
+  function pathOf(pts) { return pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(''); }
+
+  // least squares polynomial fit with a tiny ridge for numerical safety
+  function solve(A, b) {
+    var n = b.length, i, j, k, M = A.map(function (r, idx) { return r.concat([b[idx]]); });
+    for (i = 0; i < n; i++) {
+      var p = i;
+      for (j = i + 1; j < n; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j;
+      var tmp = M[i]; M[i] = M[p]; M[p] = tmp;
+      for (j = i + 1; j < n; j++) {
+        var f = M[j][i] / M[i][i];
+        for (k = i; k <= n; k++) M[j][k] -= f * M[i][k];
+      }
+    }
+    var w = new Array(n);
+    for (i = n - 1; i >= 0; i--) {
+      var s = M[i][n];
+      for (j = i + 1; j < n; j++) s -= M[i][j] * w[j];
+      w[i] = s / M[i][i];
+    }
+    return w;
+  }
+  function polyfit(pts, deg) {
+    var n = deg + 1, A = [], b = [], i, j;
+    for (i = 0; i < n; i++) { A.push(new Array(n).fill(0)); b.push(0); }
+    pts.forEach(function (p) {
+      var row = [], v = 1;
+      for (i = 0; i < n; i++) { row.push(v); v *= p.x; }
+      for (i = 0; i < n; i++) { b[i] += row[i] * p.y; for (j = 0; j < n; j++) A[i][j] += row[i] * row[j]; }
+    });
+    for (i = 0; i < n; i++) A[i][i] += 1e-9;
+    return solve(A, b);
+  }
+  function predict(w, x) { var s = 0, p = 1; for (var i = 0; i < w.length; i++) { s += w[i] * p; p *= x; } return s; }
+
+  /* ---------- Fig 1: bias-variance lab ---------- */
+  var truth = function (x) { return Math.sin(Math.PI * x) + 0.4 * x; };
+  var SETS = 30, SIM = 300, MAXD = 10, N = 15, GRID = [], seed = 7, cache = null, cacheKey = '';
+  for (var gi = 0; gi < 61; gi++) GRID.push(-1 + 2 * gi / 60);
+  function sigmaOf() { return +$('noise').value / 10; }
+
+  function simulate(sigma) {
+    var key = seed + ':' + sigma;
+    if (cache && cacheKey === key) return cache;
+    var r = rng(seed), sets = [], d, k, i, x;
+    for (k = 0; k < SIM; k++) {
+      var pts = [];
+      for (i = 0; i < N; i++) { x = -1 + 2 * (i + 0.5) / N + (r() - 0.5) * (2 / N); pts.push({ x: x, y: truth(x) + sigma * gauss(r) }); }
+      sets.push(pts);
+    }
+    var byDeg = [];
+    for (d = 1; d <= MAXD; d++) {
+      var preds = sets.map(function (pts) { var w = polyfit(pts, d); return GRID.map(function (gx) { return predict(w, gx); }); });
+      var mean = GRID.map(function (_, m) { var s = 0; preds.forEach(function (p) { s += p[m]; }); return s / SIM; });
+      // the sample mean of K fits still wobbles by variance / K, so remove that from the bias estimate
+      var b2 = 0, va = 0;
+      GRID.forEach(function (gx, m) {
+        var s = 0; preds.forEach(function (p) { s += Math.pow(p[m] - mean[m], 2); });
+        var v = s / (SIM - 1);
+        va += v;
+        b2 += Math.max(0, Math.pow(mean[m] - truth(gx), 2) - v / SIM);
+      });
+      byDeg.push({ preds: preds.slice(0, SETS), mean: mean, bias2: Math.max(b2 / GRID.length, 1e-6), variance: va / GRID.length });
+    }
+    cache = { sets: sets, byDeg: byDeg }; cacheKey = key;
+    return cache;
+  }
+
+  function drawFits(sim, deg) {
+    var svg = $('fits'), L = 30, R = 346, T = 16, B = 270;
+    clear(svg); var g = el('g', {}, svg);
+    var sx = function (x) { return L + (x + 1) / 2 * (R - L); };
+    var sy = function (y) { return B - (Math.max(-2.5, Math.min(2.5, y)) + 2.5) / 5 * (B - T); };
+    el('line', { x1: L, x2: R, y1: sy(0), y2: sy(0), stroke: 'rgba(45,49,66,.3)' }, g);
+    [-2, -1, 1, 2].forEach(function (v) { label(g, 4, sy(v) + 3, v); });
+    label(g, L, 290, '-1'); label(g, R, 290, '1', 'end'); label(g, (L + R) / 2, 290, 'x', 'middle');
+    var clip = el('clipPath', { id: 'fitclip' }, g); el('rect', { x: L, y: T, width: R - L, height: B - T }, clip);
+    var inner = el('g', { 'clip-path': 'url(#fitclip)' }, g);
+    var D = sim.byDeg[deg - 1];
+    D.preds.forEach(function (p) {
+      el('path', { d: pathOf(GRID.map(function (x, m) { return [sx(x), sy(p[m])]; })), fill: 'none', stroke: BLUE, 'stroke-opacity': 0.28, 'stroke-width': 1 }, inner);
+    });
+    var tp = []; for (var i = 0; i <= 120; i++) { var x = -1 + 2 * i / 120; tp.push([sx(x), sy(truth(x))]); }
+    el('path', { d: pathOf(tp), fill: 'none', stroke: GRAY, 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }, inner);
+    el('path', { d: pathOf(GRID.map(function (x, m) { return [sx(x), sy(D.mean[m])]; })), fill: 'none', stroke: INK, 'stroke-width': 2.6 }, inner);
+    sim.sets[0].forEach(function (p) { el('circle', { cx: sx(p.x), cy: sy(p.y), r: 4, fill: ACC, stroke: '#fff', 'stroke-width': 1.2 }, inner); });
+  }
+
+  function drawCurve(sim, deg, sigma) {
+    var svg = $('curve'), L = 40, R = 346, T = 16, B = 270;
+    clear(svg); var g = el('g', {}, svg);
+    var LO = Math.log10(0.0005), HI = Math.log10(50);
+    var sx = function (d) { return L + (d - 1) / (MAXD - 1) * (R - L); };
+    var sy = function (e) { var l = Math.max(LO, Math.min(HI, Math.log10(Math.max(e, 1e-12)))); return B - (l - LO) / (HI - LO) * (B - T); };
+    [0.001, 0.01, 0.1, 1, 10].forEach(function (v) {
+      el('line', { x1: L, x2: R, y1: sy(v), y2: sy(v), stroke: 'rgba(45,49,66,.1)' }, g);
+      label(g, 4, sy(v) + 3, v);
+    });
+    for (var k = 1; k <= MAXD; k++) if (k % 2 === 1) label(g, sx(k), 290, k, 'middle');
+    label(g, R, T + 4, 'degree', 'end');
+    el('line', { x1: L, x2: R, y1: sy(sigma * sigma), y2: sy(sigma * sigma), stroke: GRAY, 'stroke-dasharray': '4 4', 'stroke-width': 1.2 }, g);
+    function line(fn, col, w) {
+      var pts = sim.byDeg.map(function (D, i) { return [sx(i + 1), sy(fn(D))]; });
+      el('path', { d: pathOf(pts), fill: 'none', stroke: col, 'stroke-width': w }, g);
+      pts.forEach(function (p) { el('circle', { cx: p[0], cy: p[1], r: 2.6, fill: col }, g); });
+    }
+    line(function (D) { return D.bias2; }, ACC, 2);
+    line(function (D) { return D.variance; }, BLUE, 2);
+    line(function (D) { return D.bias2 + D.variance + sigma * sigma; }, INK, 2.6);
+    el('line', { x1: sx(deg), x2: sx(deg), y1: T, y2: B, stroke: INK, 'stroke-width': 1.2, 'stroke-dasharray': '2 3' }, g);
+  }
+
+  function fmt(v) { return v < 100 ? v.toFixed(4) : v.toExponential(2); }
+  function renderLab() {
+    var deg = +$('deg').value, sigma = sigmaOf(), sim = simulate(sigma), D = sim.byDeg[deg - 1];
+    var total = D.bias2 + D.variance + sigma * sigma;
+    var best = 1, bestV = Infinity;
+    sim.byDeg.forEach(function (E, i) { var t = E.bias2 + E.variance; if (t < bestV) { bestV = t; best = i + 1; } });
+    $('o-deg').textContent = deg;
+    $('o-noise').textContent = sigma.toFixed(1);
+    drawFits(sim, deg); drawCurve(sim, deg, sigma);
+    $('answer').textContent = total < 100 ? total.toFixed(3) : total.toExponential(1);
+    $('live').textContent = 'degree ' + deg + ' · σ ' + sigma.toFixed(1);
+    var verdict;
+    if (deg < best && D.bias2 > D.variance) verdict = 'Bias dominates: underfitting. A more flexible model would help.';
+    else if (deg > best && D.variance > D.bias2) verdict = 'Variance dominates: overfitting. A simpler model or more data would help.';
+    else verdict = 'Near the bottom of the U: bias and variance are balanced.';
+    $('readout').textContent =
+      'bias²       = ' + fmt(D.bias2) + '\n' +
+      'variance    = ' + fmt(D.variance) + '\n' +
+      'noise σ²    = ' + fmt(sigma * sigma) + '\n' +
+      'total       = ' + fmt(total) + '\n' +
+      'best degree = ' + best + ' (for this noise)\n' + verdict;
+  }
+  $('deg').addEventListener('input', renderLab);
+  $('noise').addEventListener('input', renderLab);
+  $('redraw').addEventListener('click', function () { seed += 13; renderLab(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-deg]'), function (b) {
+    b.addEventListener('click', function () { $('deg').value = b.getAttribute('data-deg'); renderLab(); });
+  });
+  renderLab();
+
+  /* ---------- Fig 2: gallery ---------- */
+  var W = 220, H = 150, PL = 16, PR = 210, PT = 10, PB = 140;
+  function axes(g) {
+    el('line', { x1: PL, x2: PR, y1: PB, y2: PB, stroke: INK, 'stroke-width': 1.2 }, g);
+    el('line', { x1: PL, x2: PL, y1: PT, y2: PB, stroke: INK, 'stroke-width': 1.2 }, g);
+  }
+
+  // regression row: U-shaped data
+  (function () {
+    var r = rng(5), pts = [], i;
+    for (i = 0; i < 18; i++) { var x = -1 + 2 * (i + 0.5) / 18 + (r() - 0.5) * 0.06; pts.push({ x: x, y: x * x + 0.13 * gauss(r) }); }
+    var sx = function (x) { return PL + 8 + (x + 1) / 2 * (PR - PL - 16); };
+    var sy = function (y) { return PB - 8 - (y + 0.3) / 1.6 * (PB - PT - 16); };
+    function draw(id, curve) {
+      var svg = $(id); clear(svg); var g = el('g', {}, svg); axes(g);
+      var tp = []; for (var k = 0; k <= 60; k++) { var x = -1 + 2 * k / 60; tp.push([sx(x), sy(x * x)]); }
+      el('path', { d: pathOf(tp), fill: 'none', stroke: GRAY, 'stroke-width': 1.2, 'stroke-dasharray': '4 3' }, g);
+      el('path', { d: pathOf(curve), fill: 'none', stroke: ACC, 'stroke-width': 2 }, g);
+      pts.forEach(function (p) { el('circle', { cx: sx(p.x), cy: sy(p.y), r: 3.2, fill: '#fff', stroke: BLUE, 'stroke-width': 1.6 }, g); });
+    }
+    function poly(deg) { var w = polyfit(pts, deg), c = []; for (var k = 0; k <= 60; k++) { var x = -1 + 2 * k / 60; c.push([sx(x), sy(predict(w, x))]); } return c; }
+    draw('g-reg-under', poly(1));
+    draw('g-reg-good', poly(2));
+    draw('g-reg-over', pts.slice().sort(function (a, b) { return a.x - b.x; }).map(function (p) { return [sx(p.x), sy(p.y)]; }));
+  })();
+
+  // classification row: curved true boundary with some label noise
+  (function () {
+    var r = rng(21), pts = [], i;
+    var trueRule = function (x, y) { return x > 0.42 + 1.1 * Math.pow(y - 0.5, 2) ? 1 : 0; };
+    for (i = 0; i < 90; i++) {
+      var x = r(), y = r(), c = trueRule(x, y);
+      if (r() < 0.09) c = 1 - c;
+      pts.push({ x: x, y: y, c: c });
+    }
+    // straight boundary: perpendicular bisector of the two class means
+    var m = [[0, 0, 0], [0, 0, 0]];
+    pts.forEach(function (p) { m[p.c][0] += p.x; m[p.c][1] += p.y; m[p.c][2]++; });
+    var m0 = [m[0][0] / m[0][2], m[0][1] / m[0][2]], m1 = [m[1][0] / m[1][2], m[1][1] / m[1][2]];
+    var linear = function (x, y) {
+      var dx = m1[0] - m0[0], dy = m1[1] - m0[1], cx = (m0[0] + m1[0]) / 2, cy = (m0[1] + m1[1]) / 2;
+      return (x - cx) * dx + (y - cy) * dy > 0 ? 1 : 0;
+    };
+    var nn1 = function (x, y) {
+      var best = null, bd = Infinity;
+      pts.forEach(function (p) { var d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y); if (d < bd) { bd = d; best = p; } });
+      return best.c;
+    };
+    var X0 = 6, X1 = 214, Y0 = 6, Y1 = 144;
+    var sx = function (x) { return X0 + x * (X1 - X0); };
+    var sy = function (y) { return Y1 - y * (Y1 - Y0); };
+    function draw(id, rule) {
+      var svg = $(id); clear(svg); var g = el('g', { 'shape-rendering': 'crispEdges' }, svg);
+      var nx = 52, ny = 34, cw = (X1 - X0) / nx, ch = (Y1 - Y0) / ny;
+      for (var a = 0; a < nx; a++) for (var b = 0; b < ny; b++) {
+        var c = rule((a + 0.5) / nx, 1 - (b + 0.5) / ny);
+        el('rect', { x: X0 + a * cw, y: Y0 + b * ch, width: cw + 0.3, height: ch + 0.3, fill: c ? '#f6d9d3' : '#d6e1f3' }, g);
+      }
+      var g2 = el('g', {}, svg);
+      pts.forEach(function (p) { el('circle', { cx: sx(p.x), cy: sy(p.y), r: 2.6, fill: p.c ? RED : BLUE }, g2); });
+    }
+    draw('g-cls-under', linear);
+    draw('g-cls-good', trueRule);
+    draw('g-cls-over', nn1);
+  })();
+
+  // deep learning row: error vs epochs
+  (function () {
+    var E = 40;
+    var sx = function (t) { return PL + 4 + t / E * (PR - PL - 8); };
+    var sy = function (e) { return PB - 6 - e * (PB - PT - 12); };
+    function draw(id, train, val, stop) {
+      var svg = $(id); clear(svg); var g = el('g', {}, svg); axes(g);
+      var a = [], b = [];
+      for (var t = 0; t <= E; t += 0.5) { a.push([sx(t), sy(train(t))]); b.push([sx(t), sy(val(t))]); }
+      if (stop) {
+        var tm = 0, vm = Infinity;
+        for (var u = 0; u <= E; u += 0.5) if (val(u) < vm) { vm = val(u); tm = u; }
+        el('line', { x1: sx(tm), x2: sx(tm), y1: PT, y2: PB, stroke: INK, 'stroke-width': 1, 'stroke-dasharray': '3 3' }, g);
+      }
+      el('path', { d: pathOf(b), fill: 'none', stroke: BLUE, 'stroke-width': 2 }, g);
+      el('path', { d: pathOf(a), fill: 'none', stroke: RED, 'stroke-width': 2 }, g);
+      label(g, PR, sy(val(E)) - 5, 'val', 'end', BLUE);
+      label(g, PR, sy(train(E)) + 12, 'train', 'end', RED);
+    }
+    draw('g-dl-under', function (t) { return 0.55 + 0.4 * Math.exp(-t / 6); }, function (t) { return 0.6 + 0.37 * Math.exp(-t / 6); });
+    draw('g-dl-good', function (t) { return 0.1 + 0.85 * Math.exp(-t / 7); }, function (t) { return 0.18 + 0.79 * Math.exp(-t / 7); });
+    draw('g-dl-over', function (t) { return 0.03 + 0.92 * Math.exp(-t / 5); },
+      function (t) { return 0.3 + 0.67 * Math.exp(-t / 5) + 0.00045 * Math.pow(Math.max(0, t - 8), 2); }, true);
+  })();
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
