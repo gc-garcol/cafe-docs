@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolutional Neural Network: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:24px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+svg.fig{display:block;width:100%;height:auto;background:#fff}
+.pipe{display:grid;grid-template-columns:auto auto 1fr;gap:20px;padding:8px 16px 16px;align-items:start}
+.stage .eyebrow{display:block;margin-bottom:6px}
+#pad{width:200px;height:200px;touch-action:none;cursor:crosshair;border:1px solid var(--ink);image-rendering:pixelated;display:block}
+.maps{display:grid;grid-template-columns:repeat(4,auto);gap:10px 12px}
+.maps canvas{width:90px;height:90px;image-rendering:pixelated;border:1px solid var(--rule-solid);display:block}
+.maps .pool{width:60px;height:60px}
+.kern{font-family:var(--mono);font-size:10px;color:var(--soft);margin-top:2px}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;font-family:var(--mono);font-size:11px;align-items:center;min-width:180px}
+.bar{height:10px;background:var(--paper-2);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:#5b8fd9}
+.bar i.top{background:var(--accent)}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:110px 1fr 52px;gap:12px;align-items:center;margin:12px 0 0}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+select{font:500 13px var(--mono);min-height:32px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.primary:hover{background:var(--accent);border-color:var(--accent)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+table.ops{border-collapse:collapse;width:100%;max-width:860px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.nums td{font-family:var(--mono);font-size:12.5px}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch}ul.tight li,ol.tight li{margin:6px 0}
+@media (max-width:860px){.controls,.pipe{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=AI">&larr; Back to AI</a>
+
+<header>
+  <div class="eyebrow">AI · Deep learning</div>
+  <h1>Convolutional Neural Network</h1>
+  <p class="lede">A network built for images. Small filters slide over the picture and turn it into feature maps, pooling shrinks them, and a dense classifier at the end reads the result. Stack a few of these stages and edges become strokes, strokes become digits.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=cnn">#cnn</a><a href="../../../../index.html#tag=convolutional%20neural%20network">#convolutional neural network</a><a href="../../../../index.html#tag=feature%20map">#feature map</a><a href="../../../../index.html#tag=pooling">#pooling</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>Draw on the pad, or pick a digit. Four fixed $3\times3$ filters look for vertical, horizontal and two diagonal edges. Each one produces a feature map: bright where its pattern appears. ReLU drops the negative responses and $2\times2$ max pooling keeps the strongest response in each block. On the right, a dense layer compares the pooled maps with a stored template for each digit.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Input, convolution, pooling, classifier</span></div>
+    <div class="pipe">
+      <div class="stage">
+        <span class="eyebrow">Input 20 × 20</span>
+        <canvas id="pad" width="20" height="20" role="img" aria-label="Drawing pad. Draw with the mouse or a finger, or use the digit buttons below."></canvas>
+      </div>
+      <div class="stage">
+        <span class="eyebrow">Feature maps 18 × 18 and pooled 9 × 9</span>
+        <div class="maps" id="maps" data-no-i18n></div>
+      </div>
+      <div class="stage">
+        <span class="eyebrow">Dense layer: class scores</span>
+        <div class="bars" id="bars" aria-live="polite" data-no-i18n></div>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="hint">Bright: strong response · The classifier sees 4 × 9 × 9 = 324 numbers</span><span class="live" id="live"></span></div>
+  </figure>
+  <div class="btns">
+    <button type="button" class="btn" data-digit="0">0</button>
+    <button type="button" class="btn" data-digit="1">1</button>
+    <button type="button" class="btn primary" data-digit="3">3</button>
+    <button type="button" class="btn" data-digit="4">4</button>
+    <button type="button" class="btn" data-digit="7">7</button>
+    <button type="button" class="btn" id="shift">Shift right 2 px</button>
+    <button type="button" class="btn" id="clear">Clear</button>
+  </div>
+  <p>Draw a 1: the vertical-edge map lights up and the others stay dark. Then press <b>Shift right 2 px</b>. The feature maps move with the digit, because the same filter is applied everywhere. The pooled maps barely change, so the classifier still picks the same digit. That tolerance to small shifts is what pooling buys.</p>
+  <p>The classifier here is a toy: its weights are the pooled maps of the clean presets, so it is a template matcher. A real CNN learns both the filters and the dense weights from data by <a href="../backpropagation/backpropagation.html">backpropagation</a>.</p>
+</section>
+
+<section>
+  <h2>1. The architecture</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">A typical CNN for 28 × 28 digits</span></div>
+    <svg id="arch" class="fig" viewBox="0 0 700 230" role="img" aria-labelledby="a-title a-desc">
+      <title id="a-title">CNN pipeline</title>
+      <desc id="a-desc">From left to right: a 28 by 28 input image; a stack of feature maps from the first convolution; a smaller stack after pooling; a deeper, smaller stack from the second convolution and pooling; a flattened vector; and a dense layer with ten outputs for the digits 0 to 9.</desc>
+    </svg>
+    <div class="card-bottom"><span class="hint">Space shrinks, channels grow, then a dense layer decides</span></div>
+  </figure>
+  <p>A CNN is a stack of three kinds of layer:</p>
+  <ul class="tight">
+    <li><b>Convolution.</b> $K$ learned filters, each a small cube of weights as deep as the input, slide over the image. Each filter makes one feature map. See <a href="../convolution/convolution.html">Convolution and CNNs</a> for the sliding window itself.</li>
+    <li><b>Activation and pooling.</b> ReLU keeps the positive responses. Max pooling keeps the largest value in each small block, halving the width and height.</li>
+    <li><b>Dense classifier.</b> The final maps are flattened into one vector and fed to a <a href="../feedforward-neural-network/feedforward-neural-network.html">feedforward network</a> that ends in a softmax over the classes.</li>
+  </ul>
+  <div class="callout">Early layers see small patches and find edges. Later layers see larger regions and find parts made of those edges.</div>
+</section>
+
+<section>
+  <h2>2. One convolution layer, in numbers</h2>
+  <p>Input with $C_{\text{in}}$ channels, $K$ filters of size $k\times k$. Output channel $j$ at position $(x, y)$ is</p>
+  <div class="formula">$$Z_j(x,y) = b_j + \sum_{c=1}^{C_{\text{in}}}\sum_{u=0}^{k-1}\sum_{v=0}^{k-1} W_{j,c}(u,v)\;X_c(x+u,\,y+v)$$</div>
+  <p>The output side length, with padding $p$ and stride $s$, is</p>
+  <div class="formula">$$n_{\text{out}} = \left\lfloor \frac{n_{\text{in}} + 2p - k}{s} \right\rfloor + 1$$</div>
+  <p>and the layer has $K\,(C_{\text{in}}\,k^2 + 1)$ parameters, whatever the image size. Compare that with a dense layer, whose weight count grows with the number of pixels.</p>
+</section>
+
+<section>
+  <h2>3. Trace the shapes</h2>
+  <p>A classic small CNN for $28\times28$ grayscale digits. Change the filter counts and kernel size and watch every shape and parameter count update.</p>
+  <div class="controls">
+    <div class="panel">
+      <div class="row"><label for="k1">Conv 1 filters</label><input type="range" id="k1" min="4" max="64" step="4" value="32"><output id="o-k1" for="k1"></output></div>
+      <div class="row"><label for="k2">Conv 2 filters</label><input type="range" id="k2" min="4" max="128" step="4" value="64"><output id="o-k2" for="k2"></output></div>
+      <div class="row"><label for="ks">Kernel size</label><select id="ks"><option value="3">3 × 3</option><option value="5">5 × 5</option></select><span></span></div>
+      <div class="row"><label for="pad-mode">Padding</label><select id="pad-mode"><option value="same">same</option><option value="valid">valid</option></select><span></span></div>
+      <div class="row"><label for="dense">Dense units</label><input type="range" id="dense" min="16" max="256" step="16" value="128"><output id="o-dense" for="dense"></output></div>
+    </div>
+    <div class="panel">
+      <div class="group-label">Totals</div>
+      <pre class="readout" id="tot" aria-live="polite"></pre>
+    </div>
+  </div>
+  <table class="ops nums" aria-label="Layer shapes and parameters">
+    <thead><tr><th>Layer</th><th>Output shape</th><th>Parameters</th><th>Receptive field</th></tr></thead>
+    <tbody id="shapes" data-no-i18n></tbody>
+  </table>
+  <p>Two things stand out. The convolution layers are cheap: tens of thousands of parameters at most. The first dense layer, right after flattening, usually holds most of the weights. Modern CNNs replace it with <b>global average pooling</b>, which averages each final map to one number, and the parameter count drops sharply.</p>
+  <p>The <b>receptive field</b> is the patch of the input that one unit can see. It grows with every convolution and doubles with every pooling, which is how a stack of $3\times3$ filters ends up looking at most of the digit.</p>
+</section>
+
+<section>
+  <h2>4. Why the structure works</h2>
+  <table class="ops">
+    <thead><tr><th>Idea</th><th>What it means</th><th>What it buys</th></tr></thead>
+    <tbody>
+      <tr><td>Local connectivity</td><td>Each unit looks at a small patch, not the whole image</td><td>Far fewer weights; nearby pixels are treated as related</td></tr>
+      <tr><td>Weight sharing</td><td>The same filter is used at every position</td><td>An edge detector learned in one corner works everywhere (translation equivariance)</td></tr>
+      <tr><td>Pooling</td><td>Keep the max or mean of each block</td><td>Small shifts do not change the output much (local invariance), and maps get smaller</td></tr>
+      <tr><td>Hierarchy</td><td>Stack stages</td><td>Edges, then textures, then parts, then objects</td></tr>
+    </tbody>
+  </table>
+  <p>These are assumptions about images, built into the network. When they hold, a CNN needs much less data than a plain MLP. Transformers drop most of them and win back the gap only with very large datasets.</p>
+</section>
+
+<section>
+  <h2>5. Famous architectures</h2>
+  <table class="ops">
+    <thead><tr><th>Network</th><th>Year</th><th>Key idea</th></tr></thead>
+    <tbody>
+      <tr><td>LeNet-5</td><td>1998</td><td>Conv, pool, conv, pool, dense: read handwritten checks</td></tr>
+      <tr><td>AlexNet</td><td>2012</td><td>ReLU, dropout and GPUs; won ImageNet by a wide margin</td></tr>
+      <tr><td>VGG</td><td>2014</td><td>Only $3\times3$ filters, stacked deep</td></tr>
+      <tr><td>ResNet</td><td>2015</td><td>Skip connections $\mathbf{h} + F(\mathbf{h})$ let networks reach 100+ layers</td></tr>
+      <tr><td>U-Net</td><td>2015</td><td>Encoder, decoder and skips for pixel-wise output; the denoiser inside many diffusion models</td></tr>
+      <tr><td>EfficientNet, ConvNeXt</td><td>2019, 2022</td><td>Scale depth, width and resolution together; borrow ideas back from transformers</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>6. The same thing in code</h2>
+  <pre class="code"><span class="k">import</span> torch.nn <span class="k">as</span> nn
+
+model = nn.Sequential(
+    nn.Conv2d(<span class="t">1</span>, <span class="t">32</span>, kernel_size=<span class="t">3</span>, padding=<span class="t">1</span>), nn.ReLU(), nn.MaxPool2d(<span class="t">2</span>),   <span class="c"># 32 x 14 x 14</span>
+    nn.Conv2d(<span class="t">32</span>, <span class="t">64</span>, kernel_size=<span class="t">3</span>, padding=<span class="t">1</span>), nn.ReLU(), nn.MaxPool2d(<span class="t">2</span>),  <span class="c"># 64 x 7 x 7</span>
+    nn.Flatten(),                                                         <span class="c"># 3136</span>
+    nn.Linear(<span class="t">64</span> * <span class="t">7</span> * <span class="t">7</span>, <span class="t">128</span>), nn.ReLU(),
+    nn.Linear(<span class="t">128</span>, <span class="t">10</span>),                                                  <span class="c"># digit scores</span>
+)
+<span class="c"># train exactly like an MLP: CrossEntropyLoss + Adam over mini-batches</span></pre>
+  <p>Related: <a href="../convolution/convolution.html">Convolution and CNNs</a>, <a href="../feedforward-neural-network/feedforward-neural-network.html">Feedforward Neural Network</a> and <a href="../overfitting-regularization/overfitting-regularization.html">Overfitting and Regularization</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  /* ---------- Fig 2 ---------- */
+  (function () {
+    var svg = $('arch');
+    function stack(x, y, w, h, n, dx, fill, label) {
+      for (var i = n - 1; i >= 0; i--) el('rect', { x: x + i * dx, y: y - i * dx, width: w, height: h, fill: fill, stroke: '#2e5aa8', 'stroke-width': 1 }, svg);
+      var t = el('text', { x: x + w / 2 + (n - 1) * dx / 2, y: 212, 'text-anchor': 'middle', 'font-size': 11, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' }, svg);
+      t.textContent = label;
+    }
+    function arrow(x1, x2) {
+      el('line', { x1: x1, y1: 110, x2: x2 - 6, y2: 110, stroke: '#2d3142', 'stroke-width': 1.5 }, svg);
+      el('path', { d: 'M' + x2 + ',110 l-8,-4 v8 z', fill: '#2d3142' }, svg);
+    }
+    el('rect', { x: 20, y: 60, width: 90, height: 90, fill: '#2d3142' }, svg);
+    var t3 = el('text', { x: 65, y: 125, 'text-anchor': 'middle', 'font-size': 64, fill: '#fff', 'font-family': 'Geist, sans-serif', 'font-weight': 600 }, svg); t3.textContent = '3';
+    var tl = el('text', { x: 65, y: 212, 'text-anchor': 'middle', 'font-size': 11, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' }, svg); tl.textContent = '1×28×28';
+    arrow(118, 150);
+    stack(155, 70, 80, 80, 6, 5, '#dbe7fb', '32×28×28');
+    arrow(268, 296);
+    stack(300, 85, 50, 50, 6, 5, '#c4d8f7', '32×14×14');
+    arrow(382, 410);
+    stack(414, 95, 30, 30, 9, 4, '#a8c5f2', '64×7×7');
+    arrow(482, 510);
+    for (var i = 0; i < 9; i++) el('rect', { x: 516, y: 50 + i * 13, width: 12, height: 12, fill: '#5b8fd9', stroke: '#2e5aa8' }, svg);
+    var tf = el('text', { x: 522, y: 212, 'text-anchor': 'middle', 'font-size': 11, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' }, svg); tf.textContent = '3136';
+    arrow(536, 590);
+    for (i = 0; i < 10; i++) {
+      el('circle', { cx: 600, cy: 44 + i * 14, r: 6, fill: '#5b8fd9', stroke: '#2e5aa8' }, svg);
+      var d = el('text', { x: 614, y: 48 + i * 14, 'font-size': 10, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' }, svg); d.textContent = i;
+    }
+    var td = el('text', { x: 610, y: 212, 'text-anchor': 'middle', 'font-size': 11, fill: '#2d3142', 'font-family': 'Geist Mono, monospace' }, svg); td.textContent = '10 classes';
+  })();
+
+  /* ---------- Fig 1 pipeline ---------- */
+  var S = 20, img = new Float32Array(S * S);
+  var KERNELS = [
+    { name: 'vertical', k: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]] },
+    { name: 'horizontal', k: [[-1, -2, -1], [0, 0, 0], [1, 2, 1]] },
+    { name: 'diag /', k: [[0, 1, 2], [-1, 0, 1], [-2, -1, 0]] },
+    { name: 'diag \\', k: [[2, 1, 0], [1, 0, -1], [0, -1, -2]] }
+  ];
+  var STROKES = {
+    '0': [[[0.5, 0.15], [0.72, 0.25], [0.78, 0.5], [0.72, 0.75], [0.5, 0.86], [0.28, 0.75], [0.22, 0.5], [0.28, 0.25], [0.5, 0.15]]],
+    '1': [[[0.38, 0.28], [0.52, 0.14], [0.52, 0.86]]],
+    '3': [[[0.27, 0.2], [0.5, 0.13], [0.7, 0.22], [0.68, 0.4], [0.45, 0.48], [0.7, 0.58], [0.72, 0.77], [0.5, 0.87], [0.27, 0.8]]],
+    '4': [[[0.6, 0.86], [0.6, 0.14], [0.22, 0.62], [0.8, 0.62]]],
+    '7': [[[0.24, 0.16], [0.76, 0.16], [0.42, 0.86]]]
+  };
+  function rasterize(digit) {
+    img.fill(0);
+    STROKES[digit].forEach(function (line) {
+      for (var i = 0; i + 1 < line.length; i++) {
+        var a = line[i], b = line[i + 1];
+        for (var t = 0; t <= 1; t += 0.02) paint((a[0] + (b[0] - a[0]) * t) * S, (a[1] + (b[1] - a[1]) * t) * S, 1.1);
+      }
+    });
+  }
+  function paint(px, py, r) {
+    for (var y = 0; y < S; y++) for (var x = 0; x < S; x++) {
+      var d = Math.hypot(x + 0.5 - px, y + 0.5 - py);
+      if (d < r) img[y * S + x] = Math.max(img[y * S + x], Math.min(1, 1.6 * (1 - d / r) + 0.2));
+    }
+  }
+  function conv(src, n, k) {
+    var m = n - 2, out = new Float32Array(m * m);
+    for (var y = 0; y < m; y++) for (var x = 0; x < m; x++) {
+      var s = 0;
+      for (var u = 0; u < 3; u++) for (var v = 0; v < 3; v++) s += k[u][v] * src[(y + u) * n + x + v];
+      out[y * m + x] = Math.max(0, s);
+    }
+    return out;
+  }
+  function pool(src, n) {
+    var m = n / 2, out = new Float32Array(m * m);
+    for (var y = 0; y < m; y++) for (var x = 0; x < m; x++)
+      out[y * m + x] = Math.max(src[2 * y * n + 2 * x], src[2 * y * n + 2 * x + 1], src[(2 * y + 1) * n + 2 * x], src[(2 * y + 1) * n + 2 * x + 1]);
+    return out;
+  }
+  function features() {
+    var maps = [], pooled = [];
+    KERNELS.forEach(function (K) { var f = conv(img, S, K.k); maps.push(f); pooled.push(pool(f, 18)); });
+    return { maps: maps, pooled: pooled };
+  }
+  function flat(pooled) { var v = []; pooled.forEach(function (p) { for (var i = 0; i < p.length; i++) v.push(p[i]); }); return v; }
+  function norm(v) { var s = 0; v.forEach(function (a) { s += a * a; }); s = Math.sqrt(s) || 1; return v.map(function (a) { return a / s; }); }
+  var TEMPL = {};
+  Object.keys(STROKES).forEach(function (d) { rasterize(d); TEMPL[d] = norm(flat(features().pooled)); });
+
+  var mapCanvases = [], poolCanvases = [];
+  (function () {
+    var box = $('maps');
+    KERNELS.forEach(function (K, i) {
+      var c = document.createElement('canvas'); c.width = 18; c.height = 18; c.setAttribute('role', 'img'); c.setAttribute('aria-label', K.name + ' edge feature map');
+      var w = document.createElement('div'); w.appendChild(c);
+      var lab = document.createElement('div'); lab.className = 'kern'; lab.textContent = K.name; w.appendChild(lab);
+      box.appendChild(w); mapCanvases.push(c);
+    });
+    KERNELS.forEach(function (K) {
+      var c = document.createElement('canvas'); c.width = 9; c.height = 9; c.className = 'pool'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', K.name + ' map after 2 by 2 max pooling');
+      var w = document.createElement('div'); w.appendChild(c);
+      var lab = document.createElement('div'); lab.className = 'kern'; lab.textContent = 'pooled'; w.appendChild(lab);
+      box.appendChild(w); poolCanvases.push(c);
+    });
+  })();
+  function paintCanvas(c, data, n, max, ink) {
+    var ctx = c.getContext('2d'), im = ctx.createImageData(n, n);
+    for (var i = 0; i < n * n; i++) {
+      var v = Math.min(1, data[i] / (max || 1));
+      var r, g, b;
+      if (ink) { r = 255 - v * 210; g = 255 - v * 206; b = 255 - v * 189; }
+      else { r = 255 - v * (255 - 191); g = 255 - v * (255 - 69); b = 255 - v * (255 - 32); }
+      im.data[4 * i] = r; im.data[4 * i + 1] = g; im.data[4 * i + 2] = b; im.data[4 * i + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+  }
+  function render() {
+    paintCanvas($('pad'), img, S, 1, true);
+    var f = features(), max = 0;
+    f.maps.forEach(function (m) { for (var i = 0; i < m.length; i++) max = Math.max(max, m[i]); });
+    f.maps.forEach(function (m, i) { paintCanvas(mapCanvases[i], m, 18, max); });
+    f.pooled.forEach(function (m, i) { paintCanvas(poolCanvases[i], m, 9, max); });
+    var v = flat(f.pooled), empty = v.every(function (a) { return a === 0; }); v = norm(v);
+    var scores = Object.keys(TEMPL).map(function (d) {
+      var s = 0; TEMPL[d].forEach(function (a, i) { s += a * v[i]; }); return { d: d, s: s };
+    });
+    var ex = scores.map(function (o) { return Math.exp(12 * o.s); }), Z = ex.reduce(function (a, b) { return a + b; }, 0);
+    var best = 0; scores.forEach(function (o, i) { o.p = empty ? 0 : ex[i] / Z; if (o.p > scores[best].p) best = i; });
+    var html = '';
+    scores.forEach(function (o, i) {
+      html += '<span>' + o.d + '</span><span class="bar"><i class="' + (i === best && !empty ? 'top' : '') + '" style="width:' + (100 * o.p).toFixed(1) + '%"></i></span><span>' + (100 * o.p).toFixed(0) + '%</span>';
+    });
+    $('bars').innerHTML = html;
+    $('live').textContent = empty ? 'draw something' : 'prediction: ' + scores[best].d + ' (' + (100 * scores[best].p).toFixed(0) + '%)';
+  }
+  document.querySelectorAll('[data-digit]').forEach(function (b) {
+    b.addEventListener('click', function () { rasterize(b.getAttribute('data-digit')); render(); });
+  });
+  $('clear').addEventListener('click', function () { img.fill(0); render(); });
+  $('shift').addEventListener('click', function () {
+    var n = new Float32Array(S * S);
+    for (var y = 0; y < S; y++) for (var x = 2; x < S; x++) n[y * S + x] = img[y * S + x - 2];
+    img = n; render();
+  });
+  var drawing = false, pad = $('pad');
+  function at(e) {
+    var r = pad.getBoundingClientRect();
+    paint((e.clientX - r.left) / r.width * S, (e.clientY - r.top) / r.height * S, 1.2); render();
+  }
+  pad.addEventListener('pointerdown', function (e) { drawing = true; pad.setPointerCapture(e.pointerId); at(e); });
+  pad.addEventListener('pointermove', function (e) { if (drawing) at(e); });
+  pad.addEventListener('pointerup', function () { drawing = false; });
+  pad.addEventListener('pointercancel', function () { drawing = false; });
+  rasterize('3'); render();
+
+  /* ---------- shape tracer ---------- */
+  function tracer() {
+    var k1 = +$('k1').value, k2 = +$('k2').value, ks = +$('ks').value, same = $('pad-mode').value === 'same', D = +$('dense').value;
+    $('o-k1').textContent = k1; $('o-k2').textContent = k2; $('o-dense').textContent = D;
+    var n = 28, c = 1, rf = 1, jump = 1, rows = [], total = 0, p = same ? (ks - 1) / 2 : 0;
+    function row(name, shape, params, r) { total += params; rows.push('<tr><td>' + name + '</td><td>' + shape + '</td><td>' + params.toLocaleString('en-US') + '</td><td>' + r + '</td></tr>'); }
+    row('input', '1 × 28 × 28', 0, '1 × 1');
+    [[k1, 'conv 1'], [k2, 'conv 2']].forEach(function (L, i) {
+      var nOut = n + 2 * p - ks + 1, params = L[0] * (c * ks * ks + 1);
+      rf += (ks - 1) * jump; n = nOut; c = L[0];
+      row(L[1] + ' ' + ks + '×' + ks + ' + ReLU', c + ' × ' + n + ' × ' + n, params, rf + ' × ' + rf);
+      rf += jump; jump *= 2; n = Math.floor(n / 2);
+      row('max pool 2×2', c + ' × ' + n + ' × ' + n, 0, rf + ' × ' + rf);
+    });
+    var flatN = c * n * n;
+    row('flatten', String(flatN), 0, '');
+    var dParams = flatN * D + D; row('dense ' + D + ' + ReLU', String(D), dParams, '');
+    row('dense 10 + softmax', '10', D * 10 + 10, '');
+    $('shapes').innerHTML = rows.join('');
+    var convP = k1 * (ks * ks + 1) + k2 * (k1 * ks * ks + 1);
+    $('tot').textContent =
+      'total parameters  = ' + total.toLocaleString('en-US') + '\n' +
+      'in convolutions   = ' + convP.toLocaleString('en-US') + ' (' + (100 * convP / total).toFixed(1) + '%)\n' +
+      'in first dense    = ' + dParams.toLocaleString('en-US') + ' (' + (100 * dParams / total).toFixed(1) + '%)\n' +
+      'an MLP 784→' + D + ' alone = ' + (784 * D + D).toLocaleString('en-US');
+  }
+  ['k1', 'k2', 'dense'].forEach(function (id) { $(id).addEventListener('input', tracer); });
+  ['ks', 'pad-mode'].forEach(function (id) { $(id).addEventListener('change', tracer); });
+  tracer();
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
