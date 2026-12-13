@@ -2375,6 +2375,17 @@ const DOCS = [
     related: ['Java Memory Model', 'False Sharing', 'Memory Fence', 'NUMA (Non-Uniform Memory Access)'],
   },
   {
+    title: 'Inside a Securities Trading System: From Order Execution to Settlement and Accounting',
+    path: 'content/engineering/trading-systems/securities-trading-system/securities-trading-system.html',
+    category: 'Engineering',
+    topic: 'Trading systems',
+    order: 58,
+    level: 'Intermediate',
+    tags: ['trading', 'settlement', 'ledger', 'event-driven', 'order management', 'matching engine', 'order book', 'execution report', 'fix protocol', 'double-entry', 'clearing', 'accounting', 'idempotency', 'transactional outbox', 'saga', 'reconciliation', 'hose', 'vsdc'],
+    summary: 'Follow one order for 1,000 shares through a broker: order checks and cash holds, matching, executions, cash and securities ledgers, T+2 settlement and journal entries. Includes the architecture and sequence diagrams, data ownership, and a lab that breaks the ledger in four ways, with Vietnamese market rules and sources.',
+    related: ['Database Locking', 'Transaction Isolation Levels', 'Total Ordering Architectures', 'Kafka Use Cases'],
+  },
+  {
     title: 'Quant Roadmap',
     path: 'content/quant/quant-roadmap/quant-roadmap.html',
     category: 'Quant',

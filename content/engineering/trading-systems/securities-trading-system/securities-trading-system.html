@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a Securities Trading System: From Order Execution to Settlement and Accounting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,.scroll:focus-visible,.tw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(38px,6vw,58px);line-height:1.04;margin:12px 0 16px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1.15;margin:0 0 12px}
+h3{font:600 18px/1.35 var(--sans);margin:34px 0 8px}
+a{color:var(--link)}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:72px}
+section p{max-width:68ch;margin:0 0 14px}
+code{font-family:var(--mono);font-size:.88em}
+p code,li code,td code,dd code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+section p.callout{font-family:var(--serif);font-style:italic;font-size:21px;line-height:1.4;border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+ul.tight,ol.tight{padding-left:20px;max-width:68ch;margin:0 0 14px}ul.tight li,ol.tight li{margin:6px 0}
+
+/* evidence labels */
+.ev{font:600 10.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:3px;border:1px solid;white-space:nowrap;vertical-align:1px;margin-right:4px}
+.ev.v{color:#1f6b45;border-color:#1f6b45;background:#eef6f1}
+.ev.p{color:var(--link);border-color:var(--link);background:#eff3fa}
+.ev.a{color:#7a5200;border-color:#a37a22;background:#faf5e8}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 12px;padding:12px 16px;align-items:center}
+.card-bottom{border-top:1px solid var(--rule)}
+.card-title{font-family:var(--serif);font-size:21px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:default}
+.nav{display:flex;gap:8px}
+
+/* lab 1 */
+.rail{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.rail button{min-height:46px;border:0;border-right:1px solid var(--rule);background:#fff;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:4px 6px}
+.rail button:last-child{border-right:0}
+.rail button:hover{background:var(--paper)}
+.rail button:focus-visible{outline-offset:-2px}
+.rail button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+.story{padding:18px 20px;border-right:1px solid var(--rule)}
+.story h3{margin:4px 0 8px;font-size:19px}
+.story p{font-size:15px;margin:0 0 10px}
+.state{padding:18px 20px;min-width:0}
+.gl{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.state .gl+div,.state .bar6{margin-bottom:8px}
+.bar6{display:flex;height:26px;border:1px solid var(--rule-solid);border-radius:4px;overflow:hidden;background:repeating-linear-gradient(45deg,#fff,#fff 4px,#eee 4px,#eee 5px)}
+.bar6 i{display:block;height:100%;transition:width .35s ease}
+.c-av{background:#8fb39e}.c-ho{background:#e0b455}.c-un{background:#d4724f}.c-op{background:#d5d8df}.c-pe{background:#d4724f}.c-se{background:#8fb39e}
+.kv{display:grid;grid-template-columns:14px 1fr auto;gap:3px 8px;align-items:center;font-size:13.5px;margin:0 0 18px}
+.kv p{margin:0;font-size:13.5px}
+.kv output{font:600 13px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.kv i{width:12px;height:12px;border-radius:2px;display:block}
+.post{font:12px/1.65 var(--mono);background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:10px 12px;min-height:118px;overflow-x:auto;white-space:pre}
+
+/* lab 2 */
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+.chip{min-height:38px;padding:0 13px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);font:500 13px var(--sans);cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{min-height:38px;padding:0 14px;border:0;background:#fff;font:500 13px var(--sans);color:var(--muted);cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.seg button:focus-visible{outline-offset:-2px}
+table.cmp{border-collapse:collapse;width:100%;font-size:13.5px;margin-bottom:14px}
+table.cmp th,table.cmp td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right}
+table.cmp th:first-child,table.cmp td:first-child{text-align:left}
+table.cmp th{font:500 11px var(--mono);color:var(--soft)}
+table.cmp td:not(:first-child){font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+table.cmp td.bad{color:var(--accent);font-weight:600}
+.verdict{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:6px;border:1px solid;font-size:14px}
+.verdict p{margin:0;font-size:14px}
+.verdict.ok{border-color:#1f6b45;background:#eef6f1}.verdict.no{border-color:var(--accent);background:var(--accent-tint)}
+
+/* stage and failure cards */
+dl.io{display:grid;grid-template-columns:150px minmax(0,1fr);margin:12px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+dl.io dt,dl.io dd{margin:0;padding:9px 16px;border-bottom:1px solid var(--rule);font-size:14.5px;line-height:1.5}
+dl.io dt{font:500 12px/1.8 var(--mono);color:var(--soft);background:var(--paper)}
+dl.io dt:last-of-type,dl.io dd:last-of-type{border-bottom:0}
+
+.fig{margin:22px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--rule-solid);border-radius:8px;background:#fff;padding:12px}
+.scroll svg{display:block;height:auto}
+.mm{min-height:60px}
+.mm svg{margin:0 auto}
+.cap{font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--soft);margin:8px 0 0}
+section p.cap{max-width:90ch}
+details.src{margin:8px 0 0}
+details.src summary{font:500 13px var(--sans);color:var(--link);cursor:pointer;min-height:28px}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:14px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.katex{color:var(--ink)}
+.tw{overflow-x:auto;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px}
+table.ops{border-collapse:collapse;width:100%;min-width:680px;font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td.n,table.ops th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.ops td.n{font-family:var(--mono);font-size:13px}
+table.ops tr.sum td{font-weight:600;background:var(--paper)}
+ol.refs{padding-left:26px;font-size:14.5px;max-width:80ch}ol.refs li{margin:8px 0;overflow-wrap:anywhere}
+ol.refs li:target{background:var(--accent-tint)}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px var(--mono);padding:4px 10px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;color:var(--muted);text-decoration:none}.doc-tags a:hover{border-color:var(--ink);color:var(--ink)}
+@media (max-width:860px){.lab{grid-template-columns:1fr}.story{border-right:0;border-bottom:1px solid var(--rule)}.rail{grid-template-columns:repeat(3,1fr)}.rail button{border-bottom:1px solid var(--rule)}.page{padding:32px 16px 72px}dl.io{grid-template-columns:1fr}dl.io dt{border-bottom:0;padding-bottom:2px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Trading systems</div>
+  <h1>Inside a Securities Trading System: From Order Execution to Settlement and Accounting</h1>
+  <p class="lede">An investor taps Buy. Two days later the shares are theirs, the cash is gone, and the broker's books have changed. This article follows one order for 1,000 shares of ABC through every system in between: what each one receives, what it writes down, and what happens when it fails.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=trading">#trading</a><a href="../../../../index.html#tag=settlement">#settlement</a><a href="../../../../index.html#tag=ledger">#ledger</a><a href="../../../../index.html#tag=event-driven">#event-driven</a></nav>
+</header>
+
+<section>
+  <h2>Follow one order</h2>
+  <p>The investor has 150,000,000 VND and no shares. They place a limit buy for 1,000 ABC at 100,000 VND. Step through the life of that order and watch two things: which number moves, and which number does not.</p>
+
+  <div class="card" role="group" aria-label="Life of one order">
+    <div class="card-top">
+      <span class="card-title">Buy 1,000 ABC at 100,000</span>
+      <div class="nav"><button type="button" class="btn" id="prev">Previous</button><button type="button" class="btn" id="next">Next step</button></div>
+    </div>
+    <div class="rail" role="group" aria-label="Jump to a stage">
+      <button type="button" data-go="1">1. Order</button>
+      <button type="button" data-go="3">2. Matching</button>
+      <button type="button" data-go="5">3. Trade</button>
+      <button type="button" data-go="6">4. Ledger</button>
+      <button type="button" data-go="7">5. Settlement</button>
+      <button type="button" data-go="8">6. Accounting</button>
+    </div>
+    <div class="lab">
+      <div class="story" aria-live="polite">
+        <div data-step="0"><div class="eyebrow">Before</div><h3>Cash, and nothing else</h3><p>All of the cash is available. No system has heard of this order yet.</p><p>Press <b>Next step</b> to place it.</p></div>
+        <div data-step="1" hidden><div class="eyebrow">Day T, 09:20</div><h3>The order is accepted, and cash is held</h3><p>The order passes its checks. The ledger moves 100,150,000 VND from available to held: the worst case price for every share, plus the fee.</p><p>The total has not changed. A hold is a promise the investor can't spend twice, not a payment.</p></div>
+        <div data-step="2" hidden><div class="eyebrow">Day T, 09:20</div><h3>The exchange acknowledges it</h3><p>The order is now live on the exchange, so its status goes from Pending New to New. Nothing has been bought. No cash or share number moves, because an acknowledgement carries no fill.</p></div>
+        <div data-step="3" hidden><div class="eyebrow">Day T, execution E1</div><h3>300 shares match at 99,800</h3><p>The cheapest seller asked for 99,800, less than the limit. The trade happens at the price that was already waiting in the book.</p><p>The hold for these 300 shares ends. Part of it becomes a debt to pay at settlement, and the 60,090 VND saved goes back to available.</p></div>
+        <div data-step="4" hidden><div class="eyebrow">Day T, execution E2</div><h3>400 more match at 99,900</h3><p>The same order takes the next price level. The remaining 300 shares find no seller at 100,000 or less, so they wait in the book as a bid.</p></div>
+        <div data-step="5" hidden><div class="eyebrow">Day T, execution E3</div><h3>A seller arrives, and the order is filled</h3><p>Later that morning someone sells 300 shares. This time our bid was the one waiting, so the price is our price: 100,000.</p><p>One order, three executions. Their average price is 99,900.</p></div>
+        <div data-step="6" hidden><div class="eyebrow">Day T, after the close</div><h3>The ledger shows debts, not transfers</h3><p>No cash is held for orders any more. 100,049,850 VND is owed for settlement and 1,000 shares are due to arrive. The total cash is still 150,000,000, because nothing has been paid.</p></div>
+        <div data-step="7" hidden><div class="eyebrow">Day T+2</div><h3>Cash and shares change hands together</h3><p>The depository moves the shares as the settlement bank moves the cash. Only now does the total cash fall, and only now can the investor sell the shares.</p></div>
+        <div data-step="8" hidden><div class="eyebrow">End of day</div><h3>The books say the same thing in another language</h3><p>The investor's balances do not move at this step. The broker's general ledger records fee income, the exchange fee it owes, and the fall in client money it looks after.</p></div>
+      </div>
+      <div class="state">
+        <p class="gl">Order</p>
+        <div class="kv"><i class="c-se"></i><p>Filled quantity (CumQty)</p><output id="o-cum"></output><i class="c-op"></i><p>Open quantity (LeavesQty)</p><output id="o-lv"></output><i></i><p>Order status</p><output id="o-st"></output></div>
+        <p class="gl">Investor cash, VND</p>
+        <div class="bar6" id="cashbar" role="img" aria-label="Investor cash split into available, held and owed"><i class="c-av"></i><i class="c-ho"></i><i class="c-un"></i></div>
+        <div class="kv"><i class="c-av"></i><p>Available</p><output id="m-av"></output><i class="c-ho"></i><p>Held for open orders</p><output id="m-ho"></output><i class="c-un"></i><p>Owed for settlement</p><output id="m-un"></output><i></i><p><b>Total</b></p><output id="m-to"></output></div>
+        <p class="gl">ABC shares</p>
+        <div class="kv"><i class="c-pe"></i><p>Due to arrive</p><output id="s-pe"></output><i class="c-se"></i><p>Settled and sellable</p><output id="s-se"></output></div>
+        <p class="gl">Entries written at this step</p>
+        <div class="post" id="post" tabindex="0" aria-label="Ledger entries at this step" data-no-i18n></div>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="hint">Fictional stock and prices. Fee 0.15%, collected on settlement day.</span><span class="hint" id="count" data-no-i18n></span></div>
+  </div>
+</section>
+
+<section>
+  <h2>The six stages in one picture</h2>
+  <p>People use order, trade and settlement as if they were one event. They are separate facts, recorded by separate systems, at separate times. Most serious bugs in trading systems come from treating one as another.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="The six stages"><table class="ops">
+    <thead><tr><th>Stage</th><th>What it really is</th><th>ABC example</th><th>Can it be undone?</th></tr></thead>
+    <tbody>
+      <tr><td><b>Order</b></td><td>An intention. The investor is willing to buy on these terms.</td><td>Buy 1,000 at 100,000 or better</td><td>Yes, the part that has not matched</td></tr>
+      <tr><td><b>Matching</b></td><td>A decision by the exchange that two orders meet.</td><td>E1, E2 and E3</td><td>Not by the investor</td></tr>
+      <tr><td><b>Trade</b></td><td>An agreement. Both sides now owe each other something.</td><td>1,000 shares for 99,900,000 VND</td><td>Only by a formal correction or cancellation</td></tr>
+      <tr><td><b>Ledger</b></td><td>A record of who owns and owes what right now.</td><td>Owes 100,049,850, will receive 1,000 shares</td><td>Never erased, only reversed by a new entry</td></tr>
+      <tr><td><b>Settlement</b></td><td>The real exchange of shares for cash.</td><td>T+2</td><td>No. It is final.</td></tr>
+      <tr><td><b>Accounting</b></td><td>The broker's financial record of all of the above.</td><td>Fee income of 149,850</td><td>Corrected by an adjusting entry</td></tr>
+    </tbody>
+  </table></div>
+  <p class="callout">An order is a wish, a trade is a debt, and settlement is the payment. Keep them in separate tables.</p>
+
+  <h3>How far to trust each statement</h3>
+  <p>Brokers do not all share one architecture, and rules differ by market. So claims that matter carry a label:</p>
+  <ul class="tight">
+    <li><b class="ev v">Verified</b> taken from a regulation, a standard or an official body, with a numbered source.</li>
+    <li><b class="ev p">Common practice</b> how many firms do it. Yours may differ.</li>
+    <li><b class="ev a">Illustration</b> invented for this article: the ABC prices, the fee rate, the table designs.</li>
+  </ul>
+  <p>Rules were checked in December 2026. Check them again before you build on them.</p>
+</section>
+
+<section>
+  <h2>1. Order management</h2>
+  <p>An <b>order</b> is an instruction to buy or sell a quantity of a security on stated terms. A <b>buy order</b> needs cash behind it, and a <b>sell order</b> needs shares. The system that receives orders, checks them and tracks them until they end is the <b>order management system (OMS)</b>.</p>
+
+  <h3>Market orders and limit orders</h3>
+  <p>A <b>limit order</b> sets the worst price the investor accepts. It may wait, and it may never fill. A <b>market order</b> takes the best price available now, so it gives up control of price to gain speed.</p>
+  <p><b class="ev v">Verified</b> On the Ho Chi Minh Stock Exchange (HOSE) the market order is called MTL. It is accepted only during continuous matching. If it fills only partly, the rest becomes a limit order one price step beyond the last matched price <a href="#r1">[1]</a>. So even "market order" has a local meaning that the OMS must know.</p>
+
+  <h3>Checks before the order leaves</h3>
+  <p>Checks run from cheap to expensive, so a bad order is refused early. The figures below are the HOSE rules for ordinary shares.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Order checks"><table class="ops">
+    <thead><tr><th>Check</th><th>Question</th><th>ABC order</th></tr></thead>
+    <tbody>
+      <tr><td>Session</td><td>Does the market accept this order type now?</td><td>09:20 is in continuous matching, limit orders allowed <a href="#r1">[1]</a></td></tr>
+      <tr><td>Quantity</td><td>Is it a multiple of the lot size, and below the maximum?</td><td>1,000 is a multiple of 100 and below 500,000 <a href="#r1">[1]</a></td></tr>
+      <tr><td>Price step</td><td>Is the price on the grid?</td><td>From 50,000 VND up the step is 100, so 100,000 is valid <a href="#r1">[1]</a></td></tr>
+      <tr><td>Price band</td><td>Is it between floor and ceiling?</td><td>With a reference price of 99,000 and a ±7% band: 92,100 to 105,900 <a href="#r1">[1]</a></td></tr>
+      <tr><td>Account</td><td>Is the account open and allowed to trade this?</td><td>Yes</td></tr>
+      <tr><td>Risk</td><td>Does it break a limit: order value, concentration, margin, price far from the market?</td><td>Within limits</td></tr>
+      <tr><td>Cash or shares</td><td>Can the account cover it?</td><td>100,150,000 needed, 150,000,000 available</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Buying power, available cash, frozen cash</h3>
+  <p><b>Available cash</b> is what the investor can use for a new order. <b>Frozen</b> (or held) cash is still theirs but is set aside for open orders. <b>Buying power</b> is how much they may buy, which can exceed available cash when the broker lends on margin or advances sale proceeds.</p>
+  <p>The hold uses the limit price, because that is the worst that can happen, and it includes the fee:</p>
+  <div class="formula">$$\text{hold} = 1{,}000 \times 100{,}000 \times (1 + 0.15\%) = 100{,}150{,}000$$</div>
+  <p>The check and the hold must be one step. If the OMS reads the balance, decides it is enough and only then writes the hold, two orders sent together can both pass.</p>
+  <p><b class="ev v">Verified</b> Paying in full before ordering is a market rule, not a law of nature. Since November 2024 foreign institutional investors in Vietnam may place buy orders for shares without having all the cash first <a href="#r9">[9]</a>. For them the risk check uses a limit granted by the broker instead of a cash hold.</p>
+
+  <h3>Order states</h3>
+  <p>The states below follow the FIX protocol, the common message language between brokers and exchanges. An exchange may use another protocol, but the states are nearly the same.</p>
+  <div class="fig">
+    <div class="scroll" tabindex="0" role="region" aria-label="Order state diagram"><div class="mm" data-mm="mm-state"></div></div>
+    <p class="cap">A cancel request does not stop fills. Until the exchange confirms the cancel, the order can still match.</p>
+    <details class="src"><summary>Mermaid source</summary><pre id="mm-state">stateDiagram-v2
+  accTitle: Order states
+  accDescr: An order goes from pending new to new, then partially filled and filled. It can be rejected, canceled or expired along the way.
+  direction LR
+  [*] --> PendingNew
+  PendingNew --> Rejected: reject
+  PendingNew --> New: ack
+  New --> PartiallyFilled: fill
+  New --> Filled: full fill
+  PartiallyFilled --> PartiallyFilled: fill
+  PartiallyFilled --> Filled: last fill
+  New --> PendingCancel: cancel
+  PartiallyFilled --> PendingCancel: cancel
+  PendingCancel --> Filled: filled first
+  PendingCancel --> Canceled: confirmed
+  New --> Expired: day ends
+  PartiallyFilled --> Expired: day ends</pre></details>
+  </div>
+  <p><b class="ev v">Verified</b> FIX keeps two fields apart. <code>OrdStatus</code> says what state the order is in now, and <code>ExecType</code> says why this message was sent <a href="#r14">[14]</a>. A fill message on an order with a pending cancel is normal, and reading only one of the fields gives the wrong picture.</p>
+
+  <h3>Changing and cancelling an order</h3>
+  <p>Only the unmatched part can change. <b class="ev v">Verified</b> On HOSE, reducing the quantity keeps the order's place in the queue. Raising the quantity or changing the price sends it to the back. No change or cancel is allowed during the opening and closing auctions <a href="#r1">[1]</a>.</p>
+  <p>The ledger must follow. A larger order needs its extra hold <b>before</b> the change is sent. A smaller or cancelled order releases its hold only <b>after</b> the exchange confirms, because a fill may be on its way.</p>
+
+  <h3>ABC at stage 1</h3>
+  <dl class="io">
+    <dt>Input</dt><dd>Account, BUY, ABC, 1,000 shares, limit 100,000, and an ID the client generated</dd>
+    <dt>Output</dt><dd>An accepted order, a hold of 100,150,000 VND and a command for the exchange gateway</dd>
+    <dt>Responsible</dt><dd>OMS, with the risk system and the cash ledger</dd>
+    <dt>Data written</dt><dd>Order row, order event, hold entry in the cash ledger, outgoing message</dd>
+    <dt>Status</dt><dd><code>PendingNew</code>, then <code>New</code> once the exchange acknowledges</dd>
+    <dt>If it fails</dt><dd>A failed check rejects the order with no side effects. If the hold succeeds but the order does not, a cleanup job releases holds that have no live order.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>2. Matching engine</h2>
+  <p>The <b>matching engine</b> belongs to the exchange. It keeps an <b>order book</b> for each security: buy orders (<b>bids</b>) on one side, sell orders (<b>asks</b>) on the other. When a bid and an ask overlap in price, it matches them.</p>
+  <p>The OMS and the matching engine both hold a copy of the order, but they answer different questions. The OMS asks: may this client send this order, and what happened to it? The engine asks: who is first in line at this price? When they disagree about a fill, <b>the exchange is right</b>.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="OMS compared with the matching engine"><table class="ops">
+    <thead><tr><th></th><th>Order management (broker)</th><th>Matching engine (exchange)</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sees</b></td><td>Its own clients, with names and balances</td><td>Every broker's orders, not client balances</td></tr>
+      <tr><td><b>Decides</b></td><td>Whether the order may be sent</td><td>Who trades with whom, and at what price</td></tr>
+      <tr><td><b>Design goal</b></td><td>Correct records, many rules, many clients</td><td>One strict sequence, very fast, same result on replay</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Price first, then time</h3>
+  <p><b class="ev v">Verified</b> HOSE matches by price, then time. The highest bid and the lowest ask go first, and at the same price the earlier order goes first. In continuous matching the trade price is the price of the order that was already waiting <a href="#r1">[1]</a>. Opening and closing prices come from an auction instead: one price, chosen to trade the largest volume.</p>
+  <p>Here is the book when our order arrives. We bid 100,000 for 1,000 shares:</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Order book before and after"><table class="ops">
+    <thead><tr><th class="n">Ask price</th><th class="n">Shares before</th><th class="n">We take</th><th class="n">Shares after</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="n">99,800</td><td class="n">300</td><td class="n">300</td><td class="n">0</td><td>Execution E1. Best price, so it goes first.</td></tr>
+      <tr><td class="n">99,900</td><td class="n">400</td><td class="n">400</td><td class="n">0</td><td>Execution E2. Next best price.</td></tr>
+      <tr><td class="n">100,100</td><td class="n">600</td><td class="n">0</td><td class="n">600</td><td>Above our limit, so matching stops.</td></tr>
+    </tbody>
+  </table></div>
+  <p>We now have a <b>partial match</b> of 700 shares. The other 300 join the book as a bid at 100,000. Later a seller sends 300 shares at 99,900. Our bid was waiting first, so execution E3 happens at 100,000 and the order is <b>fully matched</b>.</p>
+  <p>The seller asked for 99,900 and received 100,000. In E1 and E2 we were the ones who got the better price. The rule is the same both times: the order that arrives gets the price that was waiting.</p>
+
+  <h3>ABC at stage 2</h3>
+  <dl class="io">
+    <dt>Input</dt><dd>One order message from the broker's gateway</dd>
+    <dt>Output</dt><dd>One acknowledgement and three execution reports: 300 at 99,800, 400 at 99,900, 300 at 100,000</dd>
+    <dt>Responsible</dt><dd>The exchange. The broker only connects to it.</dd>
+    <dt>Data written</dt><dd>The exchange's order book and trade log</dd>
+    <dt>Status</dt><dd><code>New</code>, <code>PartiallyFilled</code> at 300 and 700, <code>Filled</code> at 1,000</dd>
+    <dt>If it fails</dt><dd>If the link drops, the order may still be live and matching. The broker must reconnect, recover missed messages and ask for the order's status. It must not assume anything.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>3. Trade management</h2>
+  <p>Three words are often mixed up:</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Order, execution and trade"><table class="ops">
+    <thead><tr><th>Word</th><th>Meaning</th><th>How many here</th><th>Identified by</th></tr></thead>
+    <tbody>
+      <tr><td><b>Order</b></td><td>The instruction</td><td>1</td><td><code>ClOrdID</code> from the sender, <code>OrderID</code> from the receiver</td></tr>
+      <tr><td><b>Execution</b></td><td>One match against that order</td><td>3</td><td><code>ExecID</code></td></tr>
+      <tr><td><b>Trade</b></td><td>The agreement to be settled, after the broker has enriched it with account, fee, tax and settlement date</td><td>3, or 1 if the firm groups them</td><td>Trade ID from the broker, plus the exchange's match number</td></tr>
+    </tbody>
+  </table></div>
+  <p>Whether three executions become three trades or one is a design choice. <b class="ev p">Common practice</b> is to store every execution as received, then group them by order for fees and for the client's confirmation. Never store only the group, because corrections arrive per execution.</p>
+
+  <h3>The execution report</h3>
+  <p>An <b>execution report</b> is the message that says something happened to an order. It also carries acknowledgements, rejects, cancels and corrections, so a program must not read every execution report as a fill <a href="#r13">[13]</a>.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Three execution reports"><table class="ops">
+    <thead><tr><th>Field</th><th class="n">E1</th><th class="n">E2</th><th class="n">E3</th></tr></thead>
+    <tbody>
+      <tr><td><code>ExecID</code>, unique ID of this message</td><td class="n">E1</td><td class="n">E2</td><td class="n">E3</td></tr>
+      <tr><td><code>ExecType</code>, why it was sent</td><td class="n">F (Trade)</td><td class="n">F (Trade)</td><td class="n">F (Trade)</td></tr>
+      <tr><td><code>OrdStatus</code>, order state now</td><td class="n">1 (Partial)</td><td class="n">1 (Partial)</td><td class="n">2 (Filled)</td></tr>
+      <tr><td><code>LastQty</code>, shares in this fill</td><td class="n">300</td><td class="n">400</td><td class="n">300</td></tr>
+      <tr><td><code>LastPx</code>, price of this fill</td><td class="n">99,800</td><td class="n">99,900</td><td class="n">100,000</td></tr>
+      <tr><td><code>CumQty</code>, filled so far</td><td class="n">300</td><td class="n">700</td><td class="n">1,000</td></tr>
+      <tr><td><code>LeavesQty</code>, still open</td><td class="n">700</td><td class="n">300</td><td class="n">0</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>LastQty</code> is a change, while <code>CumQty</code> is a running total. Carrying both lets the receiver check itself. If the stored total plus <code>LastQty</code> does not equal <code>CumQty</code>, a message was lost or counted twice.</p>
+  <p><b class="ev v">Verified</b> FIX guarantees that <code>ExecID</code> is unique only within one trading day, or for the life of a multi-day order <a href="#r14">[14]</a>. So the key that prevents duplicates should be trading date, venue and <code>ExecID</code> together.</p>
+
+  <h3>Confirmation, correction, cancellation</h3>
+  <p>A <b>trade confirmation</b> tells the client what was done in their name: quantity, price, fee, tax, settlement date. It is also a control, since the client may be the first to spot a mistake.</p>
+  <p>Sometimes a trade is wrong. In FIX, a <b>trade correction</b> (<code>ExecType=G</code>) or <b>trade cancellation</b> (<code>ExecType=H</code>) points at the original through <code>ExecRefID</code> <a href="#r14">[14]</a>. The broker must not edit or delete the first record. It writes a reversal and, for a correction, a new entry.</p>
+  <p><b class="ev v">Verified</b> Who may correct a trade is decided by the market. In Vietnam an investor cannot cancel a matched trade, and errors found after trading follow a defined procedure through the Vietnam Securities Depository and Clearing Corporation (VSDC), set out in Circular 145/2026/TT-BTC <a href="#r3">[3]</a> <a href="#r4">[4]</a>.</p>
+
+  <h3>Comparing trades between systems</h3>
+  <p>After the close, the broker compares its trades with the exchange or depository file, execution by execution. There are only four outcomes: match, missing here, missing there, or different details. The last three become <b>breaks</b>, each with an owner and a deadline, because an unresolved break today is a settlement failure in two days.</p>
+
+  <h3>ABC at stage 3</h3>
+  <dl class="io">
+    <dt>Input</dt><dd>Execution reports E1, E2 and E3</dd>
+    <dt>Output</dt><dd>Booked trades with fee and settlement date, a <code>trade.booked</code> event for each, and a client confirmation</dd>
+    <dt>Responsible</dt><dd>Trade management system</dd>
+    <dt>Data written</dt><dd>The raw message, execution, trade, fees and outgoing event</dd>
+    <dt>Status</dt><dd><code>Captured</code>, <code>Enriched</code>, <code>Booked</code>, then <code>Matched</code> with the exchange file</dd>
+    <dt>If it fails</dt><dd>A trade that can't be enriched, such as one with an unknown account, goes to an exception queue. It is never dropped, because the broker still has to settle it.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>4. Cash and securities ledgers</h2>
+  <p>A <b>ledger</b> is an append-only list of entries. A <b>balance</b> is the sum of those entries. The <b>cash ledger</b> counts money, and the <b>securities ledger</b> counts shares for each security. Many systems also store the current balance for speed, but that number is a cache of the entries and never the source of truth.</p>
+
+  <h3>One investor, many balances</h3>
+  <p>"How much cash do I have?" has several correct answers. Here they are after the order is filled on day T. <b class="ev p">Common practice</b> Names and exact formulas vary by firm.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Balance types"><table class="ops">
+    <thead><tr><th>Balance</th><th>Meaning</th><th class="n">After E3, day T</th></tr></thead>
+    <tbody>
+      <tr><td><b>Total</b></td><td>Everything still in the account: available, frozen and owed</td><td class="n">150,000,000</td></tr>
+      <tr><td><b>Frozen</b></td><td>Held for open orders, or blocked for another reason</td><td class="n">0</td></tr>
+      <tr><td><b>Pending</b></td><td>Committed but not settled. Here, cash to pay out.</td><td class="n">100,049,850</td></tr>
+      <tr><td><b>Available</b></td><td>Total minus frozen minus pending payments</td><td class="n">49,950,150</td></tr>
+      <tr><td><b>Withdrawable</b></td><td>Available, minus anything that may not leave yet, such as a margin debt</td><td class="n">49,950,150</td></tr>
+      <tr><td><b>Buying power</b></td><td>Available, plus any credit the broker grants</td><td class="n">49,950,150</td></tr>
+      <tr><td><b>Shares pending</b></td><td>Bought but not delivered</td><td class="n">1,000</td></tr>
+      <tr><td><b>Sellable quantity</b></td><td>Settled shares, minus shares held for open sell orders or pledged</td><td class="n">0</td></tr>
+    </tbody>
+  </table></div>
+  <p>Available and withdrawable are equal here. They differ when the investor has sold shares and the cash is still on its way: some brokers let them buy with it at once, but nobody should let them withdraw money that has not arrived.</p>
+
+  <h3>Every movement has two sides</h3>
+  <p><b>Double-entry bookkeeping</b> records each event as entries that add up to zero. Money never appears or vanishes: it moves from one account to another. These are all the cash entries for ABC:</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Cash entries"><table class="ops">
+    <thead><tr><th>Event</th><th class="n">Available</th><th class="n">Held</th><th class="n">Owed</th><th class="n">Paid to depository</th><th class="n">Broker fee</th></tr></thead>
+    <tbody>
+      <tr><td>Opening balance</td><td class="n">150,000,000</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr><td>Order accepted</td><td class="n">−100,150,000</td><td class="n">+100,150,000</td><td class="n"></td><td class="n"></td><td class="n"></td></tr>
+      <tr><td>E1: 300 at 99,800</td><td class="n">+60,090</td><td class="n">−30,045,000</td><td class="n">+29,984,910</td><td class="n"></td><td class="n"></td></tr>
+      <tr><td>E2: 400 at 99,900</td><td class="n">+40,060</td><td class="n">−40,060,000</td><td class="n">+40,019,940</td><td class="n"></td><td class="n"></td></tr>
+      <tr><td>E3: 300 at 100,000</td><td class="n">0</td><td class="n">−30,045,000</td><td class="n">+30,045,000</td><td class="n"></td><td class="n"></td></tr>
+      <tr><td>Settlement, T+2</td><td class="n"></td><td class="n"></td><td class="n">−100,049,850</td><td class="n">+99,900,000</td><td class="n">+149,850</td></tr>
+      <tr class="sum"><td>Closing balance</td><td class="n">49,950,150</td><td class="n">0</td><td class="n">0</td><td class="n">99,900,000</td><td class="n">149,850</td></tr>
+    </tbody>
+  </table></div>
+  <p>Each row after the first adds up to zero, and the closing balances add up to the original 150,000,000. Take E1. The hold for 300 shares was $300 \times 100{,}000 \times 1.0015 = 30{,}045{,}000$, the real cost is $300 \times 99{,}800 \times 1.0015 = 29{,}984{,}910$, and the difference returns to the investor.</p>
+  <p>The securities ledger works the same way, with shares as the unit. At each execution, shares move from the market's account to the investor's pending account. At settlement they move from pending to settled.</p>
+
+  <h3>Consistency when many things happen at once</h3>
+  <p>The same account may receive a new order, a fill and a withdrawal in the same millisecond. Three rules keep it right:</p>
+  <ul class="tight">
+    <li><b>All or nothing.</b> Both sides of an entry, the balance update and the outgoing event commit in one database transaction.</li>
+    <li><b>One writer at a time per account.</b> Lock the balance row, check a version number, or send all work for an account through one queue.</li>
+    <li><b>The database enforces the limit.</b> The check sits inside the update, not in code that ran earlier.</li>
+  </ul>
+  <pre><span class="c">-- Hold cash: the check and the change are one statement</span>
+<span class="k">UPDATE</span> cash_balance
+   <span class="k">SET</span> available = available - 100150000,
+       held      = held      + 100150000,
+       version   = version + 1
+ <span class="k">WHERE</span> account_id = 'INV-001'
+   <span class="k">AND</span> available >= 100150000;
+<span class="c">-- 1 row changed: held.  0 rows changed: reject the order.</span></pre>
+
+  <h3>ABC at stage 4</h3>
+  <dl class="io">
+    <dt>Input</dt><dd>Hold request, then three <code>trade.booked</code> events, then settlement results</dd>
+    <dt>Output</dt><dd>Balanced entries, updated balances and a <code>ledger.posted</code> event</dd>
+    <dt>Responsible</dt><dd>Cash ledger and securities ledger</dd>
+    <dt>Data written</dt><dd>Journal, entries, balances and the list of events already processed</dd>
+    <dt>Status</dt><dd>Cash: held, then owed, then paid. Shares: pending, then settled.</dd>
+    <dt>If it fails</dt><dd>The transaction rolls back and the event is delivered again. If one ledger posted and the other did not, see failure 5 below.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>5. Clearing and settlement</h2>
+  <p><b>Clearing</b> works out who owes what. <b>Settlement</b> actually moves it. Clearing is arithmetic and checking, while settlement changes ownership.</p>
+  <p><b class="ev v">Verified</b> The international standard for market infrastructure, the <i>Principles for Financial Market Infrastructures</i> (PFMI) by CPMI and IOSCO, defines clearing as transmitting, reconciling and sometimes confirming transactions before settlement, possibly including netting. Final settlement is the irrevocable, unconditional transfer of an asset or discharge of an obligation, and it is a legally defined moment <a href="#r12">[12]</a>.</p>
+
+  <h3>From trades to obligations</h3>
+  <p>A <b>settlement obligation</b> is what a member must deliver on settlement day. Paying every trade separately would move huge sums back and forth, so amounts are <b>netted</b>. Suppose our broker had only three clients trading ABC that day:</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Netting example"><table class="ops">
+    <thead><tr><th>Client</th><th>Trade</th><th class="n">Cash, VND</th></tr></thead>
+    <tbody>
+      <tr><td>Our investor</td><td>Buys 1,000</td><td class="n">−99,900,000</td></tr>
+      <tr><td>Client B</td><td>Buys 500 at 100,000</td><td class="n">−50,000,000</td></tr>
+      <tr><td>Client C</td><td>Sells 1,200 at 100,000</td><td class="n">+120,000,000</td></tr>
+      <tr class="sum"><td>Broker, net</td><td>Pays</td><td class="n">−29,900,000</td></tr>
+    </tbody>
+  </table></div>
+  <p>The broker pays 29,900,000 instead of moving 269,900,000 in total. But netting between the broker and the market does not net the clients against each other. Our investor still owes the full 99,900,000, and the broker's ledger must show each client's gross amount.</p>
+  <p><b class="ev v">Verified</b> At large scale this matters a lot. In the US, the clearing house NSCC nets trades into one position per security and member, and reports a netting rate of 98.6% for the third quarter of 2026 <a href="#r15">[15]</a>.</p>
+
+  <h3>Who stands in the middle</h3>
+  <ul class="tight">
+    <li>A <b>central securities depository (CSD)</b> keeps the securities accounts and moves shares between them by book entry. In Vietnam this is VSDC.</li>
+    <li>A <b>settlement bank</b> moves the cash between members.</li>
+    <li>A <b>central counterparty (CCP)</b> becomes the buyer to every seller and the seller to every buyer. This legal replacement is called <b>novation</b> <a href="#r12">[12]</a>. If one side fails, the other still gets paid.</li>
+  </ul>
+  <p><b class="ev v">Verified</b> Not every market has a CCP for shares. Vietnam uses one for derivatives. Its share market still uses multilateral netting without one, and VSDC is preparing a CCP expected in 2027 <a href="#r8">[8]</a>. Circular 145/2026/TT-BTC, in force since 16 November 2026, has separate rules for before and after that change <a href="#r3">[3]</a>. A system built for Vietnam should treat the clearing model as configuration with an effective date.</p>
+
+  <h3>Cash and shares must move together</h3>
+  <p>If cash goes first, the buyer may lose it. If shares go first, the seller may lose them. <b>Delivery versus payment (DvP)</b> removes that risk: delivery happens if and only if payment happens <a href="#r12">[12]</a>. Vietnam's accounting rules describe the same principle: VSDC moves the securities at the same time as the settlement bank moves the cash <a href="#r10">[10]</a>.</p>
+
+  <h3>T+0, T+1, T+2</h3>
+  <p><b>T</b> is the trade date, and the number counts business days after it. A shorter cycle leaves less time for a party to fail, but also less time to fix mistakes.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Settlement cycles"><table class="ops">
+    <thead><tr><th>Market</th><th>Cycle for shares</th><th>Status in December 2026</th></tr></thead>
+    <tbody>
+      <tr><td>Vietnam</td><td>T+2</td><td>In force. Securities must reach clients by 13:00 on T+2, under the 2022 rules <a href="#r5">[5]</a> <a href="#r6">[6]</a> <a href="#r7">[7]</a>.</td></tr>
+      <tr><td>United States</td><td>T+1</td><td>Since 28 May 2024 <a href="#r16">[16]</a></td></tr>
+      <tr><td>European Union</td><td>T+2 today</td><td>Moves to T+1 on 11 October 2027 <a href="#r17">[17]</a></td></tr>
+      <tr><td>T+0</td><td>Same day</td><td>Used for some products and deals, not the standard for shares in the markets above</td></tr>
+    </tbody>
+  </table></div>
+  <div class="fig">
+    <div class="scroll" tabindex="0" role="region" aria-label="Vietnam T+2 timeline"><svg width="940" height="268" viewBox="0 0 940 268" style="min-width:940px" role="img" aria-labelledby="tl-title tl-desc">
+<title id="tl-title">T+2 settlement in Vietnam</title>
+<desc id="tl-desc">On day T the orders match and the depository computes net obligations after the close. On T+1 members confirm they can pay. On T+2 settlement completes around 11:00 to 11:30, clients are credited before 13:00, and the shares can be sold in the afternoon session.</desc>
+<rect x="12" y="12" width="296" height="244" rx="8" fill="#f5f5f5"/><rect x="322" y="12" width="296" height="244" rx="8" fill="#f5f5f5"/><rect x="632" y="12" width="296" height="244" rx="8" fill="#f5f5f5"/>
+<g font-family="'Instrument Serif',serif" font-size="24" fill="#2d3142"><text x="28" y="44">T</text><text x="338" y="44">T+1</text><text x="648" y="44">T+2</text></g>
+<line x1="28" y1="72" x2="912" y2="72" stroke="#2d3142" stroke-width="1.5"/>
+<g fill="#fff" stroke="#2d3142" stroke-width="1.5"><circle cx="60" cy="72" r="6"/><circle cx="200" cy="72" r="6"/><circle cx="370" cy="72" r="6"/><circle cx="670" cy="72" r="6"/><circle cx="868" cy="72" r="6"/></g>
+<circle cx="770" cy="72" r="7" fill="#bf4520"/>
+<g font-family="'Geist Mono',monospace" font-size="11" fill="#5a6580"><text x="40" y="100">09:00–14:45</text><text x="176" y="100">after close</text><text x="346" y="100">during the day</text><text x="646" y="100">11:00–11:30</text><text x="746" y="100" fill="#bf4520" font-weight="600">by 13:00</text><text x="846" y="100">13:00 on</text></g>
+<g font-family="'Geist',sans-serif" font-size="13.5" fill="#2d3142"><g font-weight="600"><text x="40" y="126">Matching</text><text x="176" y="126">Clearing</text><text x="346" y="126">Confirmation</text><text x="646" y="126">Settlement</text><text x="746" y="126">Allocation</text><text x="846" y="126">Sellable</text></g>
+<g fill="#4f5d75" font-size="12.5"><text x="40" y="146">E1, E2, E3</text><text x="40" y="163">1,000 shares</text><text x="176" y="146">VSDC nets cash</text><text x="176" y="163">for each member</text><text x="346" y="146">Each member confirms it has the cash,</text><text x="346" y="163">or names the client who is short</text><text x="646" y="146">Shares</text><text x="646" y="163">and cash</text><text x="746" y="146">Broker</text><text x="746" y="163">credits</text><text x="746" y="180">clients</text><text x="846" y="146">Client</text><text x="846" y="163">may sell</text></g></g>
+<g font-family="'Geist Mono',monospace" font-size="11.5"><text x="28" y="222" fill="#5a6580">cash owed 100,049,850</text><text x="28" y="240" fill="#5a6580">shares pending 1,000</text><text x="338" y="222" fill="#5a6580">cash owed 100,049,850</text><text x="338" y="240" fill="#5a6580">shares pending 1,000</text><text x="648" y="222" fill="#2d3142" font-weight="600">cash paid 100,049,850</text><text x="648" y="240" fill="#2d3142" font-weight="600">shares settled 1,000</text></g>
+</svg></div>
+    <p class="cap">Times on T+2 come from the 2022 depository rules [5][6]. If a member cannot pay, completion may move to 12:00.</p>
+  </div>
+
+  <h3>When settlement fails</h3>
+  <p>A <b>settlement failure</b> means one side did not deliver on the day. The trade still exists, and so does the obligation. Markets handle it differently:</p>
+  <ul class="tight">
+    <li><b class="ev v">Verified</b> Vietnam: a cash shortfall can draw on the settlement support fund or a bank loan, and a share shortfall on borrowed securities. Settlement can be postponed for a limited time, and in defined cases the trade is removed from settlement <a href="#r4">[4]</a>.</li>
+    <li><b class="ev v">Verified</b> European Union: the rules provide cash penalties for late settlement <a href="#r17">[17]</a>.</li>
+    <li><b class="ev v">Verified</b> United States: open positions are revalued every day and netted again with new trades <a href="#r15">[15]</a>.</li>
+  </ul>
+  <p>For the software the lesson is the same everywhere: settlement status is data that comes from outside. Never let a timer mark a trade as settled just because it is T+2.</p>
+
+  <h3>Comparing with the bank and the depository</h3>
+  <p>Each settlement day the broker compares three pairs: cash ledger with bank statement, securities ledger with depository statement, and its settlement instructions with the confirmations it received. Where messages follow ISO 20022, the instruction, status and confirmation are <code>sese.023</code>, <code>sese.024</code> and <code>sese.025</code> <a href="#r18">[18]</a>.</p>
+
+  <h3>ABC at stage 5</h3>
+  <dl class="io">
+    <dt>Input</dt><dd>Matched trades and the depository's notice of obligations</dd>
+    <dt>Output</dt><dd>Confirmed payment, 1,000 shares delivered and a <code>settlement.completed</code> event</dd>
+    <dt>Responsible</dt><dd>The broker's settlement system, the depository and the settlement bank</dd>
+    <dt>Data written</dt><dd>Obligation, instruction, external confirmation and final ledger entries</dd>
+    <dt>Status</dt><dd><code>Pending</code>, <code>Affirmed</code>, then <code>Settled</code> or <code>Failed</code></dd>
+    <dt>If it fails</dt><dd>The cash stays owed and the shares stay pending. Operations open a case, find funding or borrow shares, and the next confirmation closes it.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>6. Accounting</h2>
+  <p>The ledgers in stage 4 answer an operational question: what can this client do right now? Accounting answers a financial one: what does the <b>broker</b> own, owe and earn? The same trade feeds both.</p>
+
+  <h3>The vocabulary</h3>
+  <div class="tw" tabindex="0" role="region" aria-label="Accounting terms"><table class="ops">
+    <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><b>General ledger (GL)</b></td><td>The firm's official books, in total amounts per account</td></tr>
+      <tr><td><b>Sub-ledger</b></td><td>The detail behind one GL account, such as the cash of each client. Its sum must equal the GL account.</td></tr>
+      <tr><td><b>Chart of accounts</b></td><td>The numbered list of accounts the firm may post to</td></tr>
+      <tr><td><b>Debit and credit</b></td><td>The left and right side of an entry. A debit raises an asset or expense. A credit raises a liability, equity or income. They do not mean good and bad.</td></tr>
+      <tr><td><b>Journal entry</b></td><td>One event recorded with equal debits and credits</td></tr>
+      <tr><td><b>Accounting event</b></td><td>A business fact that has an accounting effect. A fill has one. Placing an order does not.</td></tr>
+    </tbody>
+  </table></div>
+  <p>An <b>accounting engine</b> sits between them. It takes an event such as <code>settlement.completed</code>, looks up a rule and writes the journal entry. Keeping the rules in one place means trading systems never need to know account numbers.</p>
+
+  <h3>Client money is not the broker's money</h3>
+  <p><b class="ev v">Verified</b> In Vietnam the chart of accounts for securities firms is in Circular 334/2016/TT-BTC. When the broker manages client cash, it sits in a dedicated bank account kept apart from the firm's own money and recorded in account 114. The matching debt to clients is account 324. Neither appears in the firm's own assets and liabilities: both are reported outside the statement of financial position <a href="#r10">[10]</a>.</p>
+  <p>That is why the 99,900,000 VND paid for the shares never touches the broker's profit. Only the fee does.</p>
+
+  <h3>Journal entries for the purchase</h3>
+  <p><b class="ev a">Illustration</b> The account numbers are from Circular 334. The choice of entries is our simplified reading, for a domestic client whose cash the broker manages. The exchange fee of 0.027% is assumed. A real firm should have its accountants confirm the mapping.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Journal entries for the purchase"><table class="ops">
+    <thead><tr><th>When</th><th>Event</th><th>Debit</th><th>Credit</th><th class="n">VND</th></tr></thead>
+    <tbody>
+      <tr><td>T</td><td>Fee earned from the client</td><td>1351 Brokerage receivable</td><td>51151 Brokerage fee income</td><td class="n">149,850</td></tr>
+      <tr><td>T</td><td>Fee owed to the exchange</td><td>6331 Brokerage expense</td><td>32611 Payable to the exchange</td><td class="n">26,973</td></tr>
+      <tr><td>T</td><td>Client cash set aside for the purchase</td><td>116 Pooled client trading cash</td><td>1141 Client deposits</td><td class="n">99,900,000</td></tr>
+      <tr><td>T+2</td><td>Cash moved to the settlement account</td><td>1182 Settlement deposit, clients</td><td>116 Pooled client trading cash</td><td class="n">99,900,000</td></tr>
+      <tr><td>T+2</td><td>Cash paid through the settlement bank</td><td>3212 Clearing and settlement, clients</td><td>1182 Settlement deposit, clients</td><td class="n">99,900,000</td></tr>
+      <tr><td>T+2</td><td>Shares received, so the debt to the client falls</td><td>3241 Payable to clients</td><td>3212 Clearing and settlement, clients</td><td class="n">99,900,000</td></tr>
+      <tr><td>T+2</td><td>Fee taken from the client's cash</td><td>3241 Payable to clients</td><td>1141 Client deposits</td><td class="n">149,850</td></tr>
+      <tr><td>T+2</td><td>Fee received by the broker</td><td>1121 Broker's own bank account</td><td>1351 Brokerage receivable</td><td class="n">149,850</td></tr>
+    </tbody>
+  </table></div>
+  <p>The shares are tracked in memo accounts at par value, with no opposite side. On day T, 1,000 shares enter account 024 (client assets to be received). On T+2 they leave 024 and enter 0221 (client assets, freely transferable).</p>
+  <p>Two checks prove the entries. Account 3212 ends at zero, as the circular requires. And accounts 1141 and 3241 both fall by 100,049,850, to 49,950,150, exactly the cash ledger's closing balance.</p>
+
+  <h3>Journal entries for a sale</h3>
+  <p>A month later the investor sells the 1,000 shares at 105,000. The gross amount is 105,000,000. The broker's fee at 0.15% is 157,500. We also withhold personal income tax at 0.1% of the sale price, profit or not, the rate reported for Vietnam <a href="#r11">[11]</a>: here 105,000 VND. The investor receives 104,737,500.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Journal entries for the sale"><table class="ops">
+    <thead><tr><th>When</th><th>Event</th><th>Debit</th><th>Credit</th><th class="n">VND</th></tr></thead>
+    <tbody>
+      <tr><td>T</td><td>Fee earned from the client</td><td>1351 Brokerage receivable</td><td>51151 Brokerage fee income</td><td class="n">157,500</td></tr>
+      <tr><td>T+2</td><td>Cash arrives from settlement</td><td>1182 Settlement deposit, clients</td><td>3212 Clearing and settlement, clients</td><td class="n">105,000,000</td></tr>
+      <tr><td>T+2</td><td>Proceeds credited to the client</td><td>3212 Clearing and settlement, clients</td><td>3241 Payable to clients</td><td class="n">105,000,000</td></tr>
+      <tr><td>T+2</td><td>Cash moved to the pooled account</td><td>116 Pooled client trading cash</td><td>1182 Settlement deposit, clients</td><td class="n">105,000,000</td></tr>
+      <tr><td>T+2</td><td>Cash moved to the client account</td><td>1141 Client deposits</td><td>116 Pooled client trading cash</td><td class="n">105,000,000</td></tr>
+      <tr><td>T+2</td><td>Fee and tax taken from the client</td><td>3241 Payable to clients</td><td>1141 Client deposits</td><td class="n">262,500</td></tr>
+      <tr><td>T+2</td><td>Fee received by the broker</td><td>1121 Broker's own bank account</td><td>1351 Brokerage receivable</td><td class="n">157,500</td></tr>
+      <tr><td>T+2</td><td>Tax withheld, owed to the state</td><td>1121 Broker's own bank account</td><td>3335 Personal income tax</td><td class="n">105,000</td></tr>
+    </tbody>
+  </table></div>
+  <p>On day T the shares move from 0221 to 0225 (client assets awaiting settlement), so they can't be sold twice. On T+2 they leave 0225. The exchange fee is recorded as in the purchase. The investor's own gain is not in these books, because it belongs to the investor and not the broker.</p>
+
+  <h3>End of day</h3>
+  <p><b>End-of-day (EOD) processing</b> turns a stream of events into a closed accounting day. Order matters:</p>
+  <ol class="tight">
+    <li>Stop accepting new events for the business date, and check that every event queue is empty.</li>
+    <li>Compare trades with the exchange file.</li>
+    <li>Calculate final fees and taxes, then post the journal entries.</li>
+    <li>Compare each sub-ledger with its GL account, then with the bank and the depository.</li>
+    <li>Value the firm's own positions at closing prices and calculate interest.</li>
+    <li>Close the date, take a snapshot and produce reports.</li>
+  </ol>
+  <p>Each step must be safe to run again, because EOD jobs fail at night. A late correction never reopens a closed day. It is posted on the next open date and refers to the original.</p>
+
+  <h3>Reconciliation and audit trail</h3>
+  <p><b>Financial reconciliation</b> asks whether the books agree with the outside world. The <b>audit trail</b> asks whether you can explain each number. From the fee income of 149,850 you should be able to walk back to its journal entry, the three executions, the one order, and the time and device that sent it.</p>
+
+  <h3>ABC at stage 6</h3>
+  <dl class="io">
+    <dt>Input</dt><dd><code>trade.booked</code> and <code>settlement.completed</code> events</dd>
+    <dt>Output</dt><dd>Balanced journal entries, client statements and reports for the regulator</dd>
+    <dt>Responsible</dt><dd>Accounting system, with the finance team</dd>
+    <dt>Data written</dt><dd>Journal entries, GL balances and the link from each entry to its source event</dd>
+    <dt>Status</dt><dd><code>Unposted</code>, <code>Posted</code>, <code>Reconciled</code>, then period <code>Closed</code></dd>
+    <dt>If it fails</dt><dd>Trading continues, but the day can't be closed. Events wait in a suspense queue and are posted once the rule or data is fixed.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>7. System architecture</h2>
+  <p><b class="ev a">Illustration</b> This is one reasonable layout, not the layout. Many brokers buy a core system that contains five of these boxes in one database. Others split them further. What stays the same is the set of responsibilities and who is allowed to change each piece of data.</p>
+  <div class="fig">
+    <div class="scroll" tabindex="0" role="region" aria-label="System architecture diagram"><div class="mm" data-mm="mm-arch"></div></div>
+    <p class="cap">Solid arrow: synchronous, the caller waits. Dashed arrow: asynchronous, sent as an event or over a session. Cylinders own a database.</p>
+    <details class="src"><summary>Mermaid source</summary><pre id="mm-arch">flowchart TB
+  accTitle: System architecture of a securities broker
+  accDescr: The frontend calls the order management system, which calls risk and the ledgers synchronously. Orders go through the gateway to the exchange. Executions flow back as events to order and trade management, then to the ledgers, settlement, accounting and reporting.
+  FE["Trading Frontend"]
+  OMS[("Order Management")]
+  RISK[("Risk Management")]
+  GW["Exchange Gateway"]
+  ME[["Matching Engine&lt;br/&gt;(exchange)"]]
+  TMS[("Trade Management")]
+  subgraph LED["Ledgers"]
+    CASH[("Cash Ledger")]
+    SEC[("Securities Ledger")]
+  end
+  CSS[("Clearing and&lt;br/&gt;Settlement")]
+  CSD[["Depository and&lt;br/&gt;settlement bank"]]
+  ACC[("Accounting")]
+  RPT[("Reporting")]
+  FE -->|place, cancel| OMS
+  OMS -->|check limits| RISK
+  OMS -->|hold cash| CASH
+  OMS -->|hold shares| SEC
+  OMS -.->|order| GW
+  GW &lt;-.-&gt;|orders, executions| ME
+  GW -.->|execution| OMS
+  GW -.->|execution| TMS
+  TMS -.->|trade.booked| LED
+  TMS -.->|trade.booked| CSS
+  TMS -.->|trade.booked| ACC
+  CSS &lt;-.-&gt;|instruction, confirmation| CSD
+  CSS -.->|settlement.completed| LED
+  CSS -.->|settlement.completed| ACC
+  ACC -.->|journal.posted| RPT
+  classDef ext fill:#faf0ec,stroke:#bf4520,color:#2d3142
+  class ME,CSD ext</pre></details>
+  </div>
+
+  <h3>The same order, as a sequence</h3>
+  <div class="fig">
+    <div class="scroll" tabindex="0" role="region" aria-label="End-to-end sequence diagram"><div class="mm" data-mm="mm-seq"></div></div>
+    <p class="cap">Solid arrowheads are requests the caller waits for. Open arrowheads are asynchronous messages. The investor waits only for steps 1 to 5.</p>
+    <details class="src"><summary>Mermaid source</summary><pre id="mm-seq">sequenceDiagram
+  accTitle: One order from placement to accounting
+  accDescr: The order is checked and cash is held synchronously. Everything after that is asynchronous: routing, executions, booking, settlement on T+2 and accounting.
+  autonumber
+  participant I as Investor
+  participant O as OMS, Risk
+  participant L as Ledgers
+  participant G as Gateway
+  participant X as Exchange
+  participant T as Trades
+  participant S as Settlement
+  participant D as Depository
+  participant A as Accounting
+  rect rgb(245, 245, 245)
+  Note over I,L: Day T, synchronous
+  I->>O: Buy
+  O->>O: Check
+  O->>L: Hold cash
+  L-->>O: Held
+  O-->>I: Accepted
+  end
+  Note over O,A: From here on, asynchronous
+  O-)G: Order command
+  G-)X: New order
+  X-)G: Ack
+  G-)O: Order is New
+  loop E1, E2, E3
+    X-)G: Execution
+    G-)O: Update order
+    G-)T: Capture execution
+    T-)L: trade.booked
+    T-)A: trade.booked
+  end
+  X-)D: Trade results, after the close
+  D-)S: Obligations
+  S->>T: Compare
+  T-->>S: Matched
+  S-)D: Confirm
+  Note over S,D: T+2
+  D-)S: Settled
+  S-)L: settlement.completed
+  S-)A: settlement.completed
+  Note over S,A: Post, reconcile, close the day</pre></details>
+  </div>
+
+  <h3>Why the split falls where it does</h3>
+  <p>The investor waits for two things only: may I trade, and is my cash held? Those must be synchronous, because the answer decides whether the order is sent. Everything after that is asynchronous, for a simple reason: <b>the exchange has already decided</b>. If the ledger is down when E2 arrives, refusing E2 is not an option. The system can only remember it and catch up.</p>
+
+  <h3>Who owns which data</h3>
+  <p>Each piece of data has one owner. Others may keep a copy built from events, but only the owner may change it.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Data ownership"><table class="ops">
+    <thead><tr><th>Component</th><th>Owns</th><th>Talks to</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td><b>Trading frontend</b></td><td>No business data, only sessions and display settings</td><td>OMS</td><td>Synchronous request with a client order ID</td></tr>
+      <tr><td><b>OMS</b></td><td>Orders, order events, order status</td><td>Risk, ledgers, gateway</td><td>Synchronous for checks and holds, event for routing</td></tr>
+      <tr><td><b>Risk management</b></td><td>Limits, exposure, margin parameters</td><td>OMS</td><td>Synchronous check, kept fresh by trade events</td></tr>
+      <tr><td><b>Exchange gateway</b></td><td>Session state, sequence numbers, raw messages</td><td>Exchange</td><td>Long-lived session, FIX or the exchange's own protocol</td></tr>
+      <tr><td><b>Matching engine</b></td><td>The order book and executions. Run by the exchange.</td><td>Gateways of all brokers</td><td>Asynchronous messages, strictly ordered</td></tr>
+      <tr><td><b>Trade management</b></td><td>Executions, trades, fees, corrections</td><td>Ledgers, settlement, accounting</td><td>Events</td></tr>
+      <tr><td><b>Cash ledger</b></td><td>Cash entries and balances per client</td><td>OMS, trade, settlement</td><td>Synchronous holds, events for the rest</td></tr>
+      <tr><td><b>Securities ledger</b></td><td>Share entries and balances per client and security</td><td>OMS, trade, settlement</td><td>Synchronous holds, events for the rest</td></tr>
+      <tr><td><b>Clearing and settlement</b></td><td>Obligations, instructions, settlement status</td><td>Depository, settlement bank</td><td>Files or messages, on the market's timetable</td></tr>
+      <tr><td><b>Accounting</b></td><td>Chart of accounts, rules, journal, GL</td><td>Reporting</td><td>Events in, reports out</td></tr>
+      <tr><td><b>Reporting</b></td><td>Read-only copies</td><td>Clients, managers, regulator</td><td>Built from events, can be rebuilt at any time</td></tr>
+    </tbody>
+  </table></div>
+  <p>The joins that deserve the most care are the three where control leaves one database: OMS to gateway, gateway to exchange, and settlement to depository. The next two sections are mostly about them.</p>
+</section>
+
+<section>
+  <h2>8. The hard engineering problems</h2>
+
+  <h3>ACID transactions</h3>
+  <p>A transaction is atomic, consistent, isolated and durable: it happens completely or not at all. Use it for facts that must never be seen apart. For E2 that means the debit, the credit, the new balance, the record that E2 was processed and the outgoing event. If any of them fails, none of them exist.</p>
+
+  <h3>Event-driven architecture</h3>
+  <p>Trade management publishes <code>trade.booked</code> without knowing who listens. Ledgers, settlement and accounting each react at their own speed, so accounting can be stopped for an hour at noon without stopping trading. The price is that you must now handle delay, duplicates and order, which is what the rest of this section is about.</p>
+
+  <h3>Eventual consistency</h3>
+  <p>For a short time after E2, the OMS says 700 shares are filled and the ledger says 300. Both will agree soon. That is acceptable for a portfolio screen, but not for checking cash, so the hold is taken synchronously and at the worst price. While the ledger catches up, it can only be too careful, never too generous.</p>
+  <p>Measure the delay and raise an alert on it. Eventual consistency without a time limit is just inconsistency.</p>
+
+  <h3>Idempotency and duplicate messages</h3>
+  <p>An operation is <b>idempotent</b> if doing it twice has the same effect as doing it once. Duplicates are normal, because a sender that gets no answer has to send again.</p>
+  <p><b class="ev v">Verified</b> FIX has two kinds of repeat. <code>PossDupFlag=Y</code> marks a possible repeat under the <b>same</b> sequence number. <code>PossResend=Y</code> marks content that may have been sent before under a <b>different</b> number <a href="#r14">[14]</a>. So checking sequence numbers alone misses the second kind. The ledger must recognise the business fact, the execution itself:</p>
+  <pre><span class="k">BEGIN</span>;
+<span class="k">INSERT INTO</span> processed_event (consumer, trade_date, venue, exec_id)
+<span class="k">VALUES</span> ('cash-ledger', '2026-12-14', 'HOSE', 'E2')
+<span class="k">ON CONFLICT DO NOTHING</span>;
+<span class="c">-- 0 rows inserted: we have seen E2, so commit and stop here</span>
+
+<span class="k">INSERT INTO</span> cash_entry (journal_id, account, amount) <span class="k">VALUES</span>
+  ('J-E2', 'INV-001/held',      -40060000),
+  ('J-E2', 'INV-001/owed',      +40019940),
+  ('J-E2', 'INV-001/available',    +40060);   <span class="c">-- adds up to 0</span>
+
+<span class="k">UPDATE</span> cash_balance
+   <span class="k">SET</span> held = held - 40060000, owed = owed + 40019940, available = available + 40060
+ <span class="k">WHERE</span> account_id = 'INV-001';
+
+<span class="k">INSERT INTO</span> outbox (event_type, ref) <span class="k">VALUES</span> ('ledger.posted', 'J-E2');
+<span class="k">COMMIT</span>;</pre>
+
+  <h3>Message ordering</h3>
+  <p>If the cancellation of E2 arrives before E2, a simple consumer finds nothing to cancel, ignores it, and then books a trade that no longer exists. Ordering across the whole firm is expensive and not needed. Order is needed per order and per account, so use that as the partition key. Give each event a version, and make the consumer wait when it sees a gap.</p>
+
+  <h3>Transactional outbox</h3>
+  <p>A service often has to change its database <b>and</b> send a message. If it crashes between the two, either the message is lost or it announces something that never happened. With an <b>outbox</b>, the message is written to a table in the same transaction as the change. A separate process reads the table and publishes it. The message may be published twice, never zero times, so consumers must be idempotent.</p>
+  <p>For our order, the hold or the order row and its "send to exchange" message commit together. If the gateway is down, the message waits.</p>
+
+  <h3>Double-entry ledger</h3>
+  <p>Double entry is also an error detector. If a bug writes only half of E2, the journal no longer adds up to zero and the transaction can be refused before it commits. A table with a single <code>balance</code> column would accept the mistake in silence.</p>
+
+  <h3>Concurrency control</h3>
+  <p>The investor has 150 million and sends two 100 million orders at once from a phone and a laptop. Both read "150 available" and both pass. The conditional update in stage 4 prevents this, since the second update finds only 49,850,000 left and changes no row. For very busy accounts, a single-threaded queue per account is often faster than fighting over a row lock.</p>
+
+  <h3>Distributed transactions</h3>
+  <p>Can one transaction cover the cash ledger, the securities ledger and the exchange? Not the exchange: it will not join your transaction. Between your own databases a two-phase commit is possible, but every participant must be up, and locks are held while they wait.</p>
+  <p><b class="ev p">Common practice</b> is either to keep cash and share entries in <b>one database</b>, so that a normal transaction covers both, or to use a <b>saga</b>: a chain of local transactions, each with a way to continue or to compensate. Once an execution has happened, the only correct direction is forward. Compensation belongs to steps we still control, such as releasing a hold.</p>
+
+  <h3>Retry and recovery</h3>
+  <p>Ask one question before retrying: is it safe if the first attempt worked? Posting E2 to the ledger is safe, because it is idempotent. Sending a new order again is not, unless the exchange can recognise it. Retry with growing pauses, stop after a limit, and move the message to a queue that a person looks at.</p>
+
+  <h3>Reconciliation</h3>
+  <p>Every technique above lowers the chance of an error. Reconciliation finds the ones that got through. It compares two independent records of the same fact, such as our 1,000 ABC with the depository's. The two must come from different sources: comparing the ledger with a report made from that ledger proves nothing.</p>
+
+  <h3>Auditability</h3>
+  <p>Every entry keeps who, what, when and why: the source event, the rule version, the user, the time it happened and the time it was recorded. Nothing is updated or deleted. A regulator may ask what the client's balance was at 10:15 on a given day, and the answer is to add up the entries recorded by that time.</p>
+</section>
+
+<section>
+  <h2>9. Eight ways it goes wrong</h2>
+  <p>First break it yourself. Choose a fault, then switch the protection on and off. The table compares the broker's ledger with what the exchange knows to be true.</p>
+
+  <div class="card" role="group" aria-label="Failure lab">
+    <div class="card-top"><span class="card-title">Break the ledger</span>
+      <div class="seg" role="group" aria-label="Protection"><button type="button" data-safe="0">Unprotected</button><button type="button" data-safe="1">Protected</button></div></div>
+    <div class="chips" role="group" aria-label="Choose a fault">
+      <button type="button" class="chip" data-fault="dup">E2 is delivered twice</button>
+      <button type="button" class="chip" data-fault="half">Crash between cash and shares</button>
+      <button type="button" class="chip" data-fault="order">Cancellation arrives first</button>
+      <button type="button" class="chip" data-fault="timeout">Timeout, then resend</button>
+    </div>
+    <div class="lab" style="border-top:1px solid var(--rule)">
+      <div class="story" aria-live="polite">
+        <div data-why="dup0" hidden><h3>The same fill is counted twice</h3><p>The gateway reconnects and replays E2. The ledger has no memory of it, so it books another 400 shares. The client seems to own 1,400 and owes 40 million too much.</p></div>
+        <div data-why="dup1" hidden><h3>The second copy is recognised</h3><p>The trading date, venue and <code>ExecID</code> are already stored, so the insert changes nothing and the copy is skipped. The message is still acknowledged, otherwise it would come back forever.</p></div>
+        <div data-why="half0" hidden><h3>Cash moved, shares did not</h3><p>The process posts E2 to the cash ledger and dies. After the restart it carries on with E3. The client owes cash for 400 shares that no ledger mentions.</p></div>
+        <div data-why="half1" hidden><h3>The unfinished work is found and finished</h3><p>The event is confirmed only when both ledgers have it. After the restart E2 is delivered again. The cash ledger skips it, because it knows E2. The securities ledger posts it.</p></div>
+        <div data-why="order0" hidden><h3>A dead trade comes back to life</h3><p>The exchange cancelled E2, but the cancellation overtakes the trade. The consumer finds no E2, ignores the message, and then books E2 as if nothing had happened.</p></div>
+        <div data-why="order1" hidden><h3>The early message waits</h3><p>The consumer sees that the cancellation refers to an execution it does not know. It sets the message aside, books E2 when it arrives, and then applies the cancellation. The entry and its reversal both stay visible.</p></div>
+        <div data-why="timeout0" hidden><h3>One wish, two orders</h3><p>The exchange received the order, but the answer was lost. The system sends a new order with a new ID. Both are filled. The client now owes more cash than the account holds.</p></div>
+        <div data-why="timeout1" hidden><h3>Ask before acting</h3><p>The order is marked as unknown and its hold stays in place. After reconnecting, the gateway asks for the status using the original <code>ClOrdID</code>, learns that it was filled, and carries on.</p></div>
+      </div>
+      <div class="state">
+        <p class="gl">Ledger against the exchange</p>
+        <table class="cmp"><thead><tr><th></th><th>Truth</th><th>Our ledger</th></tr></thead><tbody>
+          <tr><td>Cash owed, VND</td><td id="f-ct"></td><td id="f-cl"></td></tr>
+          <tr><td>Shares to receive</td><td id="f-st"></td><td id="f-sl"></td></tr>
+        </tbody></table>
+        <div class="verdict" id="verdict"><p data-v="ok">The two records agree.</p><p data-v="no" hidden>Reconciliation reports a break.</p></div>
+        <p class="gl" style="margin-top:18px">What the ledger processed</p>
+        <div class="post" id="flog" tabindex="0" aria-label="Event log" data-no-i18n></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Failure 1: the order times out before the exchange answers</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>The network or the gateway fails after sending. No answer may mean the order was never received, or that it is already filled.</dd>
+    <dt>Business effect</dt><dd>Sending again blindly can buy 2,000 shares. Giving up can leave a live order nobody is watching.</dd>
+    <dt>Detection</dt><dd>An order stays in <code>PendingNew</code> longer than a few seconds, or the gateway finds a gap in sequence numbers.</dd>
+    <dt>Recovery</dt><dd>Mark it <code>Unknown</code>. Reconnect, recover missed messages, then query the order by its original <code>ClOrdID</code>. If that fails, call the exchange's support desk.</dd>
+    <dt>Safeguard</dt><dd>Never send again with a new ID. Keep the cash held until the final state is known.</dd>
+  </dl>
+
+  <h3>Failure 2: one order, many executions</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>Not an error at all. The order met several sellers, as ABC did. It becomes a fault when the code expects one fill per order.</dd>
+    <dt>Business effect</dt><dd>Later fills overwrite earlier ones, the average price is wrong, or a minimum fee is charged three times instead of once.</dd>
+    <dt>Detection</dt><dd>The sum of <code>LastQty</code> differs from <code>CumQty</code>, or an order is <code>Filled</code> with fewer shares in the trade table.</dd>
+    <dt>Recovery</dt><dd>Rebuild the order's totals from its stored executions, then correct fees with an adjusting entry.</dd>
+    <dt>Safeguard</dt><dd>Store each execution as its own row. Derive quantity, average price and fee from the rows.</dd>
+  </dl>
+
+  <h3>Failure 3: the same execution report arrives twice</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>A reconnect replays messages, or a consumer crashes after posting but before confirming.</dd>
+    <dt>Business effect</dt><dd>The client's position is too large, and they may sell shares they do not have.</dd>
+    <dt>Detection</dt><dd>The unique key rejects the copy. If the key is missing, our stored total goes above the report's <code>CumQty</code>.</dd>
+    <dt>Recovery</dt><dd>Skip and confirm the copy. If it was already booked, write a reversal that names the duplicate.</dd>
+    <dt>Safeguard</dt><dd>A unique constraint on trading date, venue and <code>ExecID</code>, in the same transaction as the entries.</dd>
+  </dl>
+
+  <h3>Failure 4: the trade is booked but the ledger is not updated</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>The event was lost between two systems, the ledger is down, or the message is stuck behind one it can't process.</dd>
+    <dt>Business effect</dt><dd>The client sees a filled order but no pending shares. Their cash stays held at the limit price, so it looks lower than it is.</dd>
+    <dt>Detection</dt><dd>Compare trades with ledger journals every few minutes, and watch how old the oldest unprocessed event is.</dd>
+    <dt>Recovery</dt><dd>Publish the event again from the outbox or the trade table. The ledger posts it once.</dd>
+    <dt>Safeguard</dt><dd>Use an outbox on the sending side and an idempotent consumer on the receiving side. Release the hold only together with the posting.</dd>
+  </dl>
+
+  <h3>Failure 5: cash is posted but shares are not</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>The two ledgers have separate databases, and the second one failed or rejected the entry.</dd>
+    <dt>Business effect</dt><dd>The client owes money for shares that do not appear. On a sale it is worse: the same shares could be sold again.</dd>
+    <dt>Detection</dt><dd>Each trade must have exactly one cash journal and one securities journal. List every trade that has only one.</dd>
+    <dt>Recovery</dt><dd>Go forward: retry the missing half. Do not reverse the cash, because the trade is real.</dd>
+    <dt>Safeguard</dt><dd>Put both in one transaction if they can share a database. Otherwise use a saga with a visible state such as <code>CashPosted</code>, and treat the trade as unfinished until both are done.</dd>
+  </dl>
+
+  <h3>Failure 6: settlement does not complete</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>A member lacks cash or shares, the instruction has wrong details, or a system at the bank or depository is down.</dd>
+    <dt>Business effect</dt><dd>Our investor does not receive the shares on T+2. If they have already planned to sell them, that sale may fail as well.</dd>
+    <dt>Detection</dt><dd>No settlement confirmation by the cut-off time, or a status of failed.</dd>
+    <dt>Recovery</dt><dd>Follow the market's rules: support fund, borrowing, postponement or removal. Move the trade to <code>Failed</code> and keep its entries pending.</dd>
+    <dt>Safeguard</dt><dd>Shares become sellable only on an external confirmation, never because of the calendar. Forecast shortages on T+1.</dd>
+  </dl>
+
+  <h3>Failure 7: accounting receives events out of order</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>Trade and settlement events travel on different channels, or a retry lets a newer event pass an older one.</dd>
+    <dt>Business effect</dt><dd>A settlement is posted with no trade behind it. Account 3212 does not return to zero, or income lands on the wrong day.</dd>
+    <dt>Detection</dt><dd>The event refers to a trade accounting has not seen, or its version is not the next one.</dd>
+    <dt>Recovery</dt><dd>Keep the event in suspense and process it after the missing one arrives. If the day is closed, post an adjustment on the next open date.</dd>
+    <dt>Safeguard</dt><dd>Partition by trade, number the versions, and refuse to close a day while the suspense queue is not empty.</dd>
+  </dl>
+
+  <h3>Failure 8: the system crashes in the middle</h3>
+  <dl class="io">
+    <dt>Cause</dt><dd>A process is killed, a machine fails or a database switches to its standby.</dd>
+    <dt>Business effect</dt><dd>Some steps are done and others are not. The exchange keeps matching while the broker is blind.</dd>
+    <dt>Detection</dt><dd>Health checks, growing queues, and work that has stayed in an in-between state too long.</dd>
+    <dt>Recovery</dt><dd>Load the last saved state, replay events from the last confirmed position, query open orders at the exchange, reconcile, and only then accept new orders.</dd>
+    <dt>Safeguard</dt><dd>Keep no important state only in memory. <b class="ev v">Verified</b> The PFMI expects critical systems of market infrastructures to be able to resume within two hours <a href="#r12">[12]</a>. It is written for exchanges and depositories, but it is a useful target for a broker too.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>10. What to remember</h2>
+  <ul class="tight">
+    <li><b>An order is received</b> by the OMS, which checks it and holds the cash in one step, before anything leaves the building.</li>
+    <li><b>It is matched</b> by the exchange, by price and then time, possibly in several executions.</li>
+    <li><b>It becomes a trade</b> when the broker records each execution once and adds account, fee and settlement date.</li>
+    <li><b>It changes cash and shares</b> first as a debt, at execution, and then for real, at settlement.</li>
+    <li><b>It is settled</b> on the market's cycle, when the depository and the bank move shares and cash together.</li>
+    <li><b>It reaches the books</b> as fee income for the broker, while client money stays apart from the firm's own.</li>
+  </ul>
+  <p class="callout">Record every fact once, never erase it, and keep checking your version against someone else's.</p>
+
+  <h3>What this article assumes</h3>
+  <div class="tw" tabindex="0" role="region" aria-label="Verified facts and assumptions"><table class="ops">
+    <thead><tr><th>Topic</th><th>Basis</th></tr></thead>
+    <tbody>
+      <tr><td>HOSE sessions, lots, price steps, matching priority, order changes</td><td>Read in HOSE's trading notice of April 2025. A newer listing and trading regulation of 16 March 2026 replaced the one behind it <a href="#r2">[2]</a>; the parts we could read describe the same matching and priority rules.</td></tr>
+      <tr><td>Circular 145/2026/TT-BTC</td><td>Government summary, plus the text on a legal database, part of which we read only in extracted form. Check the signed text for exact conditions and time limits.</td></tr>
+      <tr><td>T+2 cut-off times</td><td>From the 2022 depository rules. VSDC's December 2025 calendar confirms the T+2 cycle, not the hours.</td></tr>
+      <tr><td>Account numbers</td><td>Read in the Official Gazette text of Circular 334/2016/TT-BTC. We found no replacement, but could not confirm its status with an official source.</td></tr>
+      <tr><td>Personal income tax of 0.1% on share sales</td><td>Seen only in search results. The cited page could not be opened, so check the text of Law 109/2025/QH15 and its guidance before using the rate.</td></tr>
+      <tr><td>Fee rates, prices, entry mapping, table designs, architecture</td><td>Illustration</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <ol class="refs">
+    <li id="r1">HOSE, trading regulations notice, 26 April 2025 (Vietnamese, copy hosted by FPTS). <a href="https://file.fpts.com.vn/FileStore2/File/2025/04/29/20250429_Quy_dinh_giao_dich_dang_website_HOSE_(Tieng_Viet).pdf">PDF</a></li>
+    <li id="r2">Vietnam Exchange, Decision 22/QĐ-HĐTV of 16 March 2026 on listing and trading of listed securities. <a href="https://luatvietnam.vn/chung-khoan/quyet-dinh-22-qd-hdtv-2026-ban-hanh-quy-che-niem-yet-va-giao-dich-chung-khoan-430733-d1.html">LuatVietnam</a></li>
+    <li id="r3">Government portal, main contents of Circular 145/2026/TT-BTC on registration, depository, clearing and settlement. <a href="https://xaydungchinhsach.chinhphu.vn/mot-so-noi-dung-chinh-cua-thong-tu-145-2026-tt-btc-quy-dinh-hoat-dong-dang-ky-luu-ky-bu-tru-va-thanh-toan-giao-dich-chung-khoan-119261005165752419.htm">chinhphu.vn</a></li>
+    <li id="r4">Ministry of Finance, Circular 145/2026/TT-BTC, text. <a href="https://luatvietnam.vn/chung-khoan/thong-tu-145-2026-tt-btc-quy-dinh-dang-ky-luu-ky-bu-tru-va-thanh-toan-chung-khoan-449607-d1.html">LuatVietnam</a></li>
+    <li id="r5">VSDC, interview with its chairman on the T+2 cycle, August 2022. <a href="https://vsdc.vn/vi/ad/152667">vsdc.vn</a></li>
+    <li id="r6">BNews, Decision 109/QĐ-VSD and settlement times from 29 August 2022. <a href="https://bnews.vn/giao-dich-t-2-chinh-thuc-ap-dung-tu-ngay-29-8/255590.html">bnews.vn</a></li>
+    <li id="r7">VSDC, settlement calendar for New Year 2026, showing the T+2 cycle. <a href="https://vsdc.vn/vi/ad/190422">vsdc.vn</a></li>
+    <li id="r8">Clearing model for the share market and the CCP plan, October and November 2026. <a href="https://thoibaotaichinhvietnam.vn/hoan-thien-ha-tang-bu-tru-thanh-toan-cho-buoc-phat-trien-moi-cua-thi-truong-chung-khoan-205718.html">Thời báo Tài chính</a>, <a href="https://www.tinnhanhchungkhoan.vn/vsdc-tang-toc-trien-khai-ccp-san-sang-ha-tang-cong-nghe-vao-thang-32027-post400960.html">Đầu tư Chứng khoán</a></li>
+    <li id="r9">Circular 68/2024/TT-BTC, purchases by foreign institutional investors without full pre-funding. <a href="https://english.luatvietnam.vn/chung-khoan/circular-68-2024-tt-btc-securities-transactions-in-securities-trading-system-366212-d1.html">LuatVietnam</a></li>
+    <li id="r10">Ministry of Finance, Circular 334/2016/TT-BTC, chart of accounts and posting rules for securities companies. <a href="https://congbao.chinhphu.vn/van-ban/thong-tu-so-334-2016-tt-btc-22357.htm">Official Gazette</a></li>
+    <li id="r11">Law on Personal Income Tax 109/2025/QH15, tax on securities transfers from 1 July 2026. <a href="https://thuvienphapluat.vn/ma-so-thue/phap-luat-thue/tu-172026-chuyen-nhuong-chung-khoan-nop-thue-tncn-bao-nhieu-phan-tram-218598.html">Thư viện Pháp luật</a></li>
+    <li id="r12">CPSS (now CPMI) and IOSCO, <i>Principles for Financial Market Infrastructures</i>, April 2012: Principles 8, 12 and 17, and the glossary. <a href="https://www.bis.org/cpmi/publ/d101a.pdf">bis.org</a></li>
+    <li id="r13">FIX Trading Community, FIX 4.4 Execution Report. <a href="https://orchimate.org/fixtrading/fix-4.4/messages/ExecutionReport?ref=fiximate">Orchimate</a></li>
+    <li id="r14">FIX 4.4 field dictionary: <a href="https://www.onixs.biz/fix-dictionary/4.4/tagNum_17.html">ExecID</a>, <a href="https://www.onixs.biz/fix-dictionary/4.4/tagNum_150.html">ExecType</a>, <a href="https://www.onixs.biz/fix-dictionary/4.4/tagNum_19.html">ExecRefID</a>, <a href="https://www.onixs.biz/fix-dictionary/4.4/tagNum_43.html">PossDupFlag</a>, <a href="https://www.onixs.biz/fix-dictionary/4.4/tagNum_97.html">PossResend</a></li>
+    <li id="r15">DTCC, Continuous Net Settlement. <a href="https://www.dtcc.com/clearing-and-settlement-services/equities-clearing-services/cns">dtcc.com</a></li>
+    <li id="r16">US Securities and Exchange Commission, press release 2023-29 on T+1. <a href="https://www.sec.gov/newsroom/press-releases/2023-29">sec.gov</a></li>
+    <li id="r17">ESMA, central securities depositories: T+1 date and settlement discipline. <a href="https://www.esma.europa.eu/esmas-activities/markets-and-infrastructure/central-securities-depositories">esma.europa.eu</a></li>
+    <li id="r18">Asian Development Bank, ASEAN+3 Bond Market Forum report, ISO 20022 messages for settlement against payment. <a href="https://asianbondsonline.adb.org/documents/abmg/abmf-sf2-chp3.pdf">adb.org</a></li>
+  </ol>
+</section>
+
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), all = s => [...document.querySelectorAll(s)];
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const FEE = 0.0015, LIMIT = 100000, QTY = 1000, CASH = 150e6;
+  const EX = [{ id: 'E1', q: 300, p: 99800 }, { id: 'E2', q: 400, p: 99900 }, { id: 'E3', q: 300, p: 100000 }];
+  const cost = (q, p) => Math.round(q * p * (1 + FEE));
+  const signed = n => (n < 0 ? '−' : '+') + fmt(Math.abs(n));
+  const line = (a, n) => a.padEnd(24) + signed(n).padStart(14);
+
+  // ---- lab 1: one order, nine states, all numbers computed from the fills above ----
+  const steps = [];
+  const s = { av: CASH, ho: 0, un: 0, pe: 0, se: 0, cum: 0, st: '—', lv: 0 };
+  const snap = post => steps.push({ ...s, post: post.join('\n') });
+  snap(['(none)']);
+  const hold = cost(QTY, LIMIT);
+  s.av -= hold; s.ho += hold; s.st = 'PendingNew'; s.lv = QTY;
+  snap(['CASH', line('investor/available', -hold), line('investor/held', hold)]);
+  s.st = 'New';
+  snap(['(none: an acknowledgement', ' moves no cash and no shares)']);
+  EX.forEach(e => {
+    const h = cost(e.q, LIMIT), c = cost(e.q, e.p);
+    s.ho -= h; s.un += c; s.av += h - c; s.pe += e.q; s.cum += e.q; s.lv -= e.q;
+    s.st = s.lv ? 'PartiallyFilled' : 'Filled';
+    const p = ['CASH', line('investor/held', -h), line('investor/owed', c)];
+    if (h - c) p.push(line('investor/available', h - c));
+    snap(p.concat('SHARES', line('market/ABC', -e.q), line('investor/pending', e.q)));
+  });
+  snap(['(none: the executions', ' already wrote them)']);
+  const gross = EX.reduce((t, e) => t + e.q * e.p, 0), fee = s.un - gross;
+  s.se = s.pe; s.pe = 0; s.un = 0;
+  snap(['CASH', line('investor/owed', -(gross + fee)), line('depository', gross), line('broker/fee', fee), 'SHARES', line('investor/pending', -QTY), line('investor/settled', QTY)]);
+  snap(['GENERAL LEDGER (extract)', 'Dr 1351 / Cr 51151'.padEnd(24) + fmt(fee).padStart(14), 'Dr 6331 / Cr 32611'.padEnd(24) + fmt(gross * 0.00027).padStart(14), 'Dr 3212 / Cr 1182'.padEnd(24) + fmt(gross).padStart(14), 'Dr 3241 / Cr 3212'.padEnd(24) + fmt(gross).padStart(14)]);
+
+  let i = 0;
+  const stageOf = [0, 1, 1, 3, 3, 5, 6, 7, 8];
+  function render() {
+    const x = steps[i], tot = x.av + x.ho + x.un;
+    all('[data-step]').forEach(e => e.hidden = +e.dataset.step !== i);
+    all('[data-go]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.go === stageOf[i]));
+    $('o-cum').textContent = fmt(x.cum); $('o-lv').textContent = fmt(x.lv); $('o-st').textContent = x.st;
+    $('m-av').textContent = fmt(x.av); $('m-ho').textContent = fmt(x.ho); $('m-un').textContent = fmt(x.un); $('m-to').textContent = fmt(tot);
+    $('s-pe').textContent = fmt(x.pe); $('s-se').textContent = fmt(x.se);
+    const b = $('cashbar').children;
+    [x.av, x.ho, x.un].forEach((v, k) => b[k].style.width = v / CASH * 100 + '%');
+    $('post').textContent = x.post;
+    $('count').textContent = `${i} / ${steps.length - 1}`;
+    $('prev').disabled = i === 0; $('next').disabled = i === steps.length - 1;
+  }
+  $('prev').onclick = () => { i = Math.max(0, i - 1); render(); };
+  $('next').onclick = () => { i = Math.min(steps.length - 1, i + 1); render(); };
+  all('[data-go]').forEach(b => b.onclick = () => { i = +b.dataset.go; render(); });
+  render();
+
+  // ---- lab 2: run the same events through a careless and a careful consumer ----
+  const T = k => ({ t: 'trade', ...EX[k] });
+  function run(fault, safe) {
+    const truth = { c: 0, s: 0 }, led = { c: 0, s: 0 }, log = [];
+    const add = (o, e, sign = 1) => { o.c += sign * cost(e.q, e.p); o.s += sign * e.q; };
+    EX.forEach(e => add(truth, e));
+    let ev = [T(0), T(1), T(2)];
+    if (fault === 'dup') ev = [T(0), T(1), T(1), T(2)];
+    if (fault === 'order') { ev = [T(0), { t: 'cancel', ref: 'E2' }, T(1), T(2)]; add(truth, EX[1], -1); }
+    const seen = new Map(), parked = new Set();
+    const book = e => { add(led, e); seen.set(e.id, e); log.push(`${e.id}  booked ${e.q} at ${fmt(e.p)}`); };
+    const undo = id => { add(led, seen.get(id), -1); log.push(`${id}  reversed by cancellation`); };
+    if (fault === 'timeout') {
+      log.push('A-1 sent: buy 1,000, no answer');
+      if (safe) log.push('A-1 marked Unknown, hold kept', 'A-1 status query: Filled');
+      else log.push('A-2 sent: buy 1,000 again');
+    }
+    for (const e of ev) {
+      if (e.t === 'cancel') {
+        if (seen.has(e.ref)) undo(e.ref);
+        else if (safe) { parked.add(e.ref); log.push(`${e.ref}  cancel set aside, trade unknown`); }
+        else log.push(`${e.ref}  cancel ignored, trade unknown`);
+        continue;
+      }
+      if (safe && seen.has(e.id)) { log.push(`${e.id}  duplicate, skipped`); continue; }
+      if (fault === 'half' && e.id === 'E2') {
+        led.c += cost(e.q, e.p); log.push('E2  cash posted', '--  crash and restart');
+        if (safe) { led.s += e.q; log.push('E2  redelivered: cash skipped', 'E2  shares posted'); }
+        seen.set(e.id, e); continue;
+      }
+      book(e);
+      if (parked.delete(e.id)) undo(e.id);
+    }
+    if (fault === 'timeout' && !safe) { // the second order also fills, at its limit; the client wanted only one
+      led.c += cost(QTY, LIMIT); led.s += QTY; log.push('A-2 booked 1,000 at 100,000');
+    }
+    return { truth, led, log };
+  }
+  const f = { fault: 'dup', safe: 0 };
+  function render2() {
+    const r = run(f.fault, !!f.safe), badC = r.truth.c !== r.led.c, badS = r.truth.s !== r.led.s;
+    all('[data-fault]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fault === f.fault));
+    all('[data-safe]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.safe === f.safe));
+    all('[data-why]').forEach(e => e.hidden = e.dataset.why !== f.fault + f.safe);
+    $('f-ct').textContent = fmt(r.truth.c); $('f-st').textContent = fmt(r.truth.s);
+    $('f-cl').textContent = fmt(r.led.c); $('f-sl').textContent = fmt(r.led.s);
+    $('f-cl').className = badC ? 'bad' : ''; $('f-sl').className = badS ? 'bad' : '';
+    $('verdict').className = 'verdict ' + (badC || badS ? 'no' : 'ok');
+    all('[data-v]').forEach(e => e.hidden = (e.dataset.v === 'no') !== (badC || badS));
+    $('flog').textContent = r.log.join('\n');
+  }
+  all('[data-fault]').forEach(b => b.onclick = () => { f.fault = b.dataset.fault; render2(); });
+  all('[data-safe]').forEach(b => b.onclick = () => { f.safe = +b.dataset.safe; render2(); });
+  render2();
+})();
+
+document.addEventListener('DOMContentLoaded', async function () {
+  if (window.renderMathInElement) renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+  // Mermaid: each diagram is drawn from the source shown under it. Offline, the source is opened instead.
+  const figs = [...document.querySelectorAll('[data-mm]')];
+  const fallback = el => { el.closest('.scroll').hidden = true; el.closest('.fig').querySelector('details').open = true; };
+  if (!window.mermaid) { figs.forEach(fallback); return; }
+  const font = "'Geist',system-ui,sans-serif";
+  mermaid.initialize({
+    startOnLoad: false, theme: 'base', fontFamily: font,
+    themeVariables: {
+      fontFamily: font, fontSize: '14px', background: '#ffffff', primaryColor: '#ffffff', primaryBorderColor: '#2d3142', primaryTextColor: '#2d3142',
+      lineColor: '#4f5d75', textColor: '#2d3142', clusterBkg: '#f5f5f5', clusterBorder: '#bfc0c0', edgeLabelBackground: '#ffffff',
+      actorBkg: '#ffffff', actorBorder: '#2d3142', actorTextColor: '#2d3142', signalColor: '#2d3142', signalTextColor: '#2d3142',
+      actorLineColor: '#c3c7d1', noteBkgColor: '#faf0ec', noteBorderColor: '#bf4520', noteTextColor: '#2d3142', labelBoxBkgColor: '#ececec', labelBoxBorderColor: '#bfc0c0', loopTextColor: '#2d3142'
+    },
+    flowchart: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 48, padding: 8, curve: 'basis' },
+    sequence: { useMaxWidth: false, actorMargin: 12, width: 88, height: 40, messageMargin: 24, diagramMarginX: 4, actorFontSize: 13, messageFontSize: 12.5, noteFontSize: 13 },
+    state: { useMaxWidth: false }
+  });
+  try { await document.fonts.ready; } catch (e) {}
+  for (const el of figs) {
+    try { el.innerHTML = (await mermaid.render(el.dataset.mm + '-svg', document.getElementById(el.dataset.mm).textContent)).svg; }
+    catch (e) { console.error(e); fallback(el); }
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
