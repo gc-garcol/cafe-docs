@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instruction-Level Profiling on the JVM: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font:600 17px var(--sans);margin:28px 0 8px}
+a{color:var(--link)}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout,section p.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:12px 16px;align-items:baseline}
+.card-bottom{border-top:1px solid var(--rule)}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px;border-bottom:1px solid var(--rule)}
+.chip{min-height:36px;padding:0 13px;border:1px solid var(--rule-solid);border-radius:999px;background:#fff;color:var(--ink);font:500 13px var(--sans);cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* lab 1 */
+.read{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.listing{border-right:1px solid var(--rule);padding:12px 0;overflow-x:auto}
+.ln{display:grid;grid-template-columns:20px 54px minmax(230px,1fr) 118px;gap:8px;align-items:center;padding:1px 16px 1px 8px;font-family:var(--mono);font-size:12px;line-height:1.6;min-width:460px;border-left:3px solid transparent}
+.ln .off{color:var(--soft)}
+.ln .mk{font-weight:600;text-align:center}
+.ln .heat{display:grid;grid-template-columns:1fr 28px;gap:6px;align-items:center}
+.ln .tr{height:10px;border-radius:2px;background:transparent;overflow:hidden}
+.ln .tr i{display:block;height:100%;background:#8a92a3}
+.ln .n{text-align:right;color:var(--soft)}
+.ln.cause{background:var(--accent-tint);border-left-color:var(--accent)}
+.ln.cause .mk{color:var(--accent)}
+.ln.land{background:rgba(46,90,168,.08);border-left-color:var(--link)}
+.ln.land .mk{color:var(--link)}
+.side{padding:16px 18px}
+.side pre{margin:0 0 14px;padding:12px 14px;font-size:12px}
+.side p{font-size:14.5px;line-height:1.55;margin:0 0 10px}
+.side .btn{margin:2px 0 14px}
+.res-label{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:4px 0 8px}
+.bar{display:grid;grid-template-columns:104px 1fr 84px;gap:10px;align-items:center;font-family:var(--mono);font-size:11.5px;margin:6px 0}
+.bar .track{height:14px;background:var(--paper);border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+.bar .fill{display:block;height:100%;background:var(--accent)}
+.bar .fill.good{background:var(--link)}
+.bar output{text-align:right}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend p{display:inline-flex;align-items:center;gap:8px;margin:0;font-family:var(--mono);font-size:11px;max-width:none}
+.sw{width:14px;height:14px;border-radius:2px;border:1px solid var(--ink);display:inline-block;flex:none}
+
+/* lab 2 */
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.seg{display:flex;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1;min-height:38px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.seg button:focus-visible{outline-offset:-2px}
+.stage{padding:8px;overflow-x:auto}
+.stage svg{display:block;width:100%;min-width:640px;height:auto}
+.bounds{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;padding:16px;border-top:1px solid var(--rule)}
+.bounds p{font-size:14.5px;line-height:1.55;margin:0 0 8px}
+.bd{display:grid;grid-template-columns:1fr 70px;gap:10px;padding:7px 10px;border:1px solid var(--rule);border-radius:6px;margin-bottom:6px;font-size:13.5px;align-items:center}
+.bd p{margin:0;font-size:13.5px}
+.bd output{font-family:var(--mono);text-align:right;font-weight:600}
+.bd.max{border-color:var(--accent);background:var(--accent-tint)}
+.bd.max output{color:var(--accent)}
+
+.fig{margin:20px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
+.scroll svg{display:block;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 0 0}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:36px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+.tw{overflow-x:auto;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:6px}
+table.ops{border-collapse:collapse;width:100%;min-width:680px;font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+@media (max-width:860px){.read,.controls,.bounds,.cards{grid-template-columns:1fr}.listing{border-right:0;border-bottom:1px solid var(--rule)}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · JVM performance</div>
+  <h1>Instruction-Level Profiling</h1>
+  <p class="lede">A stack profiler tells you which method is hot. It can't tell you which load, branch or division inside that method the CPU is waiting for. This guide shows how to find out, using <b>instructive</b>, an open source profiler that samples machine instructions in JIT-compiled code.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=profiling">#profiling</a><a href="../../../../index.html#tag=jvm">#jvm</a><a href="../../../../index.html#tag=jit">#jit</a><a href="../../../../index.html#tag=performance">#performance</a></nav>
+</header>
+
+<section>
+  <h2>Read a hot loop</h2>
+  <p>Each listing below is a real recording: one hot loop compiled by C2 for AArch64, with the CPU samples that landed on each instruction. Try to guess what the loop is waiting for before you reveal the finding.</p>
+
+  <div class="howto">
+    <h3>How to use this lab</h3>
+    <ol>
+      <li>Pick a loop. Read its Java source, then look for the longest bars in the listing.</li>
+      <li>Press <b>Show or hide the finding</b>. Orange rows are the <b>cause</b>, blue rows are where the cost <b>lands</b>.</li>
+      <li>Compare the two bars: the same work, written so the CPU doesn't have to wait.</li>
+      <li>Notice how rarely the cause and the longest bar are the same row.</li>
+    </ol>
+  </div>
+
+  <div class="card" role="group" aria-label="Hot loop reader">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Six recorded loops</span></div>
+    <div class="chips" role="group" aria-label="Choose a loop">
+      <button type="button" class="chip" data-case="list">Linked list</button>
+      <button type="button" class="chip" data-case="branch">Switch on random data</button>
+      <button type="button" class="chip" data-case="call">Call in the condition</button>
+      <button type="button" class="chip" data-case="daxpy">Arrays with offsets</button>
+      <button type="button" class="chip" data-case="atomic">Atomic per element</button>
+      <button type="button" class="chip" data-case="mega">Four receiver types</button>
+    </div>
+    <div class="read">
+      <div class="listing" id="listing" role="img" tabindex="0" aria-label="Machine code with sample counts"></div>
+      <div class="side">
+        <pre id="src"></pre>
+        <button type="button" class="btn" id="reveal" aria-expanded="false">Show or hide the finding</button>
+        <div id="finding" hidden>
+          <div data-find="list">
+            <p><b>Pointer chasing.</b> The address of every node comes from the load before it (<code>node = node.next</code>), so the CPU can't start the next node until this one arrives.</p>
+            <p>The longest bar is not on the chase itself. It is on the first load that uses the node: the class check of the boxed <code>Integer</code>.</p>
+            <p><b>Fix:</b> use an array-backed list, or a primitive array. Addresses then come from an index, and loads overlap.</p>
+          </div>
+          <div data-find="branch">
+            <p><b>Unpredictable branches.</b> C2 compiled the <code>switch</code> into compares and branches on <code>x &amp; 3</code>. With random data the predictor is often wrong, and the CPU throws away the work it had started.</p>
+            <p>Samples pile up on the first instruction of each case, because that is where the CPU restarts. The expensive-looking <code>mul</code> has none.</p>
+            <p><b>Fix:</b> sort or group the data, or make the choice without a branch. The second bar is the same code on sorted values.</p>
+          </div>
+          <div data-find="call">
+            <p><b>Not unrolled.</b> <code>limit(a)</code> isn't inlined, so C2 can't know that the limit stays the same. The loop isn't counted, so C2 doesn't unroll it, and a loop that isn't unrolled can't be vectorised.</p>
+            <p>The proof is one line: <code>add w29, w29, #0x1</code>. The index advances by one element per iteration. Around the call, all the arrays are spilled to the stack and loaded back.</p>
+            <p><b>Fix:</b> read the limit into a local variable before the loop.</p>
+          </div>
+          <div data-find="daxpy">
+            <p><b>Missed vectorisation.</b> The loop is unrolled four times, but every copy still works on one <code>double</code> (<code>d16</code>, not a vector register).</p>
+            <p>C2 can't rule out that <code>x</code> and <code>y</code> are the same array at different offsets. If they were, a store in one copy could change what the next copy loads.</p>
+            <p><b>Fix:</b> index both arrays from zero where you can, or write the kernel with the Vector API.</p>
+          </div>
+          <div data-find="atomic">
+            <p><b>Atomic in a hot loop.</b> <code>ldaddal</code> is an atomic add with acquire and release ordering. Later accesses can't start until it completes, so iterations don't overlap, even with one thread and no contention.</p>
+            <p>The samples sit mostly on the instruction <b>after</b> each atomic, where the CPU waits for it.</p>
+            <p><b>Fix:</b> add into a local variable and update the <code>AtomicLong</code> once after the loop.</p>
+          </div>
+          <div data-find="mega">
+            <p><b>Megamorphic call.</b> With one or two receiver types C2 inlines the method. With four, every call goes through a stub that looks the target up and jumps to it indirectly, and that jump is often mispredicted.</p>
+            <p>Most profilers show this time as an anonymous stub. Here it is charged to the <code>bl</code> that made the call.</p>
+            <p><b>Fix:</b> keep hot call sites to one or two types, for example by grouping the elements by type first.</p>
+          </div>
+          <div class="res-label" data-no-i18n>ns / element · Apple M2 · JDK 25</div>
+          <div id="cmp" data-no-i18n></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="hint">Listings and timings from the instructive README</span><span class="live" id="live1" aria-live="polite"></span></div>
+  </div>
+  <div class="legend">
+    <p><i class="sw" style="background:#f8ddd2;border-color:#bf4520"></i>▶ cause</p>
+    <p><i class="sw" style="background:#dbe8fa;border-color:#2e5aa8"></i>● where the cost lands</p>
+    <p><i class="sw" style="background:#8a92a3;border-color:#8a92a3"></i>samples on the instruction</p>
+  </div>
+</section>
+
+<section>
+  <h2>1. Where a stack trace stops</h2>
+  <p>Most JVM profilers walk the stack on every sample and record how the program got there. That is the right tool for finding an expensive call path. But the answer stops at the method. If the hot method is a single loop, a flame graph shows one wide box and nothing inside it.</p>
+  <p>An instruction profiler asks the other question. It doesn't walk the stack at all. It only records the <b>program counter</b>: the address of the instruction the CPU was at when the sample was taken.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Question</th><th>Stack profiler</th><th>Instruction profiler</th></tr></thead>
+    <tbody>
+      <tr><td>What is recorded per sample</td><td>The whole call stack</td><td>One address in compiled code</td></tr>
+      <tr><td>What it answers</td><td>Who called this, and which path is expensive?</td><td>What is this method waiting for?</td></tr>
+      <tr><td>What it can't show</td><td>Which loop, load or branch is slow</td><td>Who called the method</td></tr>
+      <tr><td>When to use it</td><td>First, to find the hot method</td><td>Second, when the hot method looks fine in Java</td></tr>
+    </tbody>
+  </table></div>
+  <p>JMH's <code>perfasm</code> gives a similar view, but for benchmarks and with external tools. The goal of instructive is to do it inside a running application.</p>
+</section>
+
+<section>
+  <h2>2. How one sample becomes one count</h2>
+  <p>The profiler is a JVMTI agent. Every 10 ms of CPU time a timer delivers the <code>SIGPROF</code> signal. The signal handler interrupts the thread, so it must be short: no locks, no allocation, no stack walking.</p>
+
+  <div class="fig">
+    <div class="scroll"><svg width="940" height="330" viewBox="0 0 940 330" style="min-width:940px" role="img" aria-labelledby="fl-title fl-desc">
+<title id="fl-title">The path of one sample</title>
+<desc id="fl-desc">In the signal handler: a CPU timer raises SIGPROF, the handler reads the program counter, looks it up in a radix tree of compiled methods and increments two counters. Later, outside the handler: Java reads the counters in place, copies the machine code, disassembles it and applies the analysis rules.</desc>
+<defs><marker id="flA" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#2d3142" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="8" y="30" width="924" height="120" rx="8" fill="rgba(191,69,32,.06)" stroke="#bf4520" stroke-dasharray="4 3"/>
+<rect x="8" y="196" width="924" height="120" rx="8" fill="rgba(46,90,168,.05)" stroke="#2e5aa8" stroke-dasharray="4 3"/>
+<g font-family="'Geist Mono',monospace" font-size="11" font-weight="600"><text x="12" y="20" fill="#bf4520">IN THE SIGNAL HANDLER · every 10 ms of CPU time</text><text x="140" y="186" fill="#2e5aa8">LATER, OR IN ANOTHER PROCESS</text></g>
+<g fill="#fff" stroke="#2d3142" stroke-width="1.2">
+  <rect x="28" y="56" width="190" height="68" rx="6"/><rect x="258" y="56" width="190" height="68" rx="6"/><rect x="488" y="56" width="190" height="68" rx="6"/><rect x="718" y="56" width="196" height="68" rx="6"/>
+  <rect x="28" y="222" width="190" height="68" rx="6"/><rect x="258" y="222" width="190" height="68" rx="6"/><rect x="488" y="222" width="190" height="68" rx="6"/><rect x="718" y="222" width="196" height="68" rx="6"/>
+</g>
+<g stroke="#2d3142" stroke-width="1.5" fill="none">
+  <path d="M220 90 H254" marker-end="url(#flA)"/><path d="M450 90 H484" marker-end="url(#flA)"/><path d="M680 90 H714" marker-end="url(#flA)"/>
+  <path d="M816 126 V168 H123 V218" marker-end="url(#flA)"/>
+  <path d="M220 256 H254" marker-end="url(#flA)"/><path d="M450 256 H484" marker-end="url(#flA)"/><path d="M680 256 H714" marker-end="url(#flA)"/>
+</g>
+<g font-family="'Geist',sans-serif" font-size="14" font-weight="600" fill="#2d3142" text-anchor="middle">
+  <text x="123" y="84">CPU timer</text><text x="353" y="84">Read the PC</text><text x="583" y="84">Find the method</text><text x="816" y="84">Two increments</text>
+  <text x="123" y="250">Read counters</text><text x="353" y="250">Copy machine code</text><text x="583" y="250">Disassemble</text><text x="816" y="250">Apply rules</text>
+</g>
+<g font-family="'Geist Mono',monospace" font-size="10.5" fill="#5a6580" text-anchor="middle">
+  <text x="123" y="106">SIGPROF</text><text x="353" y="106">from the signal context</text><text x="583" y="106">lock-free radix tree</text><text x="816" y="106">method + instruction</text>
+  <text x="123" y="272">in place, no copy</text><text x="353" y="272">from the code cache</text><text x="583" y="272">AArch64 and x86-64</text><text x="816" y="272">"pointer chasing", ...</text>
+</g>
+</svg></div>
+    <p class="cap">Fig 2 · Only the top row runs while the application is interrupted.</p>
+  </div>
+
+<pre><span class="c">// simplified from the agent's signal handler</span>
+<span class="k">void</span> on_tick(ucontext) {
+    pc     = pc_from(ucontext);
+    method = compiled_methods.lookup(pc);              <span class="c">// radix tree, no lock</span>
+    <span class="k">if</span> (!method &amp;&amp; dispatch_stubs.contains(pc)) {
+        pc     = return_address(ucontext) - CALL_LENGTH;  <span class="c">// blame the call site</span>
+        method = compiled_methods.lookup(pc);
+    }
+    <span class="k">if</span> (method) { method.total++; method.counter[pc]++; }  <span class="c">// atomic</span>
+}</pre>
+  <ul class="tight">
+    <li><b>Knowing every method.</b> JVMTI tells the agent each time a compiled method is loaded or unloaded. C1 and C2 versions of the same method are counted separately.</li>
+    <li><b>Counters on demand.</b> Most methods are never sampled. A method gets its per-instruction counters on its first sample.</li>
+    <li><b>Stubs are charged to the caller.</b> A vtable or itable stub has no frame of its own, so the return address still points just after the call. That is how the cost of a virtual call shows up at your line of code.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>3. Samples land late</h2>
+  <p>The most common mistake when reading such a profile is to blame the instruction with the longest bar. A modern core works on many instructions at once, but retires them in order. When the timer fires, the sample goes to an instruction near the one holding everyone up, often a little <b>after</b> it. This is called <b>skid</b>.</p>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>What is slow</th><th>Where its samples tend to land</th></tr></thead>
+    <tbody>
+      <tr><td>A load that misses or must wait</td><td>The instruction that uses the loaded value</td></tr>
+      <tr><td>An atomic update</td><td>The next one to three instructions</td></tr>
+      <tr><td>A mispredicted branch</td><td>The first instructions of the path it should have taken</td></tr>
+      <tr><td>An integer division</td><td>A few instructions later, or whatever waits for the result</td></tr>
+      <tr><td>A long dependency chain</td><td>Any load feeding the chain, even one that finished long ago</td></tr>
+    </tbody>
+  </table></div>
+  <p>The distance also depends on the core: the same loop puts its samples on different rows on an Apple M2 and on an Arm Neoverse. So don't read one row. Read the <b>structure of the loop</b>, and use the samples to decide whether that structure matters.</p>
+  <p class="callout">The bar shows where the CPU was standing. The dependencies show what it was waiting for.</p>
+</section>
+
+<section>
+  <h2>4. Why a loop is slow: three limits</h2>
+  <p>An out-of-order core can start several instructions per cycle, as long as they don't wait for each other. The time per element is set by whichever of three limits is the tightest.</p>
+  <div class="formula">$$\text{cycles per element} \;\ge\; \max\left(L,\ \frac{N}{W},\ \frac{B}{P}\right)$$</div>
+  <ul class="tight">
+    <li>$L$ is the latency of the <b>chain</b> carried from one element to the next.</li>
+    <li>$N / W$ is the number of instructions per element over the <b>width</b> of the core, in instructions per cycle.</li>
+    <li>$B / P$ is the work for the busiest kind of <b>unit</b>, such as the divider or the load ports, over the number of such units.</li>
+  </ul>
+  <p>Change the loop and the machine below. A wider core does nothing for a loop limited by its chain.</p>
+
+  <div class="card" role="group" aria-label="Pipeline simulator">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">When does each instruction start?</span></div>
+    <div class="chips" role="group" aria-label="Choose a loop">
+      <button type="button" class="chip" data-loop="hash">h = 31 * h + a[i]</button>
+      <button type="button" class="chip" data-loop="list">node = node.next</button>
+      <button type="button" class="chip" data-loop="sum">sum += a[i]</button>
+      <button type="button" class="chip" data-loop="sum4">Sum with 4 accumulators</button>
+      <button type="button" class="chip" data-loop="div">sum += a[i] / b[i]</button>
+    </div>
+    <div class="controls">
+      <div><p class="res-label">Load latency</p><div class="seg" role="group" aria-label="Load latency">
+        <button type="button" data-lat="4">4 · L1</button><button type="button" data-lat="14">14 · L2</button><button type="button" data-lat="100">100 · memory</button></div></div>
+      <div><p class="res-label">Core width (instructions per cycle)</p><div class="seg" role="group" aria-label="Core width">
+        <button type="button" data-w="2">2</button><button type="button" data-w="4">4</button><button type="button" data-w="8">8</button></div></div>
+    </div>
+    <div class="stage"><svg id="gantt" viewBox="0 0 960 400" role="img" aria-labelledby="g-title g-desc"><title id="g-title">Gantt chart of the first instructions of the loop</title><desc id="g-desc">One row per instruction. A bar starts in the cycle the instruction starts and is as wide as its latency. Orange bars are on the chain carried from one element to the next.</desc><g id="gscene"></g></svg></div>
+    <div class="bounds">
+      <div>
+        <div class="bd" data-b="chain"><p>Chain</p><output id="b0"></output></div>
+        <div class="bd" data-b="width"><p>Width</p><output id="b1"></output></div>
+        <div class="bd" data-b="unit"><p>Busiest unit</p><output id="b2"></output></div>
+        <div class="bd"><p><b>Simulated cycles per element</b></p><output id="b3"></output></div>
+      </div>
+      <div>
+        <div data-why="chain"><p><b>Limited by the chain.</b> Each element waits for the previous one. A wider core would sit idle. Only a shorter chain helps: break the dependency, or split the work over several independent accumulators.</p></div>
+        <div data-why="width"><p><b>Limited by the width.</b> Nothing waits, the core is simply full. The way forward is fewer instructions per element, which is exactly what vector instructions give you.</p></div>
+        <div data-why="unit"><p><b>Limited by one unit.</b> The elements are independent, but they queue for the same hardware. Use the unit less: fewer loads, or a multiply in place of a division.</p></div>
+        <div data-note="hash"><p>The loads run far ahead and then wait. Raise the load latency: the cost per element stays at 3 cycles.</p></div>
+        <div data-note="list"><p>Here the chain is made of loads, so every cycle of load latency is paid once per node.</p></div>
+        <div data-note="sum"><p>Only one add per element, but each needs the one before. Integer adds can be reordered, so this can be split.</p></div>
+        <div data-note="sum4"><p>Four chains run side by side, so each element pays a quarter of an add. The next limit takes over.</p></div>
+        <div data-note="div"><p>The divisions overlap, but the divider accepts a new one only every 2 cycles in this model.</p></div>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="hint">Simplified model: 2 load ports, unlimited reordering, no branches or loop overhead</span><span class="live" id="live2" aria-live="polite"></span></div>
+  </div>
+  <div class="legend">
+    <p><i class="sw" style="background:#e58a6b;border-color:#bf4520"></i>on the carried chain</p>
+    <p><i class="sw" style="background:#dbe8fa;border-color:#2e5aa8"></i>everything else</p>
+  </div>
+  <p style="margin-top:18px">The first loop is <code>Arrays.hashCode</code> without its vectorised intrinsic. On an M2 it was measured at about 0.88 ns per element, roughly 3 cycles, whether or not the array fits in L1. The model gives the same 3 cycles.</p>
+</section>
+
+<section>
+  <h2>5. What the rules look for</h2>
+  <p>instructive decodes the machine code, rebuilds the loops and the register dependencies, and then applies a set of rules. They are just as useful as a checklist when you read assembly yourself.</p>
+
+  <h3>The loop waits</h3>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Rule</th><th>What the code looks like</th><th>What usually helps</th></tr></thead>
+    <tbody>
+      <tr><td><code>LongDependencyChainRule</code></td><td>At least 8 instructions, each needing the one before, carried to the next iteration</td><td>Split into independent accumulators, or restructure the formula</td></tr>
+      <tr><td><code>PointerChasingRule</code></td><td>A load whose address comes from the previous iteration's load</td><td>Arrays in place of linked nodes</td></tr>
+      <tr><td><code>SlowInstructionRule</code></td><td>Divisions, square roots and some shuffles, on the chain or filling their unit</td><td>Multiply by the inverse, or use a mask when dividing by a power of two</td></tr>
+      <tr><td><code>LowIpcRule</code></td><td>Fewer than 2 instructions per cycle on a model of the core</td><td>A signal to look closer: another rule usually says why</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The loop does one element at a time</h3>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Rule</th><th>What the code looks like</th><th>What usually helps</th></tr></thead>
+    <tbody>
+      <tr><td><code>NotUnrolledLoopRule</code></td><td>The index steps by 1, often with a call in the loop</td><td>An <code>int</code> counter and a limit kept in a local variable</td></tr>
+      <tr><td><code>MissedVectorisationRule</code></td><td>Unrolled copies doing the same scalar work on neighbouring elements</td><td>Index arrays from zero, or use the Vector API</td></tr>
+      <tr><td><code>MissedReductionVectorisationRule</code></td><td>Many scalar adds in a row into one register</td><td>The Vector API with one <code>reduceLanes</code> after the loop</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The CPU or the JIT guessed wrong</h3>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Rule</th><th>What the code looks like</th><th>What usually helps</th></tr></thead>
+    <tbody>
+      <tr><td><code>UnpredictableBranchRule</code></td><td>Branches on loaded data, with at least 25% of the samples just after them</td><td>Sorted or grouped data, or a conditional select</td></tr>
+      <tr><td><code>MegamorphicCallRule</code></td><td>A call through a vtable or itable stub</td><td>Fewer receiver types at the hot call site</td></tr>
+      <tr><td><code>FailedCheckRule</code></td><td>An explicit null or range check that branches to a throw</td><td>Find out where the nulls or bad indexes come from: they really happened</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The loop pays for memory ordering or the GC</h3>
+  <div class="tw"><table class="ops">
+    <thead><tr><th>Rule</th><th>What the code looks like</th><th>What usually helps</th></tr></thead>
+    <tbody>
+      <tr><td><code>FetchInLoopRule</code></td><td><code>ldaddal</code>, <code>casal</code>, <code>dmb</code>, or <code>lock</code> prefixes on x86, on every iteration</td><td>Accumulate locally, publish once</td></tr>
+      <tr><td><code>AllocationInLoopRule</code></td><td>The thread's TLAB pointer moves forward on every iteration</td><td>Primitive arrays and collections, no boxing</td></tr>
+      <tr><td><code>CardMarkRule</code></td><td>A zero byte stored after each reference store (Serial and Parallel GC)</td><td><code>-XX:+UseCondCardMark</code> when several threads store close together</td></tr>
+      <tr><td><code>G1PostBarrierRule</code></td><td>G1's slow path, after storing a young object into an old one</td><td>Skip the store when the reference hasn't changed</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><code>FailedCheckRule</code> is the odd one out. It rarely finds lost time. It finds evidence: C2 normally has no explicit null check, so its presence says that nulls have been seen there. It also points to the source of those <code>NullPointerException</code>s that have no stack trace.</p>
+</section>
+
+<section>
+  <h2>6. Using it</h2>
+  <p>The command-line tool attaches to a JVM that is already running, so no restart is needed. Recording and analysis are separate: nothing is disassembled inside your application, and you can copy the file to another machine to analyse it.</p>
+<pre>instructive jvms                                        <span class="c"># which JVMs can I attach to?</span>
+instructive record 10765 -d 30s -o busy.rec --detach    <span class="c"># sample for 30 s, then leave</span>
+instructive hotspots busy.rec                           <span class="c"># hottest methods, one line per finding</span>
+instructive profile busy.rec 1                          <span class="c"># instructions of method #1</span>
+instructive gantt busy.rec 1 -o loop.html               <span class="c"># its hottest loop, cycle by cycle</span></pre>
+  <p>Start with <code>hotspots</code>. Open <code>profile</code> only for a finding you want to check. From Java, the same sampler looks like this:</p>
+<pre>Sampler.start();
+runWorkload();
+Sampler.stop();
+
+<span class="k">var</span> formatter = <span class="k">new</span> InstructionProfileFormatter().allInstructions();
+Sampler.forEachHottestMethod(<span class="t">5</span>, profile -&gt;
+    formatter.format(profile.snapshot(), System.out));   <span class="c">// profile is only valid inside the lambda</span></pre>
+  <ol>
+    <li><b>Find the method</b> with a stack profiler or <code>hotspots</code>.</li>
+    <li><b>Find the loop</b>: the backward branch, and the rows between it and its target.</li>
+    <li><b>Find the step</b>: how far does the index move per iteration? One element means it isn't unrolled.</li>
+    <li><b>Find the limit</b>: a chain, one busy unit, or a full core.</li>
+    <li><b>Change one thing and measure again</b>, with JMH if you can. A finding is a hypothesis, not a speedup.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>7. What it costs</h2>
+  <div class="cards">
+    <div class="stat focal"><div class="eyebrow">Per sample</div><div class="big">1 lookup</div><p>Plus two atomic increments, every 10 ms of CPU time. No stack walking.</p></div>
+    <div class="stat"><div class="eyebrow">Memory</div><div class="big">5–8%</div><p>Of the code cache's size, on AArch64, for records and counters together.</p></div>
+    <div class="stat"><div class="eyebrow">Counter size</div><div class="big">16 bits</div><p>Full after about 11 minutes of samples on one instruction, so reset the counts regularly.</p></div>
+  </div>
+  <p style="margin-top:18px">Low overhead is a design goal. The project says it hasn't benchmarked its overhead against other agents yet.</p>
+</section>
+
+<section>
+  <h2>Pitfalls</h2>
+  <ul class="tight">
+    <li><b>Too few samples.</b> At 10 ms per sample, one second of CPU gives about 100. Record for 30 seconds or more before you trust small differences.</li>
+    <li><b>Model, not measurement.</b> Latencies and IPC come from LLVM's description of the core, and every load is assumed to hit L1. Its only Apple model dates from 2013. Trust the ranking more than the exact numbers.</li>
+    <li><b>Registers only.</b> The rules don't follow dependencies through memory. A value that is stored in one iteration and loaded in the next isn't seen as a chain.</li>
+    <li><b>Thresholds were tuned on Apple M2.</b> On another core, samples can land elsewhere. A missing finding doesn't prove that the loop is fine.</li>
+    <li><b>Interpreted code has no detail.</b> It is counted, but not attributed to methods. Warm the application up first.</li>
+    <li><b>JIT output changes.</b> The same Java can compile differently on JDK 17, 21 and 25. Profile the version you run in production.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Source</h2>
+  <p>instructive is written by Richard Startin and released under the Apache License 2.0. The listings, timings and rule descriptions on this page come from its README, read at commit <code>5c91290</code>: <a href="https://github.com/gc-garcol/instructive">github.com/gc-garcol/instructive</a>. The pipeline simulator is a simplified model made for this page.</p>
+</section>
+
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const all = s => [...document.querySelectorAll(s)];
+
+  // ---------- lab 1: recorded loops (offset, instruction, samples, mark: c = cause, l = landing) ----------
+  const CASES = {
+    list: { total: 99, src: 'int sum = 0;\nfor (int value : linkedList) {\n    sum += value;\n}', bars: [['LinkedList', 1.26], ['ArrayList', 0.35]], rows: [
+      ['+0x100', 'mov w5, w6'], ['+0x104', 'ldr w17, [x16, #0x10]', 0, 'c'], ['+0x108', 'ldr w14, [x16, #0xc]', 1], ['+0x10c', 'ldr w3, [x14, #0x8]', 56, 'l'],
+      ['+0x110', 'cmp w3, w13', 4], ['+0x114', 'b.ne <+0x298>'], ['+0x118', 'ldr w16, [x17, #0x10]', 0, 'c'], ['+0x11c', 'ldr w14, [x14, #0xc]'],
+      ['+0x120', 'ldr w2, [x17, #0xc]', 13, 'l'], ['+0x124', 'add w0, w14, w0'], ['+0x128', 'cbz w2, <+0x194>'], ['+0x12c', 'ldr w3, [x2, #0x8]', 5, 'l'],
+      ['+0x130', 'cmp w3, w10'], ['+0x134', 'mov x14, x2'], ['+0x138', 'b.ne <+0x290>'], ['+0x13c', 'ldr w2, [x14, #0xc]', 13, 'l'],
+      ['+0x140', 'add w6, w5, #0x2', 5], ['+0x144', 'add w0, w2, w0'], ['+0x148', 'cmp w6, w1'], ['+0x14c', 'b.lt <+0x100>', 1]] },
+    branch: { total: 93, src: 'h = (h ^ x) * 0x9E3779B97F4A7C15L;\nh ^= h >>> 29;\nswitch (x & 3) {\n    case 0 -> a += x * 3L;\n    case 1 -> b ^= (long) x << 7;\n    case 2 -> c -= x;\n    default -> d = rotateLeft(d, x);\n}', bars: [['random', 4.72], ['sorted', 1.76]], rows: [
+      ['+0x070', 'sub x13, x13, x17', 9, 'l'], ['+0x074', 'add w2, w2, #0x1', 7], ['+0x078', 'eor x16, x6, x16'], ['+0x07c', 'cmp w2, w0'], ['+0x080', 'b.ge <+0xe0>'],
+      ['+0x084', 'add x17, x1, w2, sxtw #2'], ['+0x088', 'ldr w3, [x17, #0x10]'], ['+0x08c', 'sxtw x17, w3'], ['+0x090', 'eor x16, x16, x17'], ['+0x094', 'mul x16, x16, x12'],
+      ['+0x098', 'and w5, w3, #0x3'], ['+0x09c', 'lsr x6, x16, #29'], ['+0x0a0', 'cmp w5, #0x1', 11], ['+0x0a4', 'b.ne <+0xb4>', 0, 'c'], ['+0x0a8', 'lsl x17, x17, #7', 22, 'l'],
+      ['+0x0ac', 'eor x14, x17, x14'], ['+0x0b0', 'b <+0x74>'], ['+0x0b4', 'cmp w5, #0x1', 2], ['+0x0b8', 'b.ge <+0xcc>', 0, 'c'], ['+0x0bc', 'cbnz w5, <+0xd4>', 23, 'c'],
+      ['+0x0c0', 'add x17, x17, x17, lsl #1'], ['+0x0c4', 'add x10, x17, x10'], ['+0x0c8', 'b <+0x74>'], ['+0x0cc', 'cmp w5, #0x2', 3], ['+0x0d0', 'b.eq <+0x70>', 0, 'c'],
+      ['+0x0d4', 'neg w8, w3', 16, 'l'], ['+0x0d8', 'ror x15, x15, x8'], ['+0x0dc', 'b <+0x74>']] },
+    call: { total: 43, src: 'for (int i = 0; i < limit(a); i++) {\n    c[i] = a[i] + b[i];\n}', bars: [['i < limit(a)', 3.62], ['i < a.length', 0.066]], rows: [
+      ['+0x070', 'ldp x14, x15, [sp]'], ['+0x074', 'ldr x18, [sp, #0x10]'], ['+0x078', 'ldp w17, w16, [sp, #0x18]'], ['+0x07c', 'ldr w2, [sp, #0x20]', 18, 'l'],
+      ['+0x080', 'sbfiz x10, x29, #2, #32'], ['+0x084', 'add x11, x15, x10'], ['+0x088', 'add x12, x14, x10'], ['+0x08c', 'cmp w29, w17'], ['+0x090', 'b.hs <+0x100>'],
+      ['+0x094', 'ldr w13, [x12, #0x10]', 5], ['+0x098', 'cmp w29, w16'], ['+0x09c', 'b.hs <+0x120>'], ['+0x0a0', 'ldr w12, [x11, #0x10]', 12], ['+0x0a4', 'add w12, w12, w13'],
+      ['+0x0a8', 'cmp w29, w2'], ['+0x0ac', 'b.hs <+0x144>'], ['+0x0b0', 'add x10, x18, x10'], ['+0x0b4', 'str w12, [x10, #0x10]'], ['+0x0b8', 'stp x14, x15, [sp]'],
+      ['+0x0bc', 'str x18, [sp, #0x10]'], ['+0x0c0', 'stp w17, w16, [sp, #0x18]'], ['+0x0c4', 'str w2, [sp, #0x20]', 1], ['+0x0c8', 'add w29, w29, #0x1', 0, 'c'], ['+0x0cc', 'mov x1, x14'],
+      ['+0x0d0', 'bl <limit>', 0, 'c'], ['+0x0d4', 'nop', 6, 'l'], ['+0x0d8', 'movk xzr, #0x1cc'], ['+0x0dc', 'movk xzr, #0x100', 1], ['+0x0e0', 'cmp w29, w0'], ['+0x0e4', 'b.lt <+0x70>']] },
+    daxpy: { total: 99, src: 'for (int i = 0; i < n; i++) {\n    y[yOffset + i] += a * x[xOffset + i];\n}', bars: [['with offsets', 0.314], ['y[i] += a*x[i]', 0.128]], rows: [
+      ['+0x0e0', 'sxtw x15, w10'], ['+0x0e4', 'add x16, x17, x15'], ['+0x0e8', 'add x16, x1, x16, uxtx #3'], ['+0x0ec', 'ldr d16, [x16, #0x10]'], ['+0x0f0', 'add x15, x14, x15'],
+      ['+0x0f4', 'add x15, x3, x15, uxtx #3'], ['+0x0f8', 'ldr d17, [x15, #0x10]'], ['+0x0fc', 'fmul d16, d16, d0', 0, 'c'], ['+0x100', 'fadd d16, d16, d17', 0, 'c'], ['+0x104', 'str d16, [x15, #0x10]'],
+      ['+0x108', 'ldr d16, [x16, #0x18]'], ['+0x10c', 'ldr d17, [x15, #0x18]'], ['+0x110', 'fmul d16, d16, d0', 0, 'c'], ['+0x114', 'fadd d16, d16, d17', 0, 'c'], ['+0x118', 'str d16, [x15, #0x18]'],
+      ['+0x11c', 'ldr d16, [x16, #0x20]', 20, 'l'], ['+0x120', 'ldr d17, [x15, #0x20]', 8], ['+0x124', 'fmul d16, d16, d0', 0, 'c'], ['+0x128', 'fadd d16, d16, d17', 0, 'c'], ['+0x12c', 'str d16, [x15, #0x20]', 1],
+      ['+0x130', 'add w16, w2, w10'], ['+0x134', 'add x15, x1, w16, sxtw #3'], ['+0x138', 'ldr d16, [x15, #0x28]', 14, 'l'], ['+0x13c', 'add w15, w4, w10'], ['+0x140', 'add x15, x3, w15, sxtw #3', 2],
+      ['+0x144', 'ldr d17, [x15, #0x28]', 1], ['+0x148', 'fmul d16, d16, d0', 0, 'c'], ['+0x14c', 'add w10, w10, #0x4'], ['+0x150', 'fadd d16, d16, d17', 0, 'c'], ['+0x154', 'str d16, [x15, #0x28]', 53, 'l'],
+      ['+0x158', 'cmp w10, w12'], ['+0x15c', 'b.lt <+0xe0>']] },
+    atomic: { total: 82, src: 'for (int i = 0; i < data.length; i++) {\n    sum += counter.addAndGet(data[i]);\n}', bars: [['per element', 3.78], ['once at the end', 0.78]], rows: [
+      ['+0x090', 'add x16, x2, w13, sxtw #2', 1], ['+0x094', 'ldrsw x17, [x16, #0x10]', 1], ['+0x098', 'ldaddal x17, x18, [x19]', 6, 'c'], ['+0x09c', 'ldrsw x1, [x16, #0x14]', 14, 'l'],
+      ['+0x0a0', 'ldaddal x1, x3, [x20]', 5, 'c'], ['+0x0a4', 'ldrsw x4, [x16, #0x18]', 11, 'l'], ['+0x0a8', 'ldaddal x4, x5, [x21]', 6, 'c'], ['+0x0ac', 'ldrsw x16, [x16, #0x1c]', 12, 'l'],
+      ['+0x0b0', 'ldaddal x16, x6, [x7]', 0, 'c'], ['+0x0b4', 'add x17, x18, x17', 18, 'l'], ['...', '(6 instructions not shown)', 5], ['+0x0d0', 'add w13, w13, #0x4', 2], ['+0x0d4', 'add x0, x16, x17', 1],
+      ['+0x0d8', 'cmp w13, w15'], ['+0x0dc', 'b.lt <+0x90>']] },
+    mega: { total: 12, src: 'for (int i = 0; i < shapes.length; i++) {\n    sum += shapes[i].area(i);\n}', bars: [['4 types', 11.45], ['1 type', 0.41]], rows: [
+      ['+0x060', 'str x10, [sp, #0x10]'], ['+0x064', 'sxtw x2, w29'], ['+0x068', 'ldr x10, [sp]'], ['+0x06c', 'add x10, x10, x2, uxtx #2'], ['+0x070', 'ldr w11, [x10, #0x10]'], ['+0x074', 'mov x1, x11'],
+      ['+0x078', 'mov x9, #0x4fa0', 0, 'c'], ['+0x07c', 'movk x9, #0x2400, lsl #16', 0, 'c'], ['+0x080', 'movk x9, #0xffff, lsl #32', 0, 'c'], ['+0x084', 'bl <itable stub>', 9, 'c'],
+      ['+0x088', 'nop'], ['+0x08c', 'movk xzr, #0x180'], ['+0x090', 'movk xzr, #0x0'], ['+0x094', 'ldr x10, [sp, #0x10]'], ['+0x098', 'add w29, w29, #0x1'], ['+0x09c', 'add x10, x10, x0'],
+      ['+0x0a0', 'ldr w11, [sp, #0x8]', 3, 'l'], ['+0x0a4', 'cmp w29, w11'], ['+0x0a8', 'b.lt <+0x60>']] }
+  };
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const s1 = { c: 'list', open: false };
+  function render1() {
+    const c = CASES[s1.c], mx = Math.max(...c.rows.map(r => r[2] || 0));
+    $('listing').innerHTML = c.rows.map(([o, ins, n, m]) => {
+      const cls = s1.open && m ? (m === 'c' ? ' cause' : ' land') : '';
+      return `<div class="ln${cls}"><span class="mk">${cls ? (m === 'c' ? '▶' : '●') : ''}</span><span class="off">${o}</span><span>${esc(ins)}</span>` +
+        `<span class="heat"><span class="tr"><i style="width:${n ? Math.max(3, 100 * n / mx).toFixed(1) : 0}%"></i></span><span class="n">${n || ''}</span></span></div>`;
+    }).join('');
+    $('src').textContent = c.src;
+    $('finding').hidden = !s1.open;
+    $('reveal').setAttribute('aria-expanded', s1.open);
+    all('[data-find]').forEach(e => e.hidden = e.dataset.find !== s1.c);
+    all('[data-case]').forEach(b => b.setAttribute('aria-pressed', b.dataset.case === s1.c));
+    const top = Math.max(...c.bars.map(b => b[1]));
+    $('cmp').innerHTML = c.bars.map(([name, v], i) => `<div class="bar"><span>${esc(name)}</span><span class="track"><span class="fill${i ? ' good' : ''}" style="width:${(100 * v / top).toFixed(1)}%"></span></span><output>${v} ns</output></div>`).join('') +
+      `<div class="bar"><span></span><span>${(c.bars[0][1] / c.bars[1][1]).toFixed(1)}×</span><span></span></div>`;
+    $('live1').textContent = `${c.total} samples`;
+  }
+  all('[data-case]').forEach(b => b.onclick = () => { s1.c = b.dataset.case; s1.open = false; render1(); });
+  $('reveal').onclick = () => { s1.open = !s1.open; render1(); };
+  render1();
+
+  // ---------- lab 2: a small out-of-order scheduler ----------
+  // op: [name, kind, deps, onChain]; a dep is [op index, how many elements back]
+  const PORTS = 2, DIV_LAT = 10, DIV_GAP = 2;
+  const LOOPS = {
+    hash: [['ldr a[i]', 'load', []], ['lsl h, 5', 'alu', [[3, 1]], 1], ['sub - h', 'alu', [[1, 0], [3, 1]], 1], ['add + a[i]', 'alu', [[2, 0], [0, 0]], 1]],
+    list: [['ldr next', 'load', [[0, 1]], 1], ['ldr item', 'load', [[0, 1]]], ['ldr value', 'load', [[1, 0]]], ['add sum', 'alu', [[2, 0], [3, 1]]]],
+    sum: [['ldr a[i]', 'load', []], ['add sum', 'alu', [[0, 0], [1, 1]], 1]],
+    sum4: [['ldr a[i]', 'load', []], ['add s[i%4]', 'alu', [[0, 0], [1, 4]], 1]],
+    div: [['ldr a[i]', 'load', []], ['ldr b[i]', 'load', []], ['sdiv', 'div', [[0, 0], [1, 0]]], ['add sum', 'alu', [[2, 0], [3, 1]], 1]]
+  };
+  const s2 = { loop: 'hash', lat: 4, w: 4 };
+  const latOf = k => k === 'load' ? s2.lat : k === 'div' ? DIV_LAT : 1;
+  function simulate(ops, elems) {
+    const out = [], loads = new Map();
+    let divFree = 0;
+    for (let e = 0; e < elems; e++) for (let j = 0; j < ops.length; j++) {
+      const [name, kind, deps, chain] = ops[j];
+      let t = Math.floor((e * ops.length + j) / s2.w);              // dispatched in order, s2.w per cycle
+      for (const [d, back] of deps) if (e - back >= 0) t = Math.max(t, out[(e - back) * ops.length + d].end);
+      if (kind === 'load') { while ((loads.get(t) || 0) >= PORTS) t++; loads.set(t, (loads.get(t) || 0) + 1); }
+      if (kind === 'div') { t = Math.max(t, divFree); divFree = t + DIV_GAP; }
+      out.push({ e, name, chain, t, end: t + latOf(kind) });
+    }
+    return out;
+  }
+  function limits(ops) {
+    const n = k => ops.filter(o => o[1] === k).length;
+    const chain = { hash: 3, list: s2.lat, sum: 1, sum4: 0.25, div: 1 }[s2.loop];
+    return { chain, width: ops.length / s2.w, unit: Math.max(n('load') / PORTS, n('div') * DIV_GAP) };
+  }
+  const f2 = v => v.toFixed(2);
+  function render2() {
+    const ops = LOOPS[s2.loop], n = ops.length, E = 800;
+    const run = simulate(ops, E);
+    const lastEnd = e => Math.max(...run.slice(e * n, e * n + n).map(r => r.end));
+    const rate = (lastEnd(E - 1) - lastEnd(E / 2 - 1)) / (E / 2);
+    const lim = limits(ops), mx = Math.max(lim.chain, lim.width, lim.unit);
+    const why = lim.chain === mx ? 'chain' : lim.unit === mx ? 'unit' : 'width';
+    ['chain', 'width', 'unit'].forEach((k, i) => { $('b' + i).textContent = f2(lim[k]); });
+    $('b3').textContent = f2(rate);
+    all('.bd[data-b]').forEach(e => e.classList.toggle('max', lim[e.dataset.b] === mx));
+    all('[data-why]').forEach(e => e.hidden = e.dataset.why !== why);
+    all('[data-note]').forEach(e => e.hidden = e.dataset.note !== s2.loop);
+    all('[data-loop]').forEach(b => b.setAttribute('aria-pressed', b.dataset.loop === s2.loop));
+    all('[data-lat]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.lat === s2.lat));
+    all('[data-w]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.w === s2.w));
+    $('live2').textContent = `${f2(rate)} cycles / element · IPC ${f2(n / rate)}`;
+
+    const rows = run.slice(0, 16), X = 170, W = 770, RH = 21, Y = 34;
+    const end = Math.max(...rows.map(r => r.end)), px = W / end;
+    const step = [1, 2, 5, 10, 20, 50, 100].find(s => end / s <= 20) || 200;
+    const mono = `font-family="'Geist Mono',ui-monospace,monospace"`;
+    let s = '';
+    for (let c = 0; c <= end; c += step) s += `<line x1="${X + c * px}" y1="${Y - 6}" x2="${X + c * px}" y2="${Y + 16 * RH + 2}" stroke="rgba(45,49,66,.1)"/><text x="${X + c * px}" y="${Y - 12}" text-anchor="middle" font-size="10" fill="#5a6580" ${mono}>${c}</text>`;
+    rows.forEach((r, i) => {
+      const y = Y + i * RH;
+      if (i % n === 0) s += `<line x1="8" y1="${y - 1}" x2="${X + W}" y2="${y - 1}" stroke="rgba(45,49,66,.2)"/><text x="10" y="${y + 14}" font-size="11" font-weight="600" fill="#5a6580" ${mono}>i=${r.e}</text>`;
+      s += `<text x="56" y="${y + 14}" font-size="12" fill="#2d3142" ${mono}>${r.name}</text>`;
+      s += `<rect x="${(X + r.t * px).toFixed(1)}" y="${y + 3}" width="${Math.max(2, (r.end - r.t) * px - 1).toFixed(1)}" height="${RH - 7}" rx="2" fill="${r.chain ? '#e58a6b' : '#dbe8fa'}" stroke="${r.chain ? '#bf4520' : '#2e5aa8'}"/>`;
+    });
+    s += `<text x="${X + W}" y="${Y + 16 * RH + 20}" text-anchor="end" font-size="10" fill="#5a6580" ${mono}>cycles →</text>`;
+    $('gscene').innerHTML = s;
+  }
+  all('[data-loop]').forEach(b => b.onclick = () => { s2.loop = b.dataset.loop; render2(); });
+  all('[data-lat]').forEach(b => b.onclick = () => { s2.lat = +b.dataset.lat; render2(); });
+  all('[data-w]').forEach(b => b.onclick = () => { s2.w = +b.dataset.w; render2(); });
+  render2();
+})();
+
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>

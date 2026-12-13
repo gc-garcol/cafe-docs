@@ -1,0 +1,786 @@
+{
+ "@title": {
+  "en": "Instruction-Level Profiling on the JVM: a visual guide",
+  "vi": "Profiling ở mức lệnh máy trên JVM: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1p5brq8t": {
+  "en": "Engineering · JVM performance",
+  "vi": "Engineering · Hiệu năng JVM"
+ },
+ "14gdg0ar": {
+  "en": "Instruction-Level Profiling",
+  "vi": "Profiling ở mức lệnh máy"
+ },
+ "2s1b4j7k": {
+  "en": "A stack profiler tells you which method is hot. It can't tell you which load, branch or division inside that method the CPU is waiting for. This guide shows how to find out, using <b>instructive</b>, an open source profiler that samples machine instructions in JIT-compiled code.",
+  "vi": "Stack profiler cho bạn biết method nào đang nóng, nhưng không nói được CPU đang chờ lệnh load, lệnh rẽ nhánh hay phép chia nào bên trong method đó. Bài này chỉ cách tìm ra câu trả lời với <b>instructive</b>, một profiler mã nguồn mở lấy mẫu từng lệnh máy trong code do JIT biên dịch."
+ },
+ "16pa1ahf": {
+  "en": "Read a hot loop",
+  "vi": "Đọc một vòng lặp nóng"
+ },
+ "y4lcgd5r": {
+  "en": "Each listing below is a real recording: one hot loop compiled by C2 for AArch64, with the CPU samples that landed on each instruction. Try to guess what the loop is waiting for before you reveal the finding.",
+  "vi": "Mỗi đoạn mã dưới đây được ghi lại từ một lần chạy thật: một vòng lặp nóng do C2 biên dịch cho AArch64, kèm số mẫu CPU rơi vào từng lệnh. Hãy thử đoán xem vòng lặp đang chờ gì trước khi mở đáp án."
+ },
+ "xkq71cj": {
+  "en": "How to use this lab",
+  "vi": "Cách dùng lab này"
+ },
+ "1l1rxxm29": {
+  "en": "Pick a loop. Read its Java source, then look for the longest bars in the listing.",
+  "vi": "Chọn một vòng lặp. Đọc mã Java của vòng lặp đó, rồi tìm những thanh dài nhất trong đoạn mã máy."
+ },
+ "z7x1px2m": {
+  "en": "Press <b>Show or hide the finding</b>. Orange rows are the <b>cause</b>, blue rows are where the cost <b>lands</b>.",
+  "vi": "Nhấn <b>Hiện hoặc ẩn đáp án</b>. Hàng màu cam là <b>nguyên nhân</b>, hàng màu xanh là nơi chi phí <b>lộ ra</b>."
+ },
+ "g54gvj25": {
+  "en": "Compare the two bars: the same work, written so the CPU doesn't have to wait.",
+  "vi": "So sánh hai thanh thời gian: cùng một việc, nhưng viết lại để CPU không phải chờ."
+ },
+ "1cj871i1t": {
+  "en": "Notice how rarely the cause and the longest bar are the same row.",
+  "vi": "Để ý rằng nguyên nhân và thanh dài nhất rất hiếm khi nằm trên cùng một hàng."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1haug7ai": {
+  "en": "Six recorded loops",
+  "vi": "Sáu vòng lặp ghi từ thực tế"
+ },
+ "medyh4b": {
+  "en": "Linked list",
+  "vi": "Linked list"
+ },
+ "1oyx6frl": {
+  "en": "Switch on random data",
+  "vi": "Switch trên dữ liệu ngẫu nhiên"
+ },
+ "1g2wz2yl": {
+  "en": "Call in the condition",
+  "vi": "Gọi hàm trong điều kiện lặp"
+ },
+ "1y13oa1j": {
+  "en": "Arrays with offsets",
+  "vi": "Mảng có offset"
+ },
+ "1jd20afi": {
+  "en": "Atomic per element",
+  "vi": "Atomic cho từng phần tử"
+ },
+ "himf5bj": {
+  "en": "Four receiver types",
+  "vi": "Bốn kiểu receiver"
+ },
+ "tugtb1o": {
+  "en": "Show or hide the finding",
+  "vi": "Hiện hoặc ẩn đáp án"
+ },
+ "1mgby2949": {
+  "en": "<b>Pointer chasing.</b> The address of every node comes from the load before it (<code>node = node.next</code>), so the CPU can't start the next node until this one arrives.",
+  "vi": "<b>Pointer chasing (đuổi theo con trỏ).</b> Địa chỉ của mỗi node lấy từ lệnh load ngay trước đó (<code>node = node.next</code>), nên CPU chưa thể bắt đầu node kế tiếp khi node này chưa về tới."
+ },
+ "1628pbf3h": {
+  "en": "The longest bar is not on the chase itself. It is on the first load that uses the node: the class check of the boxed <code>Integer</code>.",
+  "vi": "Thanh dài nhất không nằm trên chính chuỗi con trỏ. Thanh này nằm ở lệnh load đầu tiên dùng đến node: bước kiểm tra class của đối tượng <code>Integer</code>."
+ },
+ "pi2g572y": {
+  "en": "<b>Fix:</b> use an array-backed list, or a primitive array. Addresses then come from an index, and loads overlap.",
+  "vi": "<b>Cách sửa:</b> dùng list dựa trên mảng, hoặc mảng kiểu nguyên thủy. Khi đó địa chỉ tính từ chỉ số, và các lệnh load chạy gối lên nhau được."
+ },
+ "17inotu4z": {
+  "en": "<b>Unpredictable branches.</b> C2 compiled the <code>switch</code> into compares and branches on <code>x &amp; 3</code>. With random data the predictor is often wrong, and the CPU throws away the work it had started.",
+  "vi": "<b>Nhánh khó đoán.</b> C2 biên dịch <code>switch</code> thành các lệnh so sánh và rẽ nhánh theo <code>x &amp; 3</code>. Dữ liệu ngẫu nhiên khiến bộ dự đoán hay sai, và CPU phải bỏ đi phần việc đã lỡ làm."
+ },
+ "1spc9nm3m": {
+  "en": "Samples pile up on the first instruction of each case, because that is where the CPU restarts. The expensive-looking <code>mul</code> has none.",
+  "vi": "Mẫu dồn vào lệnh đầu tiên của mỗi case, vì đó là nơi CPU bắt đầu lại. Lệnh <code>mul</code> trông có vẻ tốn kém thì không có mẫu nào."
+ },
+ "1b3z7zv37": {
+  "en": "<b>Fix:</b> sort or group the data, or make the choice without a branch. The second bar is the same code on sorted values.",
+  "vi": "<b>Cách sửa:</b> sắp xếp hoặc gom nhóm dữ liệu, hoặc chọn kết quả mà không cần rẽ nhánh. Thanh thứ hai là cùng đoạn code đó chạy trên dữ liệu đã sắp xếp."
+ },
+ "1kfxc6c56": {
+  "en": "<b>Not unrolled.</b> <code>limit(a)</code> isn't inlined, so C2 can't know that the limit stays the same. The loop isn't counted, so C2 doesn't unroll it, and a loop that isn't unrolled can't be vectorised.",
+  "vi": "<b>Không được unroll.</b> <code>limit(a)</code> không được inline, nên C2 không biết chắc giới hạn có giữ nguyên hay không. Vòng lặp vì thế không phải loại đếm được, C2 không unroll, mà đã không unroll thì cũng không vector hóa được."
+ },
+ "1i65kes4l": {
+  "en": "The proof is one line: <code>add w29, w29, #0x1</code>. The index advances by one element per iteration. Around the call, all the arrays are spilled to the stack and loaded back.",
+  "vi": "Bằng chứng nằm gọn trong một dòng: <code>add w29, w29, #0x1</code>. Mỗi vòng, chỉ số chỉ tiến một phần tử. Quanh lời gọi hàm, mọi mảng còn bị đẩy tạm xuống stack rồi đọc lại."
+ },
+ "1qrafic1m": {
+  "en": "<b>Fix:</b> read the limit into a local variable before the loop.",
+  "vi": "<b>Cách sửa:</b> đọc giới hạn vào một biến cục bộ trước vòng lặp."
+ },
+ "1u3d8ct3h": {
+  "en": "<b>Missed vectorisation.</b> The loop is unrolled four times, but every copy still works on one <code>double</code> (<code>d16</code>, not a vector register).",
+  "vi": "<b>Bỏ lỡ vector hóa.</b> Vòng lặp được unroll bốn lần, nhưng mỗi bản sao vẫn chỉ xử lý một <code>double</code> (<code>d16</code>, không phải thanh ghi vector)."
+ },
+ "12vipu740": {
+  "en": "C2 can't rule out that <code>x</code> and <code>y</code> are the same array at different offsets. If they were, a store in one copy could change what the next copy loads.",
+  "vi": "C2 không loại trừ được khả năng <code>x</code> và <code>y</code> là cùng một mảng ở hai offset khác nhau. Nếu đúng vậy, lệnh store ở bản sao này có thể làm thay đổi giá trị mà bản sao kế tiếp sẽ load."
+ },
+ "81pmd72g": {
+  "en": "<b>Fix:</b> index both arrays from zero where you can, or write the kernel with the Vector API.",
+  "vi": "<b>Cách sửa:</b> nếu được thì đánh chỉ số cả hai mảng từ 0, hoặc viết phần tính toán này bằng Vector API."
+ },
+ "ecqza45h": {
+  "en": "<b>Atomic in a hot loop.</b> <code>ldaddal</code> is an atomic add with acquire and release ordering. Later accesses can't start until it completes, so iterations don't overlap, even with one thread and no contention.",
+  "vi": "<b>Atomic trong vòng lặp nóng.</b> <code>ldaddal</code> là phép cộng atomic có ngữ nghĩa acquire và release. Các truy cập phía sau phải đợi lệnh này xong, nên các vòng lặp không gối lên nhau được, kể cả khi chỉ có một thread và không ai tranh chấp."
+ },
+ "99ve652g": {
+  "en": "The samples sit mostly on the instruction <b>after</b> each atomic, where the CPU waits for it.",
+  "vi": "Phần lớn mẫu nằm ở lệnh ngay <b>sau</b> mỗi phép atomic, nơi CPU đứng chờ."
+ },
+ "fdeplp25": {
+  "en": "<b>Fix:</b> add into a local variable and update the <code>AtomicLong</code> once after the loop.",
+  "vi": "<b>Cách sửa:</b> cộng dồn vào biến cục bộ, rồi cập nhật <code>AtomicLong</code> một lần sau vòng lặp."
+ },
+ "1p9ytsi5n": {
+  "en": "<b>Megamorphic call.</b> With one or two receiver types C2 inlines the method. With four, every call goes through a stub that looks the target up and jumps to it indirectly, and that jump is often mispredicted.",
+  "vi": "<b>Lời gọi megamorphic.</b> Với một hoặc hai kiểu receiver, C2 inline luôn method. Với bốn kiểu, mỗi lời gọi phải đi qua một stub để tra địa chỉ đích rồi nhảy gián tiếp tới đó, và cú nhảy này hay bị đoán sai."
+ },
+ "sgy26e2s": {
+  "en": "Most profilers show this time as an anonymous stub. Here it is charged to the <code>bl</code> that made the call.",
+  "vi": "Đa số profiler hiển thị khoảng thời gian này dưới dạng một stub vô danh. Ở đây, chi phí được tính cho đúng lệnh <code>bl</code> đã gọi."
+ },
+ "18hb55x2p": {
+  "en": "<b>Fix:</b> keep hot call sites to one or two types, for example by grouping the elements by type first.",
+  "vi": "<b>Cách sửa:</b> giữ cho điểm gọi nóng chỉ gặp một hoặc hai kiểu, chẳng hạn gom các phần tử cùng kiểu lại trước."
+ },
+ "d75wwd1c": {
+  "en": "Listings and timings from the instructive README",
+  "vi": "Mã máy và thời gian đo lấy từ README của instructive"
+ },
+ "1m0oh967": {
+  "en": "<i class=\"sw\" style=\"background:#f8ddd2;border-color:#bf4520\"></i>▶ cause",
+  "vi": "<i class=\"sw\" style=\"background:#f8ddd2;border-color:#bf4520\"></i>▶ nguyên nhân"
+ },
+ "fljwltm": {
+  "en": "<i class=\"sw\" style=\"background:#dbe8fa;border-color:#2e5aa8\"></i>● where the cost lands",
+  "vi": "<i class=\"sw\" style=\"background:#dbe8fa;border-color:#2e5aa8\"></i>● nơi chi phí lộ ra"
+ },
+ "hw9voaq": {
+  "en": "<i class=\"sw\" style=\"background:#8a92a3;border-color:#8a92a3\"></i>samples on the instruction",
+  "vi": "<i class=\"sw\" style=\"background:#8a92a3;border-color:#8a92a3\"></i>số mẫu rơi vào lệnh"
+ },
+ "jb26i6s": {
+  "en": "1. Where a stack trace stops",
+  "vi": "1. Stack trace dừng lại ở đâu"
+ },
+ "1nipm8j7m": {
+  "en": "Most JVM profilers walk the stack on every sample and record how the program got there. That is the right tool for finding an expensive call path. But the answer stops at the method. If the hot method is a single loop, a flame graph shows one wide box and nothing inside it.",
+  "vi": "Ở mỗi lần lấy mẫu, hầu hết profiler cho JVM duyệt ngược stack và ghi lại chương trình đã đi đến đó bằng đường nào. Muốn tìm nhánh gọi hàm tốn kém thì đây đúng là công cụ cần dùng. Nhưng câu trả lời dừng ở method. Nếu method nóng chỉ là một vòng lặp, flame graph sẽ cho bạn một ô thật rộng và không có gì bên trong."
+ },
+ "syuyv45c": {
+  "en": "An instruction profiler asks the other question. It doesn't walk the stack at all. It only records the <b>program counter</b>: the address of the instruction the CPU was at when the sample was taken.",
+  "vi": "Instruction profiler đặt câu hỏi ngược lại. Công cụ này không hề duyệt stack mà chỉ ghi <b>program counter</b>: địa chỉ của lệnh mà CPU đang đứng tại lúc lấy mẫu."
+ },
+ "6ikx18": {
+  "en": "Question",
+  "vi": "Câu hỏi"
+ },
+ "146zo98e": {
+  "en": "Stack profiler",
+  "vi": "Stack profiler"
+ },
+ "2nfht8k": {
+  "en": "Instruction profiler",
+  "vi": "Instruction profiler"
+ },
+ "che9f2r": {
+  "en": "What is recorded per sample",
+  "vi": "Mỗi mẫu ghi lại gì"
+ },
+ "1jbnw9pk": {
+  "en": "The whole call stack",
+  "vi": "Toàn bộ call stack"
+ },
+ "1y4ztbms": {
+  "en": "One address in compiled code",
+  "vi": "Một địa chỉ trong code đã biên dịch"
+ },
+ "haf4tff": {
+  "en": "What it answers",
+  "vi": "Trả lời được gì"
+ },
+ "1rgh4tl19": {
+  "en": "Who called this, and which path is expensive?",
+  "vi": "Ai gọi hàm này, và nhánh gọi nào tốn kém?"
+ },
+ "sa31dhw": {
+  "en": "What is this method waiting for?",
+  "vi": "Method này đang chờ gì?"
+ },
+ "1pryw8ui": {
+  "en": "What it can't show",
+  "vi": "Không cho thấy gì"
+ },
+ "pnru2y": {
+  "en": "Which loop, load or branch is slow",
+  "vi": "Vòng lặp, lệnh load hay nhánh nào chậm"
+ },
+ "wwe3n0l": {
+  "en": "Who called the method",
+  "vi": "Ai đã gọi method"
+ },
+ "6aq8fme": {
+  "en": "When to use it",
+  "vi": "Dùng khi nào"
+ },
+ "1q2lllct": {
+  "en": "First, to find the hot method",
+  "vi": "Trước tiên, để tìm method nóng"
+ },
+ "ov2xtr1a": {
+  "en": "Second, when the hot method looks fine in Java",
+  "vi": "Sau đó, khi method nóng mà đọc code Java thấy chẳng có gì sai"
+ },
+ "1tqjtfe41": {
+  "en": "JMH's <code>perfasm</code> gives a similar view, but for benchmarks and with external tools. The goal of instructive is to do it inside a running application.",
+  "vi": "<code>perfasm</code> của JMH cho góc nhìn tương tự, nhưng chỉ dành cho benchmark và cần công cụ bên ngoài. Mục tiêu của instructive là làm được việc đó ngay trong ứng dụng đang chạy."
+ },
+ "1f56kaz": {
+  "en": "2. How one sample becomes one count",
+  "vi": "2. Một mẫu trở thành một lần đếm như thế nào"
+ },
+ "bzpwut5h": {
+  "en": "The profiler is a JVMTI agent. Every 10 ms of CPU time a timer delivers the <code>SIGPROF</code> signal. The signal handler interrupts the thread, so it must be short: no locks, no allocation, no stack walking.",
+  "vi": "Profiler này là một JVMTI agent. Cứ mỗi 10 ms thời gian CPU, một timer lại gửi tín hiệu <code>SIGPROF</code>. Signal handler chen ngang thread đang chạy nên phải thật ngắn: không lock, không cấp phát bộ nhớ, không duyệt stack."
+ },
+ "1axyfba1v": {
+  "en": "Fig 2 · Only the top row runs while the application is interrupted.",
+  "vi": "Hình 2 · Chỉ hàng trên chạy trong lúc ứng dụng bị ngắt."
+ },
+ "1uqfyhv4c": {
+  "en": "<b>Knowing every method.</b> JVMTI tells the agent each time a compiled method is loaded or unloaded. C1 and C2 versions of the same method are counted separately.",
+  "vi": "<b>Biết mọi method.</b> Mỗi khi một method đã biên dịch được nạp hay gỡ đi, JVMTI đều báo cho agent. Bản C1 và bản C2 của cùng một method được đếm riêng."
+ },
+ "ce5c9237": {
+  "en": "<b>Counters on demand.</b> Most methods are never sampled. A method gets its per-instruction counters on its first sample.",
+  "vi": "<b>Chỉ tạo bộ đếm khi cần.</b> Đa số method không bao giờ bị lấy mẫu. Một method chỉ được cấp bộ đếm cho từng lệnh khi có mẫu đầu tiên."
+ },
+ "lwqeif5r": {
+  "en": "<b>Stubs are charged to the caller.</b> A vtable or itable stub has no frame of its own, so the return address still points just after the call. That is how the cost of a virtual call shows up at your line of code.",
+  "vi": "<b>Chi phí của stub tính cho nơi gọi.</b> Stub vtable hay itable không có frame riêng, nên địa chỉ trả về vẫn trỏ ngay sau lời gọi. Nhờ vậy, chi phí của một lời gọi ảo hiện ra đúng ở dòng code của bạn."
+ },
+ "1nn9h9ck": {
+  "en": "3. Samples land late",
+  "vi": "3. Mẫu thường rơi trễ"
+ },
+ "11u6gjm8q": {
+  "en": "The most common mistake when reading such a profile is to blame the instruction with the longest bar. A modern core works on many instructions at once, but retires them in order. When the timer fires, the sample goes to an instruction near the one holding everyone up, often a little <b>after</b> it. This is called <b>skid</b>.",
+  "vi": "Lỗi hay gặp nhất khi đọc loại profile này là đổ tội cho lệnh có thanh dài nhất. Một nhân CPU hiện đại xử lý nhiều lệnh cùng lúc, nhưng hoàn tất (retire) chúng theo thứ tự. Khi timer kêu, mẫu được tính cho một lệnh nằm gần lệnh đang làm tắc cả hàng, thường là hơi <b>sau</b> lệnh đó. Hiện tượng này gọi là <b>skid</b>."
+ },
+ "1h1cgoec": {
+  "en": "What is slow",
+  "vi": "Thứ bị chậm"
+ },
+ "1yeanhou": {
+  "en": "Where its samples tend to land",
+  "vi": "Mẫu thường rơi vào đâu"
+ },
+ "17z9jryv": {
+  "en": "A load that misses or must wait",
+  "vi": "Lệnh load bị miss cache hoặc phải chờ"
+ },
+ "7r0gy016": {
+  "en": "The instruction that uses the loaded value",
+  "vi": "Lệnh dùng giá trị vừa load"
+ },
+ "1lhd2oog": {
+  "en": "An atomic update",
+  "vi": "Một phép cập nhật atomic"
+ },
+ "stb6b3y": {
+  "en": "The next one to three instructions",
+  "vi": "Một đến ba lệnh kế tiếp"
+ },
+ "1qzh56rl": {
+  "en": "A mispredicted branch",
+  "vi": "Một nhánh bị đoán sai"
+ },
+ "9im6dj1j": {
+  "en": "The first instructions of the path it should have taken",
+  "vi": "Những lệnh đầu tiên của nhánh đáng lẽ phải đi"
+ },
+ "iz9ib3j": {
+  "en": "An integer division",
+  "vi": "Một phép chia số nguyên"
+ },
+ "grrnbh1m": {
+  "en": "A few instructions later, or whatever waits for the result",
+  "vi": "Vài lệnh sau đó, hoặc lệnh đang chờ kết quả chia"
+ },
+ "1vnemzun": {
+  "en": "A long dependency chain",
+  "vi": "Một chuỗi phụ thuộc dài"
+ },
+ "8mdprz1n": {
+  "en": "Any load feeding the chain, even one that finished long ago",
+  "vi": "Bất kỳ lệnh load nào cấp dữ liệu cho chuỗi, kể cả lệnh đã xong từ lâu"
+ },
+ "1f22o0c6r": {
+  "en": "The distance also depends on the core: the same loop puts its samples on different rows on an Apple M2 and on an Arm Neoverse. So don't read one row. Read the <b>structure of the loop</b>, and use the samples to decide whether that structure matters.",
+  "vi": "Trễ bao xa còn tùy nhân CPU: cùng một vòng lặp, mẫu trên Apple M2 và trên Arm Neoverse rơi vào những hàng khác nhau. Vì vậy đừng chỉ nhìn một hàng. Hãy đọc <b>cấu trúc của vòng lặp</b>, rồi dùng số mẫu để xét xem cấu trúc đó có đáng bận tâm không."
+ },
+ "ib2hjx2g": {
+  "en": "The bar shows where the CPU was standing. The dependencies show what it was waiting for.",
+  "vi": "Thanh mẫu cho biết CPU đang đứng ở đâu. Quan hệ phụ thuộc mới cho biết CPU đang chờ gì."
+ },
+ "bgh9tnz": {
+  "en": "4. Why a loop is slow: three limits",
+  "vi": "4. Vì sao vòng lặp chậm: ba giới hạn"
+ },
+ "1pgidy04z": {
+  "en": "An out-of-order core can start several instructions per cycle, as long as they don't wait for each other. The time per element is set by whichever of three limits is the tightest.",
+  "vi": "Một nhân out-of-order có thể bắt đầu vài lệnh trong mỗi chu kỳ, miễn là chúng không phải chờ nhau. Thời gian cho mỗi phần tử do giới hạn chặt nhất trong ba giới hạn sau quyết định."
+ },
+ "122fxnm1x": {
+  "en": "<span>$L$</span> is the latency of the <b>chain</b> carried from one element to the next.",
+  "vi": "<span>$L$</span> là độ trễ của <b>chuỗi</b> phụ thuộc nối từ phần tử này sang phần tử kế tiếp."
+ },
+ "1mqx1kd2w": {
+  "en": "<span>$N / W$</span> is the number of instructions per element over the <b>width</b> of the core, in instructions per cycle.",
+  "vi": "<span>$N / W$</span> là số lệnh cho mỗi phần tử chia cho <b>độ rộng</b> của nhân, tính bằng số lệnh mỗi chu kỳ."
+ },
+ "y5yimo3b": {
+  "en": "<span>$B / P$</span> is the work for the busiest kind of <b>unit</b>, such as the divider or the load ports, over the number of such units.",
+  "vi": "<span>$B / P$</span> là lượng việc dồn vào loại <b>đơn vị thực thi</b> bận nhất, chẳng hạn bộ chia hay cổng load, chia cho số đơn vị loại đó."
+ },
+ "gfq4sv2p": {
+  "en": "Change the loop and the machine below. A wider core does nothing for a loop limited by its chain.",
+  "vi": "Hãy thử đổi vòng lặp và cấu hình máy bên dưới. Nếu vòng lặp đang bị chuỗi phụ thuộc giới hạn thì nhân rộng hơn cũng chẳng giúp được gì."
+ },
+ "17o8ees5": {
+  "en": "Fig 3",
+  "vi": "Hình 3"
+ },
+ "oy9360x": {
+  "en": "When does each instruction start?",
+  "vi": "Mỗi lệnh bắt đầu lúc nào?"
+ },
+ "14cu4nzh": {
+  "en": "h = 31 * h + a[i]",
+  "vi": "h = 31 * h + a[i]"
+ },
+ "nt0k0pg": {
+  "en": "node = node.next",
+  "vi": "node = node.next"
+ },
+ "13bbal2b": {
+  "en": "sum += a[i]",
+  "vi": "sum += a[i]"
+ },
+ "awehbvn": {
+  "en": "Sum with 4 accumulators",
+  "vi": "Tính tổng với 4 biến tích lũy"
+ },
+ "1yx6hxoi": {
+  "en": "sum += a[i] / b[i]",
+  "vi": "sum += a[i] / b[i]"
+ },
+ "12wrkozc": {
+  "en": "Load latency",
+  "vi": "Độ trễ của lệnh load"
+ },
+ "lee3l16": {
+  "en": "4 · L1",
+  "vi": "4 · L1"
+ },
+ "pumsa17": {
+  "en": "14 · L2",
+  "vi": "14 · L2"
+ },
+ "a5yr6cc": {
+  "en": "100 · memory",
+  "vi": "100 · bộ nhớ"
+ },
+ "19rbpdpz": {
+  "en": "Core width (instructions per cycle)",
+  "vi": "Độ rộng của nhân (số lệnh mỗi chu kỳ)"
+ },
+ "2h4cja5": {
+  "en": "Chain",
+  "vi": "Chuỗi phụ thuộc"
+ },
+ "gfxz9b5": {
+  "en": "Width",
+  "vi": "Độ rộng"
+ },
+ "pi2ific": {
+  "en": "Busiest unit",
+  "vi": "Đơn vị bận nhất"
+ },
+ "109r4xbs": {
+  "en": "<b>Simulated cycles per element</b>",
+  "vi": "<b>Số chu kỳ mỗi phần tử (mô phỏng)</b>"
+ },
+ "1igkvc65i": {
+  "en": "<b>Limited by the chain.</b> Each element waits for the previous one. A wider core would sit idle. Only a shorter chain helps: break the dependency, or split the work over several independent accumulators.",
+  "vi": "<b>Bị chuỗi phụ thuộc giới hạn.</b> Phần tử nào cũng phải chờ phần tử trước. Nhân có rộng hơn thì cũng ngồi không. Chỉ có rút ngắn chuỗi mới giúp được: cắt bỏ phụ thuộc, hoặc chia việc cho nhiều biến tích lũy độc lập."
+ },
+ "5hj97a4k": {
+  "en": "<b>Limited by the width.</b> Nothing waits, the core is simply full. The way forward is fewer instructions per element, which is exactly what vector instructions give you.",
+  "vi": "<b>Bị độ rộng giới hạn.</b> Không lệnh nào phải chờ, chỉ là nhân đã chạy hết công suất. Muốn nhanh hơn thì phải giảm số lệnh cho mỗi phần tử, và đó chính là thứ mà lệnh vector mang lại."
+ },
+ "hzxg5s4e": {
+  "en": "<b>Limited by one unit.</b> The elements are independent, but they queue for the same hardware. Use the unit less: fewer loads, or a multiply in place of a division.",
+  "vi": "<b>Bị một đơn vị giới hạn.</b> Các phần tử độc lập với nhau, nhưng lại xếp hàng chờ cùng một phần cứng. Hãy dùng đơn vị đó ít đi: bớt lệnh load, hoặc thay phép chia bằng phép nhân."
+ },
+ "1wf82vi2u": {
+  "en": "The loads run far ahead and then wait. Raise the load latency: the cost per element stays at 3 cycles.",
+  "vi": "Các lệnh load chạy trước rất xa rồi đứng chờ. Thử tăng độ trễ load: chi phí mỗi phần tử vẫn là 3 chu kỳ."
+ },
+ "ab1a882e": {
+  "en": "Here the chain is made of loads, so every cycle of load latency is paid once per node.",
+  "vi": "Ở đây chuỗi phụ thuộc gồm toàn lệnh load, nên độ trễ load bao nhiêu chu kỳ thì mỗi node phải trả đúng bấy nhiêu."
+ },
+ "7we1bq31": {
+  "en": "Only one add per element, but each needs the one before. Integer adds can be reordered, so this can be split.",
+  "vi": "Mỗi phần tử chỉ cần một phép cộng, nhưng phép cộng nào cũng cần kết quả của phép trước. Cộng số nguyên đổi thứ tự được, nên chuỗi này tách ra được."
+ },
+ "4f3jz42q": {
+  "en": "Four chains run side by side, so each element pays a quarter of an add. The next limit takes over.",
+  "vi": "Bốn chuỗi chạy song song, nên mỗi phần tử chỉ tốn một phần tư phép cộng. Lúc này giới hạn kế tiếp sẽ quyết định tốc độ."
+ },
+ "1ii45882j": {
+  "en": "The divisions overlap, but the divider accepts a new one only every 2 cycles in this model.",
+  "vi": "Các phép chia chạy gối lên nhau, nhưng trong mô hình này bộ chia cứ 2 chu kỳ mới nhận thêm một phép mới."
+ },
+ "lahs1q2a": {
+  "en": "Simplified model: 2 load ports, unlimited reordering, no branches or loop overhead",
+  "vi": "Mô hình đơn giản: 2 cổng load, đảo thứ tự không giới hạn, bỏ qua rẽ nhánh và chi phí vòng lặp"
+ },
+ "j6gvqsk": {
+  "en": "<i class=\"sw\" style=\"background:#e58a6b;border-color:#bf4520\"></i>on the carried chain",
+  "vi": "<i class=\"sw\" style=\"background:#e58a6b;border-color:#bf4520\"></i>thuộc chuỗi phụ thuộc"
+ },
+ "1vbux1tf": {
+  "en": "<i class=\"sw\" style=\"background:#dbe8fa;border-color:#2e5aa8\"></i>everything else",
+  "vi": "<i class=\"sw\" style=\"background:#dbe8fa;border-color:#2e5aa8\"></i>các lệnh còn lại"
+ },
+ "119peqj5w": {
+  "en": "The first loop is <code>Arrays.hashCode</code> without its vectorised intrinsic. On an M2 it was measured at about 0.88 ns per element, roughly 3 cycles, whether or not the array fits in L1. The model gives the same 3 cycles.",
+  "vi": "Vòng lặp đầu tiên là <code>Arrays.hashCode</code> khi tắt intrinsic đã vector hóa. Đo trên M2, vòng lặp này mất khoảng 0.88 ns mỗi phần tử, tức gần 3 chu kỳ, bất kể mảng có nằm vừa trong L1 hay không. Mô hình cũng cho ra đúng 3 chu kỳ."
+ },
+ "hv8jnoq": {
+  "en": "5. What the rules look for",
+  "vi": "5. Các rule tìm những gì"
+ },
+ "zsz4sn5c": {
+  "en": "instructive decodes the machine code, rebuilds the loops and the register dependencies, and then applies a set of rules. They are just as useful as a checklist when you read assembly yourself.",
+  "vi": "instructive giải mã mã máy, dựng lại các vòng lặp và quan hệ phụ thuộc giữa các thanh ghi, rồi áp dụng một bộ rule. Khi bạn tự đọc assembly, bộ rule này cũng là một checklist rất tiện."
+ },
+ "m9p140e": {
+  "en": "The loop waits",
+  "vi": "Vòng lặp phải chờ"
+ },
+ "yi4uer4": {
+  "en": "Rule",
+  "vi": "Rule"
+ },
+ "1qb0xs0o": {
+  "en": "What the code looks like",
+  "vi": "Mã máy trông thế nào"
+ },
+ "rt6yd2i": {
+  "en": "What usually helps",
+  "vi": "Cách thường có tác dụng"
+ },
+ "bh5uppn": {
+  "en": "<code>LongDependencyChainRule</code>",
+  "vi": "<code>LongDependencyChainRule</code>"
+ },
+ "1iikzj32b": {
+  "en": "At least 8 instructions, each needing the one before, carried to the next iteration",
+  "vi": "Ít nhất 8 lệnh, lệnh sau cần lệnh trước, nối tiếp sang cả vòng kế"
+ },
+ "f03sz21r": {
+  "en": "Split into independent accumulators, or restructure the formula",
+  "vi": "Tách thành các biến tích lũy độc lập, hoặc biến đổi lại công thức"
+ },
+ "cfjychi": {
+  "en": "<code>PointerChasingRule</code>",
+  "vi": "<code>PointerChasingRule</code>"
+ },
+ "1aztwj01p": {
+  "en": "A load whose address comes from the previous iteration's load",
+  "vi": "Một lệnh load lấy địa chỉ từ lệnh load của vòng trước"
+ },
+ "7xp0gav": {
+  "en": "Arrays in place of linked nodes",
+  "vi": "Dùng mảng thay cho các node nối nhau"
+ },
+ "1lpuo5ij": {
+  "en": "<code>SlowInstructionRule</code>",
+  "vi": "<code>SlowInstructionRule</code>"
+ },
+ "bgx0qp25": {
+  "en": "Divisions, square roots and some shuffles, on the chain or filling their unit",
+  "vi": "Phép chia, căn bậc hai và một số lệnh shuffle, nằm trên chuỗi phụ thuộc hoặc chiếm kín đơn vị thực thi"
+ },
+ "10egub41y": {
+  "en": "Multiply by the inverse, or use a mask when dividing by a power of two",
+  "vi": "Nhân với nghịch đảo, hoặc dùng mask khi chia cho lũy thừa của 2"
+ },
+ "b709jra": {
+  "en": "<code>LowIpcRule</code>",
+  "vi": "<code>LowIpcRule</code>"
+ },
+ "1uzkaxl1m": {
+  "en": "Fewer than 2 instructions per cycle on a model of the core",
+  "vi": "Chưa tới 2 lệnh mỗi chu kỳ, tính trên mô hình của nhân"
+ },
+ "1vk4fhg1i": {
+  "en": "A signal to look closer: another rule usually says why",
+  "vi": "Đây là tín hiệu để xem kỹ hơn: lý do thường nằm ở một rule khác"
+ },
+ "hm09poz": {
+  "en": "The loop does one element at a time",
+  "vi": "Vòng lặp xử lý từng phần tử một"
+ },
+ "jmsj8fj": {
+  "en": "<code>NotUnrolledLoopRule</code>",
+  "vi": "<code>NotUnrolledLoopRule</code>"
+ },
+ "1k2glg21f": {
+  "en": "The index steps by 1, often with a call in the loop",
+  "vi": "Chỉ số tăng từng 1, thường kèm một lời gọi hàm trong vòng lặp"
+ },
+ "aqz2p71f": {
+  "en": "An <code>int</code> counter and a limit kept in a local variable",
+  "vi": "Biến đếm kiểu <code>int</code> và giới hạn lưu trong biến cục bộ"
+ },
+ "ixtyh2n": {
+  "en": "<code>MissedVectorisationRule</code>",
+  "vi": "<code>MissedVectorisationRule</code>"
+ },
+ "zxx9zn1v": {
+  "en": "Unrolled copies doing the same scalar work on neighbouring elements",
+  "vi": "Các bản sao sau khi unroll làm cùng một phép tính scalar trên những phần tử kề nhau"
+ },
+ "u0ak5z19": {
+  "en": "Index arrays from zero, or use the Vector API",
+  "vi": "Đánh chỉ số mảng từ 0, hoặc dùng Vector API"
+ },
+ "1awl0e5w": {
+  "en": "<code>MissedReductionVectorisationRule</code>",
+  "vi": "<code>MissedReductionVectorisationRule</code>"
+ },
+ "1mg1cyd17": {
+  "en": "Many scalar adds in a row into one register",
+  "vi": "Nhiều phép cộng scalar liên tiếp vào cùng một thanh ghi"
+ },
+ "1m4m2h11e": {
+  "en": "The Vector API with one <code>reduceLanes</code> after the loop",
+  "vi": "Vector API với một lần <code>reduceLanes</code> sau vòng lặp"
+ },
+ "1qig5aaw": {
+  "en": "The CPU or the JIT guessed wrong",
+  "vi": "CPU hoặc JIT đoán sai"
+ },
+ "pd8c1tn": {
+  "en": "<code>UnpredictableBranchRule</code>",
+  "vi": "<code>UnpredictableBranchRule</code>"
+ },
+ "1bqv5xi21": {
+  "en": "Branches on loaded data, with at least 25% of the samples just after them",
+  "vi": "Rẽ nhánh theo dữ liệu vừa load, với ít nhất 25% số mẫu nằm ngay sau các nhánh"
+ },
+ "283jx11b": {
+  "en": "Sorted or grouped data, or a conditional select",
+  "vi": "Sắp xếp hoặc gom nhóm dữ liệu, hoặc dùng lệnh chọn có điều kiện"
+ },
+ "8d7mf9j": {
+  "en": "<code>MegamorphicCallRule</code>",
+  "vi": "<code>MegamorphicCallRule</code>"
+ },
+ "1ftdpp612": {
+  "en": "A call through a vtable or itable stub",
+  "vi": "Lời gọi đi qua stub vtable hoặc itable"
+ },
+ "1e0yyzc15": {
+  "en": "Fewer receiver types at the hot call site",
+  "vi": "Giảm số kiểu receiver ở điểm gọi nóng"
+ },
+ "1dzhm2qf": {
+  "en": "<code>FailedCheckRule</code>",
+  "vi": "<code>FailedCheckRule</code>"
+ },
+ "13pki3c1k": {
+  "en": "An explicit null or range check that branches to a throw",
+  "vi": "Một bước kiểm tra null hoặc biên mảng tường minh, rẽ sang chỗ ném exception"
+ },
+ "th5m6i1z": {
+  "en": "Find out where the nulls or bad indexes come from: they really happened",
+  "vi": "Tìm xem null hay chỉ số sai đến từ đâu: chúng đã thật sự xảy ra"
+ },
+ "u6h4yv17": {
+  "en": "The loop pays for memory ordering or the GC",
+  "vi": "Vòng lặp trả giá cho memory ordering hoặc GC"
+ },
+ "1g9oh3sf": {
+  "en": "<code>FetchInLoopRule</code>",
+  "vi": "<code>FetchInLoopRule</code>"
+ },
+ "x52bxw1s": {
+  "en": "<code>ldaddal</code>, <code>casal</code>, <code>dmb</code>, or <code>lock</code> prefixes on x86, on every iteration",
+  "vi": "<code>ldaddal</code>, <code>casal</code>, <code>dmb</code>, hoặc tiền tố <code>lock</code> trên x86, xuất hiện ở mọi vòng"
+ },
+ "4svio7w": {
+  "en": "Accumulate locally, publish once",
+  "vi": "Cộng dồn cục bộ, công bố một lần"
+ },
+ "1bsfumsk": {
+  "en": "<code>AllocationInLoopRule</code>",
+  "vi": "<code>AllocationInLoopRule</code>"
+ },
+ "cjkcno1m": {
+  "en": "The thread's TLAB pointer moves forward on every iteration",
+  "vi": "Con trỏ TLAB của thread nhích lên ở mọi vòng"
+ },
+ "1022z4y17": {
+  "en": "Primitive arrays and collections, no boxing",
+  "vi": "Mảng và collection kiểu nguyên thủy, không boxing"
+ },
+ "d8i07wc": {
+  "en": "<code>CardMarkRule</code>",
+  "vi": "<code>CardMarkRule</code>"
+ },
+ "x6ugif1y": {
+  "en": "A zero byte stored after each reference store (Serial and Parallel GC)",
+  "vi": "Sau mỗi lần ghi tham chiếu lại ghi thêm một byte 0 (Serial và Parallel GC)"
+ },
+ "hif38n1q": {
+  "en": "<code>-XX:+UseCondCardMark</code> when several threads store close together",
+  "vi": "<code>-XX:+UseCondCardMark</code> khi nhiều thread ghi vào những vùng gần nhau"
+ },
+ "12s3ldch": {
+  "en": "<code>G1PostBarrierRule</code>",
+  "vi": "<code>G1PostBarrierRule</code>"
+ },
+ "azt4f91o": {
+  "en": "G1's slow path, after storing a young object into an old one",
+  "vi": "Đường chậm của G1, sau khi ghi một đối tượng trẻ vào một đối tượng già"
+ },
+ "lcfesz1c": {
+  "en": "Skip the store when the reference hasn't changed",
+  "vi": "Bỏ qua lần ghi nếu tham chiếu không đổi"
+ },
+ "jeekhc79": {
+  "en": "<code>FailedCheckRule</code> is the odd one out. It rarely finds lost time. It finds evidence: C2 normally has no explicit null check, so its presence says that nulls have been seen there. It also points to the source of those <code>NullPointerException</code>s that have no stack trace.",
+  "vi": "<code>FailedCheckRule</code> hơi khác các rule còn lại. Rule này hiếm khi chỉ ra thời gian bị mất, mà chỉ ra bằng chứng: bình thường C2 không sinh lệnh kiểm tra null tường minh, nên hễ thấy lệnh này là biết null đã từng xuất hiện ở đó. Đây cũng là manh mối để tìm nguồn gốc của những <code>NullPointerException</code> không có stack trace."
+ },
+ "1q5uc32b": {
+  "en": "6. Using it",
+  "vi": "6. Cách dùng"
+ },
+ "1mkbpgw6j": {
+  "en": "The command-line tool attaches to a JVM that is already running, so no restart is needed. Recording and analysis are separate: nothing is disassembled inside your application, and you can copy the file to another machine to analyse it.",
+  "vi": "Công cụ dòng lệnh gắn vào một JVM đang chạy, nên không cần khởi động lại. Ghi dữ liệu và phân tích là hai bước tách biệt: không có gì bị disassemble bên trong ứng dụng của bạn, và bạn có thể chép file sang máy khác để phân tích."
+ },
+ "k1obdp38": {
+  "en": "Start with <code>hotspots</code>. Open <code>profile</code> only for a finding you want to check. From Java, the same sampler looks like this:",
+  "vi": "Hãy bắt đầu với <code>hotspots</code>. Chỉ mở <code>profile</code> khi muốn kiểm tra kỹ một kết quả. Từ Java, cũng bộ lấy mẫu đó được dùng như sau:"
+ },
+ "1mjdqgh1e": {
+  "en": "<b>Find the method</b> with a stack profiler or <code>hotspots</code>.",
+  "vi": "<b>Tìm method</b> bằng stack profiler hoặc <code>hotspots</code>."
+ },
+ "1pl38fp23": {
+  "en": "<b>Find the loop</b>: the backward branch, and the rows between it and its target.",
+  "vi": "<b>Tìm vòng lặp</b>: lệnh nhảy ngược, và các hàng từ đích nhảy đến lệnh đó."
+ },
+ "1mfggyh2m": {
+  "en": "<b>Find the step</b>: how far does the index move per iteration? One element means it isn't unrolled.",
+  "vi": "<b>Tìm bước nhảy</b>: mỗi vòng, chỉ số tiến bao xa? Nếu chỉ một phần tử thì vòng lặp chưa được unroll."
+ },
+ "2b3hit1j": {
+  "en": "<b>Find the limit</b>: a chain, one busy unit, or a full core.",
+  "vi": "<b>Tìm giới hạn</b>: chuỗi phụ thuộc, một đơn vị quá bận, hay nhân đã đầy."
+ },
+ "gmynig2q": {
+  "en": "<b>Change one thing and measure again</b>, with JMH if you can. A finding is a hypothesis, not a speedup.",
+  "vi": "<b>Đổi một thứ rồi đo lại</b>, tốt nhất là bằng JMH. Kết quả phân tích mới chỉ là giả thuyết, chưa phải là tốc độ tăng thêm."
+ },
+ "179t5b1g": {
+  "en": "7. What it costs",
+  "vi": "7. Chi phí"
+ },
+ "yavslya": {
+  "en": "Per sample",
+  "vi": "Mỗi mẫu"
+ },
+ "l218521y": {
+  "en": "Plus two atomic increments, every 10 ms of CPU time. No stack walking.",
+  "vi": "Cộng thêm hai phép tăng atomic, cứ mỗi 10 ms thời gian CPU. Không duyệt stack."
+ },
+ "oopaku6": {
+  "en": "Memory",
+  "vi": "Bộ nhớ"
+ },
+ "1s9rei420": {
+  "en": "Of the code cache's size, on AArch64, for records and counters together.",
+  "vi": "So với kích thước code cache, trên AArch64, tính cả bản ghi lẫn bộ đếm."
+ },
+ "hexcugc": {
+  "en": "Counter size",
+  "vi": "Kích thước bộ đếm"
+ },
+ "an98k2h": {
+  "en": "Full after about 11 minutes of samples on one instruction, so reset the counts regularly.",
+  "vi": "Đầy sau khoảng 11 phút lấy mẫu liên tục trên cùng một lệnh, nên hãy reset bộ đếm đều đặn."
+ },
+ "osd0qw30": {
+  "en": "Low overhead is a design goal. The project says it hasn't benchmarked its overhead against other agents yet.",
+  "vi": "Chi phí thấp là mục tiêu thiết kế. Chính dự án cũng nói rằng chưa benchmark chi phí này so với các agent khác."
+ },
+ "v13bss8": {
+  "en": "Pitfalls",
+  "vi": "Những chỗ dễ sai"
+ },
+ "mq5uav3u": {
+  "en": "<b>Too few samples.</b> At 10 ms per sample, one second of CPU gives about 100. Record for 30 seconds or more before you trust small differences.",
+  "vi": "<b>Quá ít mẫu.</b> Với 10 ms một mẫu, một giây CPU chỉ cho khoảng 100 mẫu. Hãy ghi từ 30 giây trở lên rồi mới tin vào những chênh lệch nhỏ."
+ },
+ "mv2ihy5p": {
+  "en": "<b>Model, not measurement.</b> Latencies and IPC come from LLVM's description of the core, and every load is assumed to hit L1. Its only Apple model dates from 2013. Trust the ranking more than the exact numbers.",
+  "vi": "<b>Là mô hình, không phải số đo.</b> Độ trễ và IPC lấy từ mô tả nhân CPU của LLVM, với giả định mọi lệnh load đều trúng L1. Mô hình Apple duy nhất trong đó có từ năm 2013. Hãy tin vào thứ tự xếp hạng hơn là con số chính xác."
+ },
+ "cmil1q49": {
+  "en": "<b>Registers only.</b> The rules don't follow dependencies through memory. A value that is stored in one iteration and loaded in the next isn't seen as a chain.",
+  "vi": "<b>Chỉ theo dõi thanh ghi.</b> Các rule không lần theo phụ thuộc đi qua bộ nhớ. Một giá trị được store ở vòng này rồi load ở vòng sau sẽ không được xem là một chuỗi."
+ },
+ "11ahid33q": {
+  "en": "<b>Thresholds were tuned on Apple M2.</b> On another core, samples can land elsewhere. A missing finding doesn't prove that the loop is fine.",
+  "vi": "<b>Các ngưỡng được chỉnh trên Apple M2.</b> Trên nhân khác, mẫu có thể rơi vào chỗ khác. Không có phát hiện nào không có nghĩa là vòng lặp đã ổn."
+ },
+ "stgk0530": {
+  "en": "<b>Interpreted code has no detail.</b> It is counted, but not attributed to methods. Warm the application up first.",
+  "vi": "<b>Code thông dịch không có chi tiết.</b> Loại code này có được đếm, nhưng không gắn với method nào. Hãy warm up ứng dụng trước."
+ },
+ "nkiwz73e": {
+  "en": "<b>JIT output changes.</b> The same Java can compile differently on JDK 17, 21 and 25. Profile the version you run in production.",
+  "vi": "<b>Kết quả của JIT thay đổi.</b> Cùng một đoạn Java có thể được biên dịch khác nhau trên JDK 17, 21 và 25. Hãy profile đúng phiên bản bạn chạy trên production."
+ },
+ "r5qyuw6": {
+  "en": "Source",
+  "vi": "Nguồn"
+ },
+ "ktg84w7y": {
+  "en": "instructive is written by Richard Startin and released under the Apache License 2.0. The listings, timings and rule descriptions on this page come from its README, read at commit <code>5c91290</code>: <a href=\"https://github.com/gc-garcol/instructive\">github.com/gc-garcol/instructive</a>. The pipeline simulator is a simplified model made for this page.",
+  "vi": "instructive do Richard Startin viết và phát hành theo Apache License 2.0. Mã máy, thời gian đo và mô tả các rule trong trang này lấy từ README của dự án, đọc tại commit <code>5c91290</code>: <a href=\"https://github.com/gc-garcol/instructive\">github.com/gc-garcol/instructive</a>. Trình mô phỏng pipeline là một mô hình đơn giản làm riêng cho trang này."
+ }
+}

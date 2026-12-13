@@ -2364,6 +2364,17 @@ const DOCS = [
     related: ['Rust Smart Pointers', 'Rust Generics, Traits and Lifetimes', 'Rust OOP Features', 'Rust Patterns and Matching'],
   },
   {
+    title: 'Instruction-Level Profiling',
+    path: 'content/engineering/performance/instruction-level-profiling/instruction-level-profiling.html',
+    category: 'Engineering',
+    topic: 'JVM performance',
+    order: 57,
+    level: 'Advanced',
+    tags: ['profiling', 'jvm', 'jit', 'performance', 'java', 'c2', 'assembly', 'vectorization', 'pointer chasing', 'branch prediction', 'dependency chain', 'instructive', 'jvmti', 'low latency'],
+    summary: 'A stack profiler stops at the hot method. Read six real C2 loops with samples per instruction and find what each one waits for, then simulate a pipeline to see when the chain, the width or one unit sets the pace. Covers how the instructive agent samples, skid, its analysis rules and the command line.',
+    related: ['Java Memory Model', 'False Sharing', 'Memory Fence', 'NUMA (Non-Uniform Memory Access)'],
+  },
+  {
     title: 'Quant Roadmap',
     path: 'content/quant/quant-roadmap/quant-roadmap.html',
     category: 'Quant',
