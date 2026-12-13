@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensors: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 8px}.scroll svg{display:block;height:auto}
+#src,#res{width:100%;min-width:440px;max-width:740px;margin:0 auto}
+#res:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.memwrap{padding:4px 16px 12px}.memwrap .hint{margin:0 0 6px}
+.mem{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));border:1px solid var(--ink);border-radius:4px;overflow:hidden}
+.mem span{font:500 11px/28px var(--mono);text-align:center;border-left:1px solid var(--rule)}.mem span:first-child{border-left:0}
+.mem .use{background:#f6dfd7}.mem .hot{background:var(--accent);color:#fff;font-weight:600}
+label.f{display:block;font-family:var(--mono);font-size:12px;font-weight:600;margin:0 0 6px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.trio select{width:100%}
+select{max-width:100%}
+.eins{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;justify-content:center;min-height:200px}
+.ten{text-align:center}.tl{font-family:var(--serif);font-size:24px;margin-bottom:4px}.tl sub{font:500 12px var(--mono);color:var(--soft)}
+.opx{font-family:var(--serif);font-size:28px;color:var(--muted)}
+.mx .cell{min-width:38px;min-height:34px;border-radius:4px}
+.mx .hot{background:#f6dfd7;color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+.mx button.cell{border:1px solid var(--rule-solid);background:#fff;color:var(--ink);cursor:pointer}.mx button.cell:hover{background:var(--paper-2)}
+.mx button.sel,.mx button.sel:hover{background:var(--ink);color:var(--paper)}
+.basis{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:center;padding:8px 16px 16px}
+.basis svg{width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
+#btab .mono{white-space:nowrap;font-size:13px;min-width:210px}
+tr.inv td{background:var(--accent-tint)}
+.row{grid-template-columns:72px 1fr 52px}
+@media (max-width:860px){.basis{grid-template-columns:1fr}.basis svg{max-width:360px;margin:0 auto}table.ops{display:block;overflow-x:auto}}
+@media (max-width:520px){.mem{grid-template-columns:repeat(12,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../index.html#cat=Mathematics">&larr; Back to Mathematics</a>
+
+<header>
+  <div class="eyebrow">Mathematics · Linear algebra</div>
+  <h1>Tensors</h1>
+  <p class="lede">A vector is a row of numbers, a matrix is a grid, and a tensor carries on from there: a block with as many axes as you need. Take one apart, multiply two of them with a single rule that covers every matrix product you know, and see what physicists mean when they say a tensor is more than its numbers.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../index.html#tag=tensor">#tensor</a><a href="../../../index.html#tag=linear%20algebra">#linear algebra</a><a href="../../../index.html#tag=matrix">#matrix</a><a href="../../../index.html#tag=einsum">#einsum</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>The block on top is a tensor $T$ of shape $(2, 3, 4)$: 2 sheets, each with 3 rows and 4 columns. Pick an operation and look at the result below it. Click a cell of the result, or focus it and use the arrow keys, to see which cells of $T$ it came from, both in the block and in memory.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Take a tensor apart</span></div>
+    <div class="scroll">
+      <svg id="src" viewBox="0 0 584 236" role="img" aria-labelledby="src-t src-d"><title id="src-t">The tensor T with shape 2 by 3 by 4</title><desc id="src-d">Two sheets of three rows and four columns holding the numbers 0 to 23. Cells used by the selected result cell are highlighted.</desc></svg>
+      <svg id="res" viewBox="0 0 584 200" tabindex="0" role="group" aria-labelledby="res-t res-d"><title id="res-t">The result of the selected operation</title><desc id="res-d">The result drawn as one or more sheets of numbers. Arrow keys move the selected cell.</desc></svg>
+    </div>
+    <div class="memwrap"><p class="hint">T in memory: one strip of 24 numbers</p><div id="mem" class="mem" data-no-i18n></div></div>
+    <div class="card-bottom"><span class="hint">click a result cell, or use the arrow keys</span><span class="live" id="live" aria-live="polite"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <div class="group-label" id="op-label"><span class="note">Operation</span></div>
+      <div class="seg" role="group" aria-labelledby="op-label">
+        <button type="button" data-op="slice" aria-pressed="true">Slice</button>
+        <button type="button" data-op="sum" aria-pressed="false">Sum</button>
+        <button type="button" data-op="reshape" aria-pressed="false">Reshape</button>
+        <button type="button" data-op="permute" aria-pressed="false">Permute axes</button>
+      </div>
+      <div id="opts" style="margin-top:16px" data-no-i18n></div>
+    </div>
+    <div class="panel"><pre class="readout" id="readout"></pre></div>
+  </div>
+</section>
+
+<section>
+  <h2>1. From numbers to blocks</h2>
+  <p>In computing, a tensor is an array with any number of axes. You already know the first three cases:</p>
+  <table class="ops">
+    <thead><tr><th>Order</th><th>Name</th><th>One entry</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Scalar</td><td>$x$</td><td>A temperature</td></tr>
+      <tr><td>1</td><td>Vector</td><td>$x_i$</td><td>Temperature at each hour</td></tr>
+      <tr><td>2</td><td>Matrix</td><td>$x_{ij}$</td><td>By hour and by city</td></tr>
+      <tr><td>3</td><td>Order-3 tensor</td><td>$x_{ijk}$</td><td>By hour, city and year</td></tr>
+      <tr><td>$N$</td><td>Order-$N$ tensor</td><td>$x_{i_1 i_2 \cdots i_N}$</td><td>One more index for each new question</td></tr>
+    </tbody>
+  </table>
+  <p>The <b>order</b> is the number of axes. The <b>shape</b> lists the length of each one, and the number of entries is their product: shape $(2, 3, 4)$ holds $2 \cdot 3 \cdot 4 = 24$ numbers.</p>
+  <p>Two words cause trouble. <b>Dimension</b> can mean the number of axes or the length of one axis: a vector with 300 entries is "300-dimensional", yet it has one axis. And <b>rank</b> is often used for the number of axes, but in linear algebra it means something else entirely, as in <a href="../matrix-rank/matrix-rank.html">matrix rank</a>. This page says order, axis and shape, and keeps rank for section 8.</p>
+</section>
+
+<section>
+  <h2>2. Slices and fibers</h2>
+  <p>Fix some of the indices, let the others run, and you get a smaller tensor. For an order-3 tensor:</p>
+  <ul class="tight">
+    <li><b>Fix one index and you get a slice</b>, which is a matrix. <code>T[1]</code> is the second sheet. <code>T[:, :, 0]</code> takes the first column of every sheet.</li>
+    <li><b>Fix two indices and you get a fiber</b>, which is a vector. Rows and columns are fibers, and so is <code>T[:, 1, 2]</code>, which goes through the sheets from front to back.</li>
+    <li><b>Fix all three and you get a number</b>: <code>T[1, 2, 3]</code> is 23.</li>
+  </ul>
+  <p><b>Summing</b> along an axis makes that axis disappear. Summing $T$ over axis 0 adds the two sheets together, so the shape goes from $(2, 3, 4)$ to $(3, 4)$. If you are ever unsure what <code>axis=0</code> does, remember that it names the axis that goes away.</p>
+</section>
+
+<section>
+  <h2>3. A block is stored as a strip</h2>
+  <p>Memory has no sheets or rows, only one long strip. NumPy and PyTorch write the last axis first: along a row, then the next row, then the next sheet. To find an entry, each index is multiplied by a step called a <b>stride</b>:</p>
+  <div class="formula">$$\text{position}(i, j, k) = 12\,i + 4\,j + 1\,k$$</div>
+  <p>Moving one sheet jumps over $3 \cdot 4 = 12$ numbers, moving one row jumps over 4, and moving one column jumps over 1. So $T_{1,2,3}$ sits at $12 + 8 + 3 = 23$. This small formula explains the two operations that people mix up most:</p>
+  <table class="ops">
+    <thead><tr><th>Operation</th><th>What changes</th><th>Example on <code>[[0, 1, 2], [3, 4, 5]]</code></th></tr></thead>
+    <tbody>
+      <tr><td>Reshape to $(3, 2)$</td><td>The strip is read in the same order and cut at other places</td><td><code>[[0, 1], [2, 3], [4, 5]]</code></td></tr>
+      <tr><td>Transpose</td><td>The axes are swapped, so neighbors change</td><td><code>[[0, 3], [1, 4], [2, 5]]</code></td></tr>
+    </tbody>
+  </table>
+  <p>Both results have shape $(3, 2)$, but they hold different tables. Neither one moves any data: the library only writes down a new shape and new strides. That is why both are nearly free, even on a huge tensor. The bill comes later, because reading a permuted tensor jumps around in memory and uses the cache badly.</p>
+</section>
+
+<section>
+  <h2>4. Broadcasting</h2>
+  <p>Adding two tensors entry by entry needs equal shapes. Broadcasting relaxes this: an axis of length 1 is repeated as often as needed. Line the shapes up <b>from the right</b>. Each pair of lengths must be equal, or one of them must be 1. A missing axis counts as 1.</p>
+  <div class="formula">$$\begin{array}{rcccc} A: & 8 & 1 & 6 & 1 \\ B: &   & 7 & 1 & 5 \\ \hline A + B: & 8 & 7 & 6 & 5 \end{array}$$</div>
+  <p>Shapes $(3, 4)$ and $(3)$ do not fit, because the 4 meets the 3. If you meant one number per row, say so by giving the vector shape $(3, 1)$: <code>v[:, None]</code>.</p>
+  <p>The danger is the sum that should fail but does not. Add a prediction of shape $(100, 1)$ to a target of shape $(100)$ and you get $(100, 100)$ with no error. A loss computed from that looks reasonable and is wrong.</p>
+</section>
+
+<section>
+  <h2>5. Outer product: building bigger tensors</h2>
+  <p>The outer product multiplies every entry of one tensor with every entry of the other. The orders add up: two vectors make a matrix, three vectors make an order-3 tensor.</p>
+  <div class="formula">$$(\mathbf{a} \otimes \mathbf{b})_{ij} = a_i\,b_j \qquad (\mathbf{a} \otimes \mathbf{b} \otimes \mathbf{c})_{ijk} = a_i\,b_j\,c_k$$</div>
+  <p>Take $\mathbf{a} = (1, 2)$, $\mathbf{b} = (3, 4)$ and $\mathbf{c} = (5, 6)$. The two sheets are</p>
+  <div class="formula">$$1 \cdot \begin{bmatrix} 15 & 18 \\ 20 & 24 \end{bmatrix} \qquad 2 \cdot \begin{bmatrix} 15 & 18 \\ 20 & 24 \end{bmatrix} = \begin{bmatrix} 30 & 36 \\ 40 & 48 \end{bmatrix}$$</div>
+  <p>Every sheet is a multiple of the same matrix, and every row a multiple of the same row. Six numbers determine all eight entries. Such a tensor is called <b>rank one</b>, and section 8 uses these as building blocks.</p>
+</section>
+
+<section>
+  <h2>6. Contraction: one rule for every product</h2>
+  <p>The outer product makes tensors bigger. <b>Contraction</b> makes them smaller: give two axes the same index and sum over it. Matrix multiplication is the best-known case:</p>
+  <div class="formula">$$C_{ik} = \sum_j A_{ij}\,B_{jk}$$</div>
+  <p>Einstein noticed that the $\sum$ is not needed. An index that appears on the right but not on the left must be the one that is summed, so $C_{ik} = A_{ij}B_{jk}$ already says everything. NumPy and PyTorch turned this into a small language called <code>einsum</code>: write the indices of each input, then an arrow, then the indices you want to keep.</p>
+  <p class="callout">An index on both sides of the arrow is kept. An index missing on the right is summed.</p>
+  <p>Pick a product and click a cell of the output to see which inputs are multiplied and added:</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">One rule, many products</span></div>
+    <div style="padding:8px 16px 16px" data-no-i18n>
+      <div id="eins" class="eins"></div>
+    </div>
+    <div class="card-bottom"><span class="hint">click an output cell</span><span class="live" id="elive" aria-live="polite"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <label class="f" for="epick">Product</label>
+      <select id="epick" style="width:100%">
+        <option value="0">i,i-&gt; (dot product)</option>
+        <option value="1">i,j-&gt;ij (outer product)</option>
+        <option value="2">ij,j-&gt;i (matrix times vector)</option>
+        <option value="3" selected>ij,jk-&gt;ik (matrix product)</option>
+        <option value="4">ii-&gt; (trace)</option>
+        <option value="5">ij-&gt;ji (transpose)</option>
+        <option value="6">ij,ij-&gt; (sum of entry products)</option>
+        <option value="7">ijk,k-&gt;ij (tensor times vector)</option>
+        <option value="8">bij,bjk-&gt;bik (batch of matrix products)</option>
+      </select>
+    </div>
+    <div class="panel"><pre class="readout" id="eread"></pre></div>
+  </div>
+
+  <h3>Drawing it: boxes with legs</h3>
+  <p>Long formulas are easier as pictures. Draw each tensor as a box with one leg per index, and join the legs that are summed. Count the legs left hanging and you know the order of the result.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Tensor diagrams</span></div>
+    <div class="scroll">
+<svg viewBox="0 0 960 176" width="960" style="min-width:960px" role="img" aria-labelledby="net-t net-d">
+  <title id="net-t">Tensor diagrams of five common products</title>
+  <desc id="net-d">Dot product: two boxes joined by one leg, nothing left over. Matrix times vector: one free leg. Matrix product: two free legs. Trace: one box whose two legs join each other. Tensor times vector: two free legs.</desc>
+  <g fill="none" stroke="#2d3142" stroke-width="1.6" stroke-linecap="round">
+    <path d="M200,72 H236 M368,72 H404 M500,72 H532"/>
+    <path d="M832,72 H800 M848,56 V24"/>
+  </g>
+  <g fill="none" stroke="#bf4520" stroke-width="2.4" stroke-linecap="round">
+    <path d="M56,72 H120 M268,72 H304 M436,72 H468"/>
+    <path d="M636,72 H616 Q604,72 604,60 V40 Q604,28 616,28 H688 Q700,28 700,40 V60 Q700,72 688,72 H668"/>
+    <path d="M864,72 H904"/>
+  </g>
+  <g fill="#fff" stroke="#2d3142" stroke-width="1.4">
+    <rect x="24" y="56" width="32" height="32" rx="6"/><rect x="120" y="56" width="32" height="32" rx="6"/>
+    <rect x="236" y="56" width="32" height="32" rx="6"/><rect x="304" y="56" width="32" height="32" rx="6"/>
+    <rect x="404" y="56" width="32" height="32" rx="6"/><rect x="468" y="56" width="32" height="32" rx="6"/>
+    <rect x="636" y="56" width="32" height="32" rx="6"/>
+    <rect x="832" y="56" width="32" height="32" rx="6"/><rect x="904" y="56" width="32" height="32" rx="6"/>
+  </g>
+  <g font-family="Geist,sans-serif" font-weight="600" font-size="14" fill="#2d3142" text-anchor="middle">
+    <text x="40" y="77">a</text><text x="136" y="77">b</text><text x="252" y="77">A</text><text x="320" y="77">x</text>
+    <text x="420" y="77">A</text><text x="484" y="77">B</text><text x="652" y="77">A</text><text x="848" y="77">T</text><text x="920" y="77">v</text>
+  </g>
+  <g font-family="'Geist Mono',monospace" font-size="12" fill="#4f5d75" text-anchor="middle">
+    <text x="88" y="62">i</text><text x="206" y="62">i</text><text x="286" y="62">j</text><text x="374" y="62">i</text><text x="452" y="62">j</text><text x="526" y="62">k</text>
+    <text x="652" y="20">i</text><text x="808" y="62">i</text><text x="860" y="34">j</text><text x="884" y="62">k</text>
+  </g>
+  <g font-family="'Geist Mono',monospace" font-size="11" fill="#5a6580" text-anchor="middle">
+    <text x="88" y="124">i,i-&gt;</text><text x="268" y="124">ij,j-&gt;i</text><text x="452" y="124">ij,jk-&gt;ik</text><text x="652" y="124">ii-&gt;</text><text x="868" y="124">ijk,k-&gt;ij</text>
+    <text x="88" y="148">a number</text><text x="268" y="148">a vector</text><text x="452" y="148">a matrix</text><text x="652" y="148">a number</text><text x="868" y="148">a matrix</text>
+  </g>
+</svg>
+    </div>
+    <div class="card-bottom"><span class="hint">orange legs are summed, dark legs are the indices of the result</span></div>
+  </figure>
+
+  <h3>Multiplying along one axis</h3>
+  <p>A matrix can act on any single axis of a tensor. This is the <b>mode-$n$ product</b>, written $\times_n$: every fiber along axis $n$ is multiplied by the matrix, and the other axes are left alone. For an ordinary matrix $X$ this gives a nice way to read a triple product:</p>
+  <div class="formula">$$X \times_1 A \times_2 B = A\,X\,B^{\mathsf T}$$</div>
+  <p>$A$ works on the first axis (the columns of $X$), $B$ on the second (the rows). They touch different axes, so it makes no difference which one goes first.</p>
+</section>
+
+<section>
+  <h2>7. What makes it a tensor: changing the basis</h2>
+  <p>So far a tensor was a block of numbers. In mathematics and physics that is only half of the story. A velocity does not care about your axes. Turn the axes and its <em>numbers</em> change, but the arrow stays where it is. A tensor is an object of this kind: its numbers depend on the basis and follow a fixed rule when the basis changes, so that everything you can measure comes out the same.</p>
+  <p>Below, the basis vectors are the columns of $P$. Move them and watch the numbers change while the last three rows stand still.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 4</span><span class="card-title">New axes, new numbers, same thing</span></div>
+    <div class="basis">
+      <svg id="plane" viewBox="0 0 360 360" role="img" aria-labelledby="pl-t pl-d"><title id="pl-t">A fixed vector and a basis you can change</title><desc id="pl-d">The vector v does not move. The two basis vectors and the grid they span follow the sliders.</desc></svg>
+      <div class="scroll" style="padding:0">
+        <table class="ops" style="margin:0" id="btab">
+          <thead><tr><th>Object</th><th>Rule</th><th>Numbers now</th></tr></thead>
+          <tbody>
+            <tr><td>Vector</td><td>$P^{-1}\mathbf{v}$</td><td id="n-v" class="mono"></td></tr>
+            <tr><td>Covector (row)</td><td>$\mathbf{w}P$</td><td id="n-w" class="mono"></td></tr>
+            <tr><td>Linear map</td><td>$P^{-1}AP$</td><td id="n-a" class="mono"></td></tr>
+            <tr><td>Bilinear form</td><td>$P^{\mathsf T}GP$</td><td id="n-g" class="mono"></td></tr>
+            <tr class="inv"><td>Pairing</td><td>$\mathbf{w}\mathbf{v}$</td><td id="n-wv" class="mono"></td></tr>
+            <tr class="inv"><td>Length squared</td><td>$\mathbf{v}^{\mathsf T}G\mathbf{v}$</td><td id="n-vv" class="mono"></td></tr>
+            <tr class="inv"><td>Trace of $A$</td><td>$A_{ii}$</td><td id="n-tr" class="mono"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="hint">dark arrow: v, orange: first basis vector, blue: second</span><span class="live" id="blive"></span></div>
+  </figure>
+  <div class="panel" style="margin-top:16px">
+    <div class="row"><label for="b-turn">Turn</label><input type="range" id="b-turn" min="-90" max="90" step="5" value="0"><output id="o-turn" for="b-turn"></output></div>
+    <div class="row"><label for="b-len">Stretch</label><input type="range" id="b-len" min="0.5" max="2" step="0.25" value="1"><output id="o-len" for="b-len"></output></div>
+    <div class="row" style="margin:0"><label for="b-skew">Skew</label><input type="range" id="b-skew" min="-45" max="45" step="5" value="0"><output id="o-skew" for="b-skew"></output></div>
+  </div>
+
+  <p style="margin-top:24px">Stretch the first basis vector to 2 and compare the first two rows. The first number of the vector is halved, because a longer ruler gives a smaller reading. The first number of the covector doubles. One changes <b>against</b> the basis (contravariant), the other <b>with</b> it (covariant), and that is exactly why their product stays the same.</p>
+  <p>Now look at the two matrices. With the standard basis, $A$ and $G$ are both grids of numbers, yet they follow different rules:</p>
+  <ul class="tight">
+    <li>A <b>linear map</b> takes a vector and returns a vector. It changes by $P^{-1}AP$, the rule from <a href="../matrices/matrices.html">Matrices</a>.</li>
+    <li>A <b>bilinear form</b> takes two vectors and returns a number, like a dot product. It changes by $P^{\mathsf T}GP$.</li>
+  </ul>
+  <p>Even the identity matrix shows the difference. As a map, "do nothing" is $I$ in every basis. As a dot product, $I$ becomes $P^{\mathsf T}P$, which is $I$ only if the new basis is orthonormal. So the same grid can describe two different tensors.</p>
+  <p class="callout">A matrix is a grid of numbers. A tensor is a grid of numbers plus a rule for what happens when you change the basis.</p>
+
+  <h3>A machine with slots</h3>
+  <p>There is also a definition without any coordinates. A tensor is a <b>multilinear</b> machine: it takes several vectors, returns a number, and is linear in each slot when you hold the others fixed.</p>
+  <div class="formula">$$T(\mathbf{u}, \mathbf{v}, \mathbf{w}) = \sum_{i,j,k} T_{ijk}\,u_i\,v_j\,w_k$$</div>
+  <p>You have met one with three slots: the $3 \times 3$ <a href="../determinants/determinants.html">determinant</a>. Feed it three vectors and it returns the volume they span. Its block of numbers is the Levi-Civita symbol $\varepsilon_{ijk}$: $+1$ for the orders 123, 231 and 312, $-1$ for the three reversed orders, and 0 when an index repeats. Leave one slot empty and what remains is a vector, the cross product:</p>
+  <div class="formula">$$\det[\mathbf{u}\;\mathbf{v}\;\mathbf{w}] = \varepsilon_{ijk}\,u_i\,v_j\,w_k \qquad (\mathbf{u} \times \mathbf{v})_i = \varepsilon_{ijk}\,u_j\,v_k$$</div>
+  <p>In deep learning the word is used loosely: a batch of images is called a tensor, although nobody changes its basis. Both uses are fine, as long as you know which one you are reading.</p>
+</section>
+
+<section>
+  <h2>8. Rank and decompositions</h2>
+  <p>The <a href="../singular-value-decomposition/singular-value-decomposition.html">SVD</a> writes a matrix as a sum of rank-one pieces. The same idea works for tensors. The <b>rank</b> of a tensor is the smallest number of outer products that add up to it:</p>
+  <div class="formula">$$T = \sum_{r=1}^{R} \mathbf{a}_r \otimes \mathbf{b}_r \otimes \mathbf{c}_r$$</div>
+  <p>This is the <b>CP decomposition</b>. Others split the work differently:</p>
+  <table class="ops">
+    <thead><tr><th>Name</th><th>Idea</th><th>Numbers for $100 \times 100 \times 100$, $R = 10$</th></tr></thead>
+    <tbody>
+      <tr><td>Full tensor</td><td>Store everything</td><td>$100^3 = 1{,}000{,}000$</td></tr>
+      <tr><td>CP</td><td>A sum of $R$ outer products</td><td>$3 \cdot 100 \cdot 10 = 3{,}000$</td></tr>
+      <tr><td>Tucker</td><td>A small core block, with one matrix per axis: $T = G \times_1 A \times_2 B \times_3 C$</td><td>$10^3 + 3 \cdot 100 \cdot 10 = 4{,}000$</td></tr>
+      <tr><td>Tensor train</td><td>A chain of small order-3 blocks, good for many axes</td><td>$100 \cdot 10 + 10 \cdot 100 \cdot 10 + 10 \cdot 100 = 12{,}000$</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Where matrix intuition breaks</h3>
+  <p>For matrices, rank is easy: elimination finds it, and cutting the SVD short gives the best approximation. Neither is true for tensors of order 3 and up. Finding the rank is NP-hard, and a best approximation may not exist.</p>
+  <p>The tensor from Fig 1 is an example. Its entries are $12i + 4j + k$. Write $\mathbf{1}$ for a vector of ones, $\mathbf{p} = (0, 12)$, $\mathbf{q} = (0, 4, 8)$ and $\mathbf{r} = (0, 1, 2, 3)$. Then $T$ is a sum of three pieces, and its rank is exactly 3:</p>
+  <div class="formula">$$T = \mathbf{p} \otimes \mathbf{1} \otimes \mathbf{1} + \mathbf{1} \otimes \mathbf{q} \otimes \mathbf{1} + \mathbf{1} \otimes \mathbf{1} \otimes \mathbf{r}$$</div>
+  <p>Yet two pieces get as close as you like. Take a small $\epsilon$:</p>
+  <div class="formula">$$T \approx \frac{1}{\epsilon}\Big[(\mathbf{1} + \epsilon\mathbf{p}) \otimes (\mathbf{1} + \epsilon\mathbf{q}) \otimes (\mathbf{1} + \epsilon\mathbf{r}) - \mathbf{1} \otimes \mathbf{1} \otimes \mathbf{1}\Big]$$</div>
+  <p>The largest error is 18.5 for $\epsilon = 0.1$, then 1.59 for $0.01$ and 0.156 for $0.001$. It shrinks toward zero but never gets there, while the two pieces grow without limit and nearly cancel each other. There is no best rank-2 answer. A matrix can never do this. In practice, people add a penalty on the size of the factors, or use Tucker or tensor train, which do not have this problem.</p>
+  <p>Tensor rank also has a famous use. Multiplying two $2 \times 2$ matrices is itself an order-3 tensor, of shape $(4, 4, 4)$, and its rank is the smallest number of multiplications you need. The schoolbook method uses 8. Strassen found 7 in 1969, and 7 is the true rank. Every faster matrix multiplication since then is a search for a shorter sum of outer products.</p>
+</section>
+
+<section>
+  <h2>9. Tensors in deep learning</h2>
+  <p>A framework such as PyTorch is, at heart, a library for tensors that also records how to differentiate them. Most bugs are shape bugs, so it pays to know what each axis means:</p>
+  <table class="ops">
+    <thead><tr><th>Data</th><th>Shape</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>A batch of color images</td><td>(batch, channel, height, width)</td><td><code>(32, 3, 224, 224)</code>, about 4.8 million numbers</td></tr>
+      <tr><td>A batch of text</td><td>(batch, token, feature)</td><td><code>(8, 512, 768)</code></td></tr>
+      <tr><td>Filters of a convolution</td><td>(out channel, in channel, height, width)</td><td><code>(64, 3, 7, 7)</code></td></tr>
+      <tr><td>Attention weights</td><td>(batch, head, query, key)</td><td><code>(8, 12, 512, 512)</code></td></tr>
+    </tbody>
+  </table>
+  <p>The scores in a <a href="../../AI/deep-learning/transformer/transformer.html">Transformer</a> are one contraction. Each query is compared with each key, for every head of every sentence at once:</p>
+  <div class="formula">$$S_{bhqk} = \frac{1}{\sqrt{d}} \sum_{d'} Q_{bhqd'}\,K_{bhkd'}$$</div>
+  <p>As code that is <code>einsum('bhqd,bhkd-&gt;bhqk', Q, K) / d**0.5</code>. The letters tell you what happens: $b$ and $h$ are kept, so nothing mixes between sentences or heads, and $d$ is summed. Compare that with <code>Q @ K.transpose(-1, -2)</code>, where you have to remember which axis is which.</p>
+</section>
+
+<section>
+  <h2>10. The order of contraction decides the cost</h2>
+  <p>The cost of a contraction is easy to read off: multiply the lengths of <b>all</b> the indices involved, kept and summed. With three or more tensors, the result does not depend on which pair you contract first, but the cost does. Take $A$ of shape $10 \times 1000$, $B$ of shape $1000 \times 10$ and $C$ of shape $10 \times 1000$:</p>
+  <table class="ops">
+    <thead><tr><th>Order</th><th>Multiplications</th><th>Total</th></tr></thead>
+    <tbody>
+      <tr><td>$(AB)C$</td><td>$10 \cdot 1000 \cdot 10 + 10 \cdot 10 \cdot 1000$</td><td>$200{,}000$</td></tr>
+      <tr><td>$A(BC)$</td><td>$1000 \cdot 10 \cdot 1000 + 10 \cdot 1000 \cdot 1000$</td><td>$20{,}000{,}000$</td></tr>
+    </tbody>
+  </table>
+  <p>The same numbers come out, 100 times slower. With many tensors, finding the best order is itself NP-hard, so libraries use good guesses. In NumPy, pass <code>optimize=True</code> to <code>einsum</code>.</p>
+</section>
+
+<section>
+  <h2>11. The same thing in code</h2>
+<pre class="code"><span class="k">import</span> numpy <span class="k">as</span> np
+
+T = np.arange(<span class="t">24</span>).reshape(<span class="t">2</span>, <span class="t">3</span>, <span class="t">4</span>)
+T.ndim, T.shape, T.size           <span class="c"># 3, (2, 3, 4), 24</span>
+T[<span class="t">1</span>, <span class="t">2</span>, <span class="t">3</span>]                        <span class="c"># 23</span>
+T.strides                         <span class="c"># (96, 32, 8): 12, 4, 1 numbers of 8 bytes</span>
+
+T.sum(axis=<span class="t">0</span>).shape               <span class="c"># (3, 4)   axis 0 is gone</span>
+T.sum(axis=<span class="t">2</span>)                     <span class="c"># [[6, 22, 38], [54, 70, 86]]</span>
+
+P = T.transpose(<span class="t">2</span>, <span class="t">0</span>, <span class="t">1</span>)          <span class="c"># shape (4, 2, 3), P[k, i, j] == T[i, j, k]</span>
+np.shares_memory(T, P)            <span class="c"># True: no data was copied</span>
+
+A = np.array([[<span class="t">2</span>, <span class="t">1</span>], [<span class="t">1</span>, <span class="t">3</span>]])
+B = np.array([[<span class="t">1</span>, <span class="t">0</span>], [<span class="t">2</span>, <span class="t">1</span>]])
+np.einsum(<span class="t">'ij,jk-&gt;ik'</span>, A, B)      <span class="c"># [[4, 1], [7, 3]]   same as A @ B</span>
+np.einsum(<span class="t">'ii-&gt;'</span>, A)              <span class="c"># 5                  trace</span>
+np.einsum(<span class="t">'ij,ij-&gt;'</span>, A, B)        <span class="c"># 7                  sum of A * B</span>
+np.einsum(<span class="t">'ijk,k-&gt;ij'</span>, T, [<span class="t">1</span>, <span class="t">0</span>, <span class="t">0</span>, <span class="t">1</span>])  <span class="c"># [[3, 11, 19], [27, 35, 43]]</span></pre>
+</section>
+
+<section>
+  <h2>12. Common mistakes</h2>
+  <ul class="tight">
+    <li><b>Using reshape to swap axes.</b> Going from (channel, height, width) to (height, width, channel) needs a permute. A reshape gives the right shape and scrambles the image.</li>
+    <li><b>Broadcasting by accident.</b> Shapes $(n, 1)$ and $(n)$ combine to $(n, n)$. Check shapes before you compute a loss.</li>
+    <li><b>Confusing the two ranks.</b> A library that says "rank 3" means 3 axes. A paper that says "rank 3" means three outer products.</li>
+    <li><b>Calling every array a tensor in a physics exam.</b> Without a rule for changing the basis, it is only an array.</li>
+    <li><b>Calling <code>view</code> after <code>transpose</code> in PyTorch.</b> The numbers are no longer side by side in memory, so it raises an error. Use <code>reshape</code>, which copies when it has to.</li>
+    <li><b>Dropping the batch axis.</b> Indexing with <code>x[0]</code> removes an axis, and <code>x[0:1]</code> keeps it with length 1.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>13. Where it shows up</h2>
+  <div class="cards">
+    <div class="stat focal"><div class="eyebrow">Deep learning</div><div class="big"><span class="note">data and weights</span></div><p>Every input, weight and gradient is a tensor, and a GPU is a machine for contracting them.</p></div>
+    <div class="stat"><div class="eyebrow">Engineering</div><div class="big"><span class="note">stress</span></div><p>Inside a beam, $\sigma$ turns a direction into a force per area: $t_i = \sigma_{ij}n_j$. The word tensor comes from tension.</p></div>
+    <div class="stat"><div class="eyebrow">Mechanics</div><div class="big"><span class="note">inertia</span></div><p>The inertia tensor turns spin into angular momentum. Its <a href="../eigenvalues-eigenvectors/eigenvalues-eigenvectors.html">eigenvectors</a> are the axes a body spins around without wobbling.</p></div>
+    <div class="stat"><div class="eyebrow">Relativity</div><div class="big"><span class="note">the metric</span></div><p>$g_{\mu\nu}$ is a bilinear form that measures distance, and it changes from point to point. That change is gravity.</p></div>
+    <div class="stat"><div class="eyebrow">Calculus</div><div class="big"><span class="note">derivatives</span></div><p>The gradient has one index, the Hessian two, and the third derivatives in a <a href="../taylor-series/taylor-series.html">Taylor series</a> form an order-3 tensor.</p></div>
+    <div class="stat"><div class="eyebrow">Statistics</div><div class="big"><span class="note">co-skewness</span></div><p>Covariance has two indices. The third moments of a portfolio have three, and show whether assets crash together.</p></div>
+  </div>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(svg) {
+    Array.prototype.slice.call(svg.childNodes).forEach(function (n) { if (!/^(title|desc)$/i.test(n.localName || '')) svg.removeChild(n); });
+  }
+  function listen(sel, ev, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (n) { n.addEventListener(ev, fn); }); }
+  function tup(a) { return '(' + a.join(', ') + (a.length === 1 ? ',' : '') + ')'; }
+  function prod(a) { return a.reduce(function (x, y) { return x * y; }, 1); }
+  function stridesOf(s) { return s.map(function (_, i) { return prod(s.slice(i + 1)); }); }
+  function unravel(n, s) { return stridesOf(s).map(function (st, i) { return Math.floor(n / st) % s[i]; }); }
+  function ravel(ix, s) { var st = stridesOf(s); return ix.reduce(function (a, x, i) { return a + x * st[i]; }, 0); }
+
+  // ---------- Fig 1: slice, sum, reshape, permute ----------
+  var SH = [2, 3, 4], op = 'slice', sel = 0;
+  var opt = { slice: [1, ':', ':'], sum: 0, reshape: '4,6', permute: '2,0,1' };
+
+  // every operation gives: shape, and for each result cell its value and the cells of T it uses
+  function compute() {
+    var shape, cells = [], code, note, i;
+    if (op === 'slice') {
+      var free = []; opt.slice.forEach(function (v, a) { if (v === ':') free.push(a); });
+      shape = free.map(function (a) { return SH[a]; });
+      for (i = 0; i < prod(shape); i++) {
+        var u = unravel(i, shape), ix = opt.slice.map(function (v, a) { return v === ':' ? u[free.indexOf(a)] : v; }), n = ravel(ix, SH);
+        cells.push({ v: n, s: [n] });
+      }
+      code = 'T[' + opt.slice.join(', ') + ']';
+      note = ['a single number', 'a fiber: one index runs', 'a slice: two indices run', 'the whole tensor'][free.length] + (free.length ? '\nstrides ' + tup(free.map(function (a) { return stridesOf(SH)[a]; })) + '\nno data copied' : '');
+    } else if (op === 'sum') {
+      var ax = opt.sum, map = {};
+      shape = ax === 'all' ? [] : SH.filter(function (_, a) { return a !== ax; });
+      for (i = 0; i < prod(shape); i++) cells.push({ v: 0, s: [] });
+      for (i = 0; i < 24; i++) { var t = unravel(i, SH), k = ax === 'all' ? 0 : ravel(t.filter(function (_, a) { return a !== ax; }), shape); cells[k].v += i; cells[k].s.push(i); }
+      code = ax === 'all' ? 'T.sum()' : 'T.sum(axis=' + ax + ')';
+      note = ax === 'all' ? 'every axis is gone' : 'axis ' + ax + ' (length ' + SH[ax] + ') is gone';
+    } else if (op === 'reshape') {
+      shape = opt.reshape.split(',').map(Number);
+      for (i = 0; i < 24; i++) cells.push({ v: i, s: [i] });
+      code = 'T.reshape' + tup(shape).replace(',)', ')');
+      note = 'same strip, cut at other places\nstrides ' + tup(stridesOf(shape)) + '\nno data copied';
+    } else {
+      var p = opt.permute.split(',').map(Number);
+      shape = p.map(function (a) { return SH[a]; });
+      for (i = 0; i < 24; i++) { var r = unravel(i, shape), o = [0, 0, 0]; p.forEach(function (a, q) { o[a] = r[q]; }); var m = ravel(o, SH); cells.push({ v: m, s: [m] }); }
+      code = 'T.transpose(' + p.join(', ') + ')';
+      var st = p.map(function (a) { return stridesOf(SH)[a]; });
+      note = 'strides ' + tup(st) + '\nno data copied' + (p.join() === '0,1,2' ? '' : ', but reading the result\nin order now jumps around in memory:\n' + cells.slice(0, 8).map(function (c) { return c.v; }).join(', ') + ', ...');
+    }
+    return { shape: shape, cells: cells, code: code, note: note };
+  }
+
+  // draw a tensor of order 0 to 3 as sheets with a little thickness
+  function sheets(svg, shape, cells, o) {
+    clear(svg);
+    var s = shape.slice(); while (s.length < 3) s.unshift(1);
+    var D = s[0], R = s[1], C = s[2], W = 584, d = 8, gap = o.gap, c = Math.min(o.cell, Math.floor((W - 72 - (D - 1) * gap) / D / C));
+    var w = C * c, h = R * c, tot = D * w + (D - 1) * gap, x0 = Math.round((W - tot) / 2), y0 = o.top, step = o.step || 0, g = el('g', {}, svg);
+    for (var k = 0; k < D; k++) {
+      var x = x0 + k * (w + gap), y = y0 + k * step;
+      el('path', { d: 'M' + x + ',' + y + ' l' + d + ',-' + d + ' h' + w + ' v' + h + ' l-' + d + ',' + d + ' v-' + h + ' z', fill: '#e2e3e6', stroke: '#2d3142', 'stroke-width': 1, 'stroke-linejoin': 'round' }, g);
+      for (var r = 0; r < R; r++) for (var q = 0; q < C; q++) {
+        var n = (k * R + r) * C + q, st = o.style(n), cg = el('g', o.click ? { 'data-n': n, style: 'cursor:pointer' } : {}, g);
+        el('rect', { x: x + q * c, y: y + r * c, width: c, height: c, fill: st[0], stroke: '#2d3142', 'stroke-width': .8 }, cg);
+        el('text', { x: x + q * c + c / 2, y: y + r * c + c / 2 + 4.5, 'text-anchor': 'middle', 'font-family': "'Geist Mono',monospace", 'font-size': c < 30 ? 11 : 13, 'font-weight': st[1] === '#fff' ? 600 : 500, fill: st[1] }, cg, cells[n]);
+      }
+      if (o.label) el('text', { x: x + w / 2, y: y + h + 20, 'text-anchor': 'middle', 'font-family': "'Geist Mono',monospace", 'font-size': 11, fill: '#5a6580' }, g, o.label + (D > 1 ? '[' + k + ']' : ''));
+    }
+    return { x: x0, y: y0, c: c, w: w, h: h, g: g };
+  }
+  var PL = '#fff', INK = '#2d3142', ACC = '#bf4520', TINT = '#f6dfd7';
+
+  function drawFig1() {
+    var res = compute(); if (sel >= res.cells.length) sel = 0;
+    var used = {}, hot = {};
+    if (op === 'slice') res.cells.forEach(function (c) { c.s.forEach(function (n) { used[n] = 1; }); });
+    res.cells[sel].s.forEach(function (n) { hot[n] = 1; });
+    var sty = function (n) { return hot[n] ? [ACC, '#fff'] : used[n] ? [TINT, INK] : [PL, INK]; }, all = []; for (var i = 0; i < 24; i++) all.push(i);
+    var a = sheets($('src'), SH, all, { top: 48, gap: 96, cell: 44, style: sty, label: 'T' });
+    // axis arrows
+    var ax = function (x1, y1, x2, y2, t, tx, ty, an) {
+      var L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+      el('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: '#4f5d75', 'stroke-width': 1.2 }, a.g);
+      el('polygon', { points: x2 + ',' + y2 + ' ' + (x2 - ux * 7 - uy * 3.5) + ',' + (y2 - uy * 7 + ux * 3.5) + ' ' + (x2 - ux * 7 + uy * 3.5) + ',' + (y2 - uy * 7 - ux * 3.5), fill: '#4f5d75' }, a.g);
+      el('text', { x: tx, y: ty, 'text-anchor': an, 'font-family': "'Geist Mono',monospace", 'font-size': 11, fill: '#4f5d75' }, a.g, t);
+    };
+    ax(a.x, 28, a.x + a.w, 28, 'axis 2', a.x, 20, 'start');
+    ax(a.x - 16, a.y, a.x - 16, a.y + a.h, 'axis 1', a.x - 24, a.y + a.h / 2 + 4, 'end');
+    ax(a.x + a.w + 20, a.y + a.h / 2, a.x + a.w + 80, a.y + a.h / 2, 'axis 0', a.x + a.w + 48, a.y + a.h / 2 - 10, 'middle');
+
+    var R = res.shape.length > 1 ? res.shape[res.shape.length - 2] : 1, H = 32 + R * 38 + 34;
+    $('res').setAttribute('viewBox', '0 0 584 ' + H);
+    sheets($('res'), res.shape, res.cells.map(function (c) { return c.v; }), { top: 24, gap: 24, cell: 38, click: true, label: 'result', style: function (n) { return n === sel ? [INK, '#fff'] : [PL, INK]; } });
+
+    $('mem').innerHTML = all.map(function (n) { return '<span class="' + (hot[n] ? 'hot' : used[n] ? 'use' : '') + '">' + n + '</span>'; }).join('');
+    var c = res.cells[sel], ix = unravel(sel, res.shape);
+    $('live').textContent = 'result' + (ix.length ? '[' + ix.join(', ') + ']' : '') + ' = ' + (c.s.length > 1 ? (c.s.length > 6 ? c.s.slice(0, 4).join(' + ') + ' + ... + ' + c.s[c.s.length - 1] : c.s.join(' + ')) + ' = ' : '') + c.v;
+    $('readout').textContent = res.code + '\n\nshape (2, 3, 4) -> ' + (res.shape.length ? tup(res.shape) : '() a scalar') + '\n' + res.note;
+    sel1 = res;
+  }
+  var sel1 = null;
+  function select(id, label, opts, val) {
+    return '<label class="f" for="' + id + '">' + label + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+  }
+  function drawOpts() {
+    var h = '';
+    if (op === 'slice') h = '<div class="trio">' + SH.map(function (n, a) { var o = [[':', ': (all)']]; for (var i = 0; i < n; i++) o.push([i, i]); return '<div>' + select('s' + a, 'axis ' + a, o, opt.slice[a]) + '</div>'; }).join('') + '</div>';
+    if (op === 'sum') h = select('s0', 'axis', [[0, '0 (sheets)'], [1, '1 (rows)'], [2, '2 (columns)'], ['all', 'all axes']], opt.sum);
+    if (op === 'reshape') h = select('s0', 'shape', ['4,6', '6,4', '3,8', '2,12', '24', '3,2,4', '6,2,2', '4,3,2'].map(function (s) { return [s, '(' + s.replace(/,/g, ', ') + ')']; }), opt.reshape);
+    if (op === 'permute') h = select('s0', 'axes', ['0,1,2', '0,2,1', '1,0,2', '1,2,0', '2,0,1', '2,1,0'].map(function (s) { return [s, '(' + s.replace(/,/g, ', ') + ')']; }), opt.permute);
+    $('opts').innerHTML = h;
+  }
+  $('opts').addEventListener('change', function (e) {
+    var v = e.target.value; sel = 0;
+    if (op === 'slice') opt.slice[+e.target.id.slice(1)] = v === ':' ? ':' : +v;
+    else opt[op] = op === 'sum' && v !== 'all' ? +v : v;
+    drawFig1();
+  });
+  listen('[data-op]', 'click', function () {
+    op = this.getAttribute('data-op'); sel = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-op]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-op') === op)); });
+    drawOpts(); drawFig1();
+  });
+  $('res').addEventListener('click', function (e) { var t = e.target.closest('[data-n]'); if (t) { sel = +t.getAttribute('data-n'); drawFig1(); } });
+  $('res').addEventListener('keydown', function (e) {
+    var C = sel1.shape.length ? sel1.shape[sel1.shape.length - 1] : 1, d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: C, ArrowUp: -C }[e.key];
+    if (!d) return; e.preventDefault();
+    if (sel + d >= 0 && sel + d < sel1.cells.length) { sel += d; drawFig1(); }
+  });
+  drawOpts(); drawFig1();
+
+  // ---------- Fig 2: einsum ----------
+  var SPECS = [
+    { e: 'i,i->', d: { i: 3 }, t: [[1, 2, 3], [4, 0, 2]] },
+    { e: 'i,j->ij', d: { i: 2, j: 3 }, t: [[1, 2], [3, 4, 5]] },
+    { e: 'ij,j->i', d: { i: 2, j: 2 }, t: [[2, 1, 1, 3], [1, 2]] },
+    { e: 'ij,jk->ik', d: { i: 2, j: 3, k: 2 }, t: [[1, 2, 0, 0, 1, 3], [1, 0, 2, 1, 0, 4]] },
+    { e: 'ii->', d: { i: 3 }, t: [[2, 1, 0, 5, 3, 1, 4, 2, 6]] },
+    { e: 'ij->ji', d: { i: 2, j: 3 }, t: [[0, 1, 2, 3, 4, 5]] },
+    { e: 'ij,ij->', d: { i: 2, j: 2 }, t: [[2, 1, 1, 3], [1, 0, 2, 1]] },
+    { e: 'ijk,k->ij', d: { i: 2, j: 3, k: 4 }, t: [null, [1, 0, 0, 1]] },
+    { e: 'bij,bjk->bik', d: { b: 2, i: 2, j: 2, k: 2 }, t: [[2, 1, 1, 3, 0, -1, 1, 0], [1, 0, 2, 1, 1, 1, 0, 1]] }
+  ];
+  SPECS[7].t[0] = []; for (var z = 0; z < 24; z++) SPECS[7].t[0].push(z);
+  var es = SPECS[3], eo = 0, NAMES = ['A', 'B'];
+  function grid(shape, vals, cls, click) {
+    var s = shape.slice(); if (s.length === 0) s = [1]; var D = s.length === 3 ? s[0] : 1, rest = s.length === 3 ? s.slice(1) : s, C = rest[rest.length - 1], n = prod(rest), h = '';
+    if (shape.length === 1) C = 1;                                  // a vector is a column
+    for (var k = 0; k < D; k++) {
+      h += '<span class="mx" style="grid-template-columns:repeat(' + C + ',auto)">';
+      for (var i = 0; i < n; i++) { var m = k * n + i; h += click ? '<button type="button" class="cell ' + cls(m) + '" data-e="' + m + '">' + vals[m] + '</button>' : '<span class="cell ' + cls(m) + '">' + vals[m] + '</span>'; }
+      h += '</span>';
+    }
+    return h;
+  }
+  function drawEins() {
+    var io = es.e.split('->'), ins = io[0].split(','), out = io[1], letters = [];
+    io[0].replace(/[a-z]/g, function (c) { if (letters.indexOf(c) < 0) letters.push(c); });
+    var summed = letters.filter(function (c) { return out.indexOf(c) < 0; }), dims = function (s) { return s.split('').map(function (c) { return es.d[c]; }); };
+    var oS = dims(out), sS = summed.map(function (c) { return es.d[c]; }), vals = [], terms = [];
+    for (var o = 0; o < prod(oS); o++) {
+      var env = {}; unravel(o, oS).forEach(function (x, q) { env[out[q]] = x; });
+      var sum = 0, ts = [];
+      for (var s = 0; s < prod(sS); s++) {
+        unravel(s, sS).forEach(function (x, q) { env[summed[q]] = x; });
+        var pos = ins.map(function (t) { return ravel(t.split('').map(function (c) { return env[c]; }), dims(t)); });
+        var f = pos.map(function (p, q) { return es.t[q][p]; });
+        sum += prod(f); ts.push({ pos: pos, f: f });
+      }
+      vals.push(sum); terms.push(ts);
+    }
+    if (eo >= vals.length) eo = 0;
+    var T = terms[eo], h = '';
+    ins.forEach(function (t, q) {
+      var hot = {}; T.forEach(function (x) { hot[x.pos[q]] = 1; });
+      h += '<div class="ten"><div class="tl">' + (es === SPECS[7] && q === 0 ? 'T' : NAMES[q]) + '<sub>' + t + '</sub></div>' + grid(dims(t), es.t[q], function (m) { return hot[m] ? 'hot' : ''; }) + '</div>';
+      if (q < ins.length - 1) h += '<div class="opx">×</div>';
+    });
+    h += '<div class="opx">=</div><div class="ten"><div class="tl">C<sub>' + out + '</sub></div>' + grid(oS, vals, function (m) { return m === eo ? 'sel' : ''; }, true) + '</div>';
+    $('eins').innerHTML = h;
+    var oi = unravel(eo, oS), long = T.map(function (x) { return x.f.join(' · '); }).join(' + ');
+    $('elive').textContent = 'C' + (oi.length ? '[' + oi.join(', ') + ']' : '') + ' = ' + (long === String(vals[eo]) ? '' : long + ' = ') + vals[eo];
+    $('eread').textContent = "np.einsum('" + es.e + "', " + (es === SPECS[7] ? 'T, B' : NAMES.slice(0, ins.length).join(', ')) + ')\n\nkept:   ' + (out ? out.split('').join(', ') : 'nothing, the result is a number') + '\nsummed: ' + (summed.length ? summed.join(', ') : 'nothing') +
+      '\n\nmultiplications: ' + (ins.length > 1 ? letters.map(function (c) { return es.d[c]; }).join(' · ') + (letters.length > 1 ? ' = ' + prod(letters.map(function (c) { return es.d[c]; })) : '') + '  (' + letters.join(' · ') + ')' : 'none');
+  }
+  $('epick').addEventListener('change', function () { es = SPECS[+this.value]; eo = 0; drawEins(); });
+  $('eins').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-e]'); if (!b) return;
+    eo = +b.dataset.e; drawEins(); var n = $('eins').querySelector('[data-e="' + eo + '"]'); if (n) n.focus();
+  });
+  drawEins();
+
+  // ---------- Fig 4: change of basis ----------
+  var V = [2, 1], Wc = [1, 2], A = [[2, 1], [0, 1]], G = [[1, 0], [0, 1]];
+  function f2(x) { var s = (Math.abs(x) < 0.005 ? 0 : x).toFixed(2); return s.replace(/\.?0+$/, ''); }
+  function mul(a, b) { return a.map(function (r) { return b[0].map(function (_, j) { return r.reduce(function (s, x, k) { return s + x * b[k][j]; }, 0); }); }); }
+  function m2(M) { return '[' + M.map(function (r) { return r.map(f2).join('  '); }).join(' ; ') + ']'; }
+  function drawBasis() {
+    var t = +$('b-turn').value * Math.PI / 180, L = +$('b-len').value, k = +$('b-skew').value * Math.PI / 180;
+    $('o-turn').textContent = $('b-turn').value + '°'; $('o-len').textContent = '×' + L; $('o-skew').textContent = $('b-skew').value + '°';
+    var b1 = [L * Math.cos(t), L * Math.sin(t)], b2 = [-Math.sin(t + k), Math.cos(t + k)], P = [[b1[0], b2[0]], [b1[1], b2[1]]], PT = [b1, b2];
+    var det = P[0][0] * P[1][1] - P[0][1] * P[1][0], Pi = [[P[1][1] / det, -P[0][1] / det], [-P[1][0] / det, P[0][0] / det]];
+    var v = mul(Pi, [[V[0]], [V[1]]]), w = mul([Wc], P), a = mul(mul(Pi, A), P), g = mul(mul(PT, G), P);
+    $('n-v').textContent = '(' + f2(v[0][0]) + ', ' + f2(v[1][0]) + ')'; $('n-w').textContent = '(' + f2(w[0][0]) + ', ' + f2(w[0][1]) + ')';
+    $('n-a').textContent = m2(a); $('n-g').textContent = m2(g);
+    $('n-wv').textContent = f2(mul(w, v)[0][0]); $('n-vv').textContent = f2(mul(mul([[v[0][0], v[1][0]]], g), v)[0][0]); $('n-tr').textContent = f2(a[0][0] + a[1][1]);
+    $('blive').textContent = 'v = ' + f2(v[0][0]) + ' b1 + ' + f2(v[1][0]) + ' b2';
+
+    var svg = $('plane'), S = 360, u = 56; clear(svg);
+    var X = function (x) { return S / 2 + x * u; }, Y = function (y) { return S / 2 - y * u; }, gr = el('g', {}, svg);
+    for (var i = -8; i <= 8; i++) {
+      [[b1, b2], [b2, b1]].forEach(function (p) {
+        el('line', { x1: X(p[0][0] * i - p[1][0] * 12), y1: Y(p[0][1] * i - p[1][1] * 12), x2: X(p[0][0] * i + p[1][0] * 12), y2: Y(p[0][1] * i + p[1][1] * 12), stroke: i ? 'rgba(45,49,66,.13)' : 'rgba(45,49,66,.45)', 'stroke-width': 1 }, gr);
+      });
+    }
+    // v as a walk along the new axes
+    var c = [b1[0] * v[0][0], b1[1] * v[0][0]];
+    el('polyline', { points: [[0, 0], c, V].map(function (p) { return X(p[0]) + ',' + Y(p[1]); }).join(' '), fill: 'none', stroke: '#4f5d75', 'stroke-width': 1.4, 'stroke-dasharray': '4 3' }, gr);
+    var arrow = function (p, col, wd, lab, side) {
+      var dx = p[0], dy = -p[1], n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n, x = X(p[0]), y = Y(p[1]);
+      el('line', { x1: X(0), y1: Y(0), x2: x - ux * 8, y2: y - uy * 8, stroke: col, 'stroke-width': wd, 'stroke-linecap': 'round' }, gr);
+      el('polygon', { points: x + ',' + y + ' ' + (x - ux * 11 - uy * 5) + ',' + (y - uy * 11 + ux * 5) + ' ' + (x - ux * 11 + uy * 5) + ',' + (y - uy * 11 - ux * 5), fill: col }, gr);
+      el('text', { x: x + (side ? -uy * 16 * side - ux * 8 : ux * 13), y: y + (side ? ux * 16 * side - uy * 8 : uy * 13) + 5, 'text-anchor': 'middle', 'font-family': 'Geist,sans-serif', 'font-weight': 600, 'font-size': 14, fill: col, stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, gr, lab);
+    };
+    arrow(b1, '#bf4520', 2.6, 'b₁', 1); arrow(b2, '#2e5aa8', 2.6, 'b₂', -1); arrow(V, '#2d3142', 2.6, 'v');
+  }
+  listen('#b-turn, #b-len, #b-skew', 'input', drawBasis);
+  drawBasis();
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../search-highlight.js" defer></script>
+<script src="../../../lang.js" defer></script>
+</body>
+</html>
