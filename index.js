@@ -3288,9 +3288,10 @@ function drawGraph() {
   const zoomA = Math.min(1, Math.max(0, (k - 0.85) / 0.6));
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   ctx.lineJoin = 'round';
-  // Draw labels by priority (hovered, hubs, neighbours, then busiest docs) and skip any label
-  // whose box would overlap one already drawn, so dense clusters stay readable.
-  // Zooming in shrinks the boxes relative to the gaps, so more labels appear.
+  // Draw labels by priority (hovered, hubs, neighbours, then busiest docs). A label goes below its
+  // dot, or above, right or left of it if that spot is taken, and is skipped only if all four are,
+  // so dense clusters stay readable. Past 1.6x zoom labels grow slower than the graph, so the
+  // gaps between dots win and every label finds room as you zoom in.
   // topic labels show from a lower zoom than doc labels
   const prio = n => n === f ? 4 : n.kind === 'cat' ? 3 : n.kind === 'topic' ? 2.5 : (f && near.has(n)) ? 2 : 1;
   const order = G.nodes.slice().sort((p, q) => prio(q) - prio(p) || q.deg - p.deg);
@@ -3301,17 +3302,20 @@ function drawGraph() {
     if (f) a = n === f || near.has(n) ? 1 : n.kind === 'cat' ? 0.5 : zoomA * 0.12;
     if (!isLive(n)) a *= 0.2;
     if (a < 0.03) return;
-    const fs = n.kind === 'cat' ? 13 : n === f ? 12 : n.kind === 'topic' ? 11.5 : 10.5, sz = Math.max(fs / Math.min(k, 1.6), fs * 0.6);
+    const fs = n.kind === 'cat' ? 13 : n === f ? 12 : n.kind === 'topic' ? 11.5 : 10.5, sz = k <= 1.6 ? fs / k : fs / (1.6 * Math.pow(k / 1.6, 0.65));
     ctx.font = `${n.kind === 'cat' || n === f ? 600 : n.kind === 'topic' ? 600 : 500} ${sz}px Geist, system-ui, sans-serif`;
     const w = ctx.measureText(n.label).width, pad = 2 / k;
-    const box = { x0: n.x - w / 2 - pad, x1: n.x + w / 2 + pad, y0: n.y + n.r + 3 - pad, y1: n.y + n.r + 3 + sz + pad };
-    if (prio(n) < 3 && placed.some(b => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1)) return;
-    placed.push(box);
+    const gap = n.r + 3, spots = [[n.x, n.y + gap], [n.x, n.y - gap - sz], [n.x + gap + w / 2, n.y - sz / 2], [n.x - gap - w / 2, n.y - sz / 2]];
+    const boxAt = ([cx, top]) => ({ x0: cx - w / 2 - pad, x1: cx + w / 2 + pad, y0: top - pad, y1: top + sz + pad });
+    const free = box => !placed.some(b => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1);
+    const spot = spots.find(s => free(boxAt(s))) || (prio(n) >= 3 ? spots[0] : null);
+    if (!spot) return;
+    placed.push(boxAt(spot));
     ctx.globalAlpha = a;
     ctx.lineWidth = 3 / k; ctx.strokeStyle = 'rgba(255,255,255,.9)';
-    ctx.strokeText(n.label, n.x, n.y + n.r + 3);
+    ctx.strokeText(n.label, spot[0], spot[1]);
     ctx.fillStyle = n.kind === 'topic' ? catColor(n.cat) : '#2d3142';
-    ctx.fillText(n.label, n.x, n.y + n.r + 3);
+    ctx.fillText(n.label, spot[0], spot[1]);
   });
   ctx.globalAlpha = 1;
 }
