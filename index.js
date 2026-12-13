@@ -1256,7 +1256,7 @@ const DOCS = [
     level: 'Beginner',
     tags: ['probability', 'bayes', 'prior', 'posterior', 'conditional probability', 'base rate', 'inference'],
     summary: 'Update a belief when evidence arrives. Count 1000 people and see why a positive test for a rare condition is usually a false alarm.',
-    related: ['Bloom Filter', 'Integrals', 'Skill or Luck: The Two-Headed Coin'],
+    related: ['Bloom Filter', 'Integrals', 'Skill or Luck: The Two-Headed Coin', 'Quoting Against Informed Traders'],
   },
   {
     title: 'Gaussian Distribution',
@@ -2840,7 +2840,7 @@ const DOCS = [
     level: 'Intermediate',
     tags: ['bayes', 'probability', 'interview', 'trading', 'likelihood ratio', 'skill vs luck', 'log-odds', 'beta distribution'],
     summary: 'Ten heads in a row from a jar of 1000 coins: rigged or lucky? Solve it with odds, then use the same update on traders and see why proving a 60% win rate takes 24 years of monthly results.',
-    related: ["Bayes' Theorem", 'Hypothesis Tests and p-values', 'Probability Puzzles', "The Winner's Curse"],
+    related: ["Bayes' Theorem", 'Hypothesis Tests and p-values', 'Probability Puzzles', 'Quoting Against Informed Traders', "The Winner's Curse"],
   },
   {
     title: "The Winner's Curse",
@@ -2852,7 +2852,19 @@ const DOCS = [
     level: 'Intermediate',
     tags: ['conditional expectation', 'bayes', 'interview', 'trading', 'auction', 'adverse selection', "winner's curse", 'limit order'],
     summary: 'Your bid was accepted, and that is bad news. Solve the famous company-bidding problem, simulate auctions where the winner overpays, and find the same trap in your own limit orders.',
-    related: ["Bayes' Theorem", 'Expectation, Variance and Covariance', 'Transaction Costs and Slippage'],
+    related: ["Bayes' Theorem", 'Expectation, Variance and Covariance', 'Quoting Against Informed Traders', 'Transaction Costs and Slippage'],
+  },
+  {
+    title: 'Quoting Against Informed Traders',
+    path: 'content/math/informed-trader/informed-trader.html',
+    category: 'Mathematics',
+    topic: 'Math Dojo',
+    order: 55,
+    also: [{ category: 'Quant', topic: 'Math Dojo', order: 34 }],
+    level: 'Advanced',
+    tags: ['bayes', 'market making', 'trading', 'bid-ask spread', 'adverse selection', 'glosten-milgrom', 'order flow', 'interview'],
+    summary: 'Set a bid and an ask when some customers know more than you. Update with Bayes after every order, watch the quotes find the true value, and see why a spread exists even with no costs (Glosten-Milgrom).',
+    related: ["Bayes' Theorem", "The Winner's Curse", 'Skill or Luck: The Two-Headed Coin', 'Transaction Costs and Slippage', 'Kalman Filter'],
   },
 ];
 
