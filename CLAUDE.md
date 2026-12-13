@@ -6,6 +6,10 @@ Cafe Docs is a static site (https://gc-garcol.github.io/cafe-docs) of self-conta
 
 **Read `rule.md` before adding or editing a doc.** It is the authoritative contribution guide: required skills (`anatomy`, `diagram-design`, `math`), page structure and back links, Vietnamese writing style, registry fields and the merge checklist. This file only covers how the pieces fit together.
 
+## Git workflow
+
+Always work on and commit to the `main` branch. Do not create feature branches. Run `git branch --show-current` before committing, and if it is not `main`, switch to `main` first.
+
 ## Commands
 
 ```bash
