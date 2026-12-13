@@ -2769,7 +2769,7 @@ const DOCS = [
     level: 'Intermediate',
     tags: ['probability', 'puzzles', 'interview', 'expectation', 'markov chain', 'monte carlo', 'optimal stopping', 'kelly criterion'],
     summary: 'Ten classic interview puzzles, from HH versus HT to the broken stick and the hat check, each solved with one of five tools and checked by a live Monte Carlo run. Plus Kelly betting and the numbers to know by heart.',
-    related: ['Expectation, Variance and Covariance', 'Law of Large Numbers and the CLT', "Bayes' Theorem", 'Monte Carlo Pricing', 'Data Structures and Algorithms for Quants', 'Skill or Luck: The Two-Headed Coin'],
+    related: ['Expectation, Variance and Covariance', 'Law of Large Numbers and the CLT', "Bayes' Theorem", 'Monte Carlo Pricing', 'Data Structures and Algorithms for Quants', 'Red Card, Black Card', 'Skill or Luck: The Two-Headed Coin'],
   },
   {
     title: 'Singular Value Decomposition',
@@ -2865,6 +2865,18 @@ const DOCS = [
     tags: ['bayes', 'market making', 'trading', 'bid-ask spread', 'adverse selection', 'glosten-milgrom', 'order flow', 'interview'],
     summary: 'Set a bid and an ask when some customers know more than you. Update with Bayes after every order, watch the quotes find the true value, and see why a spread exists even with no costs (Glosten-Milgrom).',
     related: ["Bayes' Theorem", "The Winner's Curse", 'Skill or Luck: The Two-Headed Coin', 'Transaction Costs and Slippage', 'Kalman Filter'],
+  },
+  {
+    title: 'Red Card, Black Card',
+    path: 'content/math/red-card-black-card/red-card-black-card.html',
+    category: 'Mathematics',
+    topic: 'Math Dojo',
+    order: 56,
+    also: [{ category: 'Quant', topic: 'Math Dojo', order: 35 }],
+    level: 'Advanced',
+    tags: ['optimal stopping', 'probability', 'interview', 'trading', 'martingale', 'kelly criterion', 'dynamic programming', 'bayes'],
+    summary: 'Four questions about one shuffled deck: when to stop, why no strategy beats 50% at saying red, how to multiply your money by 9.08 with certainty, and what a missing card tells you.',
+    related: ['Probability Puzzles', 'Dynamic Programming', 'Binomial Trees', 'Markov Chains', "Bayes' Theorem"],
   },
 ];
 
