@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helm Charts with a Spring Boot lab: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed;background:transparent;color:var(--ink)}
+#readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat p{font-size:14px;color:var(--muted);margin:6px 0 0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:860px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{white-space:nowrap}
+ul.tight,ol.toc{padding-left:22px;max-width:68ch}ul.tight li,ol.toc li{margin:6px 0}
+.src{font-size:14px;color:var(--muted)}
+
+@media (max-width:860px){.controls,.cards,.nodes{grid-template-columns:1fr}.page{padding:32px 16px 72px}table.ops td:first-child{white-space:normal}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+label.f{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12px;font-weight:600;margin:0 0 12px}
+select,input[type=text]{min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff;max-width:100%}
+select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.pod{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:36px;margin:3px;padding:0 8px;border:1px solid var(--ink);border-radius:6px;background:#fff;font:600 11px var(--mono);color:var(--ink)}
+button.pod{cursor:pointer}
+.pod.new{background:var(--ink);color:var(--paper)}
+.pod.pend{border-style:dashed;color:var(--muted);background:var(--paper-2)}
+.pod.bad{border-color:var(--accent);color:var(--accent);background:var(--accent-tint)}
+.pod.off{opacity:.4;border-style:dashed}
+.pod.hit{outline:2px solid var(--accent)}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:16px}
+.ok{color:#1f7a4d}.no{color:var(--accent)}
+@media (max-width:860px){.split,.split3{grid-template-columns:1fr}}
+
+.check{list-style:none;padding:0;margin:12px 0 0;max-width:640px}
+.check li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.check li.done a{color:var(--soft);text-decoration:line-through}
+.prog{font-family:var(--mono);font-size:12px;color:var(--soft)}
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:28px 0 8px}
+.file{display:table;margin:20px 0 0;padding:4px 10px;background:var(--ink);color:var(--paper);border-radius:6px 6px 0 0;font:500 12px var(--mono);word-break:break-all}
+.file+pre{border-top-left-radius:0;margin-top:0}
+pre.out{border:0;padding:0;margin:8px 0 0;font-size:12px;line-height:1.6}
+.play>div{min-width:0}.play>div+div{border-left:1px solid var(--rule);padding-left:16px}
+.ln{display:block;padding:0 6px;border-left:3px solid transparent;width:max-content;min-width:100%}
+.ln.f{border-color:var(--link);background:rgba(46,90,168,.08)}
+.ln.s{border-color:var(--accent);background:var(--accent-tint)}
+.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-2px;border:1px solid var(--rule-solid);border-radius:3px;background:#fff}
+.sw.f{background:rgba(46,90,168,.2);border-color:var(--link)}.sw.s{background:rgba(191,69,32,.2);border-color:var(--accent)}
+.btn.sm{min-height:32px;padding:0 10px;font:500 12px var(--mono)}
+p.hint{margin:0 0 10px}
+table.ops td:first-child code{white-space:normal}
+table.wide td:first-child{white-space:normal;min-width:200px}
+section{scroll-margin-top:16px}
+@media (max-width:860px){.play>div+div{border-left:0;padding-left:0}table.ops{display:block;overflow-x:auto}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Kubernetes</div>
+  <h1>Helm Charts, with a Spring Boot lab</h1>
+  <p class="lede">What a chart is, how values become YAML, and what a release remembers. Then a hands-on lab: take one Spring Boot API from source code to a chart you can install, upgrade, break, roll back and publish.</p>
+
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=helm">#helm</a><a href="../../../../index.html#tag=kubernetes">#kubernetes</a><a href="../../../../index.html#tag=k8s">#k8s</a><a href="../../../../index.html#tag=spring%20boot">#spring boot</a></nav>
+</header>
+
+<section id="play">
+  <h2>Turn values into YAML</h2>
+  <p>This is the chart you will build in the lab. Pick a values file, add a <code>--set</code>, and watch which lines of the rendered YAML change. The color of a line tells you where its value came from.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">helm template, live</span></div>
+    <div class="split play">
+      <div>
+        <p class="hint">Merged values</p>
+        <pre id="vals" class="out"></pre>
+      </div>
+      <div>
+        <p class="hint">Rendered YAML (shortened)</p>
+        <pre id="yaml" class="out" aria-live="polite"></pre>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="legend" data-no-i18n><span><i class="sw"></i>values.yaml</span><span><i class="sw f"></i>-f file</span><span><i class="sw s"></i>--set</span></span><span class="live" id="plive"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <label class="f" for="vfile">Values file</label>
+      <select id="vfile" style="margin-bottom:12px"><option value="none">(no -f)</option><option value="dev" selected>-f env/dev.yaml</option><option value="prod">-f env/prod.yaml</option></select>
+      <label class="f" for="vset">Extra --set, separated by commas</label>
+      <input type="text" id="vset" spellcheck="false" autocomplete="off" placeholder="image.tag=1.1.0,replicaCount=3" style="width:100%">
+    </div>
+    <div class="panel">
+      <p class="hint">Try these</p>
+      <div class="row" id="presets" data-no-i18n>
+        <button class="btn sm" data-s="image.tag=1.1.0">image.tag=1.1.0</button>
+        <button class="btn sm" data-s="replicaCount=3">replicaCount=3</button>
+        <button class="btn sm" data-s="replicaCount=three">replicaCount=three</button>
+        <button class="btn sm" data-s="replicaCounts=3">replicaCounts=3</button>
+        <button class="btn sm" data-s="autoscaling.enabled=true">autoscaling.enabled=true</button>
+        <button class="btn sm" data-s="">clear</button>
+      </div>
+      <p style="margin:0">Two of these are mistakes. The wrong <b>type</b> is caught by the chart's schema. The wrong <b>name</b> is not: Helm accepts it and nothing changes. Also try running with no values file at all.</p>
+    </div>
+  </div>
+</section>
+
+<section id="contents">
+  <h2>Contents</h2>
+  <div class="prog" id="prog" aria-live="polite"></div>
+  <p class="eyebrow" style="margin-top:16px">Part 1 · How Helm works</p>
+  <ol class="check">
+    <li><input type="checkbox" id="c-what" aria-label="Mark What Helm does as done"><a href="#what"><span class="note">What Helm does</span></a></li>
+    <li><input type="checkbox" id="c-chart" aria-label="Mark Inside a chart as done"><a href="#chart"><span class="note">Inside a chart</span></a></li>
+    <li><input type="checkbox" id="c-values" aria-label="Mark Values and precedence as done"><a href="#values"><span class="note">Values and precedence</span></a></li>
+    <li><input type="checkbox" id="c-tpl" aria-label="Mark The template language as done"><a href="#tpl"><span class="note">The template language</span></a></li>
+    <li><input type="checkbox" id="c-release" aria-label="Mark Releases, upgrades and rollbacks as done"><a href="#release"><span class="note">Releases, upgrades and rollbacks</span></a></li>
+    <li><input type="checkbox" id="c-hooks" aria-label="Mark Hooks as done"><a href="#hooks"><span class="note">Hooks</span></a></li>
+    <li><input type="checkbox" id="c-deps" aria-label="Mark Dependencies as done"><a href="#deps"><span class="note">Dependencies</span></a></li>
+  </ol>
+  <p class="eyebrow" style="margin-top:24px">Part 2 · Lab: ship a Spring Boot API</p>
+  <ol class="check">
+    <li><input type="checkbox" id="c-s0" aria-label="Mark Before you start as done"><a href="#s0"><span class="note">Before you start</span></a></li>
+    <li><input type="checkbox" id="c-s1" aria-label="Mark Step 1 as done"><a href="#s1"><span class="note">Step 1. Write the Spring Boot app</span></a></li>
+    <li><input type="checkbox" id="c-s2" aria-label="Mark Step 2 as done"><a href="#s2"><span class="note">Step 2. Build the image</span></a></li>
+    <li><input type="checkbox" id="c-s3" aria-label="Mark Step 3 as done"><a href="#s3"><span class="note">Step 3. Describe the chart and its values</span></a></li>
+    <li><input type="checkbox" id="c-s4" aria-label="Mark Step 4 as done"><a href="#s4"><span class="note">Step 4. Write the helpers</span></a></li>
+    <li><input type="checkbox" id="c-s5" aria-label="Mark Step 5 as done"><a href="#s5"><span class="note">Step 5. Template the config and the Secret</span></a></li>
+    <li><input type="checkbox" id="c-s6" aria-label="Mark Step 6 as done"><a href="#s6"><span class="note">Step 6. Template the Deployment</span></a></li>
+    <li><input type="checkbox" id="c-s7" aria-label="Mark Step 7 as done"><a href="#s7"><span class="note">Step 7. Add the Service and the optional parts</span></a></li>
+    <li><input type="checkbox" id="c-s8" aria-label="Mark Step 8 as done"><a href="#s8"><span class="note">Step 8. Check the chart without installing it</span></a></li>
+    <li><input type="checkbox" id="c-s9" aria-label="Mark Step 9 as done"><a href="#s9"><span class="note">Step 9. Install and call the API</span></a></li>
+    <li><input type="checkbox" id="c-s10" aria-label="Mark Step 10 as done"><a href="#s10"><span class="note">Step 10. Change a setting</span></a></li>
+    <li><input type="checkbox" id="c-s11" aria-label="Mark Step 11 as done"><a href="#s11"><span class="note">Step 11. Break it, then roll back</span></a></li>
+    <li><input type="checkbox" id="c-s12" aria-label="Mark Step 12 as done"><a href="#s12"><span class="note">Step 12. Package and publish the chart</span></a></li>
+    <li><input type="checkbox" id="c-s13" aria-label="Mark Step 13 as done"><a href="#s13"><span class="note">Step 13. Deploy to production</span></a></li>
+    <li><input type="checkbox" id="c-s14" aria-label="Mark Step 14 as done"><a href="#s14"><span class="note">Step 14. Clean up</span></a></li>
+    <li><input type="checkbox" id="c-err" aria-label="Mark Errors you will meet as done"><a href="#errors"><span class="note">Errors you will meet</span></a></li>
+    <li><input type="checkbox" id="c-prod" aria-label="Mark Checklist for a real service as done"><a href="#checklist"><span class="note">Checklist for a real service</span></a></li>
+  </ol>
+</section>
+
+<section id="what">
+  <p class="eyebrow">Part 1 · How Helm works</p>
+  <h2>1. What Helm does</h2>
+  <p>One small service needs a Deployment, a Service, a ConfigMap, a Secret, and often an Ingress and an autoscaler. Dev and production need almost the same files with a few different lines. Copying the files works until somebody fixes a bug in one copy and forgets the other.</p>
+  <p>Helm keeps one set of templates and lets each environment supply only what differs. Three words cover the whole model:</p>
+  <div class="cards">
+    <div class="stat"><div class="eyebrow">Chart</div><p>The package: templates, default values and a version number. Think of a class.</p></div>
+    <div class="stat"><div class="eyebrow">Values</div><p>The settings: image tag, replicas, host name. Think of constructor arguments.</p></div>
+    <div class="stat focal"><div class="eyebrow">Release</div><p>One installation of a chart in a namespace, with its own history. Think of an object.</p></div>
+  </div>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">From chart to cluster</span></div>
+    <div class="scroll">
+<svg viewBox="0 0 968 280" width="968" style="min-width:968px" role="img" aria-labelledby="helm-flow-title helm-flow-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="helm-flow-title">From chart to cluster</title>
+  <desc id="helm-flow-desc">The Helm CLI merges a chart with your values, renders YAML and applies it through the API server, which stores the workload objects and a Secret recording the release.</desc>
+  <defs>
+    <marker id="hf-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+    <marker id="hf-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+  </defs>
+  <g fill="none" stroke="#4f5d75" stroke-width="1.2">
+    <path d="M208,80 H248 Q256,80 256,88 V120 Q256,128 264,128 H304" marker-end="url(#hf-arrow)"/>
+    <path d="M208,200 H248 Q256,200 256,192 V160 Q256,152 264,152 H304" marker-end="url(#hf-arrow)"/>
+    <path d="M744,128 H760 Q768,128 768,120 V88 Q768,80 776,80 H792" marker-end="url(#hf-arrow)"/>
+    <path d="M744,152 H760 Q768,152 768,160 V192 Q768,200 776,200 H792" marker-end="url(#hf-arrow)"/>
+    <line x1="496" y1="140" x2="592" y2="140" stroke="#bf4520" marker-end="url(#hf-accent)"/>
+  </g>
+  <text x="544" y="126" text-anchor="middle" font-family="'Geist Mono',monospace" font-size="10" letter-spacing=".08em" fill="#bf4520">PLAIN YAML</text>
+  <g stroke-width="1">
+    <rect x="24" y="48" width="184" height="64" rx="6" fill="#fff" stroke="#2d3142"/>
+    <rect x="24" y="168" width="184" height="64" rx="6" fill="#f6f7f8" stroke="#5a6580"/>
+    <rect x="304" y="104" width="192" height="72" rx="6" fill="#fbf1ee" stroke="#bf4520"/>
+    <rect x="592" y="104" width="152" height="72" rx="6" fill="#fff" stroke="#2d3142"/>
+    <rect x="792" y="48" width="160" height="64" rx="6" fill="#fff" stroke="#2d3142"/>
+    <rect x="792" y="168" width="160" height="64" rx="6" fill="#f5f5f6" stroke="#4f5d75"/>
+  </g>
+  <g font-family="Geist,sans-serif" font-weight="600" font-size="14" fill="#2d3142" text-anchor="middle">
+    <text x="116" y="76">Chart</text><text x="116" y="196">Your values</text><text x="400" y="136">Helm CLI</text>
+    <text x="668" y="136">API server</text><text x="872" y="76">Your objects</text><text x="872" y="196">Release record</text>
+  </g>
+  <g font-family="'Geist Mono',monospace" font-size="10.5" fill="#4f5d75" text-anchor="middle">
+    <text x="116" y="96">templates + defaults</text><text x="116" y="216">-f file, --set key=v</text><text x="400" y="156">merge, render, apply</text>
+    <text x="668" y="156">validates, stores</text><text x="872" y="96">Deployment, Service</text><text x="872" y="216">Secret, one per rev</text>
+  </g>
+</svg>
+    </div>
+    <div class="card-bottom"><span class="hint">Helm has no server of its own: the CLI talks to the API server with your kubeconfig</span></div>
+  </figure>
+  <p style="margin-top:20px">Kubernetes never sees a template. It receives plain YAML, exactly as if you had run <code>kubectl apply</code>. So when something goes wrong, first ask which half failed: the rendering (Helm) or the running (Kubernetes).</p>
+  <p>This page uses <b>Helm 4</b>. Charts written for Helm 3 (<code>apiVersion: v2</code>) work unchanged. The differences you will notice are the new flag <code>--rollback-on-failure</code>, which replaces <code>--atomic</code>, and server-side apply, covered in section 5.</p>
+</section>
+
+<section id="chart">
+  <h2>2. Inside a chart</h2>
+  <p>A chart is a folder with a fixed layout. <code>helm create demo</code> generates a complete one. It is good for reading, but it has many options you may never need, so in the lab you write a smaller chart by hand.</p>
+<pre>chart/
+├── Chart.yaml           <span class="c2"># name and versions</span>
+├── values.yaml          <span class="c2"># default values, the chart's public API</span>
+├── values.schema.json   <span class="c2"># optional: checks the values</span>
+├── charts/              <span class="c2"># optional: downloaded dependencies</span>
+├── crds/                <span class="c2"># optional: CRDs, installed once, never upgraded by Helm</span>
+└── templates/
+    ├── _helpers.tpl     <span class="c2"># named snippets; a leading _ means "renders no object"</span>
+    ├── deployment.yaml
+    ├── service.yaml
+    ├── NOTES.txt        <span class="c2"># message printed after install</span>
+    └── tests/           <span class="c2"># Pods run by helm test</span></pre>
+  <p><code>Chart.yaml</code> carries two versions, and mixing them up is the most common beginner mistake:</p>
+  <table class="ops">
+    <thead><tr><th>Field</th><th>Version of</th><th>Bump it when</th></tr></thead>
+    <tbody>
+      <tr><td><code>version</code></td><td>The chart</td><td>Anything in the chart changes. It must be SemVer, and it is what people install.</td></tr>
+      <tr><td><code>appVersion</code></td><td>The app inside</td><td>You ship a new build of the app. It is only information, unless a template uses it, for example as the default image tag.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="values">
+  <h2>3. Values and precedence</h2>
+  <p>Helm starts from the chart's <code>values.yaml</code> and lays your settings on top. The later source wins:</p>
+  <p class="callout">values.yaml, then each -f file from left to right, then --set.</p>
+  <p>The merge follows three rules, and each one surprises people once:</p>
+  <ul class="tight">
+    <li><b>Maps merge key by key.</b> If production sets only <code>resources.requests.cpu</code>, the memory request keeps its default.</li>
+    <li><b>Lists are replaced as a whole.</b> If the default list has two hosts and you set <code>hosts[0]</code> with <code>--set</code>, the result has one host.</li>
+    <li><b><code>null</code> deletes a key.</b> Use <code>--set resources.limits.cpu=null</code> to remove a default limit.</li>
+  </ul>
+  <p>On an upgrade, where do the old values go? It depends on what you pass:</p>
+  <table class="ops">
+    <thead><tr><th>You run</th><th>Helm uses</th></tr></thead>
+    <tbody>
+      <tr><td><code>helm upgrade app chart</code></td><td>The values of the last release, because you gave none</td></tr>
+      <tr><td><code>helm upgrade app chart -f dev.yaml</code></td><td>Only chart defaults plus <code>dev.yaml</code>. An earlier <code>--set</code> is forgotten.</td></tr>
+      <tr><td><code>--reset-then-reuse-values</code></td><td>New chart defaults, then the last release's values, then your new ones</td></tr>
+    </tbody>
+  </table>
+  <p>The second row bites: you scale with <code>--set replicaCount=5</code> today, a colleague upgrades with only the file tomorrow, and you are back to one replica. Keep settings in files in Git, and pass the full set of files every time. Keep <code>--set</code> for the image tag in a pipeline.</p>
+</section>
+
+<section id="tpl">
+  <h2>4. The template language</h2>
+  <p>Templates are text files with Go template expressions between <code>{{</code> and <code>}}</code>. Everything outside is copied as is. The objects you read from are few:</p>
+  <table class="ops">
+    <thead><tr><th>Object</th><th>Contains</th></tr></thead>
+    <tbody>
+      <tr><td><code>.Values</code></td><td>The merged values</td></tr>
+      <tr><td><code>.Release</code></td><td><code>.Name</code>, <code>.Namespace</code>, <code>.Revision</code>, <code>.IsUpgrade</code></td></tr>
+      <tr><td><code>.Chart</code></td><td>The fields of <code>Chart.yaml</code>, such as <code>.Chart.AppVersion</code></td></tr>
+      <tr><td><code>.Files</code></td><td>Other files in the chart, for example to embed a config file</td></tr>
+      <tr><td><code>.Capabilities</code></td><td>What the cluster supports: Kubernetes version and APIs</td></tr>
+    </tbody>
+  </table>
+  <p>The pipe <code>|</code> passes a value into the next function, like in a shell. These functions cover most charts:</p>
+  <table class="ops">
+    <thead><tr><th>Expression</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>{{ .Values.tag | default "1.0" }}</code></td><td>Uses a fallback when the value is empty</td></tr>
+      <tr><td><code>{{ .Values.msg | quote }}</code></td><td>Adds quotes, so <code>yes</code> or <code>5</code> stays a string</td></tr>
+      <tr><td><code>{{ required "Set host" .Values.host }}</code></td><td>Stops with your message when the value is missing</td></tr>
+      <tr><td><code>{{ toYaml .Values.resources | nindent 4 }}</code></td><td>Pastes a whole block, on a new line, indented by 4 spaces</td></tr>
+      <tr><td><code>{{ include "app.labels" . }}</code></td><td>Runs a named snippet and returns its text</td></tr>
+      <tr><td><code>{{ tpl .Values.url . }}</code></td><td>Renders a value that itself contains a template</td></tr>
+    </tbody>
+  </table>
+  <h3>Conditions, loops and the dot</h3>
+<pre>data:
+  <span class="k">{{- with .Values.db }}</span>
+  DB_URL: jdbc:postgresql://<span class="k">{{ .host }}</span>:<span class="k">{{ .port | default 5432 }}</span>/<span class="k">{{ $.Release.Name }}</span>
+  <span class="k">{{- end }}</span>
+  <span class="k">{{- range $i, $h := .Values.hosts }}</span>
+  HOST_<span class="k">{{ $i }}</span>: <span class="k">{{ $h | quote }}</span>
+  <span class="k">{{- end }}</span></pre>
+  <p>The dot means "the current thing". Inside <code>with</code> and <code>range</code> it changes: here <code>.host</code> is <code>.Values.db.host</code>. To reach the top again, use <code>$</code>, as in <code>$.Release.Name</code>. Forgetting the <code>$</code> is behind many "nil pointer" errors.</p>
+  <h3>Whitespace</h3>
+  <p>A line that holds only <code>{{ if }}</code> still leaves an empty line behind. A dash removes the whitespace on that side: <code>{{-</code> trims before, <code>-}}</code> trims after. The usual pattern is <code>{{- if … }}</code> on its own line. With pasted blocks, count the spaces: <code>nindent</code> takes the number of columns the block must start at, and a wrong number gives YAML that is invalid or, worse, valid with the key in the wrong place.</p>
+</section>
+
+<section id="release">
+  <h2>5. Releases, upgrades and rollbacks</h2>
+  <p>Every install, upgrade and rollback creates a new <b>revision</b>. Helm stores the rendered YAML and the values of each one in a Secret in the same namespace, named like <code>sh.helm.release.v1.coffee-api.v3</code>, and keeps the last 10 by default. A rollback reads an old record, applies it, and writes it as a <b>new</b> revision. History only moves forward.</p>
+  <p>Try it. Tag <code>9.9.9</code> does not exist, so its Pods can never start. Deploy it once with each waiting mode and compare.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Release history</span></div>
+    <div style="padding:16px" data-no-i18n>
+      <div id="pods" aria-label="Pods"></div>
+      <div class="scroll" style="padding:0"><table class="ops" id="hist" style="max-width:none"></table></div>
+    </div>
+    <div class="card-bottom"><span class="hint">two replicas, rolling update</span><span class="live" id="rlive"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <label class="f" for="rtag">Image tag</label>
+      <select id="rtag" style="margin-bottom:12px"><option>1.0.0</option><option>1.1.0</option><option value="9.9.9">9.9.9 (missing)</option></select>
+      <label class="f" for="rwait">Waiting mode</label>
+      <select id="rwait" style="margin-bottom:16px"><option value="">(no flag)</option><option value="--wait">--wait</option><option value="--rollback-on-failure">--rollback-on-failure</option></select>
+      <div class="row" style="margin:0"><button class="btn" id="rup">Install or upgrade</button><button class="btn" id="rdel">Uninstall</button></div>
+    </div>
+    <div class="panel"><pre id="readout" aria-live="polite"></pre></div>
+  </div>
+  <ul class="tight" style="margin-top:24px">
+    <li><b>No flag:</b> Helm reports <code>deployed</code> as soon as the API server accepts the YAML. The Pods may be broken and Helm will not know.</li>
+    <li><b><code>--wait</code>:</b> Helm waits until the Pods are ready or <code>--timeout</code> runs out, then marks the revision <code>failed</code>. The broken revision stays in the cluster.</li>
+    <li><b><code>--rollback-on-failure</code>:</b> waits too, then returns to the last good revision by itself. This is the one for pipelines.</li>
+  </ul>
+  <p>In the last two cases users notice nothing: a rolling update keeps the old Pods until the new ones are ready. That protection comes from your readiness probe, not from Helm.</p>
+  <h3>What if somebody changed the cluster by hand?</h3>
+  <p>For a release first installed with Helm 4, Helm uses server-side apply: the API server remembers which tool owns each field. If somebody ran <code>kubectl scale</code>, your next upgrade stops instead of silently undoing it:</p>
+<pre>Error: UPGRADE FAILED: conflict occurred while applying object coffee-dev/coffee-api
+apps/v1, Kind=Deployment: Apply failed with 1 conflict: conflict with "kubectl1.37.3"
+with subresource "scale" using apps/v1: .spec.replicas</pre>
+  <p>Read the field name, decide who is right, and put the correct value in Git. Then take the field back with <code>--force-conflicts</code>.</p>
+  <p class="callout">A rollback restores Kubernetes objects. It does not restore your database.</p>
+</section>
+
+<section id="hooks">
+  <h2>6. Hooks</h2>
+  <p>A hook is a normal object, usually a Job, with an annotation that tells Helm to run it at a given moment: <code>pre-install</code>, <code>post-install</code>, <code>pre-upgrade</code>, <code>post-upgrade</code>, <code>pre-rollback</code>, <code>pre-delete</code>, <code>test</code> and a few more. Helm waits for it, and a failed <code>pre-upgrade</code> Job stops the upgrade before any Pod changes.</p>
+<pre>metadata:
+  name: <span class="k">{{ include "coffee-api.fullname" . }}</span>-migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"          <span class="c2"># lower runs first</span>
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded</pre>
+  <p>The classic use is a database migration. Spring Boot can also run Flyway or Liquibase at startup, with a lock so only one Pod migrates. That is simpler, and fine for short migrations. Move to a hook Job when a migration is slow enough to hit the startup probe, or needs a database user with more rights than the app.</p>
+  <p>Two things to know. A <code>pre-install</code> hook runs before the chart's own ConfigMap and Secret exist, so it cannot read them. And hook objects are not part of the release: <code>helm uninstall</code> leaves them behind unless the delete policy removes them.</p>
+</section>
+
+<section id="deps">
+  <h2>7. Dependencies</h2>
+  <p>A chart can pull in other charts, called subcharts:</p>
+<pre><span class="c2"># Chart.yaml</span>
+dependencies:
+  - name: postgresql
+    version: ~1.4.0
+    repository: oci://registry.example.com/charts
+    condition: postgresql.enabled     <span class="c2"># let production turn it off</span>
+<span class="c2"># values.yaml: settings for a subchart go under its name</span>
+postgresql:
+  enabled: true
+  database: coffee</pre>
+  <p><code>helm dependency update</code> downloads them into <code>charts/</code> and writes the exact versions to <code>Chart.lock</code>. Commit the lock file. In a pipeline, use <code>helm dependency build</code>, which installs exactly what the lock file says.</p>
+  <p>Bundling a database is handy for dev and for a demo. In production, keep the database out of the app's chart: it has a different life cycle, and nobody wants <code>helm uninstall</code> near their data. Another good use is a <b>library chart</b> (<code>type: library</code>), which holds only helpers shared by all the services of a team.</p>
+</section>
+
+<section id="s0">
+  <p class="eyebrow">Part 2 · Lab: ship a Spring Boot API</p>
+  <h2>Before you start</h2>
+  <p>You will deploy <code>coffee-api</code>, a Spring Boot service with one endpoint, one setting and one secret. You need Docker or nerdctl, <code>kubectl</code>, Helm 4 and a local cluster: Rancher Desktop, Docker Desktop, kind or minikube. You do not need Java on your machine, because the image build brings its own.</p>
+<pre>helm version --short      <span class="c2"># v4.x</span>
+kubectl config current-context   <span class="c2"># make sure this is your LOCAL cluster</span></pre>
+  <p>By the end, the project looks like this:</p>
+<pre>coffee-api/
+├── pom.xml
+├── Dockerfile
+├── src/main/java/com/example/coffee/CoffeeApplication.java
+├── src/main/resources/application.yaml
+├── chart/               <span class="c2"># the Helm chart</span>
+└── env/                 <span class="c2"># one values file per environment</span>
+    ├── dev.yaml
+    └── prod.yaml</pre>
+  <p class="src">The lab was run from start to finish with Helm 4.3, Kubernetes 1.37, Spring Boot 4.2 and Java 25. Long outputs are shortened.</p>
+</section>
+
+<section id="s1">
+  <h2>Step 1. Write the Spring Boot app</h2>
+  <p>Two dependencies are enough: web, and Actuator for the health endpoints that Kubernetes will call.</p>
+  <div class="file">pom.xml</div>
+<pre>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;project xmlns="http://maven.apache.org/POM/4.0.0"&gt;
+  &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+  &lt;parent&gt;
+    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+    &lt;artifactId&gt;spring-boot-starter-parent&lt;/artifactId&gt;
+    &lt;version&gt;4.2.0&lt;/version&gt;
+  &lt;/parent&gt;
+
+  &lt;groupId&gt;com.example&lt;/groupId&gt;
+  &lt;artifactId&gt;coffee-api&lt;/artifactId&gt;
+  &lt;version&gt;1.0.0&lt;/version&gt;
+
+  &lt;properties&gt;
+    &lt;java.version&gt;25&lt;/java.version&gt;
+  &lt;/properties&gt;
+
+  &lt;dependencies&gt;
+    &lt;dependency&gt;
+      &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+      &lt;artifactId&gt;spring-boot-starter-webmvc&lt;/artifactId&gt;
+    &lt;/dependency&gt;
+    &lt;dependency&gt;
+      &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+      &lt;artifactId&gt;spring-boot-starter-actuator&lt;/artifactId&gt;
+    &lt;/dependency&gt;
+  &lt;/dependencies&gt;
+
+  &lt;build&gt;
+    &lt;finalName&gt;app&lt;/finalName&gt;
+    &lt;plugins&gt;
+      &lt;plugin&gt;
+        &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+        &lt;artifactId&gt;spring-boot-maven-plugin&lt;/artifactId&gt;
+      &lt;/plugin&gt;
+    &lt;/plugins&gt;
+  &lt;/build&gt;
+&lt;/project&gt;</pre>
+  <div class="file">src/main/java/com/example/coffee/CoffeeApplication.java</div>
+<pre>package com.example.coffee;
+
+import java.util.Map;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@SpringBootApplication
+@ConfigurationPropertiesScan
+public class CoffeeApplication {
+  public static void main(String[] args) {
+    SpringApplication.run(CoffeeApplication.class, args);
+  }
+}
+
+@ConfigurationProperties("coffee")
+record CoffeeProperties(String greeting, String supplierToken) {}
+
+@RestController
+class CoffeeController {
+  private final CoffeeProperties props;
+
+  CoffeeController(CoffeeProperties props) { this.props = props; }
+
+  @GetMapping("/api/coffee")
+  Map&lt;String, Object&gt; coffee() {
+    return Map.of(
+        "greeting", props.greeting(),
+        "tokenSet", !props.supplierToken().isBlank(),   <span class="c2">// never return the secret itself</span>
+        "pod", System.getenv().getOrDefault("HOSTNAME", "local"));
+  }
+}</pre>
+  <div class="file">src/main/resources/application.yaml</div>
+<pre>spring:
+  application:
+    name: coffee-api
+  lifecycle:
+    timeout-per-shutdown-phase: 20s  <span class="c2"> # time to finish requests in flight</span>
+
+server:
+  shutdown: graceful
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true                <span class="c2"> # /actuator/health/liveness and /readiness</span>
+
+coffee:
+  greeting: Hello from my laptop     <span class="c2"> # overridden by COFFEE_GREETING</span>
+  supplier-token: ""                 <span class="c2"> # overridden by COFFEE_SUPPLIERTOKEN</span></pre>
+  <p>Notice that the app knows nothing about Kubernetes or Helm. It reads properties, and Spring Boot lets an environment variable override any of them. The rule: replace dots with <code>_</code>, remove dashes, and use capitals. So <code>coffee.supplier-token</code> becomes <code>COFFEE_SUPPLIERTOKEN</code>, with no underscore in the middle of <code>SUPPLIERTOKEN</code>. These variables are the bridge between the chart and the app.</p>
+</section>
+
+<section id="s2">
+  <h2>Step 2. Build the image</h2>
+  <div class="file">Dockerfile</div>
+<pre><span class="c2"># 1. build the jar (the cache mount keeps ~/.m2 between builds)</span>
+FROM maven:3.9-eclipse-temurin-25 AS build
+WORKDIR /src
+COPY pom.xml .
+COPY src ./src
+RUN --mount=type=cache,target=/root/.m2 mvn -q package -DskipTests
+<span class="c2"># split it into layers, so a code change does not re-ship the dependencies</span>
+RUN java -Djarmode=tools -jar target/app.jar extract --layers --launcher --destination /layers
+
+<span class="c2"># 2. run it on a small JRE, as a non-root user</span>
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY --from=build /layers/dependencies/ ./
+COPY --from=build /layers/spring-boot-loader/ ./
+COPY --from=build /layers/snapshot-dependencies/ ./
+COPY --from=build /layers/application/ ./
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]</pre>
+  <p>Two details matter later. The user is a number, <code>10001</code>, because Kubernetes can only check <code>runAsNonRoot</code> against a number. And <code>MaxRAMPercentage=75</code> sizes the heap from the container's memory limit, so when you change the limit in <code>values.yaml</code>, the heap follows.</p>
+  <p>Now build it where your cluster can see it. This differs per tool:</p>
+  <table class="ops">
+    <thead><tr><th>Cluster</th><th>Command</th></tr></thead>
+    <tbody>
+      <tr><td>Docker Desktop, or Rancher Desktop with dockerd</td><td><code>docker build -t coffee-api:1.0.0 .</code></td></tr>
+      <tr><td>Rancher Desktop with containerd</td><td><code>nerdctl --namespace k8s.io build -t coffee-api:1.0.0 .</code></td></tr>
+      <tr><td>kind</td><td><code>docker build -t coffee-api:1.0.0 .</code> then <code>kind load docker-image coffee-api:1.0.0</code></td></tr>
+      <tr><td>minikube</td><td><code>minikube image build -t coffee-api:1.0.0 .</code></td></tr>
+    </tbody>
+  </table>
+  <p>If you skip this and the cluster cannot find the image, you get <code>ImagePullBackOff</code> in step 9.</p>
+</section>
+
+<section id="s3">
+  <h2>Step 3. Describe the chart and its values</h2>
+  <p>Create <code>chart/templates/tests</code> and <code>env</code>, then start with the metadata.</p>
+<pre>mkdir -p chart/templates/tests env</pre>
+  <div class="file">chart/Chart.yaml</div>
+<pre>apiVersion: v2
+name: coffee-api
+description: A small Spring Boot API
+type: application
+version: 0.1.0       <span class="c2"> # the chart: bump it on every chart change</span>
+appVersion: "1.0.0"  <span class="c2"> # the app inside: the default image tag</span></pre>
+  <p>Next, decide what people may change. Treat <code>values.yaml</code> as an API: every key is a promise to support it, so expose only what really differs between environments.</p>
+  <div class="file">chart/values.yaml</div>
+<pre>replicaCount: 1
+
+image:
+  repository: coffee-api
+  tag: ""                 <span class="c2"> # empty means .Chart.AppVersion</span>
+  pullPolicy: IfNotPresent
+
+config:                   <span class="c2"> # plain settings, become a ConfigMap</span>
+  COFFEE_GREETING: Hello from Helm
+
+secret:
+  existingSecret: ""      <span class="c2"> # name of a Secret you manage yourself</span>
+  supplierToken: ""       <span class="c2"> # or let the chart create one (dev only)</span>
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  host: coffee.localhost
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPU: 70
+
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 512Mi }</pre>
+  <p>There is a memory limit but no CPU limit. A JVM needs a burst of CPU to start, and a low CPU limit can turn a 5-second start into a minute. The memory limit protects the node.</p>
+  <p>Finally, a schema. Without it, <code>port: http</code> or <code>replicaCount: "two"</code> travels all the way to the cluster before it fails.</p>
+  <div class="file">chart/values.schema.json</div>
+<pre>{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["image", "service"],
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 0 },
+    "config": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    }
+  }
+}</pre>
+</section>
+
+<section id="s4">
+  <h2>Step 4. Write the helpers</h2>
+  <p>Names and labels repeat in every file, so define them once.</p>
+  <div class="file">chart/templates/_helpers.tpl</div>
+<pre><span class="c2">{{/* Name of every object: the release name, plus the chart name if it is not already in it */}}</span>
+<span class="k">{{- define "coffee-api.fullname" -}}</span>
+<span class="k">{{- if contains .Chart.Name .Release.Name -}}</span>
+<span class="k">{{- .Release.Name | trunc 63 | trimSuffix "-" -}}</span>
+<span class="k">{{- else -}}</span>
+<span class="k">{{- printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" -}}</span>
+<span class="k">{{- end -}}</span>
+<span class="k">{{- end -}}</span>
+
+<span class="c2">{{/* Selector labels: must never change after the first install */}}</span>
+<span class="k">{{- define "coffee-api.selectorLabels" -}}</span>
+app.kubernetes.io/name: <span class="k">{{ .Chart.Name }}</span>
+app.kubernetes.io/instance: <span class="k">{{ .Release.Name }}</span>
+<span class="k">{{- end -}}</span>
+
+<span class="c2">{{/* Labels for every object */}}</span>
+<span class="k">{{- define "coffee-api.labels" -}}</span>
+<span class="k">{{ include "coffee-api.selectorLabels" . }}</span>
+app.kubernetes.io/version: <span class="k">{{ .Values.image.tag | default .Chart.AppVersion | quote }}</span>
+app.kubernetes.io/managed-by: <span class="k">{{ .Release.Service }}</span>
+helm.sh/chart: <span class="k">{{ .Chart.Name }}</span>-<span class="k">{{ .Chart.Version }}</span>
+<span class="k">{{- end -}}</span>
+
+<span class="c2">{{/* The Secret to read: yours, or the one this chart creates */}}</span>
+<span class="k">{{- define "coffee-api.secretName" -}}</span>
+<span class="k">{{- .Values.secret.existingSecret | default (include "coffee-api.fullname" .) -}}</span>
+<span class="k">{{- end -}}</span></pre>
+  <p>Names include the release name, so you can install the chart twice in one namespace without a clash. Labels come in two groups on purpose. A Deployment's selector is <b>immutable</b>: if a version number gets into it, the first upgrade that changes the version fails with <code>field is immutable</code>.</p>
+</section>
+
+<section id="s5">
+  <h2>Step 5. Template the config and the Secret</h2>
+  <div class="file">chart/templates/config.yaml</div>
+<pre>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+  labels: <span class="k">{{- include "coffee-api.labels" . | nindent 4 }}</span>
+data:
+  <span class="k">{{- range $key, $value := .Values.config }}</span>
+  <span class="k">{{ $key }}</span>: <span class="k">{{ $value | quote }}</span>
+  <span class="k">{{- end }}</span>
+<span class="k">{{- if not .Values.secret.existingSecret }}</span>
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: <span class="k">{{ include "coffee-api.secretName" . }}</span>
+  labels: <span class="k">{{- include "coffee-api.labels" . | nindent 4 }}</span>
+stringData:
+  supplier-token: <span class="k">{{ required "Set secret.supplierToken or secret.existingSecret" .Values.secret.supplierToken | quote }}</span>
+<span class="k">{{- end }}</span></pre>
+  <p>The <code>range</code> loop turns every key under <code>config</code> into an environment variable. A new Spring setting then needs only a line in a values file, and no template change.</p>
+  <p>The Secret has two modes. In dev, the chart creates it from a value. In production, you create the Secret outside the chart and pass only its name. Why not always use a value? Because Helm stores all values in the release record, so anyone who can read Secrets in the namespace can print the token with <code>helm get values</code>, even for old revisions. And the values file would put it in Git.</p>
+</section>
+
+<section id="s6">
+  <h2>Step 6. Template the Deployment</h2>
+  <p>This is the heart of the chart.</p>
+  <div class="file">chart/templates/deployment.yaml</div>
+<pre>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+  labels: <span class="k">{{- include "coffee-api.labels" . | nindent 4 }}</span>
+spec:
+  <span class="k">{{- if not .Values.autoscaling.enabled }}</span>
+  replicas: <span class="k">{{ .Values.replicaCount }}</span>
+  <span class="k">{{- end }}</span>
+  selector:
+    matchLabels: <span class="k">{{- include "coffee-api.selectorLabels" . | nindent 6 }}</span>
+  template:
+    metadata:
+      labels: <span class="k">{{- include "coffee-api.labels" . | nindent 8 }}</span>
+      annotations:
+        checksum/config: <span class="k">{{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}</span>
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: app
+          image: "<span class="k">{{ .Values.image.repository }}</span>:<span class="k">{{ .Values.image.tag | default .Chart.AppVersion }}</span>"
+          imagePullPolicy: <span class="k">{{ .Values.image.pullPolicy }}</span>
+          ports:
+            - { name: http, containerPort: 8080 }
+          envFrom:
+            - configMapRef:
+                name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+          env:
+            - name: COFFEE_SUPPLIERTOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: <span class="k">{{ include "coffee-api.secretName" . }}</span>
+                  key: supplier-token
+          startupProbe:           <span class="c2"> # a JVM may need time to start: up to 30 x 2s</span>
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          lifecycle:
+            preStop:              <span class="c2"> # let the Service stop sending traffic first</span>
+              sleep: { seconds: 5 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources: <span class="k">{{- toYaml .Values.resources | nindent 12 }}</span></pre>
+  <p>Four parts deserve a closer look:</p>
+  <ul class="tight">
+    <li><b><code>checksum/config</code>.</b> Pods read environment variables only when they start. Changing a ConfigMap alone restarts nothing. This line puts a hash of the config into the Pod template, so a new config means a new template, and that means a rolling update.</li>
+    <li><b>No <code>replicas</code> when autoscaling is on.</b> Otherwise each upgrade would fight the autoscaler over the same number.</li>
+    <li><b>Three probes.</b> The startup probe gives the JVM up to 60 seconds. After that, liveness restarts a stuck app, and readiness takes a busy one out of the Service. Keep the database out of the liveness check, or a short database outage restarts every Pod at once.</li>
+    <li><b>A calm shutdown.</b> The <code>preStop</code> sleep (5 s) lets the Service stop sending traffic, then Spring finishes open requests (up to 20 s). Both must fit in <code>terminationGracePeriodSeconds</code> (40 s).</li>
+  </ul>
+</section>
+
+<section id="s7">
+  <h2>Step 7. Add the Service and the optional parts</h2>
+  <div class="file">chart/templates/service.yaml</div>
+<pre>apiVersion: v1
+kind: Service
+metadata:
+  name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+  labels: <span class="k">{{- include "coffee-api.labels" . | nindent 4 }}</span>
+spec:
+  type: <span class="k">{{ .Values.service.type }}</span>
+  selector: <span class="k">{{- include "coffee-api.selectorLabels" . | nindent 4 }}</span>
+  ports:
+    - { name: http, port: <span class="k">{{ .Values.service.port }}</span>, targetPort: http }</pre>
+  <p>The Ingress and the autoscaler are wrapped in one big <code>if</code>. When it is false, the file renders to nothing and Helm skips it.</p>
+  <div class="file">chart/templates/ingress.yaml</div>
+<pre><span class="k">{{- if .Values.ingress.enabled }}</span>
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+  labels: <span class="k">{{- include "coffee-api.labels" . | nindent 4 }}</span>
+spec:
+  <span class="k">{{- with .Values.ingress.className }}</span>
+  ingressClassName: <span class="k">{{ . }}</span>
+  <span class="k">{{- end }}</span>
+  rules:
+    - host: <span class="k">{{ .Values.ingress.host | quote }}</span>
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+                port: { name: http }
+<span class="k">{{- end }}</span></pre>
+  <div class="file">chart/templates/hpa.yaml</div>
+<pre><span class="k">{{- if .Values.autoscaling.enabled }}</span>
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+  labels: <span class="k">{{- include "coffee-api.labels" . | nindent 4 }}</span>
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: <span class="k">{{ include "coffee-api.fullname" . }}</span>
+  minReplicas: <span class="k">{{ .Values.autoscaling.minReplicas }}</span>
+  maxReplicas: <span class="k">{{ .Values.autoscaling.maxReplicas }}</span>
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: <span class="k">{{ .Values.autoscaling.targetCPU }}</span> }
+<span class="k">{{- end }}</span></pre>
+  <p>Two small files make the chart pleasant to use: a message after each install, and a test that calls the API from inside the cluster.</p>
+  <div class="file">chart/templates/NOTES.txt</div>
+<pre><span class="k">{{ .Chart.Name }}</span> <span class="k">{{ .Values.image.tag | default .Chart.AppVersion }}</span> is installed as "<span class="k">{{ .Release.Name }}</span>".
+<span class="k">{{ if .Values.ingress.enabled }}</span>
+  curl http://<span class="k">{{ .Values.ingress.host }}</span>/api/coffee
+<span class="k">{{ else }}</span>
+  kubectl -n <span class="k">{{ .Release.Namespace }}</span> port-forward svc/<span class="k">{{ include "coffee-api.fullname" . }}</span> 8080:<span class="k">{{ .Values.service.port }}</span>
+  curl http://localhost:8080/api/coffee
+<span class="k">{{ end }}</span></pre>
+  <div class="file">chart/templates/tests/smoke.yaml</div>
+<pre>apiVersion: v1
+kind: Pod
+metadata:
+  name: <span class="k">{{ include "coffee-api.fullname" . }}</span>-smoke
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+    - name: curl
+      image: curlimages/curl:8.17.0
+      args: ["-fsS", "http://<span class="k">{{ include "coffee-api.fullname" . }}</span>:<span class="k">{{ .Values.service.port }}</span>/api/coffee"]</pre>
+</section>
+
+<section id="s8">
+  <h2>Step 8. Check the chart without installing it</h2>
+  <p>Write the dev values. Only what differs from the defaults goes here:</p>
+  <div class="file">env/dev.yaml</div>
+<pre>config:
+  COFFEE_GREETING: Hello from dev
+secret:
+  supplierToken: dev-token</pre>
+  <p>Then check in three stages, from fast to thorough:</p>
+<pre><span class="c2"># 1. obvious mistakes</span>
+helm lint chart -f env/dev.yaml
+
+<span class="c2"># 2. read the YAML yourself, no cluster needed</span>
+helm template coffee-api chart -f env/dev.yaml
+helm template coffee-api chart -f env/dev.yaml --show-only templates/deployment.yaml
+
+<span class="c2"># 3. let the real API server validate it, still changing nothing</span>
+kubectl create namespace coffee-dev
+helm upgrade --install coffee-api chart -n coffee-dev -f env/dev.yaml \
+  --dry-run=server --hide-secret</pre>
+  <p>Now run it without the values file, to see <code>required</code> at work:</p>
+<pre>$ helm template coffee-api chart
+Error: execution error at (coffee-api/templates/deployment.yaml:16:28):
+Set secret.supplierToken or secret.existingSecret</pre>
+  <p>Why does it blame <code>deployment.yaml</code>, when <code>required</code> is in <code>config.yaml</code>? Because the checksum line renders <code>config.yaml</code> from inside the Deployment. Errors point at the file that was being rendered, so read the message first and the position second.</p>
+</section>
+
+<section id="s9">
+  <h2>Step 9. Install and call the API</h2>
+<pre>$ helm upgrade --install coffee-api chart -n coffee-dev --create-namespace \
+    -f env/dev.yaml --wait --timeout 3m
+Release "coffee-api" does not exist. Installing it now.
+NAME: coffee-api
+NAMESPACE: coffee-dev
+STATUS: deployed
+REVISION: 1
+...
+$ kubectl -n coffee-dev get deploy,pod,svc,cm,secret
+deployment.apps/coffee-api             1/1     1            1
+pod/coffee-api-b574c4c48-dlzxw         1/1     Running      0
+service/coffee-api                     ClusterIP   10.43.4.14   80/TCP
+configmap/coffee-api                   1
+secret/coffee-api                      Opaque               1
+secret/sh.helm.release.v1.coffee-api.v1   helm.sh/release.v1   1</pre>
+  <p><code>upgrade --install</code> installs the first time and upgrades after that, so one command works in every situation. The last line is Helm's record of revision 1.</p>
+  <p>Call it. Keep the port-forward running in a second terminal:</p>
+<pre>$ kubectl -n coffee-dev port-forward svc/coffee-api 8080:80
+$ curl http://localhost:8080/api/coffee
+{"pod":"coffee-api-b574c4c48-dlzxw","tokenSet":true,"greeting":"Hello from dev"}</pre>
+  <p>The greeting traveled a long way: <code>env/dev.yaml</code>, then the ConfigMap, then the variable <code>COFFEE_GREETING</code>, then the property <code>coffee.greeting</code>, then your controller. Now let the chart test itself:</p>
+<pre>$ helm test coffee-api -n coffee-dev --logs
+TEST SUITE:     coffee-api-smoke
+Phase:          Succeeded</pre>
+</section>
+
+<section id="s10">
+  <h2>Step 10. Change a setting</h2>
+  <p>Change the greeting and run two replicas, without touching the app:</p>
+<pre>$ helm upgrade coffee-api chart -n coffee-dev -f env/dev.yaml \
+    --set config.COFFEE_GREETING="Xin chao" --set replicaCount=2 --wait
+$ kubectl -n coffee-dev get rs
+NAME                    DESIRED   CURRENT   READY   AGE
+coffee-api-56fcd75874   2         2         2       14s
+coffee-api-b574c4c48    0         0         0       33s</pre>
+  <p>There is a new ReplicaSet, so the Pods were replaced and the new greeting is live. Port-forward follows one Pod, so restart it before you <code>curl</code> again.</p>
+  <p>Want to see why? Delete the <code>checksum/config</code> line, change only the greeting, and upgrade. Helm says <code>deployed</code>, the ConfigMap is new, and the app still answers with the old text. Put the line back.</p>
+</section>
+
+<section id="s11">
+  <h2>Step 11. Break it, then roll back</h2>
+  <p>Deploy an image that does not exist. This time keep the full set of values:</p>
+<pre>$ helm upgrade coffee-api chart -n coffee-dev -f env/dev.yaml \
+    --set config.COFFEE_GREETING="Xin chao" --set replicaCount=2 \
+    --set image.tag=9.9.9 --wait --timeout 25s
+Error: UPGRADE FAILED: resource Deployment/coffee-dev/coffee-api not ready.
+context deadline exceeded
+
+$ kubectl -n coffee-dev get pod
+coffee-api-56fcd75874-9vwgm   1/1     Running            0          43s
+coffee-api-56fcd75874-n95td   1/1     Running            0          34s
+coffee-api-767cb6c45f-crl98   0/1     ImagePullBackOff   0          25s</pre>
+  <p>The upgrade failed, yet <code>curl</code> still works: the old Pods stay until a new one is ready. Look at the history and go back:</p>
+<pre>$ helm history coffee-api -n coffee-dev
+REVISION   STATUS       DESCRIPTION
+1          superseded   Install complete
+2          deployed     Upgrade complete
+3          failed       Upgrade "coffee-api" failed: ... not ready
+
+$ helm rollback coffee-api 2 -n coffee-dev --wait
+Rollback was a success! Happy Helming!</pre>
+  <p>Always name the revision. Without a number, Helm goes back exactly one revision, and after a few failures the previous one may be broken too.</p>
+  <p>Now run the same broken upgrade with <code>--rollback-on-failure</code> in place of <code>--wait</code>. The history shows revision 5 <code>failed</code> and revision 6 <code>deployed</code> with the note "Rollback to 4". Helm cleaned up by itself, and the command still exits with an error, so your pipeline turns red.</p>
+</section>
+
+<section id="s12">
+  <h2>Step 12. Package and publish the chart</h2>
+  <p>Production should not install from a folder on your laptop. Package the chart, and push it to the same kind of registry that holds your images. A local registry is enough to practice:</p>
+<pre>docker run -d --name registry -p 5001:5000 registry:2   <span class="c2"># or nerdctl</span>
+
+$ helm package chart
+Successfully packaged chart and saved it to: coffee-api-0.1.0.tgz
+$ helm push coffee-api-0.1.0.tgz oci://localhost:5001/charts --plain-http
+Pushed: localhost:5001/charts/coffee-api:0.1.0
+Digest: sha256:9f404d5921cb...
+$ helm show chart oci://localhost:5001/charts/coffee-api --version 0.1.0 --plain-http</pre>
+  <p><code>--plain-http</code> is only for this local registry. With a real one, log in first with <code>helm registry login</code>. Never push different content under the same version: bump <code>version</code> instead, or nobody can tell what is running.</p>
+  <p>In a pipeline, the whole flow is a few lines. Run the first part for every pull request and the second after a merge:</p>
+<pre><span class="c2"># on every pull request</span>
+helm lint chart -f env/prod.yaml --strict
+helm template coffee-api chart -f env/prod.yaml &gt; /dev/null
+
+<span class="c2"># after merge: $TAG is the app version that was just built and pushed</span>
+helm package chart --app-version "$TAG" --version "0.1.$BUILD_NUMBER"
+helm push coffee-api-0.1.$BUILD_NUMBER.tgz oci://registry.example.com/charts
+helm upgrade --install coffee-api oci://registry.example.com/charts/coffee-api \
+  --version "0.1.$BUILD_NUMBER" -n coffee-prod -f env/prod.yaml \
+  --rollback-on-failure --timeout 5m</pre>
+  <p>If you use Argo CD, the last command disappears: Argo CD watches Git, renders the chart itself and applies it. Then <code>helm list</code> shows nothing, and you roll back with a Git revert.</p>
+</section>
+
+<section id="s13">
+  <h2>Step 13. Deploy to production</h2>
+  <p>We play production in a second namespace. Same chart, same image, another values file:</p>
+  <div class="file">env/prod.yaml</div>
+<pre>config:
+  COFFEE_GREETING: Hello from production
+secret:
+  existingSecret: coffee-supplier
+ingress:
+  enabled: true
+  className: traefik       <span class="c2"> # use the class your cluster has: kubectl get ingressclass</span>
+autoscaling:
+  enabled: true
+resources:
+  requests: { cpu: 250m }  <span class="c2"> # memory keeps the chart default</span></pre>
+  <p>Create the Secret first, outside the chart, then install the published package:</p>
+<pre>kubectl create namespace coffee-prod
+kubectl -n coffee-prod create secret generic coffee-supplier \
+  --from-literal=supplier-token=prod-token
+
+$ helm upgrade --install coffee-api oci://localhost:5001/charts/coffee-api \
+    --version 0.1.0 --plain-http -n coffee-prod -f env/prod.yaml \
+    --rollback-on-failure --timeout 3m
+$ kubectl -n coffee-prod get deploy,hpa,ingress
+deployment.apps/coffee-api        2/2     2     2
+horizontalpodautoscaler/coffee-api   Deployment/coffee-api   cpu: &lt;unknown&gt;/70%   2   5
+ingress/coffee-api                traefik   coffee.localhost   80
+$ curl http://coffee.localhost/api/coffee
+{"tokenSet":true,"pod":"coffee-api-7878f6c89c-fjfvd","greeting":"Hello from production"}</pre>
+  <p>Two Pods run, although <code>replicaCount</code> is 1, because the autoscaler owns that number now. <code>&lt;unknown&gt;</code> is normal for the first minute. If it stays, the cluster has no metrics server. The <code>curl</code> needs an Ingress controller: Rancher Desktop has Traefik built in, while kind and minikube need you to enable one.</p>
+  <p>One gap to remember: the checksum covers only the config this chart creates. If you change <code>coffee-supplier</code>, the Pods keep the old token until you run <code>kubectl rollout restart deploy/coffee-api</code>.</p>
+</section>
+
+<section id="s14">
+  <h2>Step 14. Clean up</h2>
+<pre>helm uninstall coffee-api -n coffee-prod
+helm uninstall coffee-api -n coffee-dev
+kubectl delete namespace coffee-dev coffee-prod
+docker rm -f registry</pre>
+  <p><code>helm uninstall</code> removes what the chart created and the release history with it, so there is no rollback afterwards. Add <code>--keep-history</code> if you may need one. Your hand-made Secret <code>coffee-supplier</code> survives the uninstall, because Helm never owned it; deleting the namespace removes it.</p>
+  <p>Ready for more? Three exercises: add a <code>config.LOGGING_LEVEL_ROOT</code> setting for dev, add a PodDisruptionBudget that renders only when there are two or more replicas, and add PostgreSQL as a dependency that production turns off.</p>
+</section>
+
+<section id="errors">
+  <h2>Errors you will meet</h2>
+  <table class="ops wide">
+    <thead><tr><th>Message</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td><code>values don't meet the specifications of the schema</code></td><td>A value has the wrong type, for example a number where the app expects text</td><td>Fix the value, or pass it with <code>--set-string</code></td></tr>
+      <tr><td><code>nil pointer evaluating interface {}.host</code></td><td>The parent key is missing, or the dot changed inside <code>with</code> or <code>range</code></td><td>Add a default in <code>values.yaml</code>, or start from <code>$</code></td></tr>
+      <tr><td><code>error converting YAML to JSON</code></td><td>The rendered YAML is broken, usually by indentation</td><td>Run <code>helm template --debug</code> and check the <code>nindent</code> numbers</td></tr>
+      <tr><td><code>exists and cannot be imported into the current release</code></td><td>The object already exists and Helm did not create it</td><td>Delete it, rename the release, or adopt it with <code>--take-ownership</code></td></tr>
+      <tr><td><code>cannot reuse a name that is still in use</code></td><td>You ran <code>helm install</code> a second time</td><td>Use <code>helm upgrade --install</code></td></tr>
+      <tr><td><code>another operation (install/upgrade/rollback) is in progress</code></td><td>An earlier run was killed halfway and left a <code>pending</code> revision</td><td>Make sure no other run is active, then <code>helm rollback</code> to the last good revision</td></tr>
+      <tr><td><code>conflict occurred while applying object</code></td><td>Another tool owns that field</td><td>Put the right value in Git, then use <code>--force-conflicts</code></td></tr>
+      <tr><td><code>context deadline exceeded</code></td><td>The Pods were not ready in time</td><td>Helm is only the messenger: use <code>kubectl describe pod</code> and <code>kubectl logs</code></td></tr>
+    </tbody>
+  </table>
+  <p>Three commands show what Helm really did: <code>helm get manifest</code> (the YAML it applied), <code>helm get values --all</code> (the merged values) and <code>helm history</code>.</p>
+</section>
+
+<section id="checklist">
+  <h2>Checklist for a real service</h2>
+  <ul class="tight">
+    <li>The image tag is a fixed version, never <code>latest</code>. With <code>latest</code>, a rollback brings back the same broken image.</li>
+    <li>Secrets come from outside the chart: an existing Secret, External Secrets or Sealed Secrets.</li>
+    <li>Selector labels contain only the name and the instance.</li>
+    <li>Config changes restart the Pods through a checksum annotation.</li>
+    <li>Memory request and limit are set, and the JVM heap is a percentage of the limit.</li>
+    <li>Startup, readiness and liveness probes point at the Actuator health groups.</li>
+    <li>Pipelines use <code>upgrade --install --rollback-on-failure</code> with a <code>--timeout</code> longer than a normal rollout.</li>
+    <li>Database migrations stay compatible with the previous app version, so a rollback still works.</li>
+    <li>There is one values file per environment, in Git, with only the differences.</li>
+  </ul>
+  <p><b>Helm or Kustomize?</b> Use Helm when others install your app, or when you want versions, a history and rollbacks. Use Kustomize when you only patch a few of your own manifests. See <a href="../k8s-devops-advanced/k8s-devops-advanced.html">Kubernetes DevOps and Advanced</a> for Kustomize and GitOps, and <a href="../k8s-scheduling-scaling/k8s-scheduling-scaling.html">Kubernetes Scheduling and Scaling</a> for probes and autoscaling.</p>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <p class="src">Based on the official <a href="https://helm.sh/docs/">Helm documentation</a>, the <a href="https://docs.spring.io/spring-boot/">Spring Boot reference</a> and the <a href="https://kubernetes.io/docs/concepts/">Kubernetes documentation</a>, plus a real run of the lab. The text and the demos are original. Figures 1 and 3 are simplified simulations.</p>
+</section>
+
+</main>
+
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var BASE = { 'replicaCount': 1, 'image.tag': '', 'config.COFFEE_GREETING': 'Hello from Helm', 'secret.existingSecret': '', 'secret.supplierToken': '', 'service.port': 80, 'ingress.enabled': false, 'ingress.className': '', 'ingress.host': 'coffee.localhost', 'autoscaling.enabled': false, 'autoscaling.minReplicas': 2, 'autoscaling.maxReplicas': 5, 'resources.requests.cpu': '100m', 'resources.requests.memory': '256Mi' };
+  var FILES = {
+    none: {},
+    dev: { 'config.COFFEE_GREETING': 'Hello from dev', 'secret.supplierToken': 'dev-token' },
+    prod: { 'config.COFFEE_GREETING': 'Hello from production', 'secret.existingSecret': 'coffee-supplier', 'ingress.enabled': true, 'ingress.className': 'traefik', 'autoscaling.enabled': true, 'resources.requests.cpu': '250m' }
+  };
+  function parse(s) {
+    var o = {};
+    s.split(',').forEach(function (p) {
+      var i = p.indexOf('='); if (i < 1) return;
+      var v = p.slice(i + 1).trim();
+      o[p.slice(0, i).trim()] = v === 'true' ? true : v === 'false' ? false : /^-?(0|[1-9]\d*)$/.test(v) ? +v : v;
+    });
+    return o;
+  }
+  function line(t, src) { return '<span class="ln ' + (src || '') + '">' + esc(t) + '</span>'; }
+  function render() {
+    var v = {}, src = {}, unknown = [], k;
+    for (k in BASE) { v[k] = BASE[k]; src[k] = ''; }
+    var f = FILES[$('vfile').value]; for (k in f) { v[k] = f[k]; src[k] = 'f'; }
+    var s = parse($('vset').value); for (k in s) { if (!(k in BASE) && !/^config\.\w+$/.test(k)) unknown.push(k); v[k] = s[k]; src[k] = 's'; }
+    $('vals').innerHTML = Object.keys(v).map(function (k) { return line(k + ': ' + (typeof v[k] === 'string' ? JSON.stringify(v[k]) : v[k]), src[k]); }).join('');
+
+    var err = [];
+    ['replicaCount', 'service.port'].forEach(function (k) { if (typeof v[k] !== 'number') err.push("- at '/" + k.replace('.', '/') + "': got " + (typeof v[k]) + ', want integer'); });
+    for (k in v) if (/^config\./.test(k) && typeof v[k] !== 'string') err.push("- at '/" + k.replace('.', '/') + "': got " + (typeof v[k]) + ', want string');
+    if (err.length) { fail("Error: values don't meet the specifications of the\nschema(s) in the following chart(s):\ncoffee-api:\n" + err.join('\n')); return; }
+    if (!v['secret.existingSecret'] && !v['secret.supplierToken']) { fail('Error: execution error at\n(coffee-api/templates/deployment.yaml:16:28):\nSet secret.supplierToken or secret.existingSecret'); return; }
+
+    var out = [], objs = ['ConfigMap'];
+    function L(t, k) { out.push(line(t, k ? src[k] : '')); }
+    L('kind: ConfigMap'); L('data:');
+    for (k in v) if (/^config\./.test(k)) L('  ' + k.slice(7) + ': ' + JSON.stringify(v[k]), k);
+    var own = !v['secret.existingSecret'];
+    if (own) { objs.push('Secret'); L('---'); L('kind: Secret'); L('stringData:'); L('  supplier-token: ' + JSON.stringify(String(v['secret.supplierToken'])), 'secret.supplierToken'); }
+    objs.push('Service'); L('---'); L('kind: Service'); L('spec:'); L('  ports: [{ port: ' + v['service.port'] + ', targetPort: http }]', 'service.port');
+    objs.push('Deployment'); L('---'); L('kind: Deployment'); L('spec:');
+    if (!v['autoscaling.enabled']) L('  replicas: ' + v.replicaCount, 'replicaCount');
+    L('  template:'); L('    spec:'); L('      containers:'); L('        - name: app');
+    L('          image: "coffee-api:' + (v['image.tag'] || '1.0.0') + '"', 'image.tag');
+    L('          env: # COFFEE_SUPPLIERTOKEN'); L('            secret: ' + (own ? 'coffee-api' : v['secret.existingSecret']), 'secret.existingSecret');
+    L('          resources:'); L('            requests:');
+    L('              cpu: ' + v['resources.requests.cpu'], 'resources.requests.cpu'); L('              memory: ' + v['resources.requests.memory'], 'resources.requests.memory');
+    if (v['autoscaling.enabled']) { objs.push('HPA'); L('---'); L('kind: HorizontalPodAutoscaler', 'autoscaling.enabled'); L('spec:'); L('  minReplicas: ' + v['autoscaling.minReplicas'], 'autoscaling.minReplicas'); L('  maxReplicas: ' + v['autoscaling.maxReplicas'], 'autoscaling.maxReplicas'); }
+    if (v['ingress.enabled']) { objs.push('Ingress'); L('---'); L('kind: Ingress', 'ingress.enabled'); L('spec:'); if (v['ingress.className']) L('  ingressClassName: ' + v['ingress.className'], 'ingress.className'); L('  rules: [{ host: "' + v['ingress.host'] + '" }]', 'ingress.host'); }
+    $('yaml').innerHTML = out.join('');
+    $('plive').textContent = objs.length + ' objects' + (unknown.length ? ' · ignored: ' + unknown.join(', ') : ''); $('plive').className = 'live' + (unknown.length ? ' no' : '');
+  }
+  function fail(m) { $('yaml').innerHTML = '<span class="no">' + esc(m) + '</span>'; $('plive').textContent = 'render failed, nothing sent to the cluster'; $('plive').className = 'live no'; }
+  $('vfile').addEventListener('change', render); $('vset').addEventListener('input', render);
+  $('presets').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { $('vset').value = b.dataset.s; render(); } });
+  render();
+
+  // ---- Fig 3: release history ----
+  var revs = [], good = null, bad = null, log = '';
+  function deployed() { return revs.filter(function (r) { return r.st === 'deployed'; })[0]; }
+  function push(tag, desc) { var r = { n: revs.length ? revs[revs.length - 1].n + 1 : 1, tag: tag, st: '', desc: desc }; revs.push(r); return r; }
+  function settle(r) { revs.forEach(function (x) { if (x !== r && x.st === 'deployed') x.st = 'superseded'; }); r.st = 'deployed'; }
+  function run(tag) { if (tag === '9.9.9') { bad = tag; return false; } good = tag; bad = null; return true; }
+  function apply(tag, mode, what, cmd) {
+    var first = !revs.length, prev = deployed(), r = push(tag, what + ' complete'), ok = run(tag);
+    log = '$ ' + cmd + '\n';
+    if (ok || !mode) {
+      settle(r);
+      log += 'STATUS: deployed\nREVISION: ' + r.n + (ok ? '' : '\n\nHelm says "deployed", but the new Pods cannot pull\ntheir image. Helm did not wait, so it does not know.');
+    } else {
+      r.st = 'failed'; r.desc = what + ' failed: not ready';
+      log += 'Error: ' + what.toUpperCase() + ' FAILED: not ready\ncontext deadline exceeded';
+      if (mode === '--rollback-on-failure') {
+        if (first) { revs = []; good = bad = null; log += '\n\nFirst install: there is no older revision,\nso Helm uninstalled everything.'; }
+        else if (prev) { var b = push(prev.tag, 'Rollback to ' + prev.n); if (!run(prev.tag)) { b.st = 'failed'; log += '\n\nRolled back to revision ' + prev.n + ', which is broken too.'; } else { settle(b); log += '\n\nRolled back to revision ' + prev.n + ', stored as revision ' + b.n + '.\nThe command still exits with an error.'; } }
+      } else log += '\n\nRevision ' + r.n + ' stays in the cluster.' + (good ? '\nThe old Pods keep serving. Roll back or fix it.' : '');
+    }
+    draw();
+  }
+  function pod(t, c) { return '<span class="pod ' + c + '">' + t + '</span>'; }
+  function draw() {
+    var p = '';
+    if (good) p += pod(good + ' ✓', 'new') + pod(good + ' ✓', 'new');
+    if (bad) p += pod(bad + ' ImagePullBackOff', 'bad') + (good ? '' : pod(bad + ' ImagePullBackOff', 'bad'));
+    $('pods').innerHTML = p || '<span class="hint">no Pods</span>';
+    $('hist').innerHTML = '<thead><tr><th>Revision</th><th>Status</th><th>Image</th><th>Description</th><th></th></tr></thead><tbody>' + (revs.length ? revs.slice(-10).map(function (r) {
+      return '<tr><td>' + r.n + '</td><td class="' + (r.st === 'deployed' ? 'ok' : r.st === 'failed' ? 'no' : '') + '">' + r.st + '</td><td class="mono">' + r.tag + '</td><td>' + r.desc + '</td><td><button class="btn sm" data-r="' + r.n + '">rollback ' + r.n + '</button></td></tr>';
+    }).join('') : '<tr><td colspan="5">Release not installed</td></tr>') + '</tbody>';
+    $('rlive').textContent = !revs.length ? 'not installed' : good ? 'users are served by ' + good : 'outage: no ready Pod'; $('rlive').className = 'live ' + (!revs.length ? '' : good ? 'ok' : 'no');
+    $('readout').textContent = log; $('rdel').disabled = !revs.length;
+  }
+  $('rup').addEventListener('click', function () { var t = $('rtag').value, m = $('rwait').value; apply(t, m, revs.length ? 'Upgrade' : 'Install', 'helm upgrade --install coffee-api chart \\\n    --set image.tag=' + t + (m ? ' ' + m : '')); });
+  $('rdel').addEventListener('click', function () { revs = []; good = bad = null; log = '$ helm uninstall coffee-api\nrelease "coffee-api" uninstalled\n\nThe history is gone too.'; draw(); });
+  $('hist').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var t = revs.filter(function (r) { return r.n === +b.dataset.r; })[0], m = $('rwait').value ? '--wait' : '';
+    var r = push(t.tag, 'Rollback to ' + t.n), ok = run(t.tag);
+    if (ok || !m) settle(r); else r.st = 'failed';
+    log = '$ helm rollback coffee-api ' + t.n + (m ? ' ' + m : '') + '\n' + (ok ? 'Rollback was a success! Happy Helming!\n\nRevision ' + t.n + ' was applied again, as revision ' + r.n + '.' : 'You went back to a broken revision.' + (m ? '\nError: context deadline exceeded' : ''));
+    draw();
+  });
+  log = 'Press "Install or upgrade" to create revision 1.'; draw();
+})();
+</script>
+<script>
+(function () {
+  var key = 'k8s-check:' + location.pathname, saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var boxes = document.querySelectorAll('.check input'), out = document.getElementById('prog');
+  function upd() {
+    var n = 0, o = {};
+    boxes.forEach(function (b) { if (b.checked) { n++; o[b.id] = 1; } b.closest('li').classList.toggle('done', b.checked); });
+    out.textContent = n + '/' + boxes.length + ' completed';
+    try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
+  }
+  boxes.forEach(function (b) { b.checked = !!saved[b.id]; b.addEventListener('change', upd); });
+  upd();
+})();
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
