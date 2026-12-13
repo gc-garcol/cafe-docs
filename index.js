@@ -1256,7 +1256,7 @@ const DOCS = [
     level: 'Beginner',
     tags: ['probability', 'bayes', 'prior', 'posterior', 'conditional probability', 'base rate', 'inference'],
     summary: 'Update a belief when evidence arrives. Count 1000 people and see why a positive test for a rare condition is usually a false alarm.',
-    related: ['Bloom Filter', 'Integrals'],
+    related: ['Bloom Filter', 'Integrals', 'Skill or Luck: The Two-Headed Coin'],
   },
   {
     title: 'Gaussian Distribution',
@@ -2769,7 +2769,7 @@ const DOCS = [
     level: 'Intermediate',
     tags: ['probability', 'puzzles', 'interview', 'expectation', 'markov chain', 'monte carlo', 'optimal stopping', 'kelly criterion'],
     summary: 'Ten classic interview puzzles, from HH versus HT to the broken stick and the hat check, each solved with one of five tools and checked by a live Monte Carlo run. Plus Kelly betting and the numbers to know by heart.',
-    related: ['Expectation, Variance and Covariance', 'Law of Large Numbers and the CLT', "Bayes' Theorem", 'Monte Carlo Pricing', 'Data Structures and Algorithms for Quants'],
+    related: ['Expectation, Variance and Covariance', 'Law of Large Numbers and the CLT', "Bayes' Theorem", 'Monte Carlo Pricing', 'Data Structures and Algorithms for Quants', 'Skill or Luck: The Two-Headed Coin'],
   },
   {
     title: 'Singular Value Decomposition',
@@ -2829,6 +2829,18 @@ const DOCS = [
     tags: ['kalman filter', 'state space model', 'filtering', 'time series', 'dynamic hedge ratio', 'bayesian updating', 'noise', 'forecasting'],
     summary: 'Track a hidden value from noisy observations by predicting, then correcting by a gain that weighs the two noise levels. Tune process and measurement noise, watch the gain settle, and see why a steady-state Kalman filter is an exponential moving average with a well-chosen weight.',
     related: ['Bayes\' Theorem', 'Gaussian Distribution', 'Cointegration and Pairs Trading', 'Linear Regression', 'Stationarity and Autocorrelation'],
+  },
+  {
+    title: 'Skill or Luck: The Two-Headed Coin',
+    path: 'content/math/skill-or-luck/skill-or-luck.html',
+    category: 'Mathematics',
+    topic: 'Math Dojo',
+    order: 53,
+    also: [{ category: 'Quant', topic: 'Math Dojo', order: 32 }],
+    level: 'Intermediate',
+    tags: ['bayes', 'probability', 'interview', 'trading', 'likelihood ratio', 'skill vs luck', 'log-odds', 'beta distribution'],
+    summary: 'Ten heads in a row from a jar of 1000 coins: rigged or lucky? Solve it with odds, then use the same update on traders and see why proving a 60% win rate takes 24 years of monthly results.',
+    related: ["Bayes' Theorem", 'Hypothesis Tests and p-values', 'Probability Puzzles'],
   },
 ];
 
