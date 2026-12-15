@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JVM Diagnostics with jcmd and jmap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --ok:#1d6b3a;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font:600 17px var(--sans);margin:28px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+.hl{background:rgba(191,69,32,.14);color:var(--accent);font-weight:600}
+
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+
+/* Lab */
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;border-bottom:1px solid var(--rule)}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.lab-grid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:0}
+.lab-side{padding:16px;border-right:1px solid var(--rule)}
+.lab-main{padding:16px;min-width:0}
+.lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.scen{display:grid;gap:6px;margin-bottom:18px}
+.scen button,.cmds button{min-height:38px;text-align:left;padding:6px 12px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.scen button:hover,.cmds button:hover{border-color:var(--ink)}
+.scen button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cmds{display:grid;gap:6px}
+.cmds button{font:500 12.5px var(--mono);padding:6px 10px}
+.cmds button.ran{border-color:var(--link)}
+.cmds button.hit{border-color:var(--ok);background:rgba(29,107,58,.07)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scn[hidden],.diag[hidden]{display:none}
+.sym{margin:0 0 12px;padding:10px 14px;background:var(--accent-tint);border:1px solid rgba(191,69,32,.25);border-radius:6px;font-size:14px}
+.ev{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:4px}
+.ev li{font-size:13.5px;padding:4px 10px 4px 28px;position:relative;color:var(--soft);border-radius:4px}
+.ev li::before{content:"";position:absolute;left:8px;top:10px;width:10px;height:10px;border:1.5px solid var(--rule-solid);border-radius:50%}
+.ev li.found{color:var(--ink);background:rgba(29,107,58,.07)}
+.ev li.found::before{background:var(--ok);border-color:var(--ok)}
+.ev li.found::after{content:attr(data-via);display:block;font:500 11px var(--mono);color:var(--ok)}
+.diag{margin:4px 0 12px;padding:12px 16px;border:1px solid var(--ok);border-left:3px solid var(--ok);border-radius:6px;background:#fff}
+.diag h3{margin:0 0 6px;font-size:15px;color:var(--ok)}
+.diag p{font-size:14px;margin:0 0 8px}
+.diag p:last-child{margin:0}
+.term{background:var(--ink);color:#eef0f4;border:0;border-radius:6px;min-height:260px;max-height:420px;overflow:auto;margin:0;font-size:12px;line-height:1.6;white-space:pre}
+.term .p{color:#9fb6e8}
+.term .hl{background:rgba(255,140,100,.18);color:#ffb59a}
+.term .cm{color:#a9b0c0;font-style:italic}
+.chartbox{margin:12px 0 0;border:1px solid var(--rule);border-radius:6px;padding:4px 8px 8px}
+.chartbox svg{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font:500 11px var(--mono);color:var(--muted);padding:4px 4px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:3px;display:inline-block}
+
+/* figures */
+.fig{margin:20px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
+.scroll svg{display:block;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 0 0}
+
+table.ops{border-collapse:collapse;width:100%;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:6px;font-size:14px}
+table.ops th,table.ops td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+.tscroll{overflow-x:auto}
+ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margin:6px 0}
+
+.cards{display:grid;grid-template-columns:1.1fr 1fr .9fr;gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:16px 18px}
+.stat .card-title{display:block;margin-bottom:6px}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+@media (max-width:860px){.lab-grid{grid-template-columns:1fr}.lab-side{border-right:0;border-bottom:1px solid var(--rule)}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · JVM performance</div>
+  <h1>JVM Diagnostics with jcmd and jmap</h1>
+  <p class="lede">A Java service is slow, stuck or eating memory, and you cannot restart it with a debugger. The JDK ships tools that attach to the running JVM and ask it what is wrong. This page shows how they work, which command answers which question, and how to read the output for memory leaks, deadlocks, hot threads and the other problems you meet in production.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=jcmd">#jcmd</a><a href="../../../../index.html#tag=jvm">#jvm</a><a href="../../../../index.html#tag=memory%20leak">#memory leak</a><a href="../../../../index.html#tag=deadlock">#deadlock</a></nav>
+</header>
+
+<section>
+  <h2>Diagnose a live JVM</h2>
+  <p>Pick an incident on the left. Each one is a service with a different problem. Run commands against it, read the output, and collect the evidence. When you have all of it, the diagnosis and the fix appear.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Choose an incident and read the symptom. The chart shows the last hour of heap and process memory.</li>
+      <li>Run commands. Some prove the problem, others show healthy numbers, which rules a cause out.</li>
+      <li>Each evidence item turns green when the command that proves it has run. The command buttons that found evidence turn green too.</li>
+      <li>Compare incidents: a heap leak and a native leak both grow memory, but only one of them shows in the heap.</li>
+    </ol>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Incident console · pid 41237</span></div>
+    <div class="lab-grid">
+      <div class="lab-side">
+        <p class="lbl">Incident</p>
+        <div class="scen" role="group" aria-label="Incident">
+          <button type="button" data-s="leak" aria-pressed="true">Heap memory leak</button>
+          <button type="button" data-s="deadlock" aria-pressed="false">Requests hang</button>
+          <button type="button" data-s="cpu" aria-pressed="false">CPU at 100%</button>
+          <button type="button" data-s="threads" aria-pressed="false">Thread leak</button>
+          <button type="button" data-s="meta" aria-pressed="false">Metaspace leak</button>
+          <button type="button" data-s="direct" aria-pressed="false">Killed with exit 137</button>
+        </div>
+        <p class="lbl">Run a command</p>
+        <div class="cmds" data-no-i18n>
+          <button type="button" data-c="jstat">jstat -gcutil</button>
+          <button type="button" data-c="heapinfo">GC.heap_info</button>
+          <button type="button" data-c="histo">GC.class_histogram</button>
+          <button type="button" data-c="threads">Thread.print</button>
+          <button type="button" data-c="top">top -H</button>
+          <button type="button" data-c="nmt">VM.native_memory</button>
+          <button type="button" data-c="meta">VM.metaspace</button>
+          <button type="button" data-c="dump">GC.heap_dump</button>
+        </div>
+      </div>
+      <div class="lab-main">
+        <div class="scn" data-s="leak">
+          <p class="sym"><b>Symptom:</b> latency climbs over a few hours, GC logs show back-to-back full GCs, and finally <code>OutOfMemoryError: Java heap space</code>. A restart fixes it for a day.</p>
+          <ul class="ev">
+            <li data-k="jstat" data-via="jstat -gcutil">The old generation stays near 100% even right after a full GC.</li>
+            <li data-k="histo" data-via="GC.class_histogram">One application class keeps gaining instances between two snapshots.</li>
+            <li data-k="dump" data-via="GC.heap_dump + MAT">A heap dump shows what keeps those objects reachable.</li>
+          </ul>
+          <div class="diag" hidden>
+            <h3>Diagnosis: unbounded cache</h3>
+            <p>A static <code>OrderCache</code> puts every order snapshot into a <code>ConcurrentHashMap</code> and never removes it. The map is reachable from a static field, which is a GC root, so nothing in it can be collected.</p>
+            <p>Fix: bound the cache (a size limit and an expiry, for example with Caffeine), or remove entries when the order is closed. Then check that the old generation drops back after each full GC.</p>
+          </div>
+        </div>
+        <div class="scn" data-s="deadlock" hidden>
+          <p class="sym"><b>Symptom:</b> some transfer requests never return. CPU is almost idle, the heap is fine, and the request threads pile up one by one until the pool is exhausted.</p>
+          <ul class="ev">
+            <li data-k="top" data-via="top -H">The process uses almost no CPU, so the threads are waiting, not working.</li>
+            <li data-k="threads" data-via="Thread.print">The thread dump reports a Java-level deadlock between two threads.</li>
+          </ul>
+          <div class="diag" hidden>
+            <h3>Diagnosis: lock ordering deadlock</h3>
+            <p>Two threads call <code>transfer(a, b)</code> and <code>transfer(b, a)</code> at the same time. Each locks its <code>from</code> account first and then waits forever for the other one.</p>
+            <p>Fix: always take the two locks in the same global order, for example by account id, or use <code>tryLock</code> with a timeout and retry.</p>
+          </div>
+        </div>
+        <div class="scn" data-s="cpu" hidden>
+          <p class="sym"><b>Symptom:</b> one core is pinned at 100% and the endpoint that validates customer email addresses times out. Memory looks normal.</p>
+          <ul class="ev">
+            <li data-k="top" data-via="top -H">One native thread uses almost a whole core.</li>
+            <li data-k="threads" data-via="Thread.print (match nid)">The Java thread with that native id is stuck inside a regular expression.</li>
+          </ul>
+          <div class="diag" hidden>
+            <h3>Diagnosis: catastrophic regex backtracking</h3>
+            <p>The email pattern has nested quantifiers. A long input that almost matches makes the regex engine try an exponential number of paths, so one request thread spins for minutes.</p>
+            <p>Fix: rewrite the pattern without nested quantifiers, limit the input length before matching, and add a test with a long near-match string.</p>
+          </div>
+        </div>
+        <div class="scn" data-s="threads" hidden>
+          <p class="sym"><b>Symptom:</b> process memory grows while the heap stays flat. After a few days the service fails with <code>OutOfMemoryError: unable to create native thread</code>.</p>
+          <ul class="ev">
+            <li data-k="threads" data-via="Thread.print">The dump has thousands of idle pool threads, each from its own pool.</li>
+            <li data-k="nmt" data-via="VM.native_memory">Native memory for thread stacks keeps growing.</li>
+          </ul>
+          <div class="diag" hidden>
+            <h3>Diagnosis: one executor per request</h3>
+            <p>A handler creates <code>Executors.newFixedThreadPool(1)</code> for every request and never calls <code>shutdown()</code>. Each pool keeps its idle thread forever, and every thread holds a native stack.</p>
+            <p>Fix: create the executor once and share it, or shut it down in a <code>finally</code> block. Name your thread factories so a dump shows who owns each thread.</p>
+          </div>
+        </div>
+        <div class="scn" data-s="meta" hidden>
+          <p class="sym"><b>Symptom:</b> after many plugin reloads, process memory grows and the service dies with <code>OutOfMemoryError: Metaspace</code>. The Java heap looks healthy.</p>
+          <ul class="ev">
+            <li data-k="heapinfo" data-via="GC.heap_info">Metaspace used is many times its normal size.</li>
+            <li data-k="meta" data-via="VM.metaspace">The number of class loaders and loaded classes keeps rising.</li>
+          </ul>
+          <div class="diag" hidden>
+            <h3>Diagnosis: class loader leak</h3>
+            <p>Each plugin reload creates a new class loader. The old loader is still referenced, here by a JDBC driver registered in <code>DriverManager</code>, so none of its classes can be unloaded.</p>
+            <p>Fix: on unload, deregister drivers, stop the plugin's threads and clear thread locals, then check with a heap dump that the old loader has no path to a GC root. Set <code>-XX:MaxMetaspaceSize</code> so the leak fails fast.</p>
+          </div>
+        </div>
+        <div class="scn" data-s="direct" hidden>
+          <p class="sym"><b>Symptom:</b> Kubernetes kills the pod with exit code 137 (<code>OOMKilled</code>). There is no Java <code>OutOfMemoryError</code> and no heap dump, and the heap is only half full.</p>
+          <ul class="ev">
+            <li data-k="nmt" data-via="VM.native_memory">Native memory outside the heap is gigabytes and growing.</li>
+            <li data-k="histo" data-via="GC.class_histogram">Tens of thousands of small direct buffer objects are alive on the heap.</li>
+          </ul>
+          <div class="diag" hidden>
+            <h3>Diagnosis: direct buffer leak</h3>
+            <p>Code calls <code>ByteBuffer.allocateDirect</code> per message and keeps the buffers in a list. Each buffer object is 64 bytes on the heap but owns 32 KB of native memory, so the heap barely moves while the process outgrows its container.</p>
+            <p>Fix: reuse or pool direct buffers and release them. Set <code>-XX:MaxDirectMemorySize</code> so a leak throws <code>OutOfMemoryError: Direct buffer memory</code> instead of a silent kill, and leave room in the container limit for everything outside the heap.</p>
+          </div>
+        </div>
+
+        <pre class="term" id="term" aria-live="polite"></pre>
+        <div class="chartbox">
+          <svg id="chart" viewBox="0 0 640 210" role="img" aria-labelledby="chart-title chart-desc">
+            <title id="chart-title">Memory over the last hour</title>
+            <desc id="chart-desc">Heap used and process resident memory for the chosen incident over sixty minutes.</desc>
+          </svg>
+          <div class="legend" data-no-i18n><span><i class="sw" style="background:var(--link)"></i>heap used</span><span><i class="sw" style="background:var(--accent)"></i>process RSS</span><span><i class="sw" style="background:var(--soft)"></i>-Xmx 2G (dashed)</span></div>
+        </div>
+      </div>
+    </div>
+  </figure>
+  <p class="cap">The outputs are trimmed from real JDK 21 output on Linux. Numbers are made up but keep their real relationships.</p>
+</section>
+
+<section>
+  <h2>The toolbox</h2>
+  <p>All of these tools ship in the JDK's <code>bin</code> folder. <code>jcmd</code> is the modern one: it can do almost everything the older tools do, and it is the one to learn first.</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Tool</th><th>What it answers</th><th>jcmd equivalent</th></tr></thead>
+    <tbody>
+      <tr><td><code>jcmd</code></td><td>Anything the JVM can report: flags, heap, threads, native memory, recordings.</td><td>Itself</td></tr>
+      <tr><td><code>jmap</code></td><td>What is on the heap: a class histogram or a full heap dump.</td><td><code>GC.class_histogram</code>, <code>GC.heap_dump</code></td></tr>
+      <tr><td><code>jstack</code></td><td>What every thread is doing right now, and whether any are deadlocked.</td><td><code>Thread.print</code></td></tr>
+      <tr><td><code>jstat</code></td><td>GC counters sampled over time: occupancy of each generation and GC counts and times.</td><td>None, keep using <code>jstat</code></td></tr>
+      <tr><td><code>jinfo</code></td><td>Flags and system properties of a running JVM.</td><td><code>VM.flags</code>, <code>VM.system_properties</code></td></tr>
+      <tr><td><code>jfr</code></td><td>Reads Flight Recorder files: allocations, locks, CPU samples, GC events.</td><td><code>JFR.start</code>, <code>JFR.dump</code></td></tr>
+      <tr><td><code>jhsdb</code></td><td>Reads a hung process or a core file without its cooperation.</td><td>None</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="callout">Run the tool from the same JDK version as the target, as the same OS user, in the same container. Most "it does not work" reports break one of these three.</p>
+</section>
+
+<section>
+  <h2>How attaching works</h2>
+  <p><code>jcmd</code>, <code>jmap</code> and <code>jstack</code> do not read the process memory. They ask the JVM politely, over the HotSpot Attach API. The handshake is a file and a signal:</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 720 330" style="min-width:720px;width:100%" role="img" aria-labelledby="attach-title attach-desc">
+        <title id="attach-title">HotSpot attach handshake</title>
+        <desc id="attach-desc">jcmd creates an attach file, sends SIGQUIT, the JVM starts its Attach Listener and opens a Unix socket, then jcmd sends the command and reads the output back.</desc>
+        <defs>
+          <marker id="att-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="att-arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <g stroke="#bfc0c0" stroke-dasharray="4,4">
+          <line x1="120" y1="64" x2="120" y2="308"/><line x1="360" y1="64" x2="360" y2="308"/><line x1="600" y1="64" x2="600" y2="308"/>
+        </g>
+        <rect x="594" y="140" width="12" height="156" rx="2" fill="#fff" stroke="#bf4520"/>
+        <g fill="none" stroke-width="1.5">
+          <line x1="120" y1="104" x2="354" y2="104" stroke="#4f5d75" marker-end="url(#att-arrow)"/>
+          <line x1="120" y1="148" x2="590" y2="148" stroke="#bf4520" marker-end="url(#att-arrow-acc)"/>
+          <line x1="594" y1="192" x2="366" y2="192" stroke="#4f5d75" marker-end="url(#att-arrow)"/>
+          <line x1="120" y1="236" x2="590" y2="236" stroke="#4f5d75" marker-end="url(#att-arrow)"/>
+          <line x1="594" y1="280" x2="126" y2="280" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#att-arrow)"/>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10.5" font-weight="500" text-anchor="middle">
+          <rect x="164" y="80" width="152" height="16" fill="#fff"/><text x="240" y="92" fill="#4f5d75">1 · TOUCH .attach_pid</text>
+          <rect x="176" y="124" width="128" height="16" fill="#fff"/><text x="240" y="136" fill="#bf4520">2 · kill -QUIT pid</text>
+          <rect x="400" y="168" width="160" height="16" fill="#fff"/><text x="480" y="180" fill="#4f5d75">3 · SOCKET .java_pid</text>
+          <rect x="164" y="212" width="152" height="16" fill="#fff"/><text x="240" y="224" fill="#4f5d75">4 · "GC.heap_info"</text>
+          <rect x="420" y="256" width="120" height="16" fill="#fff"/><text x="480" y="268" fill="#4f5d75">5 · OUTPUT TEXT</text>
+        </g>
+        <g>
+          <rect x="32" y="20" width="176" height="44" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="120" y="40" text-anchor="middle" font-family="Geist, sans-serif" font-weight="600" font-size="14" fill="#2d3142">jcmd</text>
+          <text x="120" y="56" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">same user as target</text>
+          <rect x="272" y="20" width="176" height="44" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="360" y="40" text-anchor="middle" font-family="Geist, sans-serif" font-weight="600" font-size="14" fill="#2d3142">Temp directory</text>
+          <text x="360" y="56" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">/tmp</text>
+          <rect x="512" y="20" width="176" height="44" rx="6" fill="rgba(191,69,32,.08)" stroke="#bf4520"/>
+          <text x="600" y="40" text-anchor="middle" font-family="Geist, sans-serif" font-weight="600" font-size="14" fill="#2d3142">Target JVM</text>
+          <text x="600" y="56" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">pid 41237</text>
+          <text x="616" y="164" font-family="Geist Mono, monospace" font-size="10" fill="#bf4520">Attach Listener</text>
+          <text x="616" y="178" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">thread starts</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">The attach handshake on Linux. The listener thread starts lazily on the first attach and then stays.</figcaption>
+  </figure>
+  <ol class="tight">
+    <li><code>jcmd</code> creates <code>.attach_pid41237</code> in the target's working directory or in <code>/tmp</code>.</li>
+    <li>It sends <code>SIGQUIT</code>. The JVM's signal dispatcher sees the file and knows this is an attach request, not a plain thread dump request.</li>
+    <li>The JVM starts the <b>Attach Listener</b> thread, which opens the Unix socket <code>/tmp/.java_pid41237</code>. The socket only accepts a client with the same user id.</li>
+    <li><code>jcmd</code> connects and sends the command.</li>
+    <li>The JVM runs it, usually at a safepoint, and streams the text back.</li>
+  </ol>
+  <p>This explains most attach errors. A different user is rejected by the socket check. A container that does not share <code>/tmp</code> never sees the socket. A JVM started with <code>-XX:+DisableAttachMechanism</code> ignores the request. And a JVM so stuck that it cannot reach a safepoint cannot answer; then only <code>jhsdb</code> or an OS core dump helps.</p>
+</section>
+
+<section>
+  <h2>jcmd essentials</h2>
+  <p>Find the JVM first. <code>jcmd</code> with no arguments lists the JVMs you can see, and <code>help</code> lists the commands a given JVM supports, which vary by version.</p>
+<pre><span class="c"># list JVMs owned by this user (reads /tmp/hsperfdata_&lt;user&gt;)</span>
+$ jcmd
+41237 orders-service.jar
+51002 jdk.jcmd/sun.tools.jcmd.JCmd
+
+<span class="c"># the commands this JVM supports, and the options of one of them</span>
+$ jcmd 41237 help
+$ jcmd 41237 help GC.heap_dump
+
+<span class="c"># a main class name works too, and pid 0 means every JVM you can see</span>
+$ jcmd orders-service.jar VM.uptime</pre>
+
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Question</th><th>Command</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Which JVM and flags is this?</td><td><code>VM.version</code>, <code>VM.flags</code>, <code>VM.command_line</code></td><td><code>VM.flags -all</code> prints every flag with its final value.</td></tr>
+      <tr><td>What are the system properties?</td><td><code>VM.system_properties</code></td><td>May contain secrets passed as <code>-D</code>.</td></tr>
+      <tr><td>How big is the heap and what is in it?</td><td><code>GC.heap_info</code>, <code>GC.class_histogram</code></td><td>The histogram forces a full GC unless you pass <code>-all</code>.</td></tr>
+      <tr><td>Save the whole heap</td><td><code>GC.heap_dump /dumps/app.hprof</code></td><td>Stops the world while writing. Live objects only, unless <code>-all</code>.</td></tr>
+      <tr><td>What are the threads doing?</td><td><code>Thread.print -l</code></td><td><code>-l</code> adds <code>java.util.concurrent</code> locks.</td></tr>
+      <tr><td>Threads, including virtual ones</td><td><code>Thread.dump_to_file -format=json /tmp/t.json</code></td><td>JDK 21 and later.</td></tr>
+      <tr><td>Where does memory outside the heap go?</td><td><code>VM.native_memory summary</code></td><td>Needs <code>-XX:NativeMemoryTracking=summary</code> at start.</td></tr>
+      <tr><td>Class metadata and loaders</td><td><code>VM.metaspace</code>, <code>VM.classloader_stats</code></td><td>For <code>OutOfMemoryError: Metaspace</code>.</td></tr>
+      <tr><td>JIT code cache</td><td><code>Compiler.codecache</code></td><td>A full code cache stops compilation.</td></tr>
+      <tr><td>Record CPU, allocations and locks</td><td><code>JFR.start</code>, <code>JFR.dump</code>, <code>JFR.stop</code></td><td>Low overhead, safe in production.</td></tr>
+      <tr><td>Turn on GC logging now</td><td><code>VM.log output=/logs/gc.log what=gc*=info</code></td><td>No restart needed.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>jmap and jstack, and what replaced them</h3>
+  <p>You will still see these in runbooks. Here is how the common forms map, and the ones that are gone since JDK 9.</p>
+<pre>jmap -histo:live 41237                         <span class="c"># = jcmd 41237 GC.class_histogram</span>
+jmap -histo 41237                              <span class="c"># = jcmd 41237 GC.class_histogram -all  (no full GC)</span>
+jmap -dump:live,format=b,file=app.hprof 41237  <span class="c"># = jcmd 41237 GC.heap_dump app.hprof</span>
+jstack -l 41237                                <span class="c"># = jcmd 41237 Thread.print -l</span>
+jinfo -flags 41237                             <span class="c"># = jcmd 41237 VM.flags</span>
+
+<span class="c"># removed in JDK 9: jmap -heap, jmap -F, jstack -F. Use the serviceability agent:</span>
+jhsdb jmap --heap --pid 41237
+jhsdb jstack --pid 41237 --mixed               <span class="c"># Java and native frames, works on a hung JVM</span></pre>
+
+  <h3>jstat: watch the GC over time</h3>
+  <p>A single heap snapshot cannot tell a leak from a busy moment. <code>jstat</code> samples the GC counters every interval, so you see the trend. The most useful column is <b>O</b>, old generation occupancy in percent, read right after a full or mixed collection.</p>
+<pre>$ jstat -gcutil 41237 5s
+  S0     S1     E      O      M     CCS    YGC     YGCT     FGC    FGCT     CGC    CGCT       GCT
+  0.00 100.00  62.12  41.20  97.81  93.10   1204    9.812     0    0.000    18    0.141    9.953
+  0.00 100.00  14.70  42.03  97.81  93.10   1205    9.820     0    0.000    18    0.141    9.961
+<span class="c"># S0/S1 survivors, E eden, O old, M metaspace (all % used); YGC/FGC/CGC counts; *T seconds</span></pre>
+  <ul class="tight">
+    <li>Healthy: <b>O</b> goes up and comes back down to about the same floor after each collection.</li>
+    <li>Leak: the floor after each collection rises, then <b>FGC</b> starts climbing and <b>O</b> stays near 100.</li>
+    <li>Too small a heap: the floor is flat but high, so collections run constantly. Measure the live set before you blame a leak.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Detect a memory leak</h2>
+  <p>In Java a leak is not memory nobody frees. It is objects that are still reachable from a GC root, such as a static field, a running thread's stack or a JNI reference, although the program will never use them again. The collector is doing its job: it is not allowed to free them.</p>
+  <p>Here is a typical one: a cache with no limit.</p>
+<pre><span class="k">public final class</span> <span class="t">OrderCache</span> {
+    <span class="k">static final</span> OrderCache INSTANCE = <span class="k">new</span> OrderCache();         <span class="c">// GC root: a static field</span>
+    <span class="k">private final</span> Map&lt;Long, OrderSnapshot&gt; map = <span class="k">new</span> ConcurrentHashMap&lt;&gt;();
+
+    <span class="k">void</span> remember(OrderSnapshot s) { map.put(s.id(), s); }        <span class="c">// added for every order</span>
+    <span class="c">// ... and nothing ever removes them</span>
+}
+
+<span class="c">// fix: bound it, so old entries can become garbage</span>
+Cache&lt;Long, OrderSnapshot&gt; cache = Caffeine.newBuilder()
+        .maximumSize(<span class="t">50_000</span>)
+        .expireAfterAccess(Duration.ofMinutes(<span class="t">30</span>))
+        .build();</pre>
+
+  <h3>Step 1: confirm the trend</h3>
+  <p>Run <code>jstat -gcutil &lt;pid&gt; 10s</code> for a while, or read the GC log. If the old generation after each full collection keeps rising, you have a leak. If it is flat, you have a sizing or allocation rate problem, not a leak.</p>
+
+  <h3>Step 2: diff two class histograms</h3>
+  <p>A histogram is cheap compared to a dump: one full GC and a table. Take two, some minutes apart, and look for the class whose instance count only grows. Application classes are the best clue; <code>[B</code> (byte arrays) and <code>String</code> always top the list and tell you little by themselves.</p>
+<pre>$ jcmd 41237 GC.class_histogram | head -8 &gt; h1.txt
+$ sleep 600; jcmd 41237 GC.class_histogram | head -8 &gt; h2.txt
+$ diff h1.txt h2.txt
+&lt;    2:       1228217      117908832  com.shop.orders.OrderSnapshot
+&gt;    2:       1840221      176661216  com.shop.orders.OrderSnapshot</pre>
+
+  <h3>Step 3: take a heap dump and find the path to a GC root</h3>
+  <p>The histogram says what grows; the dump says who holds it. Write it to a disk with enough free space, since the file is about the size of the live heap.</p>
+<pre>$ jcmd 41237 GC.heap_dump /dumps/orders-$(date +%s).hprof
+41237:
+Heap dump file created [1962331204 bytes in 8.412 secs]</pre>
+  <p>Open it in Eclipse MAT, VisualVM or IntelliJ. In MAT:</p>
+  <ul class="tight">
+    <li><b>Leak Suspects</b> report: a first guess, often right for a single big leak.</li>
+    <li><b>Dominator tree</b>: objects sorted by <b>retained heap</b>, the memory that would be freed if that object were gone. The shallow size of a map is tiny; its retained size is everything in it.</li>
+    <li><b>Path to GC Roots</b> on a suspect, excluding weak and soft references: the chain of fields that keeps it alive. The first field in your own code on that chain is usually the bug.</li>
+  </ul>
+  <p>Do not wait for the next incident to get a dump. Start the JVM with <code>-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps</code>, so the first <code>OutOfMemoryError</code> writes one for you.</p>
+
+  <h3>Usual suspects</h3>
+  <ul class="tight">
+    <li>Static collections and caches with no size limit or expiry.</li>
+    <li>Listeners and callbacks that are registered and never removed.</li>
+    <li><code>ThreadLocal</code> values on pooled threads that are never <code>remove()</code>d.</li>
+    <li>Keys with a broken <code>equals</code>/<code>hashCode</code>, so the same logical key is added again and again.</li>
+    <li>Unclosed resources: streams, statements, sessions, Netty <code>ByteBuf</code>s.</li>
+    <li>Class loaders pinned by a static reference after a redeploy (see Metaspace below).</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Detect a deadlock</h2>
+  <p>A deadlock is a cycle of threads, each holding a lock the next one wants. The classic way to build one is to take two locks in an order that depends on the arguments:</p>
+<pre><span class="k">void</span> transfer(Account from, Account to, <span class="k">long</span> amount) {
+    <span class="k">synchronized</span> (from) {                  <span class="c">// worker-1 locks A ... worker-2 locks B</span>
+        <span class="k">synchronized</span> (to) {                <span class="c">// worker-1 waits for B, worker-2 waits for A</span>
+            from.debit(amount);
+            to.credit(amount);
+        }
+    }
+}
+<span class="c">// worker-1: transfer(a, b)     worker-2: transfer(b, a)</span></pre>
+
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 640 300" style="min-width:640px;width:100%" role="img" aria-labelledby="wfg-title wfg-desc">
+        <title id="wfg-title">Wait-for cycle of a deadlock</title>
+        <desc id="wfg-desc">worker-1 holds lock A and waits for lock B, which worker-2 holds while waiting for lock A, closing a cycle.</desc>
+        <defs>
+          <marker id="wfg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="wfg-arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <g fill="none" stroke-width="1.5">
+          <line x1="240" y1="60" x2="394" y2="60" stroke="#bf4520" marker-end="url(#wfg-arrow-acc)"/>
+          <line x1="500" y1="88" x2="500" y2="190" stroke="#4f5d75" marker-end="url(#wfg-arrow)"/>
+          <line x1="400" y1="220" x2="246" y2="220" stroke="#bf4520" marker-end="url(#wfg-arrow-acc)"/>
+          <line x1="140" y1="192" x2="140" y2="94" stroke="#4f5d75" marker-end="url(#wfg-arrow)"/>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10.5" font-weight="500">
+          <rect x="276" y="32" width="84" height="16" fill="#fff"/><text x="318" y="44" text-anchor="middle" fill="#bf4520">WAITS FOR</text>
+          <rect x="512" y="132" width="72" height="16" fill="#fff"/><text x="516" y="144" fill="#4f5d75">HELD BY</text>
+          <rect x="280" y="232" width="84" height="16" fill="#fff"/><text x="322" y="244" text-anchor="middle" fill="#bf4520">WAITS FOR</text>
+          <rect x="56" y="132" width="72" height="16" fill="#fff"/><text x="124" y="144" text-anchor="end" fill="#4f5d75">HELD BY</text>
+        </g>
+        <g font-family="Geist, sans-serif">
+          <rect x="40" y="32" width="200" height="56" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="140" y="56" text-anchor="middle" font-weight="600" font-size="14" fill="#2d3142">worker-1</text>
+          <text x="140" y="74" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">BLOCKED · transfer(a, b)</text>
+          <rect x="400" y="32" width="200" height="56" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="500" y="56" text-anchor="middle" font-weight="600" font-size="14" fill="#2d3142">Lock B</text>
+          <text x="500" y="74" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">monitor of account b</text>
+          <rect x="400" y="192" width="200" height="56" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="500" y="216" text-anchor="middle" font-weight="600" font-size="14" fill="#2d3142">worker-2</text>
+          <text x="500" y="234" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">BLOCKED · transfer(b, a)</text>
+          <rect x="40" y="192" width="200" height="56" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="140" y="216" text-anchor="middle" font-weight="600" font-size="14" fill="#2d3142">Lock A</text>
+          <text x="140" y="234" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">monitor of account a</text>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10.5" fill="#4f5d75">
+          <line x1="40" y1="278" x2="60" y2="278" stroke="#bf4520" stroke-width="1.5"/><text x="66" y="282">waiting edge</text>
+          <line x1="170" y1="278" x2="190" y2="278" stroke="#4f5d75" stroke-width="1.5"/><text x="196" y="282">ownership edge</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">The wait-for graph. A cycle means nobody can move; the JVM looks for exactly this cycle.</figcaption>
+  </figure>
+
+  <p><code>Thread.print</code> (or <code>jstack</code>) runs the same cycle search and prints the result at the end of the dump:</p>
+<pre>$ jcmd 41237 Thread.print -l
+...
+<span class="hl">Found one Java-level deadlock:</span>
+=============================
+"worker-1":
+  waiting to lock monitor 0x00007f3a2c006a80 (object 0x000000070fe1b2c8, a com.shop.Account),
+  which is held by "worker-2"
+"worker-2":
+  waiting to lock monitor 0x00007f3a2c004e00 (object 0x000000070fe1b2b8, a com.shop.Account),
+  which is held by "worker-1"
+
+Java stack information for the threads listed above:
+===================================================
+"worker-1":
+        at com.shop.Bank.transfer(Bank.java:14)
+        - waiting to lock &lt;0x000000070fe1b2c8&gt; (a com.shop.Account)
+        - locked &lt;0x000000070fe1b2b8&gt; (a com.shop.Account)
+        at com.shop.Bank.lambda$main$0(Bank.java:31)
+"worker-2":
+        at com.shop.Bank.transfer(Bank.java:14)
+        - waiting to lock &lt;0x000000070fe1b2b8&gt; (a com.shop.Account)
+        - locked &lt;0x000000070fe1b2c8&gt; (a com.shop.Account)
+
+<span class="hl">Found 1 deadlock.</span></pre>
+  <p>Read it as the graph: each thread <b>locked</b> one object and is <b>waiting to lock</b> the one the other holds. The line numbers point to the second <code>synchronized</code>. With <code>ReentrantLock</code> the wording is "waiting for ownable synchronizer", and <code>-l</code> lists which synchronizers each thread owns.</p>
+
+  <h3>Fix it</h3>
+<pre><span class="k">void</span> transfer(Account from, Account to, <span class="k">long</span> amount) {
+    Account first  = from.id() &lt; to.id() ? from : to;   <span class="c">// one global order for every caller</span>
+    Account second = first == from ? to : from;
+    <span class="k">synchronized</span> (first) {
+        <span class="k">synchronized</span> (second) { from.debit(amount); to.credit(amount); }
+    }
+}</pre>
+  <p>Other ways out: a single lock for both accounts, or <code>tryLock(timeout)</code> on both with release and retry. You can also let the service check itself and log it, which is useful as a health check:</p>
+<pre>ThreadMXBean mx = ManagementFactory.getThreadMXBean();
+<span class="k">long</span>[] ids = mx.findDeadlockedThreads();          <span class="c">// monitors and ownable synchronizers</span>
+<span class="k">if</span> (ids != <span class="k">null</span>) {
+    <span class="k">for</span> (ThreadInfo ti : mx.getThreadInfo(ids, <span class="k">true</span>, <span class="k">true</span>)) log.error(<span class="t">"deadlock\n{}"</span>, ti);
+}</pre>
+  <p>Not every hang is a deadlock. If the dump has no cycle, look for many threads <code>WAITING</code> in the same place: an exhausted connection pool, a <code>Future.get()</code> with no timeout, a call to a slow service. Take three dumps five to ten seconds apart. A thread that sits on the same frame in all three is really stuck; one that moves is just busy.</p>
+</section>
+
+<section>
+  <h2>Find the thread that burns CPU</h2>
+  <p>A thread dump alone cannot tell you which thread is busy. Ask the OS for per-thread CPU, then match the native thread id with the <code>nid</code> in the dump.</p>
+<pre>$ top -H -b -n 1 -p 41237 | head -4
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+<span class="hl">  41459 app       20   0 5812340   1.4g  21712 R  99.7   9.1  12:41.20 http-nio-8080-e</span>
+  41262 app       20   0 5812340   1.4g  21712 S   1.3   9.1   0:12.03 G1 Conc#0
+
+$ printf '%x\n' 41459
+a1f3
+
+$ jcmd 41237 Thread.print | grep -A 8 'nid=0xa1f3'
+"http-nio-8080-exec-7" #57 daemon prio=5 os_prio=0 cpu=761203.11ms elapsed=902.40s tid=0x00007f3a50a1e800 nid=0xa1f3 runnable
+   java.lang.Thread.State: RUNNABLE
+        at java.util.regex.Pattern$Loop.match(Pattern.java:4824)
+        at java.util.regex.Pattern$GroupTail.match(Pattern.java:4783)
+        ...
+        at com.shop.orders.EmailValidator.isValid(EmailValidator.java:19)</pre>
+  <p>Some recent JDK versions print <code>nid</code> in decimal instead of hex, so match whichever form your dump uses. The dump also shows <code>cpu=</code> per thread, so comparing two dumps a few seconds apart gives the same answer without <code>top</code>.</p>
+  <p>If the hot thread is a GC thread (<code>G1 Conc#0</code>, <code>GC Thread#3</code>) the problem is memory, not code: go back to the leak section. If CPU is spread over many threads, a thread dump is the wrong tool; record a profile with <code>jcmd &lt;pid&gt; JFR.start duration=60s filename=/tmp/cpu.jfr settings=profile</code> or with async-profiler.</p>
+</section>
+
+<section>
+  <h2>Memory outside the heap</h2>
+  <p>The process uses much more memory than <code>-Xmx</code>. Roughly:</p>
+  <p class="callout">RSS ≈ heap + metaspace + thread stacks + code cache + GC structures + direct buffers + native libraries</p>
+  <p>When the process grows but the heap does not, Native Memory Tracking tells you which part grows. Turn it on at start (it costs a few percent), take a baseline, and diff later.</p>
+<pre>$ java -XX:NativeMemoryTracking=summary -jar orders-service.jar
+$ jcmd 41237 VM.native_memory baseline
+$ jcmd 41237 VM.native_memory summary.diff
+Total: reserved=6211843KB +2104322KB, committed=3402112KB +1932040KB
+-                 Java Heap (reserved=2097152KB, committed=2097152KB)
+-                     Class (reserved=1067214KB +2048KB, committed=19342KB +1984KB)
+-                    Thread (reserved=231742KB +2108KB, committed=231742KB +2108KB)
+                            (thread #224 +2)
+-                      Code (reserved=251203KB, committed=48210KB +1024KB)
+<span class="hl">-                     Other (reserved=1931280KB +1926144KB, committed=1931280KB +1926144KB)</span></pre>
+  <p>Direct <code>ByteBuffer</code>s are counted under <b>Other</b>. Thread stacks are under <b>Thread</b>, with the thread count. Class metadata is under <b>Class</b> (and <code>VM.metaspace</code> breaks it down). If none of these grow but RSS does, the leak is in native code the JVM does not track, such as a JNI library or the C allocator; that is a job for <code>jemalloc</code> profiling or <code>pmap</code>.</p>
+</section>
+
+<section>
+  <h2>Common issues</h2>
+  <h3>The OutOfMemoryError message tells you where to look</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Message</th><th>Usual cause</th><th>Look with</th></tr></thead>
+    <tbody>
+      <tr><td><code>Java heap space</code></td><td>A leak, a heap too small for the live set, or one huge request (a query with no limit, a file read into memory).</td><td><code>jstat</code>, <code>GC.class_histogram</code>, heap dump</td></tr>
+      <tr><td><code>GC overhead limit exceeded</code></td><td>The heap is nearly full and GC spends almost all the time freeing almost nothing. Same causes as above.</td><td><code>jstat</code>, GC log</td></tr>
+      <tr><td><code>Metaspace</code></td><td>Class loader leak after redeploys, or code that generates classes without limit (proxies, scripting engines).</td><td><code>VM.metaspace</code>, <code>VM.classloader_stats</code></td></tr>
+      <tr><td><code>Direct buffer memory</code></td><td>Direct buffers allocated faster than freed, or a too small <code>MaxDirectMemorySize</code>.</td><td><code>VM.native_memory</code></td></tr>
+      <tr><td><code>unable to create native thread</code></td><td>A thread leak, or the OS limit (<code>ulimit -u</code>, the container's pids limit).</td><td><code>Thread.print</code>, count the threads</td></tr>
+      <tr><td><code>Requested array size exceeds VM limit</code></td><td>Code tried to allocate an array close to <code>Integer.MAX_VALUE</code> elements.</td><td>The stack trace</td></tr>
+      <tr><td>No error, exit code 137</td><td>The kernel or Kubernetes killed the process: total memory, not the heap, crossed the container limit.</td><td><code>VM.native_memory</code>, container limits</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>When the tools themselves fail</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Problem</th><th>Why</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td><code>Unable to open socket file</code> or <code>AttachNotSupportedException</code></td><td>Different user, a different <code>/tmp</code>, or attach is disabled.</td><td><code>sudo -u appuser jcmd &lt;pid&gt; ...</code>; run inside the same container.</td></tr>
+      <tr><td><code>jcmd</code> lists nothing but the process runs</td><td>The listing reads <code>/tmp/hsperfdata_&lt;user&gt;</code>, which is per user and missing with <code>-XX:-UsePerfData</code>.</td><td>Find the pid with <code>ps</code> and pass it directly.</td></tr>
+      <tr><td><code>jcmd: not found</code> in the container</td><td>The image has only a JRE.</td><td>Use a JDK image, or <code>jattach</code>, a small standalone attach tool.</td></tr>
+      <tr><td>Errors about versions</td><td>The tool and the target come from different JDK versions.</td><td>Use the target's own <code>$JAVA_HOME/bin/jcmd</code>.</td></tr>
+      <tr><td>The command hangs</td><td>The JVM cannot reach a safepoint: a long GC, a thread spinning in a counted loop, or the machine is swapping.</td><td><code>kill -3 &lt;pid&gt;</code> prints a dump to stdout; <code>jhsdb jstack --pid</code> reads a stuck process.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Side effects of diagnosing in production</h3>
+  <div class="cards">
+    <div class="stat focal"><span class="card-title">Heap dumps pause the JVM</span><p>The world stops while the dump is written: seconds per gigabyte of live heap. Take the instance out of the load balancer first if you can, and check the disk has room for a file as big as the heap.</p></div>
+    <div class="stat"><span class="card-title">Dumps hold secrets</span><p>A heap dump contains every password, token and personal record in memory. Store and share it like production data, and delete it when the incident is closed.</p></div>
+    <div class="stat"><span class="card-title">Histograms run a full GC</span><p><code>GC.class_histogram</code> and <code>jmap -histo:live</code> collect first. Use <code>-all</code> when a pause would hurt more than a few dead objects in the count.</p></div>
+  </div>
+
+  <h3>In Kubernetes</h3>
+<pre><span class="c"># the JVM is often pid 1 in its container</span>
+$ kubectl exec -it orders-7d9f -- jcmd 1 Thread.print &gt; threads.txt
+$ kubectl exec -it orders-7d9f -- jcmd 1 GC.heap_dump /tmp/heap.hprof
+$ kubectl cp orders-7d9f:/tmp/heap.hprof ./heap.hprof
+
+<span class="c"># image without a JDK: a debug container shares the pid namespace, but not /tmp,</span>
+<span class="c"># so plain jcmd cannot reach the socket. jattach handles that case.</span>
+$ kubectl debug -it orders-7d9f --image=eclipse-temurin:21-jdk --target=app -- bash</pre>
+  <p>Write dumps to a volume, not to the container's own layer, and remember that an <code>OOMKilled</code> pod restarts and loses <code>/tmp</code>. Mount <code>HeapDumpPath</code> on a persistent or <code>emptyDir</code> volume that survives the restart of the container.</p>
+</section>
+
+<section>
+  <h2>Set up before the incident</h2>
+  <p>Most diagnosis fails because the evidence was not collected. These flags cost little and make the next incident short:</p>
+<pre>-XX:+HeapDumpOnOutOfMemoryError
+-XX:HeapDumpPath=/dumps/                       <span class="c"># a volume with room for one heap</span>
+-XX:+ExitOnOutOfMemoryError                    <span class="c"># die and restart rather than limp on</span>
+-XX:NativeMemoryTracking=summary               <span class="c"># VM.native_memory works later</span>
+-Xlog:gc*,safepoint:file=/logs/gc.log:time,uptime,level,tags:filecount=10,filesize=20M
+-XX:StartFlightRecording=disk=true,maxage=6h,dumponexit=true,filename=/dumps/
+-XX:MaxDirectMemorySize=512m                   <span class="c"># direct leaks fail loudly</span>
+-XX:MaxMetaspaceSize=512m                      <span class="c"># class loader leaks fail loudly</span></pre>
+  <ul class="tight">
+    <li>Name your threads (<code>ThreadFactory</code>, <code>Thread.ofPlatform().name("orders-", 0)</code>). A dump of 300 threads called <code>pool-17-thread-3</code> tells you nothing.</li>
+    <li>Size the container for the whole process: heap plus about 25 to 50 percent for everything else, more with many threads or direct buffers.</li>
+    <li>Keep a runbook with the exact commands for your images, users and paths, so nobody improvises during an outage.</li>
+  </ul>
+  <p class="callout">Thread dump for "stuck", class histogram twice for "growing", heap dump for "who holds it", native memory for "the heap is fine but the process is not".</p>
+</section>
+
+</main>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const PID = 41237;
+  const term = $('#term');
+  const chart = $('#chart');
+  let scen = 'leak';
+  const ran = {};
+
+  // ---- outputs: a line starting with "!" is highlighted, "#" is a comment ----
+  function jstat(s) {
+    const head = '  S0     S1     E      O      M     CCS    YGC     YGCT     FGC    FGCT     CGC    CGCT       GCT';
+    let rows;
+    if (s === 'leak') rows = [
+      '  0.00   0.00 100.00  96.12  97.80  93.10   4812   61.204    38   58.112   412    3.101  122.417',
+      '  0.00   0.00  31.20  97.40  97.80  93.10   4815   61.233    41   67.950   415    3.122  132.305',
+      '  0.00   0.00 100.00  98.85  97.80  93.10   4816   61.240    45   81.004   418    3.140  145.384',
+      '! 0.00   0.00  88.10  99.71  97.80  93.10   4816   61.240    50   97.318   420    3.151  161.709',
+      '! 0.00   0.00 100.00  99.94  97.80  93.10   4816   61.240    56  117.402   420    3.151  181.793',
+      '# O stays near 100% and FGC climbs: every full GC frees almost nothing'];
+    else rows = [
+      '  0.00 100.00  62.12  41.20  97.81  93.10   1204    9.812     0    0.000    18    0.141    9.953',
+      '  0.00 100.00  14.70  42.03  97.81  93.10   1205    9.820     0    0.000    18    0.141    9.961',
+      '  0.00 100.00  71.33  42.03  97.81  93.10   1205    9.820     0    0.000    18    0.141    9.961',
+      '  0.00 100.00  22.90  42.80  97.81  93.10   1206    9.829     0    0.000    18    0.141    9.970',
+      '  0.00 100.00  80.05  42.80  97.81  93.10   1206    9.829     0    0.000    18    0.141    9.970',
+      '# old gen flat around 42%, no full GCs: the heap is healthy'];
+    if (s === 'meta') rows[rows.length - 1] = '# heap healthy; M is a percent of committed metaspace, not of a limit, so it hides growth';
+    return [`$ jstat -gcutil ${PID} 5s`, head, ...rows];
+  }
+  function heapinfo(s) {
+    const used = s === 'leak' ? '2087411K' : '612304K';
+    const young = s === 'leak' ? '2 young (2048K), 0 survivors (0K)' : '212 young (217088K), 9 survivors (9216K)';
+    const meta = s === 'meta'
+      ? ['!Metaspace       used 498012K, committed 502784K, reserved 1507328K',
+         '! class space    used 61204K, committed 62976K, reserved 1048576K',
+         '# normal for this service: about 62 MB of metaspace']
+      : [' Metaspace       used 61822K, committed 62464K, reserved 1114112K',
+         '  class space    used 7604K, committed 7936K, reserved 1048576K'];
+    const lines = [`$ jcmd ${PID} GC.heap_info`, `${PID}:`,
+      (s === 'leak' ? '!' : ' ') + `garbage-first heap   total 2097152K, used ${used} [0x0000000080000000, 0x0000000100000000)`,
+      `  region size 1024K, ${young}`, ...meta];
+    if (s === 'leak') lines.push('# 2 GB heap, 99.5% used, and young gen squeezed to almost nothing');
+    if (s === 'direct' || s === 'threads') lines.push('# heap is only a third used: the growth is not on the heap');
+    return lines;
+  }
+  function histo(s) {
+    const head = [`$ jcmd ${PID} GC.class_histogram | head -8`, `${PID}:`,
+      ' num     #instances         #bytes  class name (module)',
+      '-------------------------------------------------------'];
+    if (s === 'leak') return [...head,
+      '   1:       2104332      912337120  [B (java.base@21.0.5)',
+      '!  2:       1840221      176661216  com.shop.orders.OrderSnapshot',
+      '!  3:       1840530       58896960  java.util.concurrent.ConcurrentHashMap$Node',
+      '   4:       1902118       45650832  java.lang.String (java.base@21.0.5)',
+      '# ten minutes ago OrderSnapshot had 1,228,217 instances: +612,004 and never down'];
+    const out = [...head,
+      '   1:        812044       98344512  [B (java.base@21.0.5)',
+      '   2:        790210       18965040  java.lang.String (java.base@21.0.5)',
+      '   3:        182004        5824128  java.util.HashMap$Node (java.base@21.0.5)',
+      '   4:         61210        4406120  java.lang.Class (java.base@21.0.5)'];
+    if (s === 'threads') out.push('', `$ jcmd ${PID} GC.class_histogram | grep -E 'Thread |ThreadPoolExecutor '`,
+      '! 211:          3214         437104  java.lang.Thread (java.base@21.0.5)',
+      '! 236:          3201         256080  java.util.concurrent.ThreadPoolExecutor (java.base@21.0.5)',
+      '# 3,201 executors, each with one thread: suspicious, but tiny on the heap');
+    if (s === 'meta') out.push('', `$ jcmd ${PID} GC.class_histogram | grep Loader`,
+      '! 402:           214          27392  com.shop.plugin.PluginClassLoader',
+      '# 214 plugin loaders alive; only one plugin version is in use');
+    if (s === 'direct') out.push('', `$ jcmd ${PID} GC.class_histogram | grep -E 'DirectByteBuffer|Cleaner'`,
+      '!  48:         48210        3085440  java.nio.DirectByteBuffer (java.base@21.0.5)',
+      '   52:         48210        1928400  jdk.internal.ref.Cleaner (java.base@21.0.5)',
+      '# 3 MB on the heap, but each buffer owns native memory: 48,210 x 32 KB = 1.5 GB');
+    if (s === 'deadlock' || s === 'cpu') out.push('# nothing unusual at the top, and two snapshots look the same');
+    return out;
+  }
+  function threads(s) {
+    const c = `$ jcmd ${PID} Thread.print -l`;
+    if (s === 'deadlock') return [c, '...', '! Found one Java-level deadlock:', '=============================',
+      '"worker-1":', '  waiting to lock monitor 0x00007f3a2c006a80 (object 0x000000070fe1b2c8, a com.shop.Account),',
+      '  which is held by "worker-2"', '"worker-2":',
+      '  waiting to lock monitor 0x00007f3a2c004e00 (object 0x000000070fe1b2b8, a com.shop.Account),',
+      '  which is held by "worker-1"', '', 'Java stack information for the threads listed above:',
+      '===================================================', '"worker-1":',
+      '        at com.shop.Bank.transfer(Bank.java:14)',
+      '!       - waiting to lock <0x000000070fe1b2c8> (a com.shop.Account)',
+      '!       - locked <0x000000070fe1b2b8> (a com.shop.Account)', '"worker-2":',
+      '        at com.shop.Bank.transfer(Bank.java:14)',
+      '!       - waiting to lock <0x000000070fe1b2b8> (a com.shop.Account)',
+      '!       - locked <0x000000070fe1b2c8> (a com.shop.Account)', '', '! Found 1 deadlock.'];
+    if (s === 'cpu') return [c, '...',
+      '! "http-nio-8080-exec-7" #57 daemon prio=5 os_prio=0 cpu=761203.11ms elapsed=902.40s tid=0x00007f3a50a1e800 nid=0xa1f3 runnable',
+      '    java.lang.Thread.State: RUNNABLE',
+      '!        at java.util.regex.Pattern$Loop.match(Pattern.java:4824)',
+      '         at java.util.regex.Pattern$GroupTail.match(Pattern.java:4783)',
+      '         at java.util.regex.Pattern$CharPropertyGreedy.match(Pattern.java:4302)',
+      '         ...',
+      '!        at com.shop.orders.EmailValidator.isValid(EmailValidator.java:19)',
+      '         at com.shop.orders.SignupController.register(SignupController.java:44)', '...',
+      '# nid=0xa1f3 is 41459, the hot thread from top -H. Three dumps: same frame every time'];
+    if (s === 'threads') return [c, '...',
+      '"pool-2871-thread-1" #3012 prio=5 os_prio=0 cpu=0.41ms elapsed=8112.02s tid=0x00007f39c8041000 nid=0x1f0a2 waiting on condition',
+      '    java.lang.Thread.State: WAITING (parking)',
+      '         at jdk.internal.misc.Unsafe.park(Native Method)',
+      '         at java.util.concurrent.LinkedBlockingQueue.take(LinkedBlockingQueue.java:435)',
+      '         at java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)', '...', '',
+      `$ jcmd ${PID} Thread.print | grep -c '^"'`, '! 3214',
+      `$ jcmd ${PID} Thread.print | grep -o '^"pool-[0-9]*' | sort -u | wc -l`, '! 3201',
+      '# 3,201 different pools, each with one idle thread'];
+    return [c, '...',
+      '"http-nio-8080-exec-3" #53 daemon prio=5 os_prio=0 cpu=812.30ms elapsed=902.41s tid=0x00007f3a50a1b000 nid=0xa1ef waiting on condition',
+      '    java.lang.Thread.State: WAITING (parking)',
+      '         at jdk.internal.misc.Unsafe.park(Native Method)',
+      '         at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:141)', '...',
+      `$ jcmd ${PID} Thread.print | grep -c '^"'`, '212',
+      '# 212 threads, no deadlock found, request threads idle in the pool'];
+  }
+  function top(s) {
+    const res = { leak: '2.4g', deadlock: '1.4g', cpu: '1.4g', threads: '3.5g', meta: '2.2g', direct: '3.3g' }[s];
+    const head = [`$ top -H -b -n 1 -p ${PID} | head -5`,
+      '    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND'];
+    if (s === 'cpu') return [...head,
+      `! 41459 app       20   0 5812340   ${res}  21712 R  99.7   9.1  12:41.20 http-nio-8080-e`,
+      `  41262 app       20   0 5812340   ${res}  21712 S   1.3   9.1   0:12.03 G1 Conc#0`,
+      `  41250 app       20   0 5812340   ${res}  21712 S   0.7   9.1   0:05.11 C2 CompilerThre`,
+      '', '$ printf \'%x\\n\' 41459', '! a1f3', '# look for nid=0xa1f3 in Thread.print'];
+    if (s === 'deadlock') return [...head,
+      `  41262 app       20   0 5812340   ${res}  21712 S   0.3   9.1   0:12.03 G1 Conc#0`,
+      `  41301 app       20   0 5812340   ${res}  21712 S   0.0   9.1   0:41.20 http-nio-8080-e`,
+      `  41302 app       20   0 5812340   ${res}  21712 S   0.0   9.1   0:40.88 http-nio-8080-e`,
+      '! # total under 1% CPU while requests time out: threads are waiting, not working'];
+    if (s === 'leak') return [...head,
+      `! 41255 app       20   0 5812340   ${res}  21712 R  88.4  15.7  31:10.02 GC Thread#0`,
+      `  41256 app       20   0 5812340   ${res}  21712 R  86.9  15.7  30:58.41 GC Thread#1`,
+      `  41301 app       20   0 5812340   ${res}  21712 S   2.0  15.7   0:41.20 http-nio-8080-e`,
+      '# the busy threads are GC threads: a memory problem, not a code problem'];
+    return [...head,
+      `  41301 app       20   0 5812340   ${res}  21712 S   3.0   9.1   0:41.20 http-nio-8080-e`,
+      `  41262 app       20   0 5812340   ${res}  21712 S   1.3   9.1   0:12.03 G1 Conc#0`,
+      `  41250 app       20   0 5812340   ${res}  21712 S   0.7   9.1   0:05.11 C2 CompilerThre`,
+      `# CPU is fine. Note RES ${res} for a 2 GB heap`];
+  }
+  function nmt(s) {
+    const row = (name, r, c, hl) => (hl ? '!' : ' ') + `${name.padStart(26)} (reserved=${r}KB, committed=${c}KB)`;
+    const th = s === 'threads';
+    const lines = [`$ jcmd ${PID} VM.native_memory summary`, `${PID}:`, '', 'Native Memory Tracking:', '',
+      s === 'threads' ? 'Total: reserved=7520114KB, committed=3618210KB'
+        : s === 'direct' ? 'Total: reserved=6211843KB, committed=3402112KB'
+        : s === 'meta' ? 'Total: reserved=4630210KB, committed=2312040KB'
+        : 'Total: reserved=4110236KB, committed=1471874KB',
+      row('-                Java Heap', 2097152, s === 'leak' ? 2097152 : 1048576),
+      row('-                    Class', s === 'meta' ? 1507328 : 1067214, s === 'meta' ? 502784 : 17358, s === 'meta'),
+      row('-                   Thread', th ? 3291452 : 219634, th ? 3291452 : 219634, th),
+      (th ? '!' : ' ') + `${''.padStart(26)} (thread #${th ? 3214 : 212})`,
+      row('-                     Code', 251203, 48210),
+      row('-                       GC', 120118, 86044),
+      row('-                    Other', s === 'direct' ? 1931280 : 5136, s === 'direct' ? 1931280 : 5136, s === 'direct')];
+    lines.push(th ? '# 3,214 threads x 1 MB stack each; the heap did not move'
+      : s === 'direct' ? '# Other holds direct ByteBuffers: 1.9 GB outside the 2 GB heap'
+      : s === 'meta' ? '# Class (metaspace) is 8x its normal size'
+      : '# nothing outside the heap is growing');
+    return lines;
+  }
+  function meta(s) {
+    const big = s === 'meta';
+    return [`$ jcmd ${PID} VM.metaspace`, `${PID}:`, '', 'Total Usage - ' + (big ? '1,214' : '212') + ' loaders, ' + (big ? '98,412' : '14,210') + ' classes:',
+      (big ? '!' : ' ') + ` Non-class space:  ${big ? '436.81 MB' : '54.22 MB'} capacity, ${big ? '436.80 MB' : '53.40 MB'} used`,
+      (big ? '!' : ' ') + `     Class space:   ${big ? '59.77 MB' : '7.43 MB'} capacity,  ${big ? '59.77 MB' : '7.30 MB'} used`,
+      '', 'MaxMetaspaceSize: unlimited', '',
+      big ? '# 1,214 loaders: each plugin reload left its loader and classes behind'
+          : '# metaspace is small and stable'];
+  }
+  function dump(s) {
+    const size = s === 'leak' ? '1962331204' : '402118336';
+    const secs = s === 'leak' ? '8.412' : '1.903';
+    const base = [`$ jcmd ${PID} GC.heap_dump /dumps/orders.hprof`, `${PID}:`,
+      `Heap dump file created [${size} bytes in ${secs} secs]`, '', '# opened in Eclipse MAT'];
+    if (s === 'leak') return [...base, 'Problem Suspect 1',
+      '! One instance of com.shop.orders.OrderCache occupies 1,612,004,880 (82.15%) bytes.',
+      '  The memory is accumulated in one instance of java.util.concurrent.ConcurrentHashMap$Node[].',
+      '', 'Path to GC Roots (excluding weak/soft references):',
+      '! class com.shop.orders.OrderCache          <- static INSTANCE (GC root)',
+      '!   OrderCache.map                          ConcurrentHashMap',
+      '      map.table                             ConcurrentHashMap$Node[2097152]',
+      '        [8812]                              ConcurrentHashMap$Node',
+      '          val                               OrderSnapshot  (retains 96 B + items)'];
+    if (s === 'meta') return [...base, 'Problem Suspect 1',
+      '  213 instances of com.shop.plugin.PluginClassLoader are not the current plugin loader.',
+      '', 'Path to GC Roots for one old loader:',
+      '  class java.sql.DriverManager  <- static registeredDrivers',
+      '    CopyOnWriteArrayList -> DriverInfo -> com.vendor.jdbc.Driver',
+      '      Driver.class.classLoader -> PluginClassLoader (old)',
+      '# a heap dump confirms the root; the metaspace numbers are the evidence'];
+    return [...base, 'Leak Suspects: no single object dominates the heap.',
+      '  The largest retained set is 6.1% (Tomcat request buffers).',
+      '# the heap is not where the problem is'];
+  }
+  const CMDS = { jstat, heapinfo, histo, threads, top, nmt, meta, dump };
+
+  function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function render(lines) {
+    term.innerHTML = lines.map(l => {
+      if (l.startsWith('!')) return '<span class="hl">' + esc(' ' + l.slice(1)) + '</span>';
+      if (l.startsWith('#')) return '<span class="cm">' + esc(l) + '</span>';
+      if (l.startsWith('$')) return '<span class="p">' + esc(l) + '</span>';
+      return esc(l);
+    }).join('\n');
+    term.scrollTop = 0;
+  }
+
+  // ---- chart: heap used (sawtooth) and process RSS over 60 minutes ----
+  const PROF = {
+    leak:     { floor: t => 300 + 1700 * t, rss: t => 1400 + 1000 * Math.min(1, t * 1.3) },
+    deadlock: { floor: () => 300, rss: () => 1400 },
+    cpu:      { floor: () => 320, rss: () => 1420 },
+    threads:  { floor: () => 300, rss: t => 1400 + 2100 * t },
+    meta:     { floor: () => 300, rss: t => 1400 + 800 * t },
+    direct:   { floor: () => 300, rss: t => 1400 + 1900 * t * t * 0.4 + 1140 * t }
+  };
+  const X0 = 52, X1 = 628, Y0 = 176, Y1 = 14, MAX = 4096;
+  const xs = t => X0 + (X1 - X0) * t, ys = mb => Y0 - (Y0 - Y1) * mb / MAX;
+  function drawChart(s) {
+    const p = PROF[s];
+    const keep = Array.from(chart.children).slice(0, 2);
+    chart.innerHTML = '';
+    keep.forEach(k => chart.appendChild(k));
+    let g = '';
+    [0, 1024, 2048, 3072, 4096].forEach(v => {
+      g += `<line x1="${X0}" x2="${X1}" y1="${ys(v)}" y2="${ys(v)}" stroke="rgba(45,49,66,.08)"/>`;
+      g += `<text x="${X0 - 6}" y="${ys(v) + 3}" text-anchor="end" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">${v ? (v / 1024) + 'G' : '0'}</text>`;
+    });
+    [0, 15, 30, 45, 60].forEach(m => {
+      g += `<text x="${xs(m / 60)}" y="${Y0 + 16}" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">${m === 60 ? 'now' : '-' + (60 - m) + 'm'}</text>`;
+    });
+    g += `<line x1="${X0}" x2="${X1}" y1="${ys(2048)}" y2="${ys(2048)}" stroke="#5a6580" stroke-dasharray="5,4"/>`;
+    // heap sawtooth
+    let d = '', cyc = 24;
+    for (let i = 0; i < cyc; i++) {
+      const t0 = i / cyc, t1 = (i + 1) / cyc;
+      const f0 = Math.min(p.floor(t0), 2000), f1 = Math.min(p.floor(t1), 2000);
+      const peak = Math.min(f0 + 620, 2040);
+      d += (i ? ' L' : 'M') + xs(t0).toFixed(1) + ' ' + ys(f0).toFixed(1);
+      d += ' L' + xs(t1 - 0.004).toFixed(1) + ' ' + ys(peak).toFixed(1);
+      d += ' L' + xs(t1).toFixed(1) + ' ' + ys(f1).toFixed(1);
+    }
+    g += `<path d="${d}" fill="none" stroke="#2e5aa8" stroke-width="1.5"/>`;
+    let r = '';
+    for (let i = 0; i <= 60; i++) { const t = i / 60; r += (i ? ' L' : 'M') + xs(t).toFixed(1) + ' ' + ys(Math.min(p.rss(t), 4000)).toFixed(1); }
+    g += `<path d="${r}" fill="none" stroke="#bf4520" stroke-width="2"/>`;
+    chart.insertAdjacentHTML('beforeend', g);
+  }
+
+  function setScen(s) {
+    scen = s;
+    $$('.scen button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === s)));
+    $$('.scn').forEach(el => { el.hidden = el.dataset.s !== s; });
+    ran[s] = ran[s] || new Set();
+    refresh();
+    render(['# ' + PID + ' orders-service.jar on JDK 21. Pick a command on the left.']);
+    drawChart(s);
+  }
+  function refresh() {
+    const panel = $(`.scn[data-s="${scen}"]`);
+    const keys = $$('.ev li', panel).map(li => li.dataset.k);
+    $$('.ev li', panel).forEach(li => li.classList.toggle('found', ran[scen].has(li.dataset.k)));
+    $$('.cmds button').forEach(b => {
+      b.classList.toggle('ran', ran[scen].has(b.dataset.c));
+      b.classList.toggle('hit', ran[scen].has(b.dataset.c) && keys.includes(b.dataset.c));
+    });
+    $('.diag', panel).hidden = !keys.every(k => ran[scen].has(k));
+  }
+  $$('.scen button').forEach(b => b.addEventListener('click', () => setScen(b.dataset.s)));
+  $$('.cmds button').forEach(b => b.addEventListener('click', () => {
+    ran[scen].add(b.dataset.c);
+    render(CMDS[b.dataset.c](scen));
+    refresh();
+  }));
+  setScen('leak');
+})();
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
