@@ -1,0 +1,642 @@
+{
+ "@title": {
+  "en": "HDFS (Hadoop Distributed File System)",
+  "vi": "HDFS (Hadoop Distributed File System)"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1m02a39m": {
+  "en": "Engineering · Big data",
+  "vi": "Engineering · Big data"
+ },
+ "19ntmg811": {
+  "en": "HDFS (Hadoop Distributed File System)",
+  "vi": "HDFS (Hadoop Distributed File System)"
+ },
+ "cs9r4kce": {
+  "en": "HDFS stores very large files on many ordinary servers and keeps them readable when disks, machines and whole racks fail. It cuts each file into big blocks, copies every block to several machines, and keeps one central map of where everything is. This page lets you break a small cluster and watch it heal, then explains the NameNode, the write pipeline, rack awareness, high availability, erasure coding and how HDFS compares with object storage.",
+  "vi": "HDFS lưu những file rất lớn trên nhiều máy chủ bình thường và giữ cho chúng đọc được ngay cả khi ổ đĩa, máy hay cả một rack hỏng. Nó cắt mỗi file thành các block lớn, chép mỗi block sang vài máy, và giữ một bản đồ trung tâm cho biết thứ gì nằm ở đâu. Trang này cho bạn phá một cluster nhỏ và xem nó tự lành, rồi giải thích NameNode, write pipeline, rack awareness, high availability, erasure coding và so sánh HDFS với object storage."
+ },
+ "wxjts2x": {
+  "en": "Break a cluster and watch it heal",
+  "vi": "Phá cluster và xem nó tự lành"
+ },
+ "uohqbu5b": {
+  "en": "Below is a cluster of eight DataNodes in two racks. A file has just been written to it. Kill machines and see what the NameNode knows, when it notices, and how it restores the missing copies.",
+  "vi": "Bên dưới là một cluster gồm tám DataNode chia trong hai rack. Một file vừa được ghi vào. Hãy giết vài máy và xem NameNode biết gì, khi nào nó nhận ra, và nó khôi phục các bản sao bị mất ra sao."
+ },
+ "1khw4h5p": {
+  "en": "How to use this simulator",
+  "vi": "Cách dùng trình mô phỏng"
+ },
+ "19qpprd4f": {
+  "en": "Pick how the file is protected and how big it is. Each colored chip is one block replica (or, with erasure coding, one internal block) stored on that DataNode.",
+  "vi": "Chọn cách bảo vệ file và kích thước file. Mỗi ô màu là một replica của block (hoặc, với erasure coding, là một internal block) nằm trên DataNode đó."
+ },
+ "16fbjjp2n": {
+  "en": "Click a DataNode to kill it, and click it again to bring it back. Or fail a whole rack at once.",
+  "vi": "Bấm vào một DataNode để giết nó, bấm lần nữa để bật lại. Hoặc cho cả một rack hỏng cùng lúc."
+ },
+ "1wi1w5x4w": {
+  "en": "A dead node stays \"alive\" for the NameNode until its heartbeats have been missing for 10.5 minutes. Press <b>Advance 10.5 min</b> to let the NameNode declare it dead and re-replicate.",
+  "vi": "Với NameNode, một node đã chết vẫn \"sống\" cho tới khi heartbeat của nó vắng mặt đủ 10.5 phút. Bấm <b>Advance 10.5 min</b> để NameNode tuyên bố node đó chết và re-replicate."
+ },
+ "1672vga3q": {
+  "en": "Try to lose data: kill every node that holds one block before the NameNode has time to copy it. Then try the same with erasure coding.",
+  "vi": "Thử làm mất dữ liệu: giết hết các node đang giữ một block trước khi NameNode kịp chép nó. Rồi thử lại với erasure coding."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1bn9yae15": {
+  "en": "8 DataNodes · 2 racks · block size 128 MB",
+  "vi": "8 DataNode · 2 rack · block size 128 MB"
+ },
+ "d8bv07g": {
+  "en": "Advance 10.5 min",
+  "vi": "Tua 10.5 phút"
+ },
+ "1aj7votd": {
+  "en": "Fail rack /r2",
+  "vi": "Hỏng rack /r2"
+ },
+ "f7p2sja": {
+  "en": "Revive all",
+  "vi": "Bật lại tất cả"
+ },
+ "1uu988bc": {
+  "en": "Rewrite file",
+  "vi": "Ghi lại file"
+ },
+ "150q4w24y": {
+  "en": "Placement follows the default policy for a client outside the cluster. Real clusters also spread load randomly, so your replicas would land on other nodes, but by the same rules.",
+  "vi": "Cách đặt replica theo chính sách mặc định cho client nằm ngoài cluster. Cluster thật còn rải tải ngẫu nhiên nên replica của bạn sẽ rơi vào node khác, nhưng vẫn theo đúng các quy tắc này."
+ },
+ "18nebo0e": {
+  "en": "What to notice",
+  "vi": "Điều cần để ý"
+ },
+ "nk1e8745": {
+  "en": "Kill one node and nothing is lost: reads switch to another replica at once. But the NameNode still counts the dead node's replicas until the timeout.",
+  "vi": "Giết một node thì không mất gì: việc đọc chuyển ngay sang replica khác. Nhưng NameNode vẫn tính các replica của node đã chết cho tới hết timeout."
+ },
+ "13z4h014i": {
+  "en": "With 3 replicas, two of them are always in the same rack and one in the other. Failing rack <code>/r2</code> never loses a block, because every block has a replica in <code>/r1</code> too.",
+  "vi": "Với 3 replica, luôn có hai cái chung một rack và một cái ở rack kia. Hỏng rack <code>/r2</code> không bao giờ làm mất block, vì block nào cũng có một replica ở <code>/r1</code>."
+ },
+ "1t1qe192x": {
+  "en": "With 2 replicas, kill the two nodes that share a block before advancing the clock and that block is gone.",
+  "vi": "Với 2 replica, giết hai node cùng giữ một block trước khi tua đồng hồ là block đó mất luôn."
+ },
+ "6akejw4z": {
+  "en": "Erasure coding stores 1.67 times the data instead of 3 times and still survives any two failures, but rebuilding a lost internal block means reading three others and computing it.",
+  "vi": "Erasure coding chỉ tốn 1.67 lần dung lượng thay vì 3 lần mà vẫn chịu được hai node hỏng bất kỳ, nhưng dựng lại một internal block bị mất nghĩa là phải đọc ba cái khác rồi tính toán ra nó."
+ },
+ "arfmw5g": {
+  "en": "What HDFS is for",
+  "vi": "HDFS sinh ra để làm gì"
+ },
+ "1jori4m3x": {
+  "en": "HDFS came out of Hadoop in 2006, modeled on Google's GFS paper. It makes a few strong assumptions and is very good at what follows from them:",
+  "vi": "HDFS ra đời cùng Hadoop năm 2006, mô phỏng theo bài báo GFS của Google. Nó đặt ra vài giả định mạnh, và rất giỏi những việc suy ra từ các giả định đó:"
+ },
+ "zj2gftl": {
+  "en": "Big files, read whole",
+  "vi": "File lớn, đọc trọn"
+ },
+ "nsd2wr3h": {
+  "en": "Gigabyte and terabyte files read sequentially by batch jobs. High throughput matters more than the latency of one small read.",
+  "vi": "File cỡ gigabyte, terabyte được các job batch đọc tuần tự. Throughput cao quan trọng hơn latency của một lần đọc nhỏ."
+ },
+ "15r1pnxa": {
+  "en": "Write once",
+  "vi": "Ghi một lần"
+ },
+ "11yovqz38": {
+  "en": "A file is written by one writer, closed, then read many times. You can append, but never change bytes in the middle.",
+  "vi": "Một file do một writer ghi, đóng lại, rồi được đọc nhiều lần. Bạn có thể append, nhưng không bao giờ sửa byte ở giữa."
+ },
+ "tssgteh": {
+  "en": "Failure is normal",
+  "vi": "Hỏng hóc là chuyện thường"
+ },
+ "udd94r32": {
+  "en": "With thousands of disks, some are always broken. The system detects it and repairs itself without an operator.",
+  "vi": "Với hàng nghìn ổ đĩa thì lúc nào cũng có vài cái hỏng. Hệ thống tự phát hiện và tự sửa mà không cần người vận hành."
+ },
+ "mw90bk6u": {
+  "en": "One more idea shaped it: <b>move the computation to the data</b>. HDFS tells schedulers such as YARN where each block lives, so MapReduce or Spark tasks can run on the machine that already holds the block and read from local disk instead of the network.",
+  "vi": "Còn một ý tưởng nữa định hình HDFS: <b>mang tính toán tới chỗ dữ liệu</b>. HDFS cho các scheduler như YARN biết mỗi block nằm ở đâu, để task MapReduce hay Spark chạy ngay trên máy đã có block và đọc từ đĩa cục bộ thay vì qua mạng."
+ },
+ "1ar7anx4y": {
+  "en": "It is a poor fit for many small files, for low-latency random reads, and for updates in place. Those needs go to HBase (which runs on top of HDFS), a database, or object storage.",
+  "vi": "HDFS không hợp với rất nhiều file nhỏ, đọc ngẫu nhiên cần latency thấp, hay cập nhật tại chỗ. Những nhu cầu đó nên dùng HBase (chạy trên HDFS), một database, hoặc object storage."
+ },
+ "ophdcyc": {
+  "en": "Architecture",
+  "vi": "Kiến trúc"
+ },
+ "1jrwmbm5x": {
+  "en": "An HDFS cluster has one active <b>NameNode</b> that holds all metadata, and many <b>DataNodes</b> that hold the data. File bytes never pass through the NameNode: clients ask it where blocks are, then talk to DataNodes directly.",
+  "vi": "Một cluster HDFS có một <b>NameNode</b> active giữ toàn bộ metadata, và nhiều <b>DataNode</b> giữ dữ liệu. Byte của file không bao giờ đi qua NameNode: client hỏi NameNode block nằm ở đâu, rồi nói chuyện thẳng với DataNode."
+ },
+ "1tju9hw1v": {
+  "en": "Metadata goes to the NameNode, data goes straight to the DataNodes.",
+  "vi": "Metadata đi tới NameNode, dữ liệu đi thẳng tới DataNode."
+ },
+ "bvqo3k9": {
+  "en": "Component",
+  "vi": "Thành phần"
+ },
+ "klwxktc": {
+  "en": "What it does",
+  "vi": "Làm gì"
+ },
+ "1k9phma8": {
+  "en": "NameNode",
+  "vi": "NameNode"
+ },
+ "p0988z5q": {
+  "en": "Owns the namespace (directories, files, permissions, quotas) and the mapping from each file to its blocks. Knows which DataNodes hold each block, but only from their reports; it does not store that on disk.",
+  "vi": "Quản lý namespace (thư mục, file, quyền, quota) và ánh xạ từ mỗi file sang các block của nó. Biết DataNode nào giữ block nào, nhưng chỉ nhờ báo cáo của DataNode; phần này không được lưu xuống đĩa."
+ },
+ "1s4mmgd8": {
+  "en": "DataNode",
+  "vi": "DataNode"
+ },
+ "kfa1wb53": {
+  "en": "Stores each block as an ordinary file on its local disks, next to a small <code>.meta</code> file of checksums. Serves reads and writes, and copies or deletes blocks when the NameNode tells it to.",
+  "vi": "Lưu mỗi block như một file bình thường trên đĩa cục bộ, kèm một file <code>.meta</code> nhỏ chứa checksum. Phục vụ đọc ghi, và chép hoặc xóa block khi NameNode yêu cầu."
+ },
+ "1e5a1yhg": {
+  "en": "Standby NameNode",
+  "vi": "Standby NameNode"
+ },
+ "1ewmr423h": {
+  "en": "In a high availability setup, follows the active NameNode's edit log and takes over on failure. It also does the checkpoints.",
+  "vi": "Trong cấu hình high availability, nó bám theo edit log của NameNode active và thay thế khi NameNode đó hỏng. Nó cũng lo việc checkpoint."
+ },
+ "1ogk9itc": {
+  "en": "JournalNodes",
+  "vi": "JournalNode"
+ },
+ "84al4926": {
+  "en": "Three or five small daemons that store the shared edit log, written by quorum.",
+  "vi": "Ba hoặc năm daemon nhỏ lưu edit log dùng chung, ghi theo quorum."
+ },
+ "164ms50i": {
+  "en": "Secondary NameNode",
+  "vi": "Secondary NameNode"
+ },
+ "1w31nkq3x": {
+  "en": "Only in clusters without HA. Despite the name it is not a backup: it merges the edit log into a new fsimage so the log does not grow forever.",
+  "vi": "Chỉ có ở cluster không bật HA. Tên gọi dễ gây hiểu lầm, nhưng nó không phải bản sao lưu: nó gộp edit log vào một fsimage mới để log không phình mãi."
+ },
+ "ijs6rfs": {
+  "en": "Heartbeats and block reports",
+  "vi": "Heartbeat và block report"
+ },
+ "1dbx2r0dd": {
+  "en": "Every DataNode sends a heartbeat every 3 seconds, with its free space and load. The NameNode answers with commands: replicate this block there, delete that one. A DataNode also reports each block it receives or deletes right away, and sends a full <b>block report</b> of everything it holds every 6 hours. The NameNode rebuilds its block map from these reports after a restart, which is why a freshly started NameNode stays in <b>safe mode</b>, read only, until enough blocks have been reported.",
+  "vi": "Mỗi DataNode gửi heartbeat 3 giây một lần, kèm dung lượng trống và mức tải. NameNode trả lời bằng lệnh: chép block này sang kia, xóa block nọ. DataNode cũng báo ngay mỗi block nó vừa nhận hay vừa xóa, và cứ 6 giờ gửi một <b>block report</b> đầy đủ mọi thứ nó đang giữ. Sau khi khởi động lại, NameNode dựng lại block map từ các báo cáo này, vì vậy NameNode mới bật sẽ nằm trong <b>safe mode</b>, chỉ cho đọc, cho tới khi đủ block được báo về."
+ },
+ "unpmzv2e": {
+  "en": "The NameNode does not declare a DataNode dead after one missed heartbeat. It waits for",
+  "vi": "NameNode không tuyên bố DataNode chết chỉ vì lỡ một heartbeat. Nó chờ"
+ },
+ "1x4ollu86": {
+  "en": "The delay is deliberate. A node that reboots or a switch that flaps for a minute should not trigger the copying of terabytes. The cost is that for 10 minutes the NameNode still lists replicas on a node that is gone. Clients notice sooner, because their reads fail and they try the next replica.",
+  "vi": "Độ trễ này là cố ý. Một node khởi động lại hay một switch chập chờn trong một phút không nên kéo theo việc chép hàng terabyte. Cái giá là trong 10 phút, NameNode vẫn liệt kê replica trên một node đã mất. Client thì nhận ra sớm hơn, vì lần đọc thất bại và nó chuyển sang replica kế tiếp."
+ },
+ "y4aub6": {
+  "en": "Blocks",
+  "vi": "Block"
+ },
+ "i2l0z057": {
+  "en": "A file is a list of blocks, 128 MB each by default (<code>dfs.blocksize</code>). Only the last block can be smaller, and it only takes the space it uses: a 300 MB file is blocks of 128, 128 and 44 MB.",
+  "vi": "Một file là một danh sách block, mặc định mỗi block 128 MB (<code>dfs.blocksize</code>). Chỉ block cuối mới có thể nhỏ hơn, và nó chỉ chiếm đúng phần dung lượng đã dùng: file 300 MB gồm các block 128, 128 và 44 MB."
+ },
+ "1ncbw514q": {
+  "en": "Why so large? Reading a block costs one seek plus the transfer. With a seek of about 10 ms and a disk that streams 100 MB/s, the seek stays below 1% of the time only when",
+  "vi": "Sao lại lớn thế? Đọc một block tốn một lần seek cộng thời gian truyền. Với seek khoảng 10 ms và đĩa đọc tuần tự 100 MB/s, seek chỉ chiếm dưới 1% thời gian khi"
+ },
+ "kydnt062": {
+  "en": "Big blocks also keep the NameNode's memory small, because it tracks every block. The other side: a block is also the unit of parallelism for batch jobs, so a 200 MB file read by one task per block gives only two tasks.",
+  "vi": "Block lớn còn giữ cho bộ nhớ của NameNode nhỏ, vì nó theo dõi từng block một. Mặt trái: block cũng là đơn vị song song của job batch, nên một file 200 MB đọc theo kiểu mỗi block một task thì chỉ được hai task."
+ },
+ "1u8plaae": {
+  "en": "The write path",
+  "vi": "Đường ghi"
+ },
+ "3yd8cy5p": {
+  "en": "A client writes a block through a <b>pipeline</b> of DataNodes. It sends data to the first, which stores it and forwards it to the second, which forwards it to the third. Acknowledgements flow back the other way.",
+  "vi": "Client ghi một block qua một <b>pipeline</b> các DataNode. Nó gửi dữ liệu cho node thứ nhất, node này lưu lại và chuyển tiếp cho node thứ hai, node thứ hai chuyển tiếp cho node thứ ba. Ack thì chảy theo chiều ngược lại."
+ },
+ "13a2n623d": {
+  "en": "Each packet moves down the pipeline while earlier packets are still being acknowledged, so all three disks write at once.",
+  "vi": "Mỗi packet đi xuống pipeline trong khi các packet trước còn đang chờ ack, nên cả ba đĩa ghi cùng lúc."
+ },
+ "1k0vffo55": {
+  "en": "The client calls <code>create</code>. The NameNode checks permissions and that the file does not exist, records it in the edit log, and gives the client a <b>lease</b>: only this client may write the file.",
+  "vi": "Client gọi <code>create</code>. NameNode kiểm tra quyền và kiểm tra file chưa tồn tại, ghi thao tác vào edit log, rồi cấp cho client một <b>lease</b>: chỉ client này được ghi file."
+ },
+ "1lj7lbf3d": {
+  "en": "For each block, the client calls <code>addBlock</code> and gets a new block id and a list of DataNodes chosen by the placement policy.",
+  "vi": "Với mỗi block, client gọi <code>addBlock</code> và nhận về một block id mới cùng danh sách DataNode do chính sách đặt replica chọn."
+ },
+ "njh41g3h": {
+  "en": "The client cuts the data into packets of 64 KB with a CRC32C checksum for every 512 bytes and streams them down the pipeline.",
+  "vi": "Client cắt dữ liệu thành các packet 64 KB, cứ 512 byte có một checksum CRC32C, rồi đẩy chúng xuống pipeline."
+ },
+ "1v81qy940": {
+  "en": "A packet is done when the last DataNode acknowledged it and the ack reached the client. The client keeps unacknowledged packets in an ack queue.",
+  "vi": "Một packet coi như xong khi DataNode cuối cùng đã ack và ack đó về tới client. Client giữ các packet chưa được ack trong một ack queue."
+ },
+ "1jxnfqv8x": {
+  "en": "If a DataNode fails mid-block, the client removes it from the pipeline, gets a new <b>generation stamp</b> for the block so the stale replica will be thrown away later, and continues with the remaining nodes. The NameNode re-replicates afterwards. The write only fails if fewer than <code>dfs.replication.min</code> nodes (default 1) remain.",
+  "vi": "Nếu một DataNode hỏng giữa chừng, client loại nó khỏi pipeline, xin một <b>generation stamp</b> mới cho block để replica cũ bị vứt bỏ về sau, rồi tiếp tục với các node còn lại. NameNode sẽ re-replicate sau. Lần ghi chỉ thất bại khi số node còn lại ít hơn <code>dfs.replication.min</code> (mặc định 1)."
+ },
+ "1xucias4g": {
+  "en": "On <code>close</code>, the client flushes the last packets and tells the NameNode, which marks the file complete once the minimum number of replicas has reported each block.",
+  "vi": "Khi <code>close</code>, client đẩy nốt các packet cuối và báo NameNode, NameNode đánh dấu file hoàn tất khi mỗi block đã có đủ số replica tối thiểu báo về."
+ },
+ "1kn16lcn": {
+  "en": "Consistency for readers",
+  "vi": "Tính nhất quán với người đọc"
+ },
+ "17xc4ciaz": {
+  "en": "HDFS has a simple model. Once a file is closed, every reader sees all of it. While it is open, a reader sees complete blocks, and of the last block only what the writer has made visible with <code>hflush</code>. There is exactly one writer per file at a time, enforced by the lease. If the writer dies, its lease expires after a soft limit of 60 seconds and another client can recover the file and take over.",
+  "vi": "HDFS có một mô hình đơn giản. File đã đóng thì mọi người đọc đều thấy toàn bộ. Khi file còn mở, người đọc thấy các block đã hoàn chỉnh, còn block cuối thì chỉ thấy phần writer đã công bố bằng <code>hflush</code>. Mỗi file tại một thời điểm chỉ có đúng một writer, và lease đảm bảo điều đó. Nếu writer chết, lease của nó hết hạn sau soft limit 60 giây và client khác có thể khôi phục file rồi ghi tiếp."
+ },
+ "4z599nv": {
+  "en": "The read path and data locality",
+  "vi": "Đường đọc và data locality"
+ },
+ "ktdcl63m": {
+  "en": "The client calls <code>open</code>. The NameNode returns the first few blocks with their DataNodes, <b>sorted by network distance</b> from the client.",
+  "vi": "Client gọi <code>open</code>. NameNode trả về vài block đầu kèm DataNode của chúng, <b>sắp xếp theo khoảng cách mạng</b> tới client."
+ },
+ "ddi2ov2z": {
+  "en": "The client reads each block from the closest DataNode and checks every 512-byte chunk against its checksum.",
+  "vi": "Client đọc mỗi block từ DataNode gần nhất và đối chiếu từng đoạn 512 byte với checksum."
+ },
+ "tmeyhi59": {
+  "en": "If a DataNode is down or a checksum does not match, the client tries the next replica and tells the NameNode about the corrupt one, which then copies a good replica and deletes the bad one.",
+  "vi": "Nếu DataNode không phản hồi hoặc checksum không khớp, client thử replica kế tiếp và báo NameNode về replica hỏng; NameNode sẽ chép một replica tốt và xóa replica hỏng."
+ },
+ "68quln58": {
+  "en": "If the client runs on the DataNode that has the block, a <b>short-circuit local read</b> lets it open the block file directly through a shared Unix socket, skipping the DataNode process entirely.",
+  "vi": "Nếu client chạy ngay trên DataNode đang giữ block, <b>short-circuit local read</b> cho phép nó mở thẳng file block qua một Unix socket dùng chung, bỏ qua hẳn tiến trình DataNode."
+ },
+ "1sdniu21z": {
+  "en": "HDFS measures distance as hops in a tree of data center, rack and node:",
+  "vi": "HDFS đo khoảng cách bằng số bước nhảy trên một cây gồm data center, rack và node:"
+ },
+ "1wmqvc9k": {
+  "en": "Where the replica is",
+  "vi": "Replica nằm ở đâu"
+ },
+ "1ms3o1u8": {
+  "en": "Distance",
+  "vi": "Khoảng cách"
+ },
+ "xxqfarn": {
+  "en": "Same node as the client",
+  "vi": "Cùng node với client"
+ },
+ "pz47ydt": {
+  "en": "Another node in the same rack",
+  "vi": "Node khác trong cùng rack"
+ },
+ "y94o1bm": {
+  "en": "A node in another rack",
+  "vi": "Một node ở rack khác"
+ },
+ "v7t03ht": {
+  "en": "A node in another data center",
+  "vi": "Một node ở data center khác"
+ },
+ "1noetzr79": {
+  "en": "HDFS does not discover racks by itself. An administrator supplies a topology script or table (<code>net.topology.script.file.name</code>) that maps each DataNode's address to a path such as <code>/dc1/r07</code>. Without it every node is in <code>/default-rack</code> and rack awareness does nothing.",
+  "vi": "HDFS không tự phát hiện rack. Người quản trị phải cung cấp một topology script hoặc bảng ánh xạ (<code>net.topology.script.file.name</code>) từ địa chỉ của mỗi DataNode sang một đường dẫn như <code>/dc1/r07</code>. Không có nó thì mọi node đều nằm trong <code>/default-rack</code> và rack awareness chẳng làm được gì."
+ },
+ "i9yamh10": {
+  "en": "Replica placement and rack awareness",
+  "vi": "Đặt replica và rack awareness"
+ },
+ "1w4i8c29": {
+  "en": "The default policy for three replicas balances safety against cross-rack traffic:",
+  "vi": "Chính sách mặc định cho ba replica cân bằng giữa an toàn và lưu lượng qua lại giữa các rack:"
+ },
+ "17y5u43k": {
+  "en": "<b>First replica</b> on the writer's own node if the writer is a DataNode, otherwise on a random node that is not too full or too busy.",
+  "vi": "<b>Replica thứ nhất</b> nằm ngay trên node của writer nếu writer là một DataNode, không thì trên một node ngẫu nhiên không quá đầy và không quá bận."
+ },
+ "9x9v3v19": {
+  "en": "<b>Second replica</b> on a node in a <b>different rack</b>.",
+  "vi": "<b>Replica thứ hai</b> trên một node ở <b>rack khác</b>."
+ },
+ "1lubgh11t": {
+  "en": "<b>Third replica</b> on a different node in the <b>same rack as the second</b>.",
+  "vi": "<b>Replica thứ ba</b> trên một node khác nằm <b>cùng rack với replica thứ hai</b>."
+ },
+ "dqf7x7j": {
+  "en": "So a block survives the loss of a whole rack, but the pipeline crosses between racks only once, which matters because the links between racks are usually the scarcest bandwidth in the cluster. Beyond three replicas the rest are placed randomly, with at most two per rack.",
+  "vi": "Nhờ vậy block sống sót khi mất cả một rack, mà pipeline chỉ phải băng qua ranh giới rack một lần. Điều này quan trọng vì đường truyền giữa các rack thường là băng thông khan hiếm nhất trong cluster. Từ replica thứ tư trở đi, các replica được đặt ngẫu nhiên, mỗi rack tối đa hai cái."
+ },
+ "1555pf637": {
+  "en": "One third of the replicas in one rack, two thirds in another: rack safety for the price of a single cross-rack hop.",
+  "vi": "Một phần ba replica ở rack này, hai phần ba ở rack kia: an toàn cấp rack với cái giá chỉ một bước nhảy qua rack."
+ },
+ "1gwac3t8b": {
+  "en": "The policy only places new blocks. Over time disks fill unevenly, for example after adding new nodes, which start empty. The <b>balancer</b> moves blocks between DataNodes until each one's usage is within a threshold of the cluster average, and the <b>disk balancer</b> does the same across the disks of one node.",
+  "vi": "Chính sách này chỉ quyết định chỗ đặt block mới. Theo thời gian đĩa đầy không đều, ví dụ sau khi thêm node mới vốn bắt đầu trống trơn. <b>Balancer</b> di chuyển block giữa các DataNode cho tới khi mức dùng của mỗi node nằm trong một ngưỡng quanh mức trung bình của cluster, còn <b>disk balancer</b> làm việc tương tự giữa các đĩa trong một node."
+ },
+ "bku4z7h": {
+  "en": "NameNode metadata",
+  "vi": "Metadata của NameNode"
+ },
+ "1et0ads7x": {
+  "en": "The NameNode keeps the entire namespace and block map in its JVM heap, so every lookup is a memory lookup. For durability it writes every change, such as create, rename or addBlock, to the <b>edit log</b> before answering, and periodically saves a full snapshot of the namespace, the <b>fsimage</b>.",
+  "vi": "NameNode giữ toàn bộ namespace và block map trong heap JVM, nên mỗi lần tra cứu chỉ là tra bộ nhớ. Để bền vững, nó ghi mọi thay đổi như create, rename hay addBlock vào <b>edit log</b> trước khi trả lời, và định kỳ lưu một snapshot đầy đủ của namespace gọi là <b>fsimage</b>."
+ },
+ "1i1o9r44o": {
+  "en": "On startup the NameNode loads the latest fsimage, replays the edits written after it, and then waits in safe mode for the block reports to tell it where the blocks are.",
+  "vi": "Khi khởi động, NameNode nạp fsimage mới nhất, chạy lại các edit ghi sau nó, rồi chờ trong safe mode để block report cho nó biết các block đang ở đâu."
+ },
+ "1c5sltv6q": {
+  "en": "<b>Checkpointing</b> merges the edits into a new fsimage, by default every hour or every million transactions. The standby NameNode does it in an HA cluster, the Secondary NameNode otherwise. Without checkpoints a restart would replay days of edits.",
+  "vi": "<b>Checkpoint</b> gộp các edit vào một fsimage mới, mặc định mỗi giờ hoặc mỗi một triệu transaction. Trong cluster HA thì standby NameNode làm việc này, không thì Secondary NameNode làm. Không có checkpoint, mỗi lần khởi động lại sẽ phải chạy lại edit của nhiều ngày."
+ },
+ "yg6nebn": {
+  "en": "The small files problem",
+  "vi": "Bài toán file nhỏ"
+ },
+ "qvjr115i": {
+  "en": "A common rule of thumb is that each file, directory and block costs the NameNode about 150 bytes of heap. Take 100 TB of data. Stored as 1 MB files, each file needs a file object and a block object:",
+  "vi": "Một quy tắc ước lượng phổ biến là mỗi file, thư mục và block tốn khoảng 150 byte heap của NameNode. Lấy 100 TB dữ liệu làm ví dụ. Nếu lưu thành các file 1 MB, mỗi file cần một object file và một object block:"
+ },
+ "1ly1prd8c": {
+  "en": "The same 100 TB in 128 MB files is about 781,000 files and as many blocks, around 234 MB of heap. Small files also mean one task and one NameNode round trip per file. The fixes are to merge them at write time, pack them into SequenceFiles, ORC or Parquet, or use Hadoop Archives (<code>.har</code>) for cold data.",
+  "vi": "Cũng 100 TB đó mà lưu thành file 128 MB thì chỉ khoảng 781,000 file và chừng ấy block, tức khoảng 234 MB heap. File nhỏ còn có nghĩa mỗi file một task và một lần gọi NameNode. Cách chữa là gộp chúng ngay lúc ghi, đóng gói thành SequenceFile, ORC hay Parquet, hoặc dùng Hadoop Archive (<code>.har</code>) cho dữ liệu lạnh."
+ },
+ "1fmqr2gh": {
+  "en": "High availability",
+  "vi": "High availability"
+ },
+ "aegkl94m": {
+  "en": "In early Hadoop the NameNode was a single point of failure. Since Hadoop 2 an HA cluster runs two or more NameNodes for one namespace: one <b>active</b>, the others <b>standby</b>.",
+  "vi": "Ở các bản Hadoop đầu, NameNode là điểm lỗi duy nhất. Từ Hadoop 2, một cluster HA chạy hai NameNode trở lên cho cùng một namespace: một cái <b>active</b>, các cái còn lại <b>standby</b>."
+ },
+ "ghhig42l": {
+  "en": "The Quorum Journal Manager setup: edits are durable once a majority of JournalNodes has them.",
+  "vi": "Cấu hình Quorum Journal Manager: edit được coi là bền khi đa số JournalNode đã có nó."
+ },
+ "180evh05w": {
+  "en": "<b>Shared edit log:</b> the active NameNode writes each edit to all JournalNodes and continues once a majority has it. With <span><span>$2f+1$</span></span> JournalNodes the log survives <span><span>$f$</span></span> failures, so three tolerate one and five tolerate two.",
+  "vi": "<b>Edit log dùng chung:</b> NameNode active ghi mỗi edit tới mọi JournalNode và đi tiếp khi đa số đã nhận. Với <span><span>$2f+1$</span></span> JournalNode, log chịu được <span><span>$f$</span></span> node hỏng, nên ba node chịu được một, năm node chịu được hai."
+ },
+ "11togpj4n": {
+  "en": "<b>Hot standby:</b> the standby reads the edits as they arrive and receives block reports from every DataNode too, so it has a current block map and can take over in seconds.",
+  "vi": "<b>Hot standby:</b> standby đọc edit ngay khi chúng tới và cũng nhận block report từ mọi DataNode, nên nó luôn có block map mới nhất và có thể tiếp quản trong vài giây."
+ },
+ "1bt0g0260": {
+  "en": "<b>Automatic failover:</b> a ZKFailoverController next to each NameNode checks its health and holds an ephemeral lock in ZooKeeper. If the active one dies or hangs, its lock expires and the other ZKFC promotes its NameNode.",
+  "vi": "<b>Failover tự động:</b> một ZKFailoverController chạy cạnh mỗi NameNode, theo dõi sức khỏe của nó và giữ một ephemeral lock trong ZooKeeper. Nếu NameNode active chết hoặc treo, lock của nó hết hạn và ZKFC bên kia nâng NameNode của mình lên."
+ },
+ "8ruyp564": {
+  "en": "<b>Fencing:</b> the old active must not keep writing. The JournalNodes enforce it with epoch numbers: once a new active has started a higher epoch, they reject writes from the old one. That prevents split brain in the metadata.",
+  "vi": "<b>Fencing:</b> NameNode active cũ không được ghi tiếp. JournalNode đảm bảo điều này bằng số epoch: khi NameNode active mới đã mở một epoch cao hơn, chúng từ chối mọi lệnh ghi từ cái cũ. Nhờ vậy metadata không bị split brain."
+ },
+ "kd0mbb3t": {
+  "en": "<b>Observer NameNodes</b> (Hadoop 3.3 and later) are standbys that also serve reads, which takes load off the active one on read-heavy clusters.",
+  "vi": "<b>Observer NameNode</b> (Hadoop 3.3 trở đi) là standby có phục vụ cả việc đọc, giúp giảm tải cho NameNode active ở các cluster đọc nhiều."
+ },
+ "ame5cca": {
+  "en": "Federation",
+  "vi": "Federation"
+ },
+ "8d4a4n92": {
+  "en": "HA fixes availability, not size: one namespace still lives in one heap. <b>Federation</b> splits the namespace across several independent NameNodes, each owning part of the tree, such as <code>/user</code> and <code>/data</code>, while all of them share the same DataNodes. Router-based federation puts a routing layer in front so clients see one file system.",
+  "vi": "HA giải quyết tính sẵn sàng chứ không giải quyết kích thước: một namespace vẫn nằm gọn trong một heap. <b>Federation</b> chia namespace cho nhiều NameNode độc lập, mỗi cái sở hữu một phần cây thư mục như <code>/user</code> và <code>/data</code>, trong khi tất cả dùng chung các DataNode. Router-based federation đặt thêm một lớp định tuyến phía trước để client chỉ thấy một file system."
+ },
+ "1p940pqe": {
+  "en": "Erasure coding",
+  "vi": "Erasure coding"
+ },
+ "baqomi88": {
+  "en": "Three replicas cost 200% extra storage. Since Hadoop 3, a directory can use <b>erasure coding</b> instead. With Reed-Solomon <span><span>$\\text{RS}(k, m)$</span></span>, data is striped in 1 MB cells across <span><span>$k$</span></span> data blocks, and <span><span>$m$</span></span> parity blocks are computed from them. Any <span><span>$k$</span></span> of the <span><span>$k+m$</span></span> blocks are enough to rebuild the rest.",
+  "vi": "Ba replica tốn thêm 200% dung lượng. Từ Hadoop 3, một thư mục có thể dùng <b>erasure coding</b> thay thế. Với Reed-Solomon <span><span>$\\text{RS}(k, m)$</span></span>, dữ liệu được chia sọc thành các cell 1 MB rải trên <span><span>$k$</span></span> block dữ liệu, và <span><span>$m$</span></span> block parity được tính ra từ chúng. Chỉ cần <span><span>$k$</span></span> trong số <span><span>$k+m$</span></span> block là đủ dựng lại phần còn lại."
+ },
+ "1elk83ba": {
+  "en": "3 replicas",
+  "vi": "3 replica"
+ },
+ "1ubf9at6": {
+  "en": "RS-6-3",
+  "vi": "RS-6-3"
+ },
+ "eop0jq7": {
+  "en": "Storage",
+  "vi": "Dung lượng"
+ },
+ "1bfgubz2": {
+  "en": "3×",
+  "vi": "3×"
+ },
+ "13euqi24": {
+  "en": "1.5×",
+  "vi": "1.5×"
+ },
+ "am71zgh": {
+  "en": "Failures survived",
+  "vi": "Số lỗi chịu được"
+ },
+ "aohfq1l": {
+  "en": "Any 3 of the 9 blocks",
+  "vi": "Bất kỳ 3 trong 9 block"
+ },
+ "13dw7zzc": {
+  "en": "Nodes needed",
+  "vi": "Số node cần"
+ },
+ "1pc31iql": {
+  "en": "9, ideally in 9 racks",
+  "vi": "9, lý tưởng là ở 9 rack"
+ },
+ "qbylcr7": {
+  "en": "Reading",
+  "vi": "Đọc"
+ },
+ "1vlv2z6m": {
+  "en": "From one local replica",
+  "vi": "Từ một replica cục bộ"
+ },
+ "8hpkv111": {
+  "en": "From 6 nodes in parallel; no locality",
+  "vi": "Từ 6 node song song; không có locality"
+ },
+ "nvzxsk6": {
+  "en": "Repair",
+  "vi": "Sửa chữa"
+ },
+ "14izg9te": {
+  "en": "Copy one block",
+  "vi": "Chép một block"
+ },
+ "k66fi715": {
+  "en": "Read 6 blocks over the network and decode",
+  "vi": "Đọc 6 block qua mạng rồi giải mã"
+ },
+ "dk1nl94": {
+  "en": "Fits",
+  "vi": "Hợp với"
+ },
+ "rdhuqdu": {
+  "en": "Hot data, small files, appends",
+  "vi": "Dữ liệu nóng, file nhỏ, append"
+ },
+ "1prv6eo16": {
+  "en": "Large cold files: archives, old partitions",
+  "vi": "File lớn và lạnh: kho lưu trữ, partition cũ"
+ },
+ "1cbad48h": {
+  "en": "Everyday commands",
+  "vi": "Lệnh hằng ngày"
+ },
+ "mf1l8z97": {
+  "en": "To retire a DataNode, <b>decommission</b> it instead of switching it off: add it to the exclude file and refresh. The NameNode copies all its blocks elsewhere first, and marks it decommissioned when it is safe to remove. Switching it off works too, but leaves blocks under-replicated until the 10.5 minutes are up and the copying is done.",
+  "vi": "Muốn cho một DataNode nghỉ hưu, hãy <b>decommission</b> nó thay vì tắt máy: thêm nó vào exclude file rồi refresh. NameNode sẽ chép hết block của nó sang chỗ khác trước, và đánh dấu decommissioned khi đã an toàn để gỡ. Tắt máy luôn cũng được, nhưng block sẽ thiếu replica cho tới khi hết 10.5 phút và việc chép xong xuôi."
+ },
+ "117cpejn": {
+  "en": "HDFS and object storage",
+  "vi": "HDFS và object storage"
+ },
+ "nomhkl5h": {
+  "en": "In the cloud most new data platforms keep their files in object storage such as S3, GCS or Azure Blob, and Spark, Flink or Trino read it through the same Hadoop <code>FileSystem</code> interface. The trade-off:",
+  "vi": "Trên cloud, phần lớn các nền tảng dữ liệu mới giữ file trong object storage như S3, GCS hay Azure Blob, và Spark, Flink hay Trino đọc chúng qua cùng interface <code>FileSystem</code> của Hadoop. Đánh đổi như sau:"
+ },
+ "18ounka4": {
+  "en": "HDFS",
+  "vi": "HDFS"
+ },
+ "1rlguu0j": {
+  "en": "Object storage (S3)",
+  "vi": "Object storage (S3)"
+ },
+ "1mh2h92j": {
+  "en": "Compute and storage",
+  "vi": "Tính toán và lưu trữ"
+ },
+ "v5x8ph1x": {
+  "en": "On the same machines. Scaling storage means adding servers with CPUs.",
+  "vi": "Nằm chung máy. Muốn thêm dung lượng là phải thêm server có cả CPU."
+ },
+ "1q16c6k1l": {
+  "en": "Separate. Clusters can be shut down while the data stays.",
+  "vi": "Tách rời. Có thể tắt cluster mà dữ liệu vẫn còn."
+ },
+ "2uuq3ja": {
+  "en": "Throughput",
+  "vi": "Throughput"
+ },
+ "1ttue461n": {
+  "en": "Local disk reads, very high for jobs scheduled on the data.",
+  "vi": "Đọc đĩa cục bộ, rất cao với job được xếp lịch ngay trên dữ liệu."
+ },
+ "fg5fy1y": {
+  "en": "Over the network, high in aggregate but with more latency per request.",
+  "vi": "Qua mạng, tổng thể vẫn cao nhưng mỗi request có latency lớn hơn."
+ },
+ "1s7szddm": {
+  "en": "Rename and directories",
+  "vi": "Rename và thư mục"
+ },
+ "1hxxoef1s": {
+  "en": "Real directories. Rename is atomic and cheap, a metadata change.",
+  "vi": "Thư mục thật. Rename là atomic và rẻ, chỉ là thay đổi metadata."
+ },
+ "9ytr1f1e": {
+  "en": "Flat keys. A directory rename copies every object.",
+  "vi": "Khóa phẳng. Đổi tên một thư mục là chép lại mọi object."
+ },
+ "1olq7pdh": {
+  "en": "Appends and flush",
+  "vi": "Append và flush"
+ },
+ "1y54vtt": {
+  "en": "Supported, with <code>hflush</code>/<code>hsync</code>.",
+  "vi": "Có hỗ trợ, với <code>hflush</code>/<code>hsync</code>."
+ },
+ "1x15z1dz": {
+  "en": "Objects are immutable once written.",
+  "vi": "Object đã ghi thì không đổi được nữa."
+ },
+ "1ahoaq7a": {
+  "en": "Operations",
+  "vi": "Vận hành"
+ },
+ "1aoqlef23": {
+  "en": "You run NameNodes, JournalNodes, ZooKeeper, upgrades and disk replacements.",
+  "vi": "Bạn tự chạy NameNode, JournalNode, ZooKeeper, tự nâng cấp và thay đĩa."
+ },
+ "1i2j9ac1h": {
+  "en": "Managed by the provider, paid per GB and per request.",
+  "vi": "Nhà cung cấp lo, trả tiền theo GB và theo request."
+ },
+ "m33a9ya": {
+  "en": "Durability",
+  "vi": "Độ bền"
+ },
+ "p5yh1l18": {
+  "en": "Replicas within one cluster and data center.",
+  "vi": "Replica trong phạm vi một cluster và một data center."
+ },
+ "1x521tb1b": {
+  "en": "Designed for eleven nines across several zones.",
+  "vi": "Thiết kế cho mười một số chín, trải trên nhiều zone."
+ },
+ "o0p2i991": {
+  "en": "Table formats such as Apache Iceberg, Delta Lake and Hudi were built partly to make object storage behave like a reliable file system for analytics: they track files in their own metadata instead of relying on directory listings and renames. HDFS is still common on premises, for Flink and Spark checkpoints, and under HBase.",
+  "vi": "Các table format như Apache Iceberg, Delta Lake và Hudi ra đời một phần để object storage cư xử như một file system đáng tin cậy cho phân tích: chúng theo dõi file trong metadata riêng thay vì dựa vào việc liệt kê thư mục và rename. HDFS vẫn phổ biến ở hạ tầng on-premise, làm nơi chứa checkpoint của Flink và Spark, và nằm bên dưới HBase."
+ },
+ "v13bss8": {
+  "en": "Pitfalls",
+  "vi": "Những cái bẫy"
+ },
+ "lox6oh38": {
+  "en": "<b>Too many small files.</b> NameNode heap and RPC load grow with the number of objects, not bytes. Compact them regularly.",
+  "vi": "<b>Quá nhiều file nhỏ.</b> Heap và tải RPC của NameNode tăng theo số object, không theo số byte. Hãy gộp chúng định kỳ."
+ },
+ "1pz8sjm3d": {
+  "en": "<b>No rack topology.</b> Without a topology script all replicas can end up in one rack, and a switch failure takes data offline.",
+  "vi": "<b>Không khai báo topology rack.</b> Thiếu topology script thì mọi replica có thể dồn vào một rack, và hỏng một switch là dữ liệu không truy cập được."
+ },
+ "1fke2xh35": {
+  "en": "<b>Replication factor of 1 for \"temporary\" data.</b> One disk failure later it is gone, and jobs fail on missing blocks.",
+  "vi": "<b>Replication factor bằng 1 cho dữ liệu \"tạm\".</b> Hỏng một đĩa là mất, và job thất bại vì thiếu block."
+ },
+ "1mg24x433": {
+  "en": "<b>Assuming the Secondary NameNode is a backup.</b> It is not. Use HA, and keep copies of the fsimage off the cluster.",
+  "vi": "<b>Tưởng Secondary NameNode là bản sao lưu.</b> Không phải đâu. Hãy dùng HA, và giữ bản sao fsimage ở ngoài cluster."
+ },
+ "12iibqi4a": {
+  "en": "<b>Ignoring safe mode after a restart.</b> Writes fail until enough blocks are reported. Large clusters can take many minutes; check with <code>dfsadmin -safemode get</code>.",
+  "vi": "<b>Quên safe mode sau khi khởi động lại.</b> Lệnh ghi thất bại cho tới khi đủ block được báo về. Cluster lớn có thể mất nhiều phút; kiểm tra bằng <code>dfsadmin -safemode get</code>."
+ },
+ "57nwcz3b": {
+  "en": "<b>Switching off nodes instead of decommissioning.</b> Turning off several at once can drop some blocks to zero live replicas.",
+  "vi": "<b>Tắt node thay vì decommission.</b> Tắt nhiều node cùng lúc có thể khiến vài block không còn replica nào sống."
+ },
+ "ogzr7d4t": {
+  "en": "<b>A huge NameNode heap without GC tuning.</b> A long GC pause looks like a dead NameNode to ZKFC and triggers a failover. Size the heap for the object count and watch pause times.",
+  "vi": "<b>Heap NameNode khổng lồ mà không tinh chỉnh GC.</b> Một lần GC pause dài trông chẳng khác gì NameNode chết trong mắt ZKFC, và kích hoạt failover. Hãy định cỡ heap theo số object và theo dõi thời gian pause."
+ }
+}

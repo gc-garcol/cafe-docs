@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HDFS (Hadoop Distributed File System)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --ok:#1d6b3a;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font:600 17px var(--sans);margin:28px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex{font-size:1.05em}
+
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+
+/* Lab */
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;border-bottom:1px solid var(--rule)}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.ctrl{display:flex;align-items:center;gap:10px}
+.ctrl .lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:0}
+.seg{display:inline-flex;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{min-height:34px;padding:0 12px;border:0;background:#fff;color:var(--ink);font:500 13px var(--mono);cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.btn{min-height:36px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--paper)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px)}
+.lab-main{padding:14px 16px;min-width:0;border-right:1px solid var(--rule)}
+.lab-side{padding:14px 16px;min-width:0}
+.nn{border:1px solid var(--accent);background:var(--accent-tint);border-radius:6px;padding:8px 12px;margin:0 0 12px;font:12.5px/1.5 var(--mono)}
+.nn b{font-family:var(--sans);font-size:14px}
+.racks{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rack{border:1px dashed var(--rule-solid);border-radius:8px;padding:8px}
+.rack-h{font:500 11px var(--mono);letter-spacing:.1em;color:var(--soft);margin:0 0 6px}
+.nodes{display:grid;gap:6px}
+.node{display:block;width:100%;text-align:left;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;padding:6px 8px;cursor:pointer;font:500 12px var(--mono);color:var(--ink);min-height:52px}
+.node:hover{border-color:var(--ink)}
+.node .nm{display:flex;justify-content:space-between;gap:6px}
+.node .st{color:var(--ok);font-size:10.5px}
+.node.dead{background:repeating-linear-gradient(135deg,#f3f3f3 0 6px,#ececec 6px 12px);border-color:var(--accent)}
+.node.dead .st{color:var(--accent)}
+.node.suspect .st{color:#9a6a00}
+.chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px;min-height:18px}
+.chip{font:600 10px var(--mono);padding:1px 5px;border-radius:3px;color:#fff}
+.node.dead .chip{opacity:.35}
+.chip.new{outline:2px solid var(--ink);outline-offset:1px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 12px}
+.stt{border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.stt b{display:block;font:600 18px var(--mono)}
+.stt span{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.stt.bad b{color:var(--accent)}
+.log{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font:12px/1.55 var(--mono);color:var(--muted)}
+.log li{padding:3px 0;border-bottom:1px dashed var(--rule)}
+.log li.bad{color:var(--accent)} .log li.good{color:var(--ok)} .log li.info{color:var(--link)}
+
+/* figures */
+.fig{margin:20px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
+.scroll svg{display:block;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 0 0}
+
+table.ops{border-collapse:collapse;width:100%;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:6px;font-size:14px}
+table.ops th,table.ops td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+.tscroll{overflow-x:auto}
+ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margin:6px 0}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:16px 18px}
+.stat .card-title{display:block;margin-bottom:6px}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+@media (max-width:860px){.lab-grid{grid-template-columns:1fr}.lab-main{border-right:0;border-bottom:1px solid var(--rule)}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.racks{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Big data</div>
+  <h1>HDFS (Hadoop Distributed File System)</h1>
+  <p class="lede">HDFS stores very large files on many ordinary servers and keeps them readable when disks, machines and whole racks fail. It cuts each file into big blocks, copies every block to several machines, and keeps one central map of where everything is. This page lets you break a small cluster and watch it heal, then explains the NameNode, the write pipeline, rack awareness, high availability, erasure coding and how HDFS compares with object storage.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=hdfs">#hdfs</a><a href="../../../../index.html#tag=hadoop">#hadoop</a><a href="../../../../index.html#tag=distributed%20file%20system">#distributed file system</a><a href="../../../../index.html#tag=replication">#replication</a></nav>
+</header>
+
+<section>
+  <h2>Break a cluster and watch it heal</h2>
+  <p>Below is a cluster of eight DataNodes in two racks. A file has just been written to it. Kill machines and see what the NameNode knows, when it notices, and how it restores the missing copies.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Pick how the file is protected and how big it is. Each colored chip is one block replica (or, with erasure coding, one internal block) stored on that DataNode.</li>
+      <li>Click a DataNode to kill it, and click it again to bring it back. Or fail a whole rack at once.</li>
+      <li>A dead node stays "alive" for the NameNode until its heartbeats have been missing for 10.5 minutes. Press <b>Advance 10.5 min</b> to let the NameNode declare it dead and re-replicate.</li>
+      <li>Try to lose data: kill every node that holds one block before the NameNode has time to copy it. Then try the same with erasure coding.</li>
+    </ol>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">8 DataNodes · 2 racks · block size 128 MB</span></div>
+    <div class="ctrls">
+      <div class="ctrl"><span class="lbl">Protection</span><span class="seg" role="group" aria-label="Protection" data-no-i18n><button type="button" data-m="r3" aria-pressed="true">3 replicas</button><button type="button" data-m="r2" aria-pressed="false">2 replicas</button><button type="button" data-m="ec" aria-pressed="false">EC RS-3-2</button></span></div>
+      <div class="ctrl"><span class="lbl">File size</span><span class="seg" role="group" aria-label="File size" data-no-i18n><button type="button" data-f="300" aria-pressed="false">300 MB</button><button type="button" data-f="640" aria-pressed="true">640 MB</button></span></div>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn primary" data-act="advance">Advance 10.5 min</button>
+      <button type="button" class="btn" data-act="rack">Fail rack /r2</button>
+      <button type="button" class="btn" data-act="revive">Revive all</button>
+      <button type="button" class="btn" data-act="reset">Rewrite file</button>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-main">
+        <div class="nn" id="nn" aria-live="polite"></div>
+        <div class="racks" data-no-i18n>
+          <div class="rack"><div class="rack-h" data-no-i18n>/r1 · top-of-rack switch</div><div class="nodes" id="rack1"></div></div>
+          <div class="rack"><div class="rack-h" data-no-i18n>/r2 · top-of-rack switch</div><div class="nodes" id="rack2"></div></div>
+        </div>
+      </div>
+      <div class="lab-side">
+        <div class="stats" id="stats" data-no-i18n></div>
+        <ol class="log" id="log" aria-live="polite" data-no-i18n></ol>
+      </div>
+    </div>
+  </figure>
+  <p class="cap">Placement follows the default policy for a client outside the cluster. Real clusters also spread load randomly, so your replicas would land on other nodes, but by the same rules.</p>
+
+  <h3>What to notice</h3>
+  <ul class="tight">
+    <li>Kill one node and nothing is lost: reads switch to another replica at once. But the NameNode still counts the dead node's replicas until the timeout.</li>
+    <li>With 3 replicas, two of them are always in the same rack and one in the other. Failing rack <code>/r2</code> never loses a block, because every block has a replica in <code>/r1</code> too.</li>
+    <li>With 2 replicas, kill the two nodes that share a block before advancing the clock and that block is gone.</li>
+    <li>Erasure coding stores 1.67 times the data instead of 3 times and still survives any two failures, but rebuilding a lost internal block means reading three others and computing it.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>What HDFS is for</h2>
+  <p>HDFS came out of Hadoop in 2006, modeled on Google's GFS paper. It makes a few strong assumptions and is very good at what follows from them:</p>
+  <div class="cards">
+    <div class="stat focal"><span class="card-title">Big files, read whole</span><p>Gigabyte and terabyte files read sequentially by batch jobs. High throughput matters more than the latency of one small read.</p></div>
+    <div class="stat"><span class="card-title">Write once</span><p>A file is written by one writer, closed, then read many times. You can append, but never change bytes in the middle.</p></div>
+    <div class="stat"><span class="card-title">Failure is normal</span><p>With thousands of disks, some are always broken. The system detects it and repairs itself without an operator.</p></div>
+  </div>
+  <p style="margin-top:20px">One more idea shaped it: <b>move the computation to the data</b>. HDFS tells schedulers such as YARN where each block lives, so MapReduce or Spark tasks can run on the machine that already holds the block and read from local disk instead of the network.</p>
+  <p>It is a poor fit for many small files, for low-latency random reads, and for updates in place. Those needs go to HBase (which runs on top of HDFS), a database, or object storage.</p>
+</section>
+
+<section>
+  <h2>Architecture</h2>
+  <p>An HDFS cluster has one active <b>NameNode</b> that holds all metadata, and many <b>DataNodes</b> that hold the data. File bytes never pass through the NameNode: clients ask it where blocks are, then talk to DataNodes directly.</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 760 330" style="min-width:720px;width:100%" role="img" aria-labelledby="arch-title arch-desc">
+        <title id="arch-title">HDFS architecture</title>
+        <desc id="arch-desc">A client sends metadata requests to the NameNode, which keeps the namespace and the block map in memory and persists the fsimage and edit log. The client reads and writes block data directly from DataNodes in two racks. DataNodes send heartbeats and block reports to the NameNode, and the NameNode replies with commands such as replicate or delete.</desc>
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+          <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e5aa8"/></marker>
+        </defs>
+        <g font-family="Geist, sans-serif" fill="#2d3142">
+          <rect x="20" y="30" width="150" height="70" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="95" y="60" text-anchor="middle" font-weight="600" font-size="14">Client</text>
+          <text x="95" y="78" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">DFSClient</text>
+
+          <rect x="300" y="14" width="290" height="104" rx="8" fill="rgba(191,69,32,.08)" stroke="#bf4520"/>
+          <text x="316" y="38" font-weight="600" font-size="14">NameNode</text>
+          <g font-family="Geist Mono, monospace" font-size="10.5">
+            <text x="316" y="58">namespace: /logs/2026/12/app.log</text>
+            <text x="316" y="74">block map: blk_1073 → dn2, dn5, dn6</text>
+            <text x="316" y="90" fill="#5a6580">all in RAM; persisted as</text>
+            <text x="316" y="106" fill="#5a6580">fsimage + edit log</text>
+          </g>
+
+          <rect x="40" y="200" width="320" height="110" rx="8" fill="none" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+          <text x="52" y="218" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">rack /r1</text>
+          <rect x="400" y="200" width="320" height="110" rx="8" fill="none" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+          <text x="412" y="218" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">rack /r2</text>
+          <g font-family="Geist Mono, monospace" font-size="11">
+            <rect x="56" y="228" width="90" height="66" rx="5" fill="#fff" stroke="#2d3142"/><text x="101" y="250" text-anchor="middle">dn1</text>
+            <rect x="156" y="228" width="90" height="66" rx="5" fill="#fff" stroke="#2d3142"/><text x="201" y="250" text-anchor="middle">dn2</text>
+            <rect x="256" y="228" width="90" height="66" rx="5" fill="#fff" stroke="#2d3142"/><text x="301" y="250" text-anchor="middle">dn3</text>
+            <rect x="416" y="228" width="90" height="66" rx="5" fill="#fff" stroke="#2d3142"/><text x="461" y="250" text-anchor="middle">dn4</text>
+            <rect x="516" y="228" width="90" height="66" rx="5" fill="#fff" stroke="#2d3142"/><text x="561" y="250" text-anchor="middle">dn5</text>
+            <rect x="616" y="228" width="90" height="66" rx="5" fill="#fff" stroke="#2d3142"/><text x="661" y="250" text-anchor="middle">dn6</text>
+          </g>
+          <g>
+            <rect x="182" y="262" width="38" height="16" rx="3" fill="#2e5aa8"/>
+            <rect x="542" y="262" width="38" height="16" rx="3" fill="#2e5aa8"/>
+            <rect x="642" y="262" width="38" height="16" rx="3" fill="#2e5aa8"/>
+          </g>
+          <g font-family="Geist Mono, monospace" font-size="9" fill="#fff" text-anchor="middle">
+            <text x="201" y="273">1073</text><text x="561" y="273">1073</text><text x="661" y="273">1073</text>
+          </g>
+        </g>
+        <g fill="none" stroke-width="1.5">
+          <line x1="170" y1="56" x2="296" y2="56" stroke="#4f5d75" marker-end="url(#ar)"/>
+          <line x1="296" y1="82" x2="174" y2="82" stroke="#4f5d75" stroke-dasharray="4,3" marker-end="url(#ar)"/>
+          <path d="M95 100 L 190 224" stroke="#2e5aa8" marker-end="url(#arb)"/>
+          <path d="M520 224 L 500 122" stroke="#bf4520" marker-end="url(#ara)"/>
+          <path d="M330 122 L 300 224" stroke="#bf4520" stroke-dasharray="4,3" marker-end="url(#ara)"/>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10">
+          <text x="233" y="50" text-anchor="middle" fill="#4f5d75">open, create</text>
+          <text x="233" y="96" text-anchor="middle" fill="#4f5d75">block locations</text>
+          <text x="130" y="172" text-anchor="end" fill="#2e5aa8">read / write data</text>
+          <text x="516" y="170" fill="#bf4520">heartbeat 3 s,</text>
+          <text x="516" y="184" fill="#bf4520">block reports</text>
+          <text x="226" y="170" fill="#bf4520">commands</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">Metadata goes to the NameNode, data goes straight to the DataNodes.</figcaption>
+  </figure>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Component</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>NameNode</td><td>Owns the namespace (directories, files, permissions, quotas) and the mapping from each file to its blocks. Knows which DataNodes hold each block, but only from their reports; it does not store that on disk.</td></tr>
+      <tr><td>DataNode</td><td>Stores each block as an ordinary file on its local disks, next to a small <code>.meta</code> file of checksums. Serves reads and writes, and copies or deletes blocks when the NameNode tells it to.</td></tr>
+      <tr><td>Standby NameNode</td><td>In a high availability setup, follows the active NameNode's edit log and takes over on failure. It also does the checkpoints.</td></tr>
+      <tr><td>JournalNodes</td><td>Three or five small daemons that store the shared edit log, written by quorum.</td></tr>
+      <tr><td>Secondary NameNode</td><td>Only in clusters without HA. Despite the name it is not a backup: it merges the edit log into a new fsimage so the log does not grow forever.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>Heartbeats and block reports</h3>
+  <p>Every DataNode sends a heartbeat every 3 seconds, with its free space and load. The NameNode answers with commands: replicate this block there, delete that one. A DataNode also reports each block it receives or deletes right away, and sends a full <b>block report</b> of everything it holds every 6 hours. The NameNode rebuilds its block map from these reports after a restart, which is why a freshly started NameNode stays in <b>safe mode</b>, read only, until enough blocks have been reported.</p>
+  <p>The NameNode does not declare a DataNode dead after one missed heartbeat. It waits for</p>
+  <div class="formula">$$T_{\text{dead}} = 2 \times \underbrace{300\,\text{s}}_{\text{recheck interval}} + 10 \times \underbrace{3\,\text{s}}_{\text{heartbeat}} = 630\,\text{s} = 10.5\ \text{min}$$</div>
+  <p>The delay is deliberate. A node that reboots or a switch that flaps for a minute should not trigger the copying of terabytes. The cost is that for 10 minutes the NameNode still lists replicas on a node that is gone. Clients notice sooner, because their reads fail and they try the next replica.</p>
+</section>
+
+<section>
+  <h2>Blocks</h2>
+  <p>A file is a list of blocks, 128 MB each by default (<code>dfs.blocksize</code>). Only the last block can be smaller, and it only takes the space it uses: a 300 MB file is blocks of 128, 128 and 44 MB.</p>
+  <p>Why so large? Reading a block costs one seek plus the transfer. With a seek of about 10 ms and a disk that streams 100 MB/s, the seek stays below 1% of the time only when</p>
+  <div class="formula">$$\frac{t_{\text{seek}}}{t_{\text{seek}} + B / r} \le 1\% \;\Longrightarrow\; B \ge 99 \, r \, t_{\text{seek}} = 99 \times 100\,\tfrac{\text{MB}}{\text{s}} \times 0.01\,\text{s} \approx 100\ \text{MB}$$</div>
+  <p>Big blocks also keep the NameNode's memory small, because it tracks every block. The other side: a block is also the unit of parallelism for batch jobs, so a 200 MB file read by one task per block gives only two tasks.</p>
+</section>
+
+<section>
+  <h2>The write path</h2>
+  <p>A client writes a block through a <b>pipeline</b> of DataNodes. It sends data to the first, which stores it and forwards it to the second, which forwards it to the third. Acknowledgements flow back the other way.</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 760 330" style="min-width:720px;width:100%" role="img" aria-labelledby="wr-title wr-desc">
+        <title id="wr-title">HDFS write pipeline</title>
+        <desc id="wr-desc">The client asks the NameNode to add a block and gets three DataNodes. It streams 64 kilobyte packets to DataNode one, which forwards them to DataNode two, which forwards to DataNode three. Acknowledgements flow back from three to two to one to the client. When the block is complete, the DataNodes report it to the NameNode.</desc>
+        <defs>
+          <marker id="w1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="w2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e5aa8"/></marker>
+          <marker id="w3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d6b3a"/></marker>
+        </defs>
+        <g font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142" text-anchor="middle">
+          <rect x="20" y="16" width="120" height="36" rx="6" fill="#fff" stroke="#2d3142"/><text x="80" y="39">Client</text>
+          <rect x="170" y="16" width="120" height="36" rx="6" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="230" y="39">NameNode</text>
+          <rect x="330" y="16" width="120" height="36" rx="6" fill="#fff" stroke="#2d3142"/><text x="390" y="39">dn2 · /r1</text>
+          <rect x="480" y="16" width="120" height="36" rx="6" fill="#fff" stroke="#2d3142"/><text x="540" y="39">dn5 · /r2</text>
+          <rect x="630" y="16" width="120" height="36" rx="6" fill="#fff" stroke="#2d3142"/><text x="690" y="39">dn6 · /r2</text>
+        </g>
+        <g stroke="#bfc0c0" stroke-dasharray="4,4">
+          <line x1="80" y1="52" x2="80" y2="318"/><line x1="230" y1="52" x2="230" y2="318"/><line x1="390" y1="52" x2="390" y2="318"/><line x1="540" y1="52" x2="540" y2="318"/><line x1="690" y1="52" x2="690" y2="318"/>
+        </g>
+        <g fill="none" stroke-width="1.5">
+          <line x1="80" y1="80" x2="226" y2="80" stroke="#4f5d75" marker-end="url(#w1)"/>
+          <line x1="230" y1="108" x2="84" y2="108" stroke="#4f5d75" stroke-dasharray="4,3" marker-end="url(#w1)"/>
+          <line x1="80" y1="150" x2="386" y2="150" stroke="#2e5aa8" marker-end="url(#w2)"/>
+          <line x1="390" y1="168" x2="536" y2="168" stroke="#2e5aa8" marker-end="url(#w2)"/>
+          <line x1="540" y1="186" x2="686" y2="186" stroke="#2e5aa8" marker-end="url(#w2)"/>
+          <line x1="690" y1="214" x2="544" y2="214" stroke="#1d6b3a" stroke-dasharray="4,3" marker-end="url(#w3)"/>
+          <line x1="540" y1="232" x2="394" y2="232" stroke="#1d6b3a" stroke-dasharray="4,3" marker-end="url(#w3)"/>
+          <line x1="390" y1="250" x2="84" y2="250" stroke="#1d6b3a" stroke-dasharray="4,3" marker-end="url(#w3)"/>
+          <line x1="390" y1="292" x2="234" y2="292" stroke="#4f5d75" marker-end="url(#w1)"/>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10.5" text-anchor="middle">
+          <rect x="94" y="66" width="118" height="14" fill="#fff"/><text x="153" y="76" fill="#4f5d75">1 · addBlock()</text>
+          <rect x="88" y="94" width="130" height="14" fill="#fff"/><text x="153" y="104" fill="#4f5d75">2 · dn2, dn5, dn6</text>
+          <rect x="160" y="136" width="160" height="14" fill="#fff"/><text x="240" y="146" fill="#2e5aa8">3 · packet 64 KB + CRCs</text>
+          <text x="463" y="162" fill="#2e5aa8">forward</text>
+          <text x="613" y="180" fill="#2e5aa8">forward</text>
+          <text x="617" y="208" fill="#1d6b3a">ack</text>
+          <text x="467" y="226" fill="#1d6b3a">ack</text>
+          <rect x="180" y="236" width="120" height="14" fill="#fff"/><text x="240" y="246" fill="#1d6b3a">4 · ack all three</text>
+          <text x="312" y="286" fill="#4f5d75">5 · blockReceived</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">Each packet moves down the pipeline while earlier packets are still being acknowledged, so all three disks write at once.</figcaption>
+  </figure>
+  <ol class="tight">
+    <li>The client calls <code>create</code>. The NameNode checks permissions and that the file does not exist, records it in the edit log, and gives the client a <b>lease</b>: only this client may write the file.</li>
+    <li>For each block, the client calls <code>addBlock</code> and gets a new block id and a list of DataNodes chosen by the placement policy.</li>
+    <li>The client cuts the data into packets of 64 KB with a CRC32C checksum for every 512 bytes and streams them down the pipeline.</li>
+    <li>A packet is done when the last DataNode acknowledged it and the ack reached the client. The client keeps unacknowledged packets in an ack queue.</li>
+    <li>If a DataNode fails mid-block, the client removes it from the pipeline, gets a new <b>generation stamp</b> for the block so the stale replica will be thrown away later, and continues with the remaining nodes. The NameNode re-replicates afterwards. The write only fails if fewer than <code>dfs.replication.min</code> nodes (default 1) remain.</li>
+    <li>On <code>close</code>, the client flushes the last packets and tells the NameNode, which marks the file complete once the minimum number of replicas has reported each block.</li>
+  </ol>
+<pre><span class="c">// Java client: write, then make the data durable before relying on it</span>
+<span class="t">FileSystem</span> fs = FileSystem.get(URI.create(<span class="k">"hdfs://prod-ns"</span>), conf);
+<span class="k">try</span> (<span class="t">FSDataOutputStream</span> out = fs.create(<span class="k">new</span> Path(<span class="k">"/logs/2026/12/18/app.log"</span>))) {
+    out.write(bytes);
+    out.hflush();   <span class="c">// visible to new readers; data is in DataNode memory on all replicas</span>
+    out.hsync();    <span class="c">// also forced to disk on every DataNode (fsync)</span>
+}                   <span class="c">// close: last block finalized, lease released</span></pre>
+  <h3>Consistency for readers</h3>
+  <p>HDFS has a simple model. Once a file is closed, every reader sees all of it. While it is open, a reader sees complete blocks, and of the last block only what the writer has made visible with <code>hflush</code>. There is exactly one writer per file at a time, enforced by the lease. If the writer dies, its lease expires after a soft limit of 60 seconds and another client can recover the file and take over.</p>
+</section>
+
+<section>
+  <h2>The read path and data locality</h2>
+  <ol class="tight">
+    <li>The client calls <code>open</code>. The NameNode returns the first few blocks with their DataNodes, <b>sorted by network distance</b> from the client.</li>
+    <li>The client reads each block from the closest DataNode and checks every 512-byte chunk against its checksum.</li>
+    <li>If a DataNode is down or a checksum does not match, the client tries the next replica and tells the NameNode about the corrupt one, which then copies a good replica and deletes the bad one.</li>
+    <li>If the client runs on the DataNode that has the block, a <b>short-circuit local read</b> lets it open the block file directly through a shared Unix socket, skipping the DataNode process entirely.</li>
+  </ol>
+  <p>HDFS measures distance as hops in a tree of data center, rack and node:</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Where the replica is</th><th>Distance</th></tr></thead>
+    <tbody>
+      <tr><td>Same node as the client</td><td>0</td></tr>
+      <tr><td>Another node in the same rack</td><td>2</td></tr>
+      <tr><td>A node in another rack</td><td>4</td></tr>
+      <tr><td>A node in another data center</td><td>6</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>HDFS does not discover racks by itself. An administrator supplies a topology script or table (<code>net.topology.script.file.name</code>) that maps each DataNode's address to a path such as <code>/dc1/r07</code>. Without it every node is in <code>/default-rack</code> and rack awareness does nothing.</p>
+</section>
+
+<section>
+  <h2>Replica placement and rack awareness</h2>
+  <p>The default policy for three replicas balances safety against cross-rack traffic:</p>
+  <ol class="tight">
+    <li><b>First replica</b> on the writer's own node if the writer is a DataNode, otherwise on a random node that is not too full or too busy.</li>
+    <li><b>Second replica</b> on a node in a <b>different rack</b>.</li>
+    <li><b>Third replica</b> on a different node in the <b>same rack as the second</b>.</li>
+  </ol>
+  <p>So a block survives the loss of a whole rack, but the pipeline crosses between racks only once, which matters because the links between racks are usually the scarcest bandwidth in the cluster. Beyond three replicas the rest are placed randomly, with at most two per rack.</p>
+  <p class="callout">One third of the replicas in one rack, two thirds in another: rack safety for the price of a single cross-rack hop.</p>
+  <p>The policy only places new blocks. Over time disks fill unevenly, for example after adding new nodes, which start empty. The <b>balancer</b> moves blocks between DataNodes until each one's usage is within a threshold of the cluster average, and the <b>disk balancer</b> does the same across the disks of one node.</p>
+</section>
+
+<section>
+  <h2>NameNode metadata</h2>
+  <p>The NameNode keeps the entire namespace and block map in its JVM heap, so every lookup is a memory lookup. For durability it writes every change, such as create, rename or addBlock, to the <b>edit log</b> before answering, and periodically saves a full snapshot of the namespace, the <b>fsimage</b>.</p>
+  <ul class="tight">
+    <li>On startup the NameNode loads the latest fsimage, replays the edits written after it, and then waits in safe mode for the block reports to tell it where the blocks are.</li>
+    <li><b>Checkpointing</b> merges the edits into a new fsimage, by default every hour or every million transactions. The standby NameNode does it in an HA cluster, the Secondary NameNode otherwise. Without checkpoints a restart would replay days of edits.</li>
+  </ul>
+  <h3>The small files problem</h3>
+  <p>A common rule of thumb is that each file, directory and block costs the NameNode about 150 bytes of heap. Take 100 TB of data. Stored as 1 MB files, each file needs a file object and a block object:</p>
+  <div class="formula">$$\underbrace{10^8\ \text{files}}_{100\ \text{TB} \,/\, 1\ \text{MB}} \times 2\ \text{objects} \times 150\ \text{B} = 30\ \text{GB of heap}$$</div>
+  <p>The same 100 TB in 128 MB files is about 781,000 files and as many blocks, around 234 MB of heap. Small files also mean one task and one NameNode round trip per file. The fixes are to merge them at write time, pack them into SequenceFiles, ORC or Parquet, or use Hadoop Archives (<code>.har</code>) for cold data.</p>
+</section>
+
+<section>
+  <h2>High availability</h2>
+  <p>In early Hadoop the NameNode was a single point of failure. Since Hadoop 2 an HA cluster runs two or more NameNodes for one namespace: one <b>active</b>, the others <b>standby</b>.</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 760 300" style="min-width:720px;width:100%" role="img" aria-labelledby="ha-title ha-desc">
+        <title id="ha-title">NameNode high availability with the Quorum Journal Manager</title>
+        <desc id="ha-desc">The active NameNode writes edits to three JournalNodes and succeeds when two of them acknowledge. The standby NameNode tails the edits from the JournalNodes. Each NameNode has a ZKFailoverController that holds or watches a lock in ZooKeeper. DataNodes send heartbeats and block reports to both NameNodes.</desc>
+        <defs>
+          <marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <g font-family="Geist, sans-serif" fill="#2d3142">
+          <rect x="300" y="16" width="160" height="50" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="380" y="38" text-anchor="middle" font-weight="600" font-size="13">ZooKeeper</text>
+          <text x="380" y="55" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">lock: active = nn1</text>
+
+          <rect x="40" y="100" width="200" height="74" rx="8" fill="rgba(191,69,32,.08)" stroke="#bf4520"/>
+          <text x="56" y="124" font-weight="600" font-size="14">nn1 · active</text>
+          <text x="56" y="144" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">serves clients</text>
+          <text x="56" y="160" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">+ ZKFC</text>
+          <rect x="520" y="100" width="200" height="74" rx="8" fill="#fff" stroke="#2d3142"/>
+          <text x="536" y="124" font-weight="600" font-size="14">nn2 · standby</text>
+          <text x="536" y="144" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">tails edits, checkpoints</text>
+          <text x="536" y="160" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">+ ZKFC</text>
+
+          <g font-family="Geist Mono, monospace" font-size="11" text-anchor="middle">
+            <rect x="270" y="122" width="70" height="34" rx="5" fill="#fff" stroke="#2d3142"/><text x="305" y="143">JN1</text>
+            <rect x="345" y="122" width="70" height="34" rx="5" fill="#fff" stroke="#2d3142"/><text x="380" y="143">JN2</text>
+            <rect x="420" y="122" width="70" height="34" rx="5" fill="#fff" stroke="#2d3142"/><text x="455" y="143">JN3</text>
+          </g>
+          <rect x="160" y="236" width="440" height="44" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="380" y="263" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11">DataNodes</text>
+        </g>
+        <g fill="none" stroke-width="1.5">
+          <line x1="240" y1="139" x2="266" y2="139" stroke="#bf4520" marker-end="url(#h2)"/>
+          <line x1="490" y1="139" x2="516" y2="139" stroke="#4f5d75" marker-start="url(#h1)"/>
+          <path d="M140 100 L 296 54" stroke="#4f5d75" stroke-dasharray="4,3"/>
+          <path d="M620 100 L 464 54" stroke="#4f5d75" stroke-dasharray="4,3"/>
+          <path d="M260 236 L 160 178" stroke="#4f5d75" marker-end="url(#h1)"/>
+          <path d="M500 236 L 600 178" stroke="#4f5d75" marker-end="url(#h1)"/>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10">
+          <text x="250" y="114" fill="#bf4520">edits, quorum 2 of 3</text>
+          <text x="500" y="114" fill="#4f5d75" text-anchor="end">tail</text>
+          <text x="205" y="214" text-anchor="end" fill="#5a6580">heartbeats + reports</text>
+          <text x="620" y="214" fill="#5a6580" text-anchor="end">to both</text>
+          <text x="196" y="66" text-anchor="end" fill="#5a6580">holds lock</text>
+          <text x="564" y="66" fill="#5a6580">watches</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">The Quorum Journal Manager setup: edits are durable once a majority of JournalNodes has them.</figcaption>
+  </figure>
+  <ul class="tight">
+    <li><b>Shared edit log:</b> the active NameNode writes each edit to all JournalNodes and continues once a majority has it. With <span>$2f+1$</span> JournalNodes the log survives <span>$f$</span> failures, so three tolerate one and five tolerate two.</li>
+    <li><b>Hot standby:</b> the standby reads the edits as they arrive and receives block reports from every DataNode too, so it has a current block map and can take over in seconds.</li>
+    <li><b>Automatic failover:</b> a ZKFailoverController next to each NameNode checks its health and holds an ephemeral lock in ZooKeeper. If the active one dies or hangs, its lock expires and the other ZKFC promotes its NameNode.</li>
+    <li><b>Fencing:</b> the old active must not keep writing. The JournalNodes enforce it with epoch numbers: once a new active has started a higher epoch, they reject writes from the old one. That prevents split brain in the metadata.</li>
+    <li><b>Observer NameNodes</b> (Hadoop 3.3 and later) are standbys that also serve reads, which takes load off the active one on read-heavy clusters.</li>
+  </ul>
+  <h3>Federation</h3>
+  <p>HA fixes availability, not size: one namespace still lives in one heap. <b>Federation</b> splits the namespace across several independent NameNodes, each owning part of the tree, such as <code>/user</code> and <code>/data</code>, while all of them share the same DataNodes. Router-based federation puts a routing layer in front so clients see one file system.</p>
+</section>
+
+<section>
+  <h2>Erasure coding</h2>
+  <p>Three replicas cost 200% extra storage. Since Hadoop 3, a directory can use <b>erasure coding</b> instead. With Reed-Solomon <span>$\text{RS}(k, m)$</span>, data is striped in 1 MB cells across <span>$k$</span> data blocks, and <span>$m$</span> parity blocks are computed from them. Any <span>$k$</span> of the <span>$k+m$</span> blocks are enough to rebuild the rest.</p>
+  <div class="formula">$$\text{storage factor} = \frac{k+m}{k} \qquad \text{RS}(6,3):\ \frac{9}{6} = 1.5\times \text{ and survives 3 failures} \qquad \text{3 replicas}:\ 3\times \text{ and survives 2}$$</div>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th></th><th>3 replicas</th><th>RS-6-3</th></tr></thead>
+    <tbody>
+      <tr><td>Storage</td><td>3×</td><td>1.5×</td></tr>
+      <tr><td>Failures survived</td><td>2</td><td>Any 3 of the 9 blocks</td></tr>
+      <tr><td>Nodes needed</td><td>3</td><td>9, ideally in 9 racks</td></tr>
+      <tr><td>Reading</td><td>From one local replica</td><td>From 6 nodes in parallel; no locality</td></tr>
+      <tr><td>Repair</td><td>Copy one block</td><td>Read 6 blocks over the network and decode</td></tr>
+      <tr><td>Fits</td><td>Hot data, small files, appends</td><td>Large cold files: archives, old partitions</td></tr>
+    </tbody>
+  </table>
+  </div>
+<pre>$ hdfs ec -listPolicies
+$ hdfs ec -enablePolicy -policy RS-6-3-1024k
+$ hdfs ec -setPolicy -path /warehouse/archive -policy RS-6-3-1024k
+<span class="c"># only new files are encoded; rewrite old ones (for example with distcp) to convert them</span></pre>
+</section>
+
+<section>
+  <h2>Everyday commands</h2>
+<pre><span class="c"># files</span>
+$ hdfs dfs -mkdir -p /data/raw/2026/12/18
+$ hdfs dfs -put events.json /data/raw/2026/12/18/
+$ hdfs dfs -ls -h /data/raw/2026/12/18
+$ hdfs dfs -du -s -h /data/raw                   <span class="c"># logical size and raw size with replicas</span>
+$ hdfs dfs -setrep -w 2 /data/raw/2025           <span class="c"># lower replication for older data</span>
+
+<span class="c"># health</span>
+$ hdfs dfsadmin -report                          <span class="c"># capacity and state of every DataNode</span>
+$ hdfs fsck / -files -blocks -locations | tail
+ Under-replicated blocks:       12 (0.0004 %)
+ Missing blocks:                0
+ Corrupt blocks:                0
+The filesystem under path '/' is HEALTHY
+$ hdfs dfsadmin -safemode get
+
+<span class="c"># operations</span>
+$ hdfs balancer -threshold 10                    <span class="c"># every node within 10% of the average</span>
+$ hdfs dfsadmin -refreshNodes                    <span class="c"># after editing the exclude file, to decommission</span>
+$ hdfs haadmin -getAllServiceState
+$ hdfs haadmin -failover nn1 nn2</pre>
+  <p>To retire a DataNode, <b>decommission</b> it instead of switching it off: add it to the exclude file and refresh. The NameNode copies all its blocks elsewhere first, and marks it decommissioned when it is safe to remove. Switching it off works too, but leaves blocks under-replicated until the 10.5 minutes are up and the copying is done.</p>
+</section>
+
+<section>
+  <h2>HDFS and object storage</h2>
+  <p>In the cloud most new data platforms keep their files in object storage such as S3, GCS or Azure Blob, and Spark, Flink or Trino read it through the same Hadoop <code>FileSystem</code> interface. The trade-off:</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th></th><th>HDFS</th><th>Object storage (S3)</th></tr></thead>
+    <tbody>
+      <tr><td>Compute and storage</td><td>On the same machines. Scaling storage means adding servers with CPUs.</td><td>Separate. Clusters can be shut down while the data stays.</td></tr>
+      <tr><td>Throughput</td><td>Local disk reads, very high for jobs scheduled on the data.</td><td>Over the network, high in aggregate but with more latency per request.</td></tr>
+      <tr><td>Rename and directories</td><td>Real directories. Rename is atomic and cheap, a metadata change.</td><td>Flat keys. A directory rename copies every object.</td></tr>
+      <tr><td>Appends and flush</td><td>Supported, with <code>hflush</code>/<code>hsync</code>.</td><td>Objects are immutable once written.</td></tr>
+      <tr><td>Operations</td><td>You run NameNodes, JournalNodes, ZooKeeper, upgrades and disk replacements.</td><td>Managed by the provider, paid per GB and per request.</td></tr>
+      <tr><td>Durability</td><td>Replicas within one cluster and data center.</td><td>Designed for eleven nines across several zones.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Table formats such as Apache Iceberg, Delta Lake and Hudi were built partly to make object storage behave like a reliable file system for analytics: they track files in their own metadata instead of relying on directory listings and renames. HDFS is still common on premises, for Flink and Spark checkpoints, and under HBase.</p>
+</section>
+
+<section>
+  <h2>Pitfalls</h2>
+  <ul class="tight">
+    <li><b>Too many small files.</b> NameNode heap and RPC load grow with the number of objects, not bytes. Compact them regularly.</li>
+    <li><b>No rack topology.</b> Without a topology script all replicas can end up in one rack, and a switch failure takes data offline.</li>
+    <li><b>Replication factor of 1 for "temporary" data.</b> One disk failure later it is gone, and jobs fail on missing blocks.</li>
+    <li><b>Assuming the Secondary NameNode is a backup.</b> It is not. Use HA, and keep copies of the fsimage off the cluster.</li>
+    <li><b>Ignoring safe mode after a restart.</b> Writes fail until enough blocks are reported. Large clusters can take many minutes; check with <code>dfsadmin -safemode get</code>.</li>
+    <li><b>Switching off nodes instead of decommissioning.</b> Turning off several at once can drop some blocks to zero live replicas.</li>
+    <li><b>A huge NameNode heap without GC tuning.</b> A long GC pause looks like a dead NameNode to ZKFC and triggers a failover. Size the heap for the object count and watch pause times.</li>
+  </ul>
+</section>
+
+</main>
+<script>
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const COLORS = ['#2e5aa8', '#bf4520', '#1d6b3a', '#8a4fb0', '#b07a10', '#2a8a8a'];
+  const BLOCK = 128;
+  let mode = 'r3', fileMB = 640;
+  let nodes, units, minutes, freshKeys;
+  const log = $('#log');
+
+  function addLog(t, cls) {
+    const li = document.createElement('li');
+    li.textContent = (minutes ? 't+' + minutes.toFixed(1) + ' min · ' : '') + t;
+    if (cls) li.className = cls;
+    log.appendChild(li); log.scrollTop = log.scrollHeight;
+  }
+  const load = n => n.disk.size;
+  const word = k => (mode === 'ec' ? 'internal block' : 'replica') + (k === 1 ? '' : 's');
+  const alive = () => nodes.filter(n => n.alive);
+
+  function build() {
+    nodes = Array.from({ length: 8 }, (_, i) => ({ id: 'dn' + (i + 1), rack: i < 4 ? 1 : 2, alive: true, known: true, disk: new Map() }));
+    units = []; minutes = 0; freshKeys = new Set();
+    log.innerHTML = '';
+    if (mode === 'ec') {
+      const cap = BLOCK * 3; let left = fileMB, g = 0;
+      while (left > 0) {
+        const d = Math.min(cap, left); left -= d;
+        const each = Math.ceil(d / 3);
+        units.push({ name: 'G' + (g + 1), color: COLORS[g % 6], need: 3,
+          pieces: ['d0', 'd1', 'd2', 'p0', 'p1'].map(p => ({ name: 'G' + (g + 1) + '·' + p, want: 1, size: each, nodes: new Set() })) });
+        g++;
+      }
+    } else {
+      const rep = mode === 'r3' ? 3 : 2; let left = fileMB, b = 0;
+      while (left > 0) {
+        const s = Math.min(BLOCK, left); left -= s;
+        units.push({ name: 'B' + (b + 1), color: COLORS[b % 6], need: 1, pieces: [{ name: 'B' + (b + 1), want: rep, size: s, nodes: new Set() }] });
+        b++;
+      }
+    }
+    units.forEach((u, ui) => {
+      if (mode === 'ec') {
+        // spread the 5 internal blocks over racks, alternating, least loaded first
+        const used = new Set();
+        u.pieces.forEach((p, pi) => {
+          const rack = ((pi + ui) % 2) + 1;
+          const cand = nodes.filter(n => n.rack === rack && !used.has(n)).sort((a, b) => load(a) - load(b) || rot(a, ui) - rot(b, ui));
+          const n = cand[0] || nodes.filter(x => !used.has(x)).sort((a, b) => load(a) - load(b))[0];
+          used.add(n); store(n, u, p);
+        });
+      } else {
+        const p = u.pieces[0];
+        const first = nodes.slice().sort((a, b) => load(a) - load(b) || rot(a, ui) - rot(b, ui))[0];
+        store(first, u, p);
+        const second = nodes.filter(n => n.rack !== first.rack).sort((a, b) => load(a) - load(b) || rot(a, ui) - rot(b, ui))[0];
+        store(second, u, p);
+        if (p.want === 3) {
+          const third = nodes.filter(n => n.rack === second.rack && n !== second).sort((a, b) => load(a) - load(b) || rot(a, ui) - rot(b, ui))[0];
+          store(third, u, p);
+        }
+      }
+    });
+    const raw = units.reduce((a, u) => a + u.pieces.reduce((b, p) => b + p.size * p.nodes.size, 0), 0);
+    addLog('Wrote a ' + fileMB + ' MB file as ' + units.length + (mode === 'ec' ? ' block groups (RS-3-2)' : ' blocks × ' + (mode === 'r3' ? 3 : 2) + ' replicas') + ': ' + raw + ' MB raw.', 'info');
+    render();
+  }
+  function rot(n, ui) { return (nodes.indexOf(n) - ui * 3 + 80) % 8; }
+  function store(n, u, p) { n.disk.set(p.name, { u, p }); p.nodes.add(n); }
+
+  // NameNode view: replicas on nodes it believes alive
+  const nnCount = p => [...p.nodes].filter(n => n.known).length;
+  const realAlive = p => nodes.some(n => n.alive && n.disk.has(p.name));
+  function unitReadable(u) { return u.pieces.filter(realAlive).length >= u.need; }
+
+  function advance() {
+    minutes += 10.5; freshKeys = new Set();
+    const newly = nodes.filter(n => !n.alive && n.known);
+    newly.forEach(n => {
+      n.known = false;
+      units.forEach(u => u.pieces.forEach(p => p.nodes.delete(n)));
+      addLog(n.id + ' missed heartbeats for 10.5 min: marked dead, its ' + n.disk.size + ' ' + word(n.disk.size) + ' no longer count.', 'bad');
+    });
+    let copies = 0, lost = [];
+    units.forEach(u => {
+      const livePieces = u.pieces.filter(p => nnCount(p) > 0);
+      if (livePieces.length < u.need) { lost.push(u.name); return; }
+      u.pieces.forEach(p => {
+        while (nnCount(p) < p.want) {
+          const holders = new Set(u.pieces.flatMap(q => [...q.nodes]));
+          const racksOf = r => u.pieces.reduce((a, q) => a + [...q.nodes].filter(n => n.rack === r).length, 0);
+          const cand = nodes.filter(n => n.alive && n.known && !holders.has(n));
+          if (!cand.length) { addLog('No DataNode left for ' + p.name + ': stays under-replicated.', 'bad'); break; }
+          cand.sort((a, b) => racksOf(a.rack) - racksOf(b.rack) || load(a) - load(b));
+          const t = cand[0];
+          store(t, u, p); freshKeys.add(t.id + p.name); copies++;
+          addLog((mode === 'ec' ? 'Reconstruct ' : 'Copy ') + p.name + ' → ' + t.id + ' (/r' + t.rack + ')', 'good');
+        }
+        // remove excess replicas (e.g. after a node came back)
+        while (nnCount(p) > p.want) {
+          const holders = [...p.nodes].filter(n => n.known).sort((a, b) => load(b) - load(a));
+          const x = holders[0]; x.disk.delete(p.name); p.nodes.delete(x);
+          addLog('Delete excess replica of ' + p.name + ' on ' + x.id, 'info');
+        }
+      });
+    });
+    if (lost.length) addLog('Missing: ' + lost.join(', ') + '. No live copy is left to rebuild from.', 'bad');
+    if (!newly.length && !copies && !lost.length) addLog('Nothing to do: every block has its replicas.', '');
+    render();
+  }
+  function toggle(n) {
+    freshKeys = new Set();
+    if (n.alive) {
+      n.alive = false;
+      addLog(n.id + ' crashes. Clients fail over to other replicas; the NameNode has not noticed yet.', 'bad');
+    } else {
+      n.alive = true;
+      if (!n.known) {
+        n.known = true;
+        n.disk.forEach(({ p }) => p.nodes.add(n));
+        addLog(n.id + ' is back and sends a block report of ' + n.disk.size + ' ' + word(n.disk.size) + '.', 'info');
+      } else {
+        addLog(n.id + ' is back before the timeout. Nothing was copied.', 'info');
+      }
+    }
+    render();
+  }
+  function failRack() {
+    freshKeys = new Set();
+    nodes.filter(n => n.rack === 2 && n.alive).forEach(n => { n.alive = false; });
+    addLog('The /r2 top-of-rack switch fails: dn5 to dn8 are unreachable.', 'bad');
+    render();
+  }
+  function reviveAll() {
+    nodes.filter(n => !n.alive).forEach(toggle);
+  }
+
+  function render() {
+    [1, 2].forEach(r => {
+      const box = $('#rack' + r); box.innerHTML = '';
+      nodes.filter(n => n.rack === r).forEach(n => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'node' + (!n.alive ? ' dead' : '');
+        const state = n.alive ? 'live' : (n.known ? 'down · NN thinks live' : 'dead');
+        b.setAttribute('aria-label', n.id + ', ' + state + ', ' + n.disk.size + ' replicas. Click to ' + (n.alive ? 'kill' : 'revive') + '.');
+        const used = [...n.disk.values()].reduce((a, { p }) => a + p.size, 0);
+        b.innerHTML = '<span class="nm"><span>' + n.id + ' <span style="color:#5a6580">' + used + ' MB</span></span><span class="st">' + state + '</span></span><span class="chips">' +
+          [...n.disk.values()].map(({ u, p }) => '<span class="chip' + (freshKeys.has(n.id + p.name) ? ' new' : '') + '" style="background:' + u.color + '">' + p.name + '</span>').join('') + '</span>';
+        b.addEventListener('click', () => toggle(n));
+        box.appendChild(b);
+      });
+    });
+    const under = units.reduce((a, u) => a + u.pieces.filter(p => nnCount(p) < p.want && nnCount(p) > 0).length, 0);
+    const unread = units.filter(u => !unitReadable(u)).map(u => u.name);
+    const raw = nodes.filter(n => n.alive).reduce((a, n) => a + [...n.disk.values()].reduce((b, { p }) => b + p.size, 0), 0);
+    const unitWord = mode === 'ec' ? 'groups' : 'blocks';
+    $('#stats').innerHTML =
+      '<div class="stt"><b>' + units.length + '</b><span>' + unitWord + '</span></div>' +
+      '<div class="stt"><b>' + raw + ' MB</b><span>raw on live nodes</span></div>' +
+      '<div class="stt' + (under ? ' bad' : '') + '"><b>' + under + '</b><span>under-replicated (NN)</span></div>' +
+      '<div class="stt' + (unread.length ? ' bad' : '') + '"><b>' + unread.length + '</b><span>unreadable now</span></div>';
+    const down = nodes.filter(n => !n.alive && n.known).map(n => n.id);
+    const dead = nodes.filter(n => !n.known).map(n => n.id);
+    $('#nn').innerHTML = '<b>NameNode</b> · ' + (minutes ? 't+' + minutes.toFixed(1) + ' min · ' : '') +
+      'live: ' + nodes.filter(n => n.known).length + ', dead: ' + (dead.length ? dead.join(' ') : '0') +
+      (down.length ? ' · <span style="color:#9a6a00">no heartbeat from ' + down.join(' ') + ' yet within timeout</span>' : '') +
+      (unread.length ? ' · <span style="color:#bf4520">clients cannot read ' + unread.join(', ') + '</span>' : '');
+  }
+
+  $$('[data-m]').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.m; $$('[data-m]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); build();
+  }));
+  $$('[data-f]').forEach(b => b.addEventListener('click', () => {
+    fileMB = +b.dataset.f; $$('[data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); build();
+  }));
+  $('[data-act=advance]').addEventListener('click', advance);
+  $('[data-act=rack]').addEventListener('click', failRack);
+  $('[data-act=revive]').addEventListener('click', reviveAll);
+  $('[data-act=reset]').addEventListener('click', build);
+  build();
+})();
+document.addEventListener('DOMContentLoaded', function () {
+  renderMathInElement(document.body, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '$', right: '$', display: false }
+    ],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
