@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apache Flink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --ok:#1d6b3a;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font:600 17px var(--sans);margin:28px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex{font-size:1.05em}
+
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+
+/* Lab */
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;border-bottom:1px solid var(--rule)}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.ctrls{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.ctrl{display:flex;align-items:center;gap:10px}
+.ctrl label,.ctrl .lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:0}
+.ctrl input[type=range]{width:160px;accent-color:var(--accent)}
+.val{font:600 13px var(--mono);min-width:3ch}
+.seg{display:inline-flex;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{min-height:34px;padding:0 12px;border:0;background:#fff;color:var(--ink);font:500 13px var(--mono);cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btns{display:flex;gap:8px;margin-left:auto}
+.btn{min-height:36px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px)}
+.lab-main{padding:12px 16px;min-width:0;border-right:1px solid var(--rule)}
+.lab-side{padding:14px 16px;min-width:0}
+.lab-main svg{display:block;width:100%;height:auto}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
+.st{border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.st b{display:block;font:600 20px var(--mono)}
+.st span{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+table.mini{width:100%;border-collapse:collapse;font-size:13px;margin:0 0 12px}
+table.mini th,table.mini td{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:left}
+table.mini th{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+table.mini td{font-family:var(--mono);font-size:12px}
+td.bad{color:var(--accent);font-weight:600} td.good{color:var(--ok);font-weight:600}
+.log{list-style:none;margin:0;padding:0;max-height:210px;overflow:auto;font:12px/1.55 var(--mono);color:var(--muted)}
+.log li{padding:3px 0;border-bottom:1px dashed var(--rule)}
+.log li.fire{color:var(--ok)} .log li.drop{color:var(--accent)} .log li.upd{color:var(--link)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font:500 11px var(--mono);color:var(--muted);padding:6px 2px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.sw{width:14px;height:3px;display:inline-block}
+
+/* figures */
+.fig{margin:20px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
+.scroll svg{display:block;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 0 0}
+
+table.ops{border-collapse:collapse;width:100%;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:6px;font-size:14px}
+table.ops th,table.ops td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+.tscroll{overflow-x:auto}
+ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margin:6px 0}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:16px 18px}
+.stat .card-title{display:block;margin-bottom:6px}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+@media (max-width:860px){.lab-grid{grid-template-columns:1fr}.lab-main{border-right:0;border-bottom:1px solid var(--rule)}.cards{grid-template-columns:1fr}.btns{margin-left:0}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Big data</div>
+  <h1>Apache Flink</h1>
+  <p class="lede">Flink is a stream processor that keeps state. It reads events as they happen, groups them by key and by time, remembers what it needs in local state, and can survive a crash without losing or double counting anything. This page explains event time and watermarks with a simulator, then the runtime, state, checkpoints and exactly-once delivery, and how to run it in production.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=flink">#flink</a><a href="../../../../index.html#tag=stream%20processing">#stream processing</a><a href="../../../../index.html#tag=watermark">#watermark</a><a href="../../../../index.html#tag=exactly-once">#exactly-once</a></nav>
+</header>
+
+<section>
+  <h2>Watermarks and windows, step by step</h2>
+  <p>Events do not arrive in the order they happened. A phone goes through a tunnel, a Kafka partition lags, a retry comes a few seconds later. Flink counts by <b>event time</b>, the time written inside the event, so it needs a rule for when a time window is complete. That rule is the <b>watermark</b>.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Each row is one event, in the order it arrives. Its position left to right is its event time. The job counts events in 10-second tumbling windows.</li>
+      <li>Press <b>Next event</b> or <b>Play</b>. The orange staircase is the watermark: the largest event time seen so far minus the delay.</li>
+      <li>When the watermark passes the end of a window, the window fires and emits its count. An event that arrives for a window that already closed is late.</li>
+      <li>Change the delay and the allowed lateness, and compare the counts with the true counts. A larger delay drops fewer events but makes every result wait longer.</li>
+    </ol>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Event-time windows · count per 10 s</span></div>
+    <div class="ctrls">
+      <div class="ctrl"><label for="delay">Watermark delay</label><input type="range" id="delay" min="0" max="10" step="1" value="2"><span class="val" id="delay-v">2 s</span></div>
+      <div class="ctrl"><span class="lbl">Allowed lateness</span><span class="seg" role="group" aria-label="Allowed lateness" data-no-i18n><button type="button" data-l="0" aria-pressed="true">0 s</button><button type="button" data-l="5" aria-pressed="false">5 s</button></span></div>
+      <div class="btns">
+        <button type="button" class="btn primary" data-act="next">Next event</button>
+        <button type="button" class="btn" id="play">Play</button>
+        <button type="button" class="btn" data-act="reset">Reset</button>
+      </div>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-main">
+        <svg id="tl" viewBox="0 0 680 356" role="img" aria-labelledby="tl-title tl-desc">
+          <title id="tl-title">Events by event time and arrival order</title>
+          <desc id="tl-desc">Each event is a dot placed by its event time on the horizontal axis and by arrival order from top to bottom. Vertical bands are 10-second windows. A staircase line shows the watermark after each event.</desc>
+        </svg>
+        <div class="legend" data-no-i18n><span><i class="dot" style="background:#2d3142"></i>on time</span><span><i class="dot" style="background:#2e5aa8"></i>late, still accepted</span><span><i class="dot" style="background:#bf4520"></i>late, dropped</span><span><i class="sw" style="background:#bf4520"></i>watermark</span><span><i class="sw" style="background:#1d6b3a"></i>window fires</span></div>
+      </div>
+      <div class="lab-side">
+        <div class="stats" data-no-i18n>
+          <div class="st"><b id="s-res">0</b><span>results</span></div>
+          <div class="st"><b id="s-drop">0</b><span>dropped</span></div>
+          <div class="st"><b id="s-ok">0/5</b><span>correct</span></div>
+        </div>
+        <table class="mini">
+          <thead><tr><th>Window</th><th>True</th><th>Emitted</th></tr></thead>
+          <tbody id="wins"></tbody>
+        </table>
+        <ol class="log" id="log" aria-live="polite"></ol>
+      </div>
+    </div>
+  </figure>
+  <p class="cap">The watermark here moves after every event. Real sources emit it on a timer, every 200 ms by default, which changes nothing in the outcome.</p>
+
+  <h3>What the simulator shows</h3>
+  <p>With a delay <span>$d$</span>, the watermark after <span>$n$</span> events is the largest event time seen so far, minus the delay. A window that ends at <span>$e$</span> fires once the watermark reaches <span>$e$</span>, and with an allowed lateness <span>$L$</span> its state is kept until the watermark reaches <span>$e + L$</span>:</p>
+  <div class="formula">$$W_n = \max_{i \le n} t_i - d \qquad \text{fire when } W_n \ge e \qquad \text{drop when } W_n \ge e + L$$</div>
+  <ul class="tight">
+    <li>With a delay of 0 s the first window fires as soon as an event at 11.0 s shows up, and the events at 6.5 s and 9.1 s that come after it are lost.</li>
+    <li>With 5 s, every window is right except [20,30), which misses a straggler at 22.5 s. Allowed lateness of 5 s catches it: the window fires a second time with the corrected count.</li>
+    <li>Only a delay of 9 s or more gets every window right on the first firing, and then every result waits 9 s of event time.</li>
+  </ul>
+  <p class="callout">The watermark is a bet: "I do not expect anything older than this anymore." The delay is how much completeness you buy with latency.</p>
+</section>
+
+<section>
+  <h2>What Flink is</h2>
+  <p>Flink runs a program as a graph of operators that stays up and processes each record as it arrives. Three things make it different from a plain consumer loop:</p>
+  <div class="cards">
+    <div class="stat focal"><span class="card-title">State</span><p>Operators keep per-key state, such as counts, open sessions or the last seen value, in memory or in RocksDB on local disk. Reads are local, not a network call to a database.</p></div>
+    <div class="stat"><span class="card-title">Time</span><p>Windows, timers and joins can follow event time, so results are the same whether the data arrives live, late or is replayed a month later.</p></div>
+    <div class="stat"><span class="card-title">Consistency</span><p>Periodic snapshots of all state plus the source offsets give exactly-once state after a failure, and with a transactional sink, exactly-once output.</p></div>
+  </div>
+  <p style="margin-top:20px">The same engine runs <b>unbounded</b> streams, which never end, and <b>bounded</b> ones such as a day of files. For bounded input Flink can switch to batch execution: it sorts by key instead of keeping state for every key at once, and needs no checkpoints. Since Flink 2.0 the old DataSet API is gone and the DataStream API and SQL cover both modes.</p>
+  <h3>Typical jobs</h3>
+  <ul class="tight">
+    <li><b>Streaming ETL:</b> read Kafka or database changes (CDC), clean and enrich them, write to a data lake, a warehouse or another topic.</li>
+    <li><b>Real-time aggregates:</b> views per page per minute, rolling revenue, top-N products, metrics for dashboards and alerts.</li>
+    <li><b>Event-driven applications:</b> fraud rules, risk limits, order state machines, where each event updates per-key state and may emit an action.</li>
+    <li><b>Feature pipelines:</b> per-user features for a machine learning model, computed the same way online and in backfills.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Runtime architecture</h2>
+  <p>A Flink cluster has one <b>JobManager</b> process that coordinates, and any number of <b>TaskManager</b> processes that do the work. Each TaskManager offers a fixed number of <b>task slots</b>, and each slot runs one parallel slice of the pipeline.</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 760 360" style="min-width:720px;width:100%" role="img" aria-labelledby="arch-title arch-desc">
+        <title id="arch-title">Flink cluster architecture</title>
+        <desc id="arch-desc">A client submits a job graph to the JobManager, which contains the Dispatcher, ResourceManager, JobMaster and checkpoint coordinator. The JobManager deploys tasks to two TaskManagers with two slots each. TaskManagers exchange data with each other and write state snapshots to durable checkpoint storage such as S3 or HDFS. High availability metadata lives in ZooKeeper or Kubernetes.</desc>
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="ar-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <g font-family="Geist, sans-serif" fill="#2d3142">
+          <rect x="20" y="40" width="130" height="64" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="85" y="66" text-anchor="middle" font-weight="600" font-size="14">Client</text>
+          <text x="85" y="84" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">flink run app.jar</text>
+
+          <rect x="220" y="20" width="300" height="120" rx="8" fill="rgba(191,69,32,.08)" stroke="#bf4520"/>
+          <text x="236" y="42" font-weight="600" font-size="14">JobManager</text>
+          <g font-family="Geist Mono, monospace" font-size="10.5">
+            <rect x="236" y="54" width="128" height="32" rx="4" fill="#fff" stroke="#bfc0c0"/><text x="300" y="74" text-anchor="middle">Dispatcher · REST</text>
+            <rect x="376" y="54" width="128" height="32" rx="4" fill="#fff" stroke="#bfc0c0"/><text x="440" y="74" text-anchor="middle">ResourceManager</text>
+            <rect x="236" y="94" width="128" height="32" rx="4" fill="#fff" stroke="#bfc0c0"/><text x="300" y="114" text-anchor="middle">JobMaster</text>
+            <rect x="376" y="94" width="128" height="32" rx="4" fill="#fff" stroke="#bf4520"/><text x="440" y="114" text-anchor="middle" fill="#bf4520">Checkpoint coord.</text>
+          </g>
+
+          <rect x="590" y="40" width="150" height="64" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="665" y="66" text-anchor="middle" font-weight="600" font-size="14">HA metadata</text>
+          <text x="665" y="84" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">ZooKeeper / K8s</text>
+
+          <rect x="80" y="196" width="250" height="100" rx="8" fill="#fff" stroke="#2d3142"/>
+          <text x="96" y="218" font-weight="600" font-size="14">TaskManager 1</text>
+          <rect x="420" y="196" width="250" height="100" rx="8" fill="#fff" stroke="#2d3142"/>
+          <text x="436" y="218" font-weight="600" font-size="14">TaskManager 2</text>
+          <g font-family="Geist Mono, monospace" font-size="10">
+            <rect x="96" y="230" width="104" height="52" rx="4" fill="#ececec" stroke="#bfc0c0"/><text x="148" y="250" text-anchor="middle">slot 1</text><text x="148" y="266" text-anchor="middle" fill="#5a6580">src→map→win</text>
+            <rect x="212" y="230" width="104" height="52" rx="4" fill="#ececec" stroke="#bfc0c0"/><text x="264" y="250" text-anchor="middle">slot 2</text><text x="264" y="266" text-anchor="middle" fill="#5a6580">src→map→win</text>
+            <rect x="436" y="230" width="104" height="52" rx="4" fill="#ececec" stroke="#bfc0c0"/><text x="488" y="250" text-anchor="middle">slot 1</text><text x="488" y="266" text-anchor="middle" fill="#5a6580">src→map→win</text>
+            <rect x="552" y="230" width="104" height="52" rx="4" fill="#ececec" stroke="#bfc0c0"/><text x="604" y="250" text-anchor="middle">slot 2</text><text x="604" y="266" text-anchor="middle" fill="#5a6580">sink</text>
+          </g>
+          <rect x="250" y="318" width="250" height="34" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="375" y="340" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11">checkpoint storage · S3 / HDFS</text>
+        </g>
+        <g fill="none" stroke-width="1.5">
+          <line x1="150" y1="72" x2="216" y2="72" stroke="#4f5d75" marker-end="url(#ar)"/>
+          <line x1="520" y1="72" x2="586" y2="72" stroke="#4f5d75" stroke-dasharray="4,3" marker-end="url(#ar)"/>
+          <path d="M300 140 L205 192" stroke="#4f5d75" marker-end="url(#ar)"/>
+          <path d="M440 140 L545 192" stroke="#4f5d75" marker-end="url(#ar)"/>
+          <line x1="330" y1="246" x2="416" y2="246" stroke="#2e5aa8" marker-end="url(#ar)" marker-start="url(#ar)"/>
+          <path d="M205 296 L320 316" stroke="#bf4520" marker-end="url(#ar-acc)"/>
+          <path d="M545 296 L430 316" stroke="#bf4520" marker-end="url(#ar-acc)"/>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">
+          <text x="183" y="64" text-anchor="middle">JobGraph</text>
+          <text x="246" y="176" text-anchor="end">deploy tasks</text>
+          <text x="373" y="236" text-anchor="middle" fill="#2e5aa8">network</text><text x="373" y="264" text-anchor="middle" fill="#2e5aa8">shuffle</text>
+          <text x="560" y="312" fill="#bf4520">snapshots</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">One JobManager, two TaskManagers with two slots each. Slots share a TaskManager's JVM but each gets its own share of managed memory.</figcaption>
+  </figure>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Component</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td>Dispatcher</td><td>Receives jobs over REST, starts a JobMaster for each one, serves the web UI.</td></tr>
+      <tr><td>ResourceManager</td><td>Owns the task slots. On Kubernetes or YARN it asks for new TaskManager pods or containers when the job needs more.</td></tr>
+      <tr><td>JobMaster</td><td>Turns the job graph into an execution graph of parallel tasks, deploys them to slots, and restarts them after a failure.</td></tr>
+      <tr><td>Checkpoint coordinator</td><td>Inside the JobMaster. Triggers checkpoints, collects acknowledgements and decides which checkpoint is complete.</td></tr>
+      <tr><td>TaskManager</td><td>A JVM that runs tasks in its slots, buffers network data and keeps local state.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>Deployment modes</h3>
+  <ul class="tight">
+    <li><b>Application mode:</b> one cluster per job, and the job's <code>main()</code> runs inside the JobManager. This is the usual choice in production, and the Flink Kubernetes Operator uses it through a <code>FlinkDeployment</code> resource.</li>
+    <li><b>Session mode:</b> one long-running cluster that many jobs share. Fast to submit, good for SQL notebooks and tests, but one bad job can take down a TaskManager that others use.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>A job as a parallel dataflow</h2>
+  <p>You write a pipeline of sources, transformations and sinks. Flink turns it into a graph in which each operator runs as several parallel <b>subtasks</b>. Here is a job that counts page views per 10 seconds from Kafka and writes the counts back to Kafka:</p>
+<pre><span class="t">StreamExecutionEnvironment</span> env = StreamExecutionEnvironment.getExecutionEnvironment();
+env.enableCheckpointing(<span class="t">60_000</span>);                       <span class="c">// snapshot every minute, exactly-once by default</span>
+
+<span class="t">KafkaSource</span>&lt;Click&gt; source = KafkaSource.&lt;Click&gt;builder()
+    .setBootstrapServers(<span class="k">"kafka:9092"</span>)
+    .setTopics(<span class="k">"clicks"</span>)
+    .setGroupId(<span class="k">"click-counter"</span>)
+    .setStartingOffsets(OffsetsInitializer.committedOffsets(OffsetResetStrategy.EARLIEST))
+    .setValueOnlyDeserializer(<span class="k">new</span> ClickDeserializer())
+    .build();
+
+<span class="t">WatermarkStrategy</span>&lt;Click&gt; watermarks = WatermarkStrategy
+    .&lt;Click&gt;forBoundedOutOfOrderness(Duration.ofSeconds(<span class="t">5</span>))  <span class="c">// the delay d</span>
+    .withTimestampAssigner((click, ts) -&gt; click.eventTimeMillis())
+    .withIdleness(Duration.ofMinutes(<span class="t">1</span>));                <span class="c">// do not wait for silent partitions</span>
+
+<span class="t">OutputTag</span>&lt;Click&gt; late = <span class="k">new</span> OutputTag&lt;&gt;(<span class="k">"late"</span>) {};
+
+<span class="t">SingleOutputStreamOperator</span>&lt;PageCount&gt; counts = env
+    .fromSource(source, watermarks, <span class="k">"clicks"</span>).uid(<span class="k">"clicks-source"</span>)
+    .filter(c -&gt; !c.isBot())
+    .keyBy(Click::pageId)                                     <span class="c">// network shuffle by key</span>
+    .window(TumblingEventTimeWindows.of(Duration.ofSeconds(<span class="t">10</span>)))
+    .allowedLateness(Duration.ofSeconds(<span class="t">5</span>))                  <span class="c">// the lateness L</span>
+    .sideOutputLateData(late)
+    .aggregate(<span class="k">new</span> CountAgg(), <span class="k">new</span> AttachWindow()).uid(<span class="k">"page-counts"</span>);
+
+counts.sinkTo(KafkaSink.&lt;PageCount&gt;builder()
+    .setBootstrapServers(<span class="k">"kafka:9092"</span>)
+    .setRecordSerializer(PageCount.serializer(<span class="k">"page-counts"</span>))
+    .setDeliveryGuarantee(DeliveryGuarantee.EXACTLY_ONCE)
+    .setTransactionalIdPrefix(<span class="k">"click-counter"</span>)
+    .build()).uid(<span class="k">"counts-sink"</span>);
+
+counts.getSideOutput(late).sinkTo(lateEventsSink);            <span class="c">// keep the late ones for audit</span>
+env.execute(<span class="k">"click-counter"</span>);</pre>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 760 250" style="min-width:720px;width:100%" role="img" aria-labelledby="df-title df-desc">
+        <title id="df-title">Parallel dataflow with parallelism two</title>
+        <desc id="df-desc">Two source and filter subtasks are chained together. Each sends every record to one of two window subtasks chosen by the hash of the page id, so the edge between them is all-to-all. Each window subtask forwards to its own sink subtask.</desc>
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker></defs>
+        <g font-family="Geist Mono, monospace" font-size="11" fill="#2d3142">
+          <rect x="20" y="30" width="230" height="200" rx="8" fill="none" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+          <text x="30" y="22" fill="#5a6580">chained: one thread, no serialization</text>
+          <rect x="40" y="56" width="90" height="44" rx="5" fill="#fff" stroke="#2d3142"/><text x="85" y="76" text-anchor="middle">Source</text><text x="85" y="91" text-anchor="middle" fill="#5a6580">p=0</text>
+          <rect x="146" y="56" width="90" height="44" rx="5" fill="#fff" stroke="#2d3142"/><text x="191" y="76" text-anchor="middle">filter</text><text x="191" y="91" text-anchor="middle" fill="#5a6580">p=0</text>
+          <rect x="40" y="160" width="90" height="44" rx="5" fill="#fff" stroke="#2d3142"/><text x="85" y="180" text-anchor="middle">Source</text><text x="85" y="195" text-anchor="middle" fill="#5a6580">p=1</text>
+          <rect x="146" y="160" width="90" height="44" rx="5" fill="#fff" stroke="#2d3142"/><text x="191" y="180" text-anchor="middle">filter</text><text x="191" y="195" text-anchor="middle" fill="#5a6580">p=1</text>
+          <rect x="400" y="56" width="140" height="44" rx="5" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="470" y="76" text-anchor="middle">window+agg</text><text x="470" y="91" text-anchor="middle" fill="#5a6580">keys: hash%2=0</text>
+          <rect x="400" y="160" width="140" height="44" rx="5" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="470" y="180" text-anchor="middle">window+agg</text><text x="470" y="195" text-anchor="middle" fill="#5a6580">keys: hash%2=1</text>
+          <rect x="620" y="56" width="110" height="44" rx="5" fill="#fff" stroke="#2d3142"/><text x="675" y="83" text-anchor="middle">Kafka sink</text>
+          <rect x="620" y="160" width="110" height="44" rx="5" fill="#fff" stroke="#2d3142"/><text x="675" y="187" text-anchor="middle">Kafka sink</text>
+          <text x="318" y="60" text-anchor="middle" fill="#2e5aa8">keyBy(pageId)</text>
+          <text x="580" y="60" text-anchor="middle" fill="#5a6580">forward</text>
+        </g>
+        <g fill="none" stroke="#4f5d75" stroke-width="1.5">
+          <line x1="130" y1="78" x2="142" y2="78" marker-end="url(#ar2)"/>
+          <line x1="130" y1="182" x2="142" y2="182" marker-end="url(#ar2)"/>
+          <line x1="236" y1="78" x2="396" y2="78" stroke="#2e5aa8" marker-end="url(#ar2)"/>
+          <line x1="236" y1="78" x2="396" y2="176" stroke="#2e5aa8" marker-end="url(#ar2)"/>
+          <line x1="236" y1="182" x2="396" y2="86" stroke="#2e5aa8" marker-end="url(#ar2)"/>
+          <line x1="236" y1="182" x2="396" y2="182" stroke="#2e5aa8" marker-end="url(#ar2)"/>
+          <line x1="540" y1="78" x2="616" y2="78" marker-end="url(#ar2)"/>
+          <line x1="540" y1="182" x2="616" y2="182" marker-end="url(#ar2)"/>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">keyBy is an all-to-all shuffle: every record for one page goes to the same window subtask, so its state lives in one place.</figcaption>
+  </figure>
+  <ul class="tight">
+    <li><b>Chaining:</b> operators connected one-to-one with the same parallelism, such as source and filter, run in one thread and pass objects by method call.</li>
+    <li><b>Shuffles:</b> <code>keyBy</code>, <code>rebalance</code> and <code>broadcast</code> cross the network. Records are serialized into buffers and sent to the right subtask.</li>
+    <li><b>Key groups:</b> keys are hashed into a fixed number of key groups, set by <code>maxParallelism</code> (128 by default for small jobs). Rescaling moves whole key groups, so pick <code>maxParallelism</code> once, generously, because changing it later breaks state compatibility.</li>
+    <li><b>uid():</b> the stable id that ties an operator to its state in a savepoint. Without it Flink derives an id from the graph shape, and a small change to the job makes old state unreadable.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Time and windows</h2>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Notion of time</th><th>Taken from</th><th>Use it when</th></tr></thead>
+    <tbody>
+      <tr><td>Event time</td><td>A timestamp inside the record</td><td>Results must be correct and repeatable: billing, analytics, joins, any replay or backfill.</td></tr>
+      <tr><td>Processing time</td><td>The wall clock of the machine running the operator</td><td>Lowest latency matters more than correctness, for example a rough rate on a dashboard. A replay gives different answers.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A watermark is a special record that flows through the graph with the data. An operator with several inputs takes the <b>minimum</b> of their watermarks as its own, which is why one silent Kafka partition can stop every window downstream. <code>withIdleness</code> marks a quiet input as idle so the others can move on. Watermark alignment (<code>withWatermarkAlignment</code>) does the opposite job: it pauses a source that runs too far ahead of the others, so the window state does not grow without bound during a catch-up.</p>
+  <h3>Window types</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Window</th><th>Shape</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>Tumbling</td><td>Fixed size, no overlap. Each event is in exactly one window.</td><td>Views per page per minute.</td></tr>
+      <tr><td>Sliding</td><td>Fixed size, a new window every slide. An event is in size ÷ slide windows.</td><td>Last 5 minutes, updated every 30 seconds.</td></tr>
+      <tr><td>Session</td><td>Closes after a gap with no events for that key. Windows merge when a late event fills a gap.</td><td>A user's visit, ended by 30 minutes of inactivity.</td></tr>
+      <tr><td>Global + trigger</td><td>One window per key that never ends. A custom trigger decides when to emit.</td><td>Emit every 100 events per key.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Prefer an incremental <code>AggregateFunction</code> or <code>reduce</code>: the window then keeps one accumulator per key and window. A plain <code>ProcessWindowFunction</code> keeps every element until the window fires, which is far more state. The example above combines both: the aggregate keeps a count, and the process function only adds the window bounds to the result.</p>
+</section>
+
+<section>
+  <h2>State</h2>
+  <p>State is what makes Flink more than a pipe. After <code>keyBy</code>, every call sees the state of the current key only, and Flink stores it partitioned by key group so it can move with the key when you rescale.</p>
+<pre><span class="c">// Alert when a tiny charge is followed by a large one on the same card within one minute</span>
+<span class="k">public class</span> <span class="t">SmallThenLarge</span> <span class="k">extends</span> KeyedProcessFunction&lt;String, Txn, Alert&gt; {
+    <span class="k">private transient</span> ValueState&lt;Long&gt; smallSeenAt;     <span class="c">// per card</span>
+
+    <span class="k">@Override</span>
+    <span class="k">public void</span> open(OpenContext ctx) {
+        ValueStateDescriptor&lt;Long&gt; d = <span class="k">new</span> ValueStateDescriptor&lt;&gt;(<span class="k">"small-seen-at"</span>, Types.LONG);
+        d.enableTimeToLive(StateTtlConfig.newBuilder(Duration.ofHours(<span class="t">1</span>)).build());  <span class="c">// safety net</span>
+        smallSeenAt = getRuntimeContext().getState(d);
+    }
+
+    <span class="k">@Override</span>
+    <span class="k">public void</span> processElement(Txn t, Context ctx, Collector&lt;Alert&gt; out) <span class="k">throws</span> Exception {
+        Long seen = smallSeenAt.value();
+        <span class="k">if</span> (seen != <span class="k">null</span> &amp;&amp; t.amount() &gt; <span class="t">500</span>) {
+            out.collect(<span class="k">new</span> Alert(t.card(), t.id()));
+            smallSeenAt.clear();
+        } <span class="k">else if</span> (t.amount() &lt; <span class="t">1</span>) {
+            smallSeenAt.update(t.time());
+            ctx.timerService().registerEventTimeTimer(t.time() + <span class="t">60_000</span>);
+        }
+    }
+
+    <span class="k">@Override</span>
+    <span class="k">public void</span> onTimer(<span class="k">long</span> ts, OnTimerContext ctx, Collector&lt;Alert&gt; out) {
+        smallSeenAt.clear();                                 <span class="c">// the minute is over, forget it</span>
+    }
+}</pre>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>State type</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>ValueState&lt;T&gt;</code></td><td>One value per key.</td></tr>
+      <tr><td><code>ListState&lt;T&gt;</code></td><td>A list per key that you append to and iterate.</td></tr>
+      <tr><td><code>MapState&lt;K, V&gt;</code></td><td>A map per key. In RocksDB each entry is its own row, so one entry can be read without loading the whole map.</td></tr>
+      <tr><td><code>ReducingState</code>, <code>AggregatingState</code></td><td>One accumulated value per key, updated by a function on each add.</td></tr>
+      <tr><td>Operator state</td><td>State per subtask instead of per key, such as the Kafka offsets a source owns.</td></tr>
+      <tr><td>Broadcast state</td><td>The same map on every subtask, fed by a broadcast stream. Used for rules or config that all keys need.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>State backends</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Backend</th><th>Where state lives</th><th>Trade-off</th></tr></thead>
+    <tbody>
+      <tr><td><code>hashmap</code></td><td>Java objects on the TaskManager heap.</td><td>Fastest access. Limited by heap size and GC; snapshots are always full.</td></tr>
+      <tr><td><code>rocksdb</code></td><td>RocksDB files on local disk, with a block cache in managed memory.</td><td>State can be far larger than memory. Every access serializes, so it is slower per record. Supports incremental checkpoints.</td></tr>
+      <tr><td><code>forst</code> (Flink 2.x)</td><td>A RocksDB fork that keeps its files in remote storage such as S3, with local disk as a cache.</td><td>Disaggregated state: fast rescaling and recovery because state does not need to be copied back to the node first. Newer and still maturing.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Checkpoints: consistent snapshots without stopping</h2>
+  <p>A checkpoint is a snapshot of every operator's state plus the source positions, taken so that together they describe one consistent moment. Flink does it with <b>checkpoint barriers</b>, a variant of the Chandy-Lamport algorithm, while the data keeps flowing.</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 760 280" style="min-width:720px;width:100%" role="img" aria-labelledby="cp-title cp-desc">
+        <title id="cp-title">Checkpoint barrier alignment</title>
+        <desc id="cp-desc">Two sources inject barrier n into their output streams after recording their offsets. The window operator receives barrier n on input one first, holds back records from input one, keeps reading input two until barrier n arrives there, then snapshots its state and forwards the barrier to the sink. Each task acknowledges to the checkpoint coordinator.</desc>
+        <defs>
+          <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="ar3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <g font-family="Geist Mono, monospace" font-size="11" fill="#2d3142">
+          <rect x="20" y="40" width="110" height="50" rx="5" fill="#fff" stroke="#2d3142"/><text x="75" y="62" text-anchor="middle">Source A</text><text x="75" y="78" text-anchor="middle" fill="#5a6580">offset 1042</text>
+          <rect x="20" y="170" width="110" height="50" rx="5" fill="#fff" stroke="#2d3142"/><text x="75" y="192" text-anchor="middle">Source B</text><text x="75" y="208" text-anchor="middle" fill="#5a6580">offset 877</text>
+          <rect x="420" y="100" width="140" height="60" rx="5" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="490" y="124" text-anchor="middle">Window</text><text x="490" y="142" text-anchor="middle" fill="#5a6580">aligning…</text>
+          <rect x="640" y="105" width="100" height="50" rx="5" fill="#fff" stroke="#2d3142"/><text x="690" y="134" text-anchor="middle">Sink</text>
+          <rect x="420" y="226" width="140" height="40" rx="5" fill="#ececec" stroke="#2d3142"/><text x="490" y="250" text-anchor="middle">snapshot n</text>
+          <text x="300" y="128" text-anchor="end" fill="#5a6580">records after barrier n are blocked</text>
+        </g>
+        <g fill="none" stroke-width="1.5">
+          <path d="M130 65 C 260 65, 300 115, 416 120" stroke="#4f5d75" marker-end="url(#ar3)"/>
+          <path d="M130 195 C 260 195, 300 145, 416 140" stroke="#4f5d75" marker-end="url(#ar3)"/>
+          <line x1="560" y1="130" x2="636" y2="130" stroke="#4f5d75" marker-end="url(#ar3)"/>
+          <line x1="490" y1="160" x2="490" y2="222" stroke="#bf4520" marker-end="url(#ar3a)"/>
+        </g>
+        <!-- barriers -->
+        <g>
+          <rect x="370" y="105" width="6" height="26" fill="#bf4520"/>
+          <rect x="230" y="168" width="6" height="26" fill="#bf4520"/>
+          <g fill="#2e5aa8"><circle cx="340" cy="112" r="5"/><circle cx="320" cy="106" r="5"/><circle cx="290" cy="171" r="5"/><circle cx="355" cy="151" r="5"/><circle cx="200" cy="190" r="5"/></g>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10" fill="#bf4520">
+          <text x="352" y="96">barrier n</text>
+          <text x="196" y="160">barrier n</text>
+          <text x="500" y="200">state → storage</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">Aligned checkpoint: the window has barrier n on input A and waits for it on input B before it snapshots.</figcaption>
+  </figure>
+  <ol class="tight">
+    <li>The checkpoint coordinator tells every source to start checkpoint <span>$n$</span>. Each source records its offsets and emits barrier <span>$n$</span> into its output.</li>
+    <li>Barriers flow with the records and never overtake them. Everything before barrier <span>$n$</span> belongs to checkpoint <span>$n$</span>, everything after it to the next one.</li>
+    <li>An operator with several inputs <b>aligns</b>: once barrier <span>$n$</span> arrives on one input, it buffers that input and keeps reading the others until the barrier shows up on all of them.</li>
+    <li>It then snapshots its state, forwards the barrier, and carries on. The upload to durable storage runs asynchronously, so processing barely pauses.</li>
+    <li>When every task has acknowledged, the coordinator marks checkpoint <span>$n$</span> complete. After a failure Flink restores all state from the latest complete checkpoint and rewinds the sources to the saved offsets.</li>
+  </ol>
+  <p>Under backpressure, barriers wait behind full buffers and checkpoints can take minutes. <b>Unaligned checkpoints</b> let a barrier overtake the buffered records and store those in-flight records as part of the snapshot. Checkpoints then finish fast under load, at the price of larger snapshots.</p>
+<pre><span class="c"># config.yaml (Flink 2.x key names)</span>
+execution.checkpointing.interval: 60s
+execution.checkpointing.mode: EXACTLY_ONCE
+execution.checkpointing.min-pause: 10s            <span class="c"># breathing room between checkpoints</span>
+execution.checkpointing.unaligned.enabled: true
+execution.checkpointing.dir: s3://flink-state/checkpoints
+execution.checkpointing.incremental: true         <span class="c"># RocksDB uploads only new SST files</span>
+state.backend.type: rocksdb
+restart-strategy.type: exponential-delay</pre>
+
+  <h3>Checkpoints and savepoints</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th></th><th>Checkpoint</th><th>Savepoint</th></tr></thead>
+    <tbody>
+      <tr><td>Purpose</td><td>Automatic recovery from failures.</td><td>Planned operations: upgrade the code, change parallelism, move clusters, upgrade Flink.</td></tr>
+      <tr><td>Who triggers it</td><td>Flink, on the interval.</td><td>You, with the CLI or REST API.</td></tr>
+      <tr><td>Format</td><td>Backend specific, may be incremental.</td><td>Canonical and self-contained by default, portable between backends.</td></tr>
+      <tr><td>Lifetime</td><td>Old ones deleted automatically.</td><td>Kept until you delete them.</td></tr>
+    </tbody>
+  </table>
+  </div>
+<pre><span class="c"># stop gracefully with a savepoint, deploy the new jar, resume from it</span>
+$ flink stop --savepointPath s3://flink-state/savepoints 7f3c2a…
+Savepoint completed. Path: s3://flink-state/savepoints/savepoint-7f3c2a-1b9e4d
+$ flink run -s s3://flink-state/savepoints/savepoint-7f3c2a-1b9e4d -p 8 click-counter-2.jar</pre>
+</section>
+
+<section>
+  <h2>Exactly-once, end to end</h2>
+  <p>Checkpoints give exactly-once <b>state</b>: after a restore, each event has affected the counts once. But records the sink wrote after the last checkpoint and before the crash are written again on replay. To make the <b>output</b> exactly-once too, the sink must either be idempotent or take part in the checkpoint.</p>
+  <ul class="tight">
+    <li><b>Transactional sink (two-phase commit).</b> The Kafka sink writes into a Kafka transaction. On the checkpoint barrier it pre-commits (flushes), and only when the coordinator reports the checkpoint complete does it commit. A crash before that aborts the transaction, and the replay writes it again.</li>
+    <li><b>Idempotent sink.</b> Upserts by a deterministic key, for example into a database or Elasticsearch with the window and the page as the primary key. A replay overwrites the same rows with the same values.</li>
+  </ul>
+  <p>Two consequences people miss. Consumers of a transactional topic must use <code>isolation.level=read_committed</code>, or they see aborted data. And they see new data only once per checkpoint, so the checkpoint interval becomes the output latency. Also set the producer's <code>transaction.timeout.ms</code> higher than the longest gap between checkpoints plus the time a restart takes, but within the broker's <code>transaction.max.timeout.ms</code>, or Kafka aborts transactions Flink still wants to commit.</p>
+</section>
+
+<section>
+  <h2>Backpressure</h2>
+  <p>When a sink or an operator is slower than its input, Flink does not drop data or grow queues without limit. Each receiving subtask grants its sender <b>credits</b>, one per free network buffer. A sender only sends as many buffers as it has credits for, so a slow operator fills its buffers, stops granting credits, and the slowdown travels upstream until the sources read Kafka more slowly. Kafka simply keeps the data.</p>
+  <ul class="tight">
+    <li>In the web UI, a task that is <b>backpressured</b> is waiting on its output. The cause is the first task downstream of it that is <b>busy</b> near 100% of the time.</li>
+    <li>Typical causes: a slow external call in a map (use Async I/O), a hot key that sends most records to one subtask, RocksDB reading from disk, GC pauses, or a slow sink.</li>
+    <li>Buffer debloating sizes the in-flight buffers to about one second of data, which keeps aligned checkpoints fast under load.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Table API and SQL</h2>
+  <p>Much of Flink is used through SQL. The watermark is part of the table definition, and windows are table-valued functions:</p>
+<pre><span class="k">CREATE TABLE</span> clicks (
+  page_id  STRING,
+  user_id  STRING,
+  ts       TIMESTAMP(3),
+  <span class="k">WATERMARK FOR</span> ts <span class="k">AS</span> ts - <span class="k">INTERVAL</span> <span class="t">'5'</span> <span class="k">SECOND</span>
+) <span class="k">WITH</span> (
+  <span class="t">'connector'</span> = <span class="t">'kafka'</span>, <span class="t">'topic'</span> = <span class="t">'clicks'</span>,
+  <span class="t">'properties.bootstrap.servers'</span> = <span class="t">'kafka:9092'</span>,
+  <span class="t">'format'</span> = <span class="t">'json'</span>, <span class="t">'scan.startup.mode'</span> = <span class="t">'earliest-offset'</span>
+);
+
+<span class="k">SELECT</span> window_start, window_end, page_id, <span class="k">COUNT</span>(*) <span class="k">AS</span> views
+<span class="k">FROM TABLE</span>(TUMBLE(<span class="k">TABLE</span> clicks, <span class="k">DESCRIPTOR</span>(ts), <span class="k">INTERVAL</span> <span class="t">'10'</span> <span class="k">SECOND</span>))
+<span class="k">GROUP BY</span> window_start, window_end, page_id;</pre>
+  <p>A query without a window, such as <code>SELECT page_id, COUNT(*) FROM clicks GROUP BY page_id</code>, is legal too. It produces an <b>updating</b> result: each new click retracts the old count for its page and emits a new one. Its state grows with the number of keys forever, so set <code>table.exec.state.ttl</code> or use a window.</p>
+</section>
+
+<section>
+  <h2>Flink and its neighbours</h2>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th></th><th>Apache Flink</th><th>Kafka Streams</th><th>Spark Structured Streaming</th></tr></thead>
+    <tbody>
+      <tr><td>Model</td><td>Record at a time, long-running operators.</td><td>Record at a time, a library inside your service.</td><td>Micro-batches by default.</td></tr>
+      <tr><td>Deploy</td><td>Its own cluster (K8s, YARN, standalone).</td><td>Any JVM app, scaled like a normal service.</td><td>Spark cluster.</td></tr>
+      <tr><td>Sources and sinks</td><td>Kafka, Kinesis, files, CDC, JDBC, Iceberg, many more.</td><td>Kafka only, both ends.</td><td>Many, strong with files and lakes.</td></tr>
+      <tr><td>State</td><td>Local heap or RocksDB, snapshots to S3 or HDFS.</td><td>Local RocksDB, backed up to Kafka changelog topics.</td><td>State store, checkpointed to storage.</td></tr>
+      <tr><td>Latency</td><td>Milliseconds.</td><td>Milliseconds.</td><td>Hundreds of milliseconds to seconds.</td></tr>
+      <tr><td>Pick it when</td><td>Large state, event time, many sources, SQL over streams.</td><td>Kafka in, Kafka out, and you would rather not run a cluster.</td><td>You already use Spark and seconds of latency are fine.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Pitfalls</h2>
+  <ul class="tight">
+    <li><b>Windows never fire.</b> A Kafka partition with no traffic holds the minimum watermark back. Add <code>withIdleness</code>, and check that the topic has data on every partition the job reads.</li>
+    <li><b>Timestamps in the wrong unit.</b> Seconds where Flink expects milliseconds put every event in 1970, and every window fires at once.</li>
+    <li><b>State grows forever.</b> Keys that are never seen again keep their state. Use timers to clear it, or state TTL as a safety net, and watch the checkpoint size.</li>
+    <li><b>No uid() on operators.</b> The first upgrade that changes the graph cannot restore the savepoint. Set a uid on every stateful operator from day one.</li>
+    <li><b>Hot keys.</b> One key with most of the traffic pins one subtask. Pre-aggregate with a salted key, then combine.</li>
+    <li><b>Blocking calls in map.</b> A synchronous HTTP or database call per record limits throughput to one request per subtask at a time. Use <code>AsyncDataStream</code> or a lookup join with a cache.</li>
+    <li><b>Checkpoints that time out.</b> Usually backpressure, or a full snapshot of very large heap state. Enable unaligned and incremental checkpoints, and fix the bottleneck.</li>
+    <li><b>Processing-time logic in a replay.</b> A backfill through processing-time windows lumps a month of data into a few minutes. Use event time for anything that must be reproducible.</li>
+  </ul>
+</section>
+
+</main>
+<script>
+(function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const EVENTS = [1.0, 3.5, 2.2, 7.8, 11.0, 6.5, 13.2, 9.1, 18.4, 15.0, 21.7, 12.3, 24.9, 19.6, 28.0, 33.5, 26.1, 31.2, 38.0, 22.5, 41.0];
+  const SIZE = 10, NW = 5;
+  const svg = $('#tl'), tbody = $('#wins'), log = $('#log');
+  const X0 = 44, X1 = 664, TMAX = 50, ROW0 = 52, DY = 13.4;
+  const xs = t => X0 + (X1 - X0) * Math.max(0, Math.min(t, TMAX)) / TMAX;
+  const ys = i => ROW0 + i * DY;
+  const NS = 'http://www.w3.org/2000/svg';
+  const truth = Array.from({ length: NW }, (_, w) => EVENTS.filter(t => Math.floor(t / SIZE) === w).length);
+
+  let delay = 2, lateness = 0, idx, maxT, wm, wins, marks, timer = null, ended;
+
+  function reset() {
+    stop();
+    idx = 0; maxT = -Infinity; wm = -Infinity; ended = false;
+    wins = Array.from({ length: NW }, () => ({ count: 0, fired: false, emitted: [], closed: false }));
+    marks = [];
+    log.innerHTML = '';
+    addLog('Ready. Delay ' + delay + ' s, allowed lateness ' + lateness + ' s.', '');
+    draw(); table(); stats(); buttons();
+  }
+  function addLog(text, cls) {
+    const li = document.createElement('li');
+    li.textContent = text; if (cls) li.className = cls;
+    log.appendChild(li); log.scrollTop = log.scrollHeight;
+  }
+  function advance(newWm, row) {
+    if (newWm <= wm) return;
+    wm = newWm;
+    wins.forEach((w, k) => {
+      const end = (k + 1) * SIZE;
+      if (!w.fired && wm >= end) {
+        w.fired = true; w.emitted.push(w.count);
+        marks.push({ k, row, kind: 'fire', n: w.count });
+        addLog('Watermark ' + fmt(wm) + ' ≥ ' + end + ': window [' + k * SIZE + ',' + end + ') fires, count = ' + w.count, 'fire');
+      }
+      if (!w.closed && wm >= end + lateness) w.closed = true;
+    });
+  }
+  function fmt(v) { return v === Infinity ? '∞' : v.toFixed(1); }
+  function step() {
+    if (idx >= EVENTS.length) { finish(); return; }
+    const t = EVENTS[idx], k = Math.floor(t / SIZE), w = wins[k], row = idx;
+    let kind = 'ok';
+    if (w.closed) {
+      kind = 'drop';
+      addLog('#' + (row + 1) + ' t=' + t.toFixed(1) + ' is late for [' + k * SIZE + ',' + (k + 1) * SIZE + '): dropped', 'drop');
+    } else if (w.fired) {
+      kind = 'late'; w.count++; w.emitted.push(w.count);
+      marks.push({ k, row, kind: 'upd', n: w.count });
+      addLog('#' + (row + 1) + ' t=' + t.toFixed(1) + ' is late but within lateness: window fires again, count = ' + w.count, 'upd');
+    } else {
+      w.count++;
+    }
+    EVENTS_STATE[row] = { kind, wmBefore: wm };
+    maxT = Math.max(maxT, t);
+    idx++;
+    advance(maxT - delay, row);
+    EVENTS_STATE[row].wm = wm;
+    draw(); table(); stats(); buttons();
+  }
+  function finish() {
+    if (ended) return;
+    ended = true; stop();
+    addLog('End of input: the source emits the final watermark ∞.', '');
+    advance(Infinity, EVENTS.length);
+    draw(); table(); stats(); buttons();
+  }
+  const EVENTS_STATE = [];
+  function el(tag, attrs, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function draw() {
+    const keep = Array.from(svg.children).slice(0, 2);
+    svg.innerHTML = ''; keep.forEach(k => svg.appendChild(k));
+    const H = ys(EVENTS.length) + 6;
+    for (let k = 0; k < NW; k++) {
+      const w = wins[k];
+      svg.appendChild(el('rect', { x: xs(k * SIZE), y: 30, width: xs((k + 1) * SIZE) - xs(k * SIZE), height: H - 30,
+        fill: w.fired ? 'rgba(29,107,58,.07)' : (k % 2 ? '#f7f7f7' : '#fff'), stroke: '#bfc0c0', 'stroke-width': 0.6 }));
+      svg.appendChild(el('text', { x: (xs(k * SIZE) + xs((k + 1) * SIZE)) / 2, y: 44, 'text-anchor': 'middle', 'font-family': 'Geist Mono, monospace', 'font-size': 10, fill: '#5a6580' },
+        '[' + k * SIZE + ',' + (k + 1) * SIZE + ')'));
+    }
+    for (let s = 0; s <= TMAX; s += 5) {
+      svg.appendChild(el('text', { x: xs(s), y: 22, 'text-anchor': 'middle', 'font-family': 'Geist Mono, monospace', 'font-size': 10, fill: '#5a6580' }, s + 's'));
+    }
+    svg.appendChild(el('text', { x: 6, y: 22, 'font-family': 'Geist Mono, monospace', 'font-size': 9, fill: '#5a6580' }, 'event'));
+    svg.appendChild(el('text', { x: 6, y: H - 2, 'font-family': 'Geist Mono, monospace', 'font-size': 9, fill: '#5a6580' }, 'arrival ↓'));
+    // watermark staircase
+    let d = '';
+    for (let i = 0; i < idx; i++) {
+      const s = EVENTS_STATE[i]; if (!isFinite(s.wm)) continue;
+      const x = xs(s.wm).toFixed(1);
+      d += (d ? ' L' : 'M') + x + ' ' + (ys(i) - DY / 2).toFixed(1) + ' L' + x + ' ' + (ys(i) + DY / 2).toFixed(1);
+    }
+    if (d) svg.appendChild(el('path', { d, fill: 'none', stroke: '#bf4520', 'stroke-width': 2 }));
+    if (ended) {
+      svg.appendChild(el('line', { x1: X0, x2: X1, y1: H - 4, y2: H - 4, stroke: '#bf4520', 'stroke-width': 2, 'stroke-dasharray': '6,4' }));
+    }
+    // firing marks
+    marks.forEach(m => {
+      const xa = xs(m.k * SIZE) + 2, xb = xs((m.k + 1) * SIZE) - 2, y = Math.min(ys(m.row), H - 4) + (m.row >= EVENTS.length ? -6 : 0);
+      svg.appendChild(el('line', { x1: xa, x2: xb, y1: y, y2: y, stroke: m.kind === 'fire' ? '#1d6b3a' : '#2e5aa8', 'stroke-width': 1.5, 'stroke-dasharray': m.kind === 'fire' ? '' : '3,2' }));
+      const tx = el('text', { x: xa + 3, y: y - 3, 'text-anchor': 'start', 'font-family': 'Geist Mono, monospace', 'font-size': 9.5, 'font-weight': 600, fill: m.kind === 'fire' ? '#1d6b3a' : '#2e5aa8' }, '= ' + m.n);
+      svg.appendChild(tx);
+    });
+    // events
+    for (let i = 0; i < idx; i++) {
+      const t = EVENTS[i], s = EVENTS_STATE[i], x = xs(t), y = ys(i);
+      if (s.kind === 'drop') {
+        svg.appendChild(el('path', { d: `M${x - 4} ${y - 4} L${x + 4} ${y + 4} M${x + 4} ${y - 4} L${x - 4} ${y + 4}`, stroke: '#bf4520', 'stroke-width': 2 }));
+      } else {
+        svg.appendChild(el('circle', { cx: x, cy: y, r: 4.2, fill: s.kind === 'late' ? '#2e5aa8' : '#2d3142' }));
+      }
+      svg.appendChild(el('text', { x: x + 7, y: y + 3.5, 'font-family': 'Geist Mono, monospace', 'font-size': 9, fill: '#5a6580' }, t.toFixed(1)));
+    }
+    if (idx < EVENTS.length && !ended) {
+      svg.appendChild(el('text', { x: xs(EVENTS[idx]), y: ys(idx) + 3.5, 'text-anchor': 'middle', 'font-family': 'Geist Mono, monospace', 'font-size': 9, fill: '#bfc0c0' }, '?'));
+    }
+  }
+  function table() {
+    tbody.innerHTML = wins.map((w, k) => {
+      const em = w.emitted.length ? w.emitted.join(' → ') : (w.count ? '(' + w.count + ' open)' : '—');
+      const last = w.emitted[w.emitted.length - 1];
+      const cls = !w.emitted.length ? '' : (last === truth[k] ? 'good' : 'bad');
+      return `<tr><td>[${k * SIZE},${(k + 1) * SIZE})</td><td>${truth[k]}</td><td class="${cls}">${em}</td></tr>`;
+    }).join('');
+  }
+  function stats() {
+    $('#s-res').textContent = wins.reduce((a, w) => a + w.emitted.length, 0);
+    $('#s-drop').textContent = EVENTS_STATE.slice(0, idx).filter(s => s.kind === 'drop').length;
+    $('#s-ok').textContent = wins.filter((w, k) => w.emitted.length && w.emitted[w.emitted.length - 1] === truth[k]).length + '/' + NW;
+  }
+  function buttons() {
+    $('[data-act=next]').disabled = ended;
+    $('#play').disabled = ended;
+    $('#play').textContent = timer ? 'Pause' : 'Play';
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  $('[data-act=next]').addEventListener('click', () => { stop(); step(); });
+  $('#play').addEventListener('click', () => {
+    if (timer) { stop(); buttons(); return; }
+    if (reduce) { while (!ended) step(); return; }
+    timer = setInterval(() => { step(); if (ended) stop(); buttons(); }, 380);
+    buttons();
+  });
+  $('[data-act=reset]').addEventListener('click', reset);
+  $('#delay').addEventListener('input', e => { delay = +e.target.value; $('#delay-v').textContent = delay + ' s'; reset(); });
+  $$('.seg button').forEach(b => b.addEventListener('click', () => {
+    lateness = +b.dataset.l;
+    $$('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    reset();
+  }));
+  reset();
+})();
+document.addEventListener('DOMContentLoaded', function () {
+  renderMathInElement(document.body, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '$', right: '$', display: false }
+    ],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>

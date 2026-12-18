@@ -1,0 +1,782 @@
+{
+ "@title": {
+  "en": "Apache Flink",
+  "vi": "Apache Flink"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1m02a39m": {
+  "en": "Engineering · Big data",
+  "vi": "Engineering · Big data"
+ },
+ "10ngk81c": {
+  "en": "Apache Flink",
+  "vi": "Apache Flink"
+ },
+ "1v8k195ah": {
+  "en": "Flink is a stream processor that keeps state. It reads events as they happen, groups them by key and by time, remembers what it needs in local state, and can survive a crash without losing or double counting anything. This page explains event time and watermarks with a simulator, then the runtime, state, checkpoints and exactly-once delivery, and how to run it in production.",
+  "vi": "Flink là một bộ xử lý luồng có giữ trạng thái. Nó đọc sự kiện ngay khi chúng xảy ra, gom theo khóa và theo thời gian, nhớ những gì cần nhớ trong state cục bộ, và sống sót qua sự cố mà không mất hay đếm trùng thứ gì. Trang này giải thích event time và watermark bằng một trình mô phỏng, rồi đi qua runtime, state, checkpoint, giao nhận exactly-once và cách vận hành Flink trên production."
+ },
+ "v5ynd110": {
+  "en": "Watermarks and windows, step by step",
+  "vi": "Watermark và window, từng bước một"
+ },
+ "12zkfty7w": {
+  "en": "Events do not arrive in the order they happened. A phone goes through a tunnel, a Kafka partition lags, a retry comes a few seconds later. Flink counts by <b>event time</b>, the time written inside the event, so it needs a rule for when a time window is complete. That rule is the <b>watermark</b>.",
+  "vi": "Sự kiện không đến theo đúng thứ tự chúng xảy ra. Điện thoại đi qua hầm, một partition Kafka bị trễ, một lần retry tới muộn vài giây. Flink đếm theo <b>event time</b>, tức thời điểm ghi bên trong sự kiện, nên nó cần một quy tắc để biết khi nào một cửa sổ thời gian đã đủ dữ liệu. Quy tắc đó là <b>watermark</b>."
+ },
+ "1khw4h5p": {
+  "en": "How to use this simulator",
+  "vi": "Cách dùng trình mô phỏng"
+ },
+ "4tqls242": {
+  "en": "Each row is one event, in the order it arrives. Its position left to right is its event time. The job counts events in 10-second tumbling windows.",
+  "vi": "Mỗi hàng là một sự kiện, xếp theo thứ tự đến. Vị trí từ trái sang phải là event time của nó. Job đếm sự kiện trong các tumbling window dài 10 giây."
+ },
+ "1m0fzex38": {
+  "en": "Press <b>Next event</b> or <b>Play</b>. The orange staircase is the watermark: the largest event time seen so far minus the delay.",
+  "vi": "Bấm <b>Next event</b> hoặc <b>Play</b>. Đường bậc thang màu cam là watermark: event time lớn nhất đã thấy, trừ đi độ trễ."
+ },
+ "17x3a5q44": {
+  "en": "When the watermark passes the end of a window, the window fires and emits its count. An event that arrives for a window that already closed is late.",
+  "vi": "Khi watermark vượt qua điểm kết thúc của một window thì window đó fire và xuất ra số đếm. Sự kiện nào đến cho một window đã đóng thì là sự kiện trễ."
+ },
+ "lforj54d": {
+  "en": "Change the delay and the allowed lateness, and compare the counts with the true counts. A larger delay drops fewer events but makes every result wait longer.",
+  "vi": "Thử đổi độ trễ và allowed lateness, rồi so số đếm với số đúng. Độ trễ lớn thì bỏ ít sự kiện hơn, nhưng kết quả nào cũng phải chờ lâu hơn."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "kuax2lz": {
+  "en": "Event-time windows · count per 10 s",
+  "vi": "Window theo event time · đếm mỗi 10 s"
+ },
+ "1dqgxpuf": {
+  "en": "Watermark delay",
+  "vi": "Độ trễ watermark"
+ },
+ "1celarka": {
+  "en": "Next event",
+  "vi": "Sự kiện kế"
+ },
+ "bk85tv4": {
+  "en": "Play",
+  "vi": "Play"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Làm lại"
+ },
+ "1s8mpdp6": {
+  "en": "Window",
+  "vi": "Window"
+ },
+ "1l4d43p4": {
+  "en": "True",
+  "vi": "Đúng"
+ },
+ "uw2f9n7": {
+  "en": "Emitted",
+  "vi": "Đã xuất"
+ },
+ "40je4q13": {
+  "en": "Ready. Delay 2 s, allowed lateness 0 s.",
+  "vi": "Sẵn sàng. Độ trễ 2 s, allowed lateness 0 s."
+ },
+ "c0ki323v": {
+  "en": "The watermark here moves after every event. Real sources emit it on a timer, every 200 ms by default, which changes nothing in the outcome.",
+  "vi": "Ở đây watermark nhích lên sau mỗi sự kiện. Source thật phát watermark theo chu kỳ, mặc định 200 ms một lần, và điều đó không làm kết quả khác đi."
+ },
+ "1qs2yzgo": {
+  "en": "What the simulator shows",
+  "vi": "Trình mô phỏng cho thấy gì"
+ },
+ "5u051874": {
+  "en": "With a delay <span><span>$d$</span></span>, the watermark after <span><span>$n$</span></span> events is the largest event time seen so far, minus the delay. A window that ends at <span><span>$e$</span></span> fires once the watermark reaches <span><span>$e$</span></span>, and with an allowed lateness <span><span>$L$</span></span> its state is kept until the watermark reaches <span><span>$e + L$</span></span>:",
+  "vi": "Với độ trễ <span><span>$d$</span></span>, watermark sau <span><span>$n$</span></span> sự kiện bằng event time lớn nhất đã thấy trừ đi độ trễ. Window kết thúc tại <span><span>$e$</span></span> sẽ fire khi watermark chạm <span><span>$e$</span></span>, và nếu có allowed lateness <span><span>$L$</span></span> thì state của nó được giữ tới khi watermark chạm <span><span>$e + L$</span></span>:"
+ },
+ "ex9l6o41": {
+  "en": "With a delay of 0 s the first window fires as soon as an event at 11.0 s shows up, and the events at 6.5 s and 9.1 s that come after it are lost.",
+  "vi": "Với độ trễ 0 s, window đầu tiên fire ngay khi sự kiện 11.0 s xuất hiện, nên hai sự kiện 6.5 s và 9.1 s đến sau đó bị mất."
+ },
+ "1gdm0774w": {
+  "en": "With 5 s, every window is right except [20,30), which misses a straggler at 22.5 s. Allowed lateness of 5 s catches it: the window fires a second time with the corrected count.",
+  "vi": "Với 5 s, mọi window đều đúng trừ [20,30), vì nó lỡ một sự kiện đến muộn ở 22.5 s. Allowed lateness 5 s sẽ vớt được sự kiện này: window fire lần thứ hai với số đếm đã sửa."
+ },
+ "7tiyvr3b": {
+  "en": "Only a delay of 9 s or more gets every window right on the first firing, and then every result waits 9 s of event time.",
+  "vi": "Phải có độ trễ từ 9 s trở lên thì mọi window mới đúng ngay lần fire đầu, và khi đó kết quả nào cũng chờ 9 s event time."
+ },
+ "187ukgg3o": {
+  "en": "The watermark is a bet: \"I do not expect anything older than this anymore.\" The delay is how much completeness you buy with latency.",
+  "vi": "Watermark là một lời cược: \"Tôi không còn chờ thứ gì cũ hơn mốc này nữa.\" Độ trễ chính là cái giá bằng latency mà bạn trả để mua độ đầy đủ."
+ },
+ "gkto6rd": {
+  "en": "What Flink is",
+  "vi": "Flink là gì"
+ },
+ "12mooag4e": {
+  "en": "Flink runs a program as a graph of operators that stays up and processes each record as it arrives. Three things make it different from a plain consumer loop:",
+  "vi": "Flink chạy chương trình dưới dạng một đồ thị operator luôn sống và xử lý từng record ngay khi nó đến. Có ba điểm khiến Flink khác một vòng lặp consumer thông thường:"
+ },
+ "8awmmu5": {
+  "en": "State",
+  "vi": "State"
+ },
+ "lyw1c54t": {
+  "en": "Operators keep per-key state, such as counts, open sessions or the last seen value, in memory or in RocksDB on local disk. Reads are local, not a network call to a database.",
+  "vi": "Operator giữ state theo từng khóa, như số đếm, phiên đang mở hay giá trị thấy gần nhất, trong bộ nhớ hoặc trong RocksDB trên đĩa cục bộ. Đọc state là đọc tại chỗ, không phải gọi mạng tới database."
+ },
+ "1q4eyv84": {
+  "en": "Time",
+  "vi": "Thời gian"
+ },
+ "1afamwj3u": {
+  "en": "Windows, timers and joins can follow event time, so results are the same whether the data arrives live, late or is replayed a month later.",
+  "vi": "Window, timer và join có thể chạy theo event time, nên kết quả vẫn y hệt dù dữ liệu đến trực tiếp, đến muộn hay được phát lại sau một tháng."
+ },
+ "1a9zop3b": {
+  "en": "Consistency",
+  "vi": "Nhất quán"
+ },
+ "lomftq44": {
+  "en": "Periodic snapshots of all state plus the source offsets give exactly-once state after a failure, and with a transactional sink, exactly-once output.",
+  "vi": "Snapshot định kỳ của toàn bộ state cùng offset của source cho state exactly-once sau sự cố, và nếu sink có transaction thì đầu ra cũng exactly-once."
+ },
+ "tsb9od9b": {
+  "en": "The same engine runs <b>unbounded</b> streams, which never end, and <b>bounded</b> ones such as a day of files. For bounded input Flink can switch to batch execution: it sorts by key instead of keeping state for every key at once, and needs no checkpoints. Since Flink 2.0 the old DataSet API is gone and the DataStream API and SQL cover both modes.",
+  "vi": "Cùng một engine chạy được cả luồng <b>unbounded</b>, không bao giờ kết thúc, lẫn luồng <b>bounded</b> như dữ liệu file của một ngày. Với đầu vào bounded, Flink có thể chuyển sang chế độ batch: nó sắp xếp theo khóa thay vì giữ state của mọi khóa cùng lúc, và không cần checkpoint. Từ Flink 2.0, DataSet API cũ đã bị bỏ, còn DataStream API và SQL lo cả hai chế độ."
+ },
+ "cbko4pc": {
+  "en": "Typical jobs",
+  "vi": "Các job điển hình"
+ },
+ "ls6ttq3j": {
+  "en": "<b>Streaming ETL:</b> read Kafka or database changes (CDC), clean and enrich them, write to a data lake, a warehouse or another topic.",
+  "vi": "<b>Streaming ETL:</b> đọc Kafka hoặc thay đổi từ database (CDC), làm sạch và làm giàu dữ liệu, rồi ghi vào data lake, warehouse hay một topic khác."
+ },
+ "o5xlwy38": {
+  "en": "<b>Real-time aggregates:</b> views per page per minute, rolling revenue, top-N products, metrics for dashboards and alerts.",
+  "vi": "<b>Tổng hợp thời gian thực:</b> lượt xem mỗi trang mỗi phút, doanh thu cuộn, top-N sản phẩm, metric cho dashboard và cảnh báo."
+ },
+ "spqgv23t": {
+  "en": "<b>Event-driven applications:</b> fraud rules, risk limits, order state machines, where each event updates per-key state and may emit an action.",
+  "vi": "<b>Ứng dụng hướng sự kiện:</b> luật chống gian lận, hạn mức rủi ro, máy trạng thái của lệnh, trong đó mỗi sự kiện cập nhật state theo khóa và có thể phát ra một hành động."
+ },
+ "hil07f35": {
+  "en": "<b>Feature pipelines:</b> per-user features for a machine learning model, computed the same way online and in backfills.",
+  "vi": "<b>Pipeline feature:</b> feature theo từng người dùng cho mô hình machine learning, tính cùng một cách khi chạy online lẫn khi backfill."
+ },
+ "jo6gauk": {
+  "en": "Runtime architecture",
+  "vi": "Kiến trúc runtime"
+ },
+ "19lihbf6b": {
+  "en": "A Flink cluster has one <b>JobManager</b> process that coordinates, and any number of <b>TaskManager</b> processes that do the work. Each TaskManager offers a fixed number of <b>task slots</b>, and each slot runs one parallel slice of the pipeline.",
+  "vi": "Một cluster Flink có một tiến trình <b>JobManager</b> để điều phối và một số tiến trình <b>TaskManager</b> làm việc thật. Mỗi TaskManager cung cấp một số <b>task slot</b> cố định, mỗi slot chạy một lát song song của pipeline."
+ },
+ "bpxssh3o": {
+  "en": "One JobManager, two TaskManagers with two slots each. Slots share a TaskManager's JVM but each gets its own share of managed memory.",
+  "vi": "Một JobManager, hai TaskManager, mỗi cái hai slot. Các slot dùng chung JVM của TaskManager nhưng mỗi slot có phần managed memory riêng."
+ },
+ "bvqo3k9": {
+  "en": "Component",
+  "vi": "Thành phần"
+ },
+ "1402mgp4": {
+  "en": "Role",
+  "vi": "Vai trò"
+ },
+ "1s6s7pka": {
+  "en": "Dispatcher",
+  "vi": "Dispatcher"
+ },
+ "fae0pj24": {
+  "en": "Receives jobs over REST, starts a JobMaster for each one, serves the web UI.",
+  "vi": "Nhận job qua REST, khởi động một JobMaster cho mỗi job, phục vụ web UI."
+ },
+ "1tqfekcf": {
+  "en": "ResourceManager",
+  "vi": "ResourceManager"
+ },
+ "ib7rga36": {
+  "en": "Owns the task slots. On Kubernetes or YARN it asks for new TaskManager pods or containers when the job needs more.",
+  "vi": "Quản lý các task slot. Trên Kubernetes hay YARN, nó xin thêm pod hoặc container TaskManager khi job cần."
+ },
+ "cgwlsq9": {
+  "en": "JobMaster",
+  "vi": "JobMaster"
+ },
+ "tdwlu3c": {
+  "en": "Turns the job graph into an execution graph of parallel tasks, deploys them to slots, and restarts them after a failure.",
+  "vi": "Biến job graph thành execution graph gồm các task song song, triển khai chúng vào slot và khởi động lại khi có sự cố."
+ },
+ "15j3tcpm": {
+  "en": "Checkpoint coordinator",
+  "vi": "Checkpoint coordinator"
+ },
+ "1kfffh933": {
+  "en": "Inside the JobMaster. Triggers checkpoints, collects acknowledgements and decides which checkpoint is complete.",
+  "vi": "Nằm trong JobMaster. Kích hoạt checkpoint, thu các xác nhận và quyết định checkpoint nào đã hoàn tất."
+ },
+ "j9vg5vb": {
+  "en": "TaskManager",
+  "vi": "TaskManager"
+ },
+ "jbesn027": {
+  "en": "A JVM that runs tasks in its slots, buffers network data and keeps local state.",
+  "vi": "Một JVM chạy task trong các slot của nó, đệm dữ liệu mạng và giữ state cục bộ."
+ },
+ "fphxxyg": {
+  "en": "Deployment modes",
+  "vi": "Chế độ triển khai"
+ },
+ "1x7i3yw5p": {
+  "en": "<b>Application mode:</b> one cluster per job, and the job's <code>main()</code> runs inside the JobManager. This is the usual choice in production, and the Flink Kubernetes Operator uses it through a <code>FlinkDeployment</code> resource.",
+  "vi": "<b>Application mode:</b> mỗi job một cluster, và <code>main()</code> của job chạy ngay trong JobManager. Đây là lựa chọn quen thuộc trên production, và Flink Kubernetes Operator dùng nó qua resource <code>FlinkDeployment</code>."
+ },
+ "111jvls4r": {
+  "en": "<b>Session mode:</b> one long-running cluster that many jobs share. Fast to submit, good for SQL notebooks and tests, but one bad job can take down a TaskManager that others use.",
+  "vi": "<b>Session mode:</b> một cluster chạy lâu dài, nhiều job dùng chung. Submit nhanh, hợp với notebook SQL và test, nhưng một job tồi có thể kéo sập TaskManager mà các job khác đang dùng."
+ },
+ "4pke5zs": {
+  "en": "A job as a parallel dataflow",
+  "vi": "Job là một dataflow song song"
+ },
+ "2ubmzf6t": {
+  "en": "You write a pipeline of sources, transformations and sinks. Flink turns it into a graph in which each operator runs as several parallel <b>subtasks</b>. Here is a job that counts page views per 10 seconds from Kafka and writes the counts back to Kafka:",
+  "vi": "Bạn viết một pipeline gồm source, các phép biến đổi và sink. Flink biến nó thành một đồ thị, trong đó mỗi operator chạy thành nhiều <b>subtask</b> song song. Đây là job đếm lượt xem trang mỗi 10 giây từ Kafka và ghi kết quả ngược lại vào Kafka:"
+ },
+ "jf7io33f": {
+  "en": "keyBy is an all-to-all shuffle: every record for one page goes to the same window subtask, so its state lives in one place.",
+  "vi": "keyBy là shuffle all-to-all: mọi record của một trang đều về cùng một subtask window, nên state của trang đó nằm ở đúng một chỗ."
+ },
+ "18we0xl41": {
+  "en": "<b>Chaining:</b> operators connected one-to-one with the same parallelism, such as source and filter, run in one thread and pass objects by method call.",
+  "vi": "<b>Chaining:</b> các operator nối một-một với nhau và cùng parallelism, như source và filter, chạy chung một thread và chuyển object cho nhau bằng lời gọi hàm."
+ },
+ "l59w023i": {
+  "en": "<b>Shuffles:</b> <code>keyBy</code>, <code>rebalance</code> and <code>broadcast</code> cross the network. Records are serialized into buffers and sent to the right subtask.",
+  "vi": "<b>Shuffle:</b> <code>keyBy</code>, <code>rebalance</code> và <code>broadcast</code> đi qua mạng. Record được serialize vào buffer rồi gửi tới đúng subtask."
+ },
+ "1hfup8i6u": {
+  "en": "<b>Key groups:</b> keys are hashed into a fixed number of key groups, set by <code>maxParallelism</code> (128 by default for small jobs). Rescaling moves whole key groups, so pick <code>maxParallelism</code> once, generously, because changing it later breaks state compatibility.",
+  "vi": "<b>Key group:</b> khóa được hash vào một số key group cố định, do <code>maxParallelism</code> quyết định (mặc định 128 với job nhỏ). Khi rescale, Flink di chuyển nguyên cả key group, nên hãy chọn <code>maxParallelism</code> một lần và chọn rộng tay, vì đổi về sau sẽ làm state không còn tương thích."
+ },
+ "19vwi2y52": {
+  "en": "<b>uid():</b> the stable id that ties an operator to its state in a savepoint. Without it Flink derives an id from the graph shape, and a small change to the job makes old state unreadable.",
+  "vi": "<b>uid():</b> id ổn định gắn operator với state của nó trong savepoint. Thiếu nó, Flink tự suy ra id từ hình dạng đồ thị, và chỉ một thay đổi nhỏ trong job cũng khiến state cũ không đọc được nữa."
+ },
+ "1xcd7jwg": {
+  "en": "Time and windows",
+  "vi": "Thời gian và window"
+ },
+ "agz6aue": {
+  "en": "Notion of time",
+  "vi": "Loại thời gian"
+ },
+ "ez04ywa": {
+  "en": "Taken from",
+  "vi": "Lấy từ"
+ },
+ "t4uv33b": {
+  "en": "Use it when",
+  "vi": "Dùng khi"
+ },
+ "1l0xu30a": {
+  "en": "Event time",
+  "vi": "Event time"
+ },
+ "1p05lgot": {
+  "en": "A timestamp inside the record",
+  "vi": "Timestamp nằm trong record"
+ },
+ "1g3p1y12i": {
+  "en": "Results must be correct and repeatable: billing, analytics, joins, any replay or backfill.",
+  "vi": "Kết quả phải đúng và lặp lại được: tính tiền, phân tích, join, mọi lần replay hay backfill."
+ },
+ "tjmc8jf": {
+  "en": "Processing time",
+  "vi": "Processing time"
+ },
+ "14zpjn71e": {
+  "en": "The wall clock of the machine running the operator",
+  "vi": "Đồng hồ của máy đang chạy operator"
+ },
+ "3z0wst3c": {
+  "en": "Lowest latency matters more than correctness, for example a rough rate on a dashboard. A replay gives different answers.",
+  "vi": "Latency thấp quan trọng hơn độ đúng, ví dụ một tốc độ ước lượng trên dashboard. Replay lại sẽ ra kết quả khác."
+ },
+ "12961t3do": {
+  "en": "A watermark is a special record that flows through the graph with the data. An operator with several inputs takes the <b>minimum</b> of their watermarks as its own, which is why one silent Kafka partition can stop every window downstream. <code>withIdleness</code> marks a quiet input as idle so the others can move on. Watermark alignment (<code>withWatermarkAlignment</code>) does the opposite job: it pauses a source that runs too far ahead of the others, so the window state does not grow without bound during a catch-up.",
+  "vi": "Watermark là một record đặc biệt chảy qua đồ thị cùng với dữ liệu. Operator có nhiều đầu vào lấy <b>giá trị nhỏ nhất</b> trong các watermark đầu vào làm watermark của mình, vì vậy chỉ một partition Kafka im lặng cũng có thể chặn mọi window phía sau. <code>withIdleness</code> đánh dấu một đầu vào im lặng là idle để các đầu vào khác đi tiếp. Watermark alignment (<code>withWatermarkAlignment</code>) thì làm ngược lại: nó tạm dừng source nào chạy vượt quá xa các source khác, để state của window không phình mãi trong lúc đuổi theo dữ liệu cũ."
+ },
+ "1d30i04c": {
+  "en": "Window types",
+  "vi": "Các loại window"
+ },
+ "iq9t525": {
+  "en": "Shape",
+  "vi": "Hình dạng"
+ },
+ "55ja697": {
+  "en": "Example",
+  "vi": "Ví dụ"
+ },
+ "j9h1wl8": {
+  "en": "Tumbling",
+  "vi": "Tumbling"
+ },
+ "sf74b41o": {
+  "en": "Fixed size, no overlap. Each event is in exactly one window.",
+  "vi": "Kích thước cố định, không chồng lên nhau. Mỗi sự kiện nằm trong đúng một window."
+ },
+ "11hzzewq": {
+  "en": "Views per page per minute.",
+  "vi": "Lượt xem mỗi trang mỗi phút."
+ },
+ "cd0jox7": {
+  "en": "Sliding",
+  "vi": "Sliding"
+ },
+ "188rv1722": {
+  "en": "Fixed size, a new window every slide. An event is in size ÷ slide windows.",
+  "vi": "Kích thước cố định, cứ mỗi bước trượt lại mở một window mới. Một sự kiện nằm trong size ÷ slide window."
+ },
+ "1shbbwh15": {
+  "en": "Last 5 minutes, updated every 30 seconds.",
+  "vi": "5 phút gần nhất, cập nhật mỗi 30 giây."
+ },
+ "8yh9jr7": {
+  "en": "Session",
+  "vi": "Session"
+ },
+ "ow5ye92k": {
+  "en": "Closes after a gap with no events for that key. Windows merge when a late event fills a gap.",
+  "vi": "Đóng lại sau một khoảng lặng không có sự kiện nào của khóa đó. Các window gộp vào nhau khi một sự kiện trễ lấp vào khoảng trống."
+ },
+ "550rkk1e": {
+  "en": "A user's visit, ended by 30 minutes of inactivity.",
+  "vi": "Một lượt truy cập của người dùng, kết thúc sau 30 phút không hoạt động."
+ },
+ "1krss3zg": {
+  "en": "Global + trigger",
+  "vi": "Global + trigger"
+ },
+ "1jrukcd22": {
+  "en": "One window per key that never ends. A custom trigger decides when to emit.",
+  "vi": "Mỗi khóa một window không bao giờ kết thúc. Một trigger tự viết quyết định khi nào xuất kết quả."
+ },
+ "127f92zu": {
+  "en": "Emit every 100 events per key.",
+  "vi": "Xuất kết quả sau mỗi 100 sự kiện của một khóa."
+ },
+ "7dyonj9d": {
+  "en": "Prefer an incremental <code>AggregateFunction</code> or <code>reduce</code>: the window then keeps one accumulator per key and window. A plain <code>ProcessWindowFunction</code> keeps every element until the window fires, which is far more state. The example above combines both: the aggregate keeps a count, and the process function only adds the window bounds to the result.",
+  "vi": "Nên dùng <code>AggregateFunction</code> hoặc <code>reduce</code> kiểu cộng dồn: khi đó window chỉ giữ một accumulator cho mỗi cặp khóa và window. Một <code>ProcessWindowFunction</code> trơn thì giữ mọi phần tử tới lúc window fire, tốn state hơn rất nhiều. Ví dụ ở trên kết hợp cả hai: aggregate giữ số đếm, còn process function chỉ gắn thêm biên của window vào kết quả."
+ },
+ "1y42t5l5i": {
+  "en": "State is what makes Flink more than a pipe. After <code>keyBy</code>, every call sees the state of the current key only, and Flink stores it partitioned by key group so it can move with the key when you rescale.",
+  "vi": "State là thứ khiến Flink không chỉ là một đường ống. Sau <code>keyBy</code>, mỗi lời gọi chỉ thấy state của khóa hiện tại, và Flink lưu state chia theo key group để nó đi theo khóa khi bạn rescale."
+ },
+ "i7k0k2a": {
+  "en": "State type",
+  "vi": "Loại state"
+ },
+ "1yzxd815": {
+  "en": "Holds",
+  "vi": "Chứa gì"
+ },
+ "39v1zfd": {
+  "en": "<code>ValueState&lt;T&gt;</code>",
+  "vi": "<code>ValueState&lt;T&gt;</code>"
+ },
+ "1lc8yw8i": {
+  "en": "One value per key.",
+  "vi": "Một giá trị cho mỗi khóa."
+ },
+ "jkf2x8c": {
+  "en": "<code>ListState&lt;T&gt;</code>",
+  "vi": "<code>ListState&lt;T&gt;</code>"
+ },
+ "1bs0bl61a": {
+  "en": "A list per key that you append to and iterate.",
+  "vi": "Mỗi khóa một danh sách để nối thêm và duyệt qua."
+ },
+ "1acpzrbe": {
+  "en": "<code>MapState&lt;K, V&gt;</code>",
+  "vi": "<code>MapState&lt;K, V&gt;</code>"
+ },
+ "mu2ub730": {
+  "en": "A map per key. In RocksDB each entry is its own row, so one entry can be read without loading the whole map.",
+  "vi": "Mỗi khóa một map. Trong RocksDB mỗi entry là một dòng riêng, nên đọc một entry không cần nạp cả map."
+ },
+ "nfbbmov": {
+  "en": "<code>ReducingState</code>, <code>AggregatingState</code>",
+  "vi": "<code>ReducingState</code>, <code>AggregatingState</code>"
+ },
+ "1asvyga1t": {
+  "en": "One accumulated value per key, updated by a function on each add.",
+  "vi": "Mỗi khóa một giá trị cộng dồn, cập nhật bằng một hàm mỗi lần thêm vào."
+ },
+ "bracy0e": {
+  "en": "Operator state",
+  "vi": "Operator state"
+ },
+ "i104bg26": {
+  "en": "State per subtask instead of per key, such as the Kafka offsets a source owns.",
+  "vi": "State theo từng subtask thay vì theo khóa, ví dụ các offset Kafka mà một source đang giữ."
+ },
+ "1hdp9y9f": {
+  "en": "Broadcast state",
+  "vi": "Broadcast state"
+ },
+ "1qa9ycx2u": {
+  "en": "The same map on every subtask, fed by a broadcast stream. Used for rules or config that all keys need.",
+  "vi": "Cùng một map trên mọi subtask, được nạp từ một luồng broadcast. Dùng cho luật hay cấu hình mà mọi khóa đều cần."
+ },
+ "1tc2skve": {
+  "en": "State backends",
+  "vi": "State backend"
+ },
+ "o322277": {
+  "en": "Backend",
+  "vi": "Backend"
+ },
+ "v6vazuh": {
+  "en": "Where state lives",
+  "vi": "State nằm ở đâu"
+ },
+ "1l2fx0h9": {
+  "en": "Trade-off",
+  "vi": "Đánh đổi"
+ },
+ "69d1t97": {
+  "en": "<code>hashmap</code>",
+  "vi": "<code>hashmap</code>"
+ },
+ "o1d9p11": {
+  "en": "Java objects on the TaskManager heap.",
+  "vi": "Object Java trên heap của TaskManager."
+ },
+ "llc27e1z": {
+  "en": "Fastest access. Limited by heap size and GC; snapshots are always full.",
+  "vi": "Truy cập nhanh nhất. Bị giới hạn bởi kích thước heap và GC; snapshot luôn là bản đầy đủ."
+ },
+ "1hr0f9f7": {
+  "en": "<code>rocksdb</code>",
+  "vi": "<code>rocksdb</code>"
+ },
+ "1kxtyi01u": {
+  "en": "RocksDB files on local disk, with a block cache in managed memory.",
+  "vi": "File RocksDB trên đĩa cục bộ, block cache nằm trong managed memory."
+ },
+ "f4tj5h3f": {
+  "en": "State can be far larger than memory. Every access serializes, so it is slower per record. Supports incremental checkpoints.",
+  "vi": "State có thể lớn hơn bộ nhớ rất nhiều. Lần truy cập nào cũng phải serialize nên mỗi record chậm hơn. Hỗ trợ incremental checkpoint."
+ },
+ "1lup22uh": {
+  "en": "<code>forst</code> (Flink 2.x)",
+  "vi": "<code>forst</code> (Flink 2.x)"
+ },
+ "1kufoau2l": {
+  "en": "A RocksDB fork that keeps its files in remote storage such as S3, with local disk as a cache.",
+  "vi": "Một nhánh của RocksDB giữ file trên storage từ xa như S3, đĩa cục bộ chỉ làm cache."
+ },
+ "1s4b4ui3v": {
+  "en": "Disaggregated state: fast rescaling and recovery because state does not need to be copied back to the node first. Newer and still maturing.",
+  "vi": "State tách rời (disaggregated): rescale và khôi phục nhanh vì không phải chép state về node trước. Còn mới và đang hoàn thiện."
+ },
+ "he8znp1e": {
+  "en": "Checkpoints: consistent snapshots without stopping",
+  "vi": "Checkpoint: snapshot nhất quán mà không cần dừng"
+ },
+ "8i129v70": {
+  "en": "A checkpoint is a snapshot of every operator's state plus the source positions, taken so that together they describe one consistent moment. Flink does it with <b>checkpoint barriers</b>, a variant of the Chandy-Lamport algorithm, while the data keeps flowing.",
+  "vi": "Checkpoint là snapshot state của mọi operator cùng vị trí đọc của các source, được chụp sao cho gộp lại chúng mô tả đúng một thời điểm nhất quán. Flink làm việc này bằng <b>checkpoint barrier</b>, một biến thể của thuật toán Chandy-Lamport, trong khi dữ liệu vẫn chảy bình thường."
+ },
+ "6fou522w": {
+  "en": "Aligned checkpoint: the window has barrier n on input A and waits for it on input B before it snapshots.",
+  "vi": "Checkpoint có căn chỉnh (aligned): window đã nhận barrier n ở đầu vào A và chờ nó ở đầu vào B rồi mới snapshot."
+ },
+ "lxo07m3x": {
+  "en": "The checkpoint coordinator tells every source to start checkpoint <span><span>$n$</span></span>. Each source records its offsets and emits barrier <span><span>$n$</span></span> into its output.",
+  "vi": "Checkpoint coordinator báo cho mọi source bắt đầu checkpoint <span><span>$n$</span></span>. Mỗi source ghi lại offset của mình và phát barrier <span><span>$n$</span></span> vào đầu ra."
+ },
+ "ou8mpt45": {
+  "en": "Barriers flow with the records and never overtake them. Everything before barrier <span><span>$n$</span></span> belongs to checkpoint <span><span>$n$</span></span>, everything after it to the next one.",
+  "vi": "Barrier chảy cùng record và không bao giờ vượt lên trước. Mọi thứ đứng trước barrier <span><span>$n$</span></span> thuộc checkpoint <span><span>$n$</span></span>, mọi thứ đứng sau thuộc checkpoint kế tiếp."
+ },
+ "10dg2p04s": {
+  "en": "An operator with several inputs <b>aligns</b>: once barrier <span><span>$n$</span></span> arrives on one input, it buffers that input and keeps reading the others until the barrier shows up on all of them.",
+  "vi": "Operator có nhiều đầu vào sẽ <b>căn chỉnh</b>: khi barrier <span><span>$n$</span></span> tới ở một đầu vào, nó tạm giữ đầu vào đó lại và tiếp tục đọc các đầu vào khác cho tới khi barrier xuất hiện ở tất cả."
+ },
+ "1bvrijb42": {
+  "en": "It then snapshots its state, forwards the barrier, and carries on. The upload to durable storage runs asynchronously, so processing barely pauses.",
+  "vi": "Sau đó nó snapshot state, chuyển barrier đi tiếp và làm việc như thường. Việc tải lên storage bền vững chạy bất đồng bộ, nên xử lý gần như không bị khựng."
+ },
+ "1q54diz5n": {
+  "en": "When every task has acknowledged, the coordinator marks checkpoint <span><span>$n$</span></span> complete. After a failure Flink restores all state from the latest complete checkpoint and rewinds the sources to the saved offsets.",
+  "vi": "Khi mọi task đã xác nhận, coordinator đánh dấu checkpoint <span><span>$n$</span></span> là hoàn tất. Gặp sự cố, Flink khôi phục toàn bộ state từ checkpoint hoàn tất gần nhất và tua các source về offset đã lưu."
+ },
+ "3wvzoz7z": {
+  "en": "Under backpressure, barriers wait behind full buffers and checkpoints can take minutes. <b>Unaligned checkpoints</b> let a barrier overtake the buffered records and store those in-flight records as part of the snapshot. Checkpoints then finish fast under load, at the price of larger snapshots.",
+  "vi": "Khi có backpressure, barrier phải chờ sau các buffer đầy và checkpoint có thể kéo dài vài phút. <b>Unaligned checkpoint</b> cho phép barrier vượt qua các record đang đệm và lưu luôn các record đang bay đó vào snapshot. Nhờ vậy checkpoint xong nhanh ngay cả khi tải nặng, đổi lại snapshot lớn hơn."
+ },
+ "ih411q": {
+  "en": "Checkpoints and savepoints",
+  "vi": "Checkpoint và savepoint"
+ },
+ "1qt9yfza": {
+  "en": "Checkpoint",
+  "vi": "Checkpoint"
+ },
+ "a23hfi9": {
+  "en": "Savepoint",
+  "vi": "Savepoint"
+ },
+ "4cofj57": {
+  "en": "Purpose",
+  "vi": "Mục đích"
+ },
+ "imh8zux": {
+  "en": "Automatic recovery from failures.",
+  "vi": "Tự động khôi phục sau sự cố."
+ },
+ "1bge0ln2f": {
+  "en": "Planned operations: upgrade the code, change parallelism, move clusters, upgrade Flink.",
+  "vi": "Thao tác có kế hoạch: nâng cấp code, đổi parallelism, chuyển cluster, nâng cấp Flink."
+ },
+ "r4j9wlf": {
+  "en": "Who triggers it",
+  "vi": "Ai kích hoạt"
+ },
+ "1ikxw4qn": {
+  "en": "Flink, on the interval.",
+  "vi": "Flink, theo chu kỳ."
+ },
+ "sarggiu": {
+  "en": "You, with the CLI or REST API.",
+  "vi": "Bạn, qua CLI hoặc REST API."
+ },
+ "1yy13026": {
+  "en": "Format",
+  "vi": "Định dạng"
+ },
+ "o8vf4v11": {
+  "en": "Backend specific, may be incremental.",
+  "vi": "Riêng cho từng backend, có thể là incremental."
+ },
+ "5fcv2w1v": {
+  "en": "Canonical and self-contained by default, portable between backends.",
+  "vi": "Mặc định là dạng chuẩn và tự đủ, mang được giữa các backend."
+ },
+ "1vh11ce8": {
+  "en": "Lifetime",
+  "vi": "Vòng đời"
+ },
+ "1sww8nvv": {
+  "en": "Old ones deleted automatically.",
+  "vi": "Bản cũ tự động bị xóa."
+ },
+ "1803mgxr": {
+  "en": "Kept until you delete them.",
+  "vi": "Giữ tới khi bạn xóa."
+ },
+ "dwrbn4o": {
+  "en": "Exactly-once, end to end",
+  "vi": "Exactly-once từ đầu tới cuối"
+ },
+ "fc55bo8d": {
+  "en": "Checkpoints give exactly-once <b>state</b>: after a restore, each event has affected the counts once. But records the sink wrote after the last checkpoint and before the crash are written again on replay. To make the <b>output</b> exactly-once too, the sink must either be idempotent or take part in the checkpoint.",
+  "vi": "Checkpoint cho <b>state</b> exactly-once: sau khi khôi phục, mỗi sự kiện chỉ tác động lên số đếm đúng một lần. Nhưng những record sink đã ghi sau checkpoint cuối và trước lúc sập sẽ bị ghi lại khi replay. Muốn <b>đầu ra</b> cũng exactly-once thì sink phải idempotent, hoặc phải tham gia vào checkpoint."
+ },
+ "pl3tyr84": {
+  "en": "<b>Transactional sink (two-phase commit).</b> The Kafka sink writes into a Kafka transaction. On the checkpoint barrier it pre-commits (flushes), and only when the coordinator reports the checkpoint complete does it commit. A crash before that aborts the transaction, and the replay writes it again.",
+  "vi": "<b>Sink có transaction (two-phase commit).</b> Kafka sink ghi vào một transaction Kafka. Khi gặp checkpoint barrier nó pre-commit (flush), và chỉ commit khi coordinator báo checkpoint đã hoàn tất. Nếu sập trước lúc đó thì transaction bị hủy, và lần replay sẽ ghi lại."
+ },
+ "10nvt8c5i": {
+  "en": "<b>Idempotent sink.</b> Upserts by a deterministic key, for example into a database or Elasticsearch with the window and the page as the primary key. A replay overwrites the same rows with the same values.",
+  "vi": "<b>Sink idempotent.</b> Upsert theo một khóa tất định, ví dụ vào database hay Elasticsearch với window và trang làm khóa chính. Replay chỉ ghi đè đúng những dòng đó bằng đúng những giá trị đó."
+ },
+ "1m3sqhud2": {
+  "en": "Two consequences people miss. Consumers of a transactional topic must use <code>isolation.level=read_committed</code>, or they see aborted data. And they see new data only once per checkpoint, so the checkpoint interval becomes the output latency. Also set the producer's <code>transaction.timeout.ms</code> higher than the longest gap between checkpoints plus the time a restart takes, but within the broker's <code>transaction.max.timeout.ms</code>, or Kafka aborts transactions Flink still wants to commit.",
+  "vi": "Có hai hệ quả hay bị bỏ sót. Consumer đọc topic có transaction phải dùng <code>isolation.level=read_committed</code>, không thì sẽ thấy cả dữ liệu đã bị hủy. Và họ chỉ thấy dữ liệu mới mỗi lần checkpoint xong, tức là chu kỳ checkpoint trở thành latency của đầu ra. Ngoài ra hãy đặt <code>transaction.timeout.ms</code> của producer lớn hơn khoảng cách dài nhất giữa hai checkpoint cộng thời gian khởi động lại, nhưng vẫn nằm trong <code>transaction.max.timeout.ms</code> của broker, nếu không Kafka sẽ hủy những transaction mà Flink vẫn định commit."
+ },
+ "1eh3zfhc": {
+  "en": "Backpressure",
+  "vi": "Backpressure"
+ },
+ "12tkz2abg": {
+  "en": "When a sink or an operator is slower than its input, Flink does not drop data or grow queues without limit. Each receiving subtask grants its sender <b>credits</b>, one per free network buffer. A sender only sends as many buffers as it has credits for, so a slow operator fills its buffers, stops granting credits, and the slowdown travels upstream until the sources read Kafka more slowly. Kafka simply keeps the data.",
+  "vi": "Khi một sink hay operator chậm hơn đầu vào của nó, Flink không vứt dữ liệu cũng không để hàng đợi phình vô hạn. Mỗi subtask nhận cấp cho bên gửi một số <b>credit</b>, mỗi credit ứng với một network buffer còn trống. Bên gửi chỉ gửi đúng số buffer mà nó có credit, nên operator chậm sẽ đầy buffer, ngừng cấp credit, và sự chậm lại lan ngược lên tới source, khiến source đọc Kafka chậm hơn. Kafka thì cứ thế giữ dữ liệu."
+ },
+ "pfzqlu46": {
+  "en": "In the web UI, a task that is <b>backpressured</b> is waiting on its output. The cause is the first task downstream of it that is <b>busy</b> near 100% of the time.",
+  "vi": "Trên web UI, task bị <b>backpressured</b> là task đang chờ đầu ra. Thủ phạm là task đầu tiên phía sau nó có trạng thái <b>busy</b> gần 100% thời gian."
+ },
+ "74b0mn4m": {
+  "en": "Typical causes: a slow external call in a map (use Async I/O), a hot key that sends most records to one subtask, RocksDB reading from disk, GC pauses, or a slow sink.",
+  "vi": "Nguyên nhân thường gặp: một lời gọi ra ngoài chậm trong map (hãy dùng Async I/O), một hot key dồn phần lớn record vào một subtask, RocksDB phải đọc đĩa, GC pause, hoặc sink chậm."
+ },
+ "1fmdcav3f": {
+  "en": "Buffer debloating sizes the in-flight buffers to about one second of data, which keeps aligned checkpoints fast under load.",
+  "vi": "Buffer debloating chỉnh kích thước buffer đang bay về khoảng một giây dữ liệu, nhờ đó aligned checkpoint vẫn nhanh khi tải nặng."
+ },
+ "8xwzs6h": {
+  "en": "Table API and SQL",
+  "vi": "Table API và SQL"
+ },
+ "1ngeahb3d": {
+  "en": "Much of Flink is used through SQL. The watermark is part of the table definition, and windows are table-valued functions:",
+  "vi": "Phần lớn người dùng Flink qua SQL. Watermark là một phần trong định nghĩa bảng, còn window là các hàm trả về bảng (table-valued function):"
+ },
+ "ieqcve8c": {
+  "en": "A query without a window, such as <code>SELECT page_id, COUNT(*) FROM clicks GROUP BY page_id</code>, is legal too. It produces an <b>updating</b> result: each new click retracts the old count for its page and emits a new one. Its state grows with the number of keys forever, so set <code>table.exec.state.ttl</code> or use a window.",
+  "vi": "Một truy vấn không có window, như <code>SELECT page_id, COUNT(*) FROM clicks GROUP BY page_id</code>, cũng hợp lệ. Nó cho ra kết quả <b>cập nhật liên tục</b>: mỗi click mới rút lại số đếm cũ của trang đó và phát ra số mới. State của nó lớn dần theo số khóa mãi mãi, nên hãy đặt <code>table.exec.state.ttl</code> hoặc dùng window."
+ },
+ "qcyy3yo": {
+  "en": "Flink and its neighbours",
+  "vi": "Flink và các hàng xóm"
+ },
+ "18a9d5kd": {
+  "en": "Kafka Streams",
+  "vi": "Kafka Streams"
+ },
+ "yh3z6tq": {
+  "en": "Spark Structured Streaming",
+  "vi": "Spark Structured Streaming"
+ },
+ "107rbay5": {
+  "en": "Model",
+  "vi": "Mô hình"
+ },
+ "eepq2g15": {
+  "en": "Record at a time, long-running operators.",
+  "vi": "Từng record một, operator chạy lâu dài."
+ },
+ "1b62c3h1c": {
+  "en": "Record at a time, a library inside your service.",
+  "vi": "Từng record một, là thư viện nằm trong service của bạn."
+ },
+ "qc78rop": {
+  "en": "Micro-batches by default.",
+  "vi": "Mặc định chạy micro-batch."
+ },
+ "kkzan26": {
+  "en": "Deploy",
+  "vi": "Triển khai"
+ },
+ "lv58vv14": {
+  "en": "Its own cluster (K8s, YARN, standalone).",
+  "vi": "Cluster riêng (K8s, YARN, standalone)."
+ },
+ "qgft0716": {
+  "en": "Any JVM app, scaled like a normal service.",
+  "vi": "Bất kỳ ứng dụng JVM nào, scale như một service bình thường."
+ },
+ "1y49nvme": {
+  "en": "Spark cluster.",
+  "vi": "Cluster Spark."
+ },
+ "efktbwh": {
+  "en": "Sources and sinks",
+  "vi": "Source và sink"
+ },
+ "1k2vm341h": {
+  "en": "Kafka, Kinesis, files, CDC, JDBC, Iceberg, many more.",
+  "vi": "Kafka, Kinesis, file, CDC, JDBC, Iceberg và rất nhiều nữa."
+ },
+ "jemk0um": {
+  "en": "Kafka only, both ends.",
+  "vi": "Chỉ Kafka, cả hai đầu."
+ },
+ "9pwf3ly": {
+  "en": "Many, strong with files and lakes.",
+  "vi": "Nhiều, mạnh với file và data lake."
+ },
+ "a7p28t1b": {
+  "en": "Local heap or RocksDB, snapshots to S3 or HDFS.",
+  "vi": "Heap cục bộ hoặc RocksDB, snapshot lên S3 hay HDFS."
+ },
+ "2mkenm1f": {
+  "en": "Local RocksDB, backed up to Kafka changelog topics.",
+  "vi": "RocksDB cục bộ, sao lưu vào changelog topic của Kafka."
+ },
+ "1u5k2w611": {
+  "en": "State store, checkpointed to storage.",
+  "vi": "State store, checkpoint lên storage."
+ },
+ "9w0oah7": {
+  "en": "Latency",
+  "vi": "Latency"
+ },
+ "x9zpzjd": {
+  "en": "Milliseconds.",
+  "vi": "Mili giây."
+ },
+ "ymi3gn10": {
+  "en": "Hundreds of milliseconds to seconds.",
+  "vi": "Vài trăm mili giây tới vài giây."
+ },
+ "1jz3j8zc": {
+  "en": "Pick it when",
+  "vi": "Chọn khi"
+ },
+ "1o8egfo1k": {
+  "en": "Large state, event time, many sources, SQL over streams.",
+  "vi": "State lớn, event time, nhiều nguồn dữ liệu, SQL trên luồng."
+ },
+ "1fdwio61o": {
+  "en": "Kafka in, Kafka out, and you would rather not run a cluster.",
+  "vi": "Kafka vào, Kafka ra, và bạn không muốn vận hành thêm cluster."
+ },
+ "1kxswax1i": {
+  "en": "You already use Spark and seconds of latency are fine.",
+  "vi": "Bạn đã dùng Spark và latency vài giây là chấp nhận được."
+ },
+ "v13bss8": {
+  "en": "Pitfalls",
+  "vi": "Những cái bẫy"
+ },
+ "1ftwa104t": {
+  "en": "<b>Windows never fire.</b> A Kafka partition with no traffic holds the minimum watermark back. Add <code>withIdleness</code>, and check that the topic has data on every partition the job reads.",
+  "vi": "<b>Window không bao giờ fire.</b> Một partition Kafka không có traffic sẽ ghìm watermark nhỏ nhất lại. Thêm <code>withIdleness</code>, và kiểm tra topic có dữ liệu trên mọi partition mà job đọc."
+ },
+ "fevhye3j": {
+  "en": "<b>Timestamps in the wrong unit.</b> Seconds where Flink expects milliseconds put every event in 1970, and every window fires at once.",
+  "vi": "<b>Timestamp sai đơn vị.</b> Đưa giây vào chỗ Flink chờ mili giây thì mọi sự kiện rơi về năm 1970, và mọi window fire cùng lúc."
+ },
+ "1ax16ad4a": {
+  "en": "<b>State grows forever.</b> Keys that are never seen again keep their state. Use timers to clear it, or state TTL as a safety net, and watch the checkpoint size.",
+  "vi": "<b>State phình mãi.</b> Khóa không bao giờ xuất hiện lại vẫn giữ nguyên state. Dùng timer để dọn, hoặc state TTL làm lưới an toàn, và theo dõi kích thước checkpoint."
+ },
+ "k1y2ql40": {
+  "en": "<b>No uid() on operators.</b> The first upgrade that changes the graph cannot restore the savepoint. Set a uid on every stateful operator from day one.",
+  "vi": "<b>Không đặt uid() cho operator.</b> Lần nâng cấp đầu tiên làm đổi đồ thị sẽ không khôi phục được savepoint. Hãy đặt uid cho mọi operator có state ngay từ ngày đầu."
+ },
+ "8ogqfu2z": {
+  "en": "<b>Hot keys.</b> One key with most of the traffic pins one subtask. Pre-aggregate with a salted key, then combine.",
+  "vi": "<b>Hot key.</b> Một khóa chiếm phần lớn traffic sẽ ghim chặt một subtask. Hãy tổng hợp trước với khóa có thêm salt, rồi gộp lại."
+ },
+ "idanm94w": {
+  "en": "<b>Blocking calls in map.</b> A synchronous HTTP or database call per record limits throughput to one request per subtask at a time. Use <code>AsyncDataStream</code> or a lookup join with a cache.",
+  "vi": "<b>Gọi blocking trong map.</b> Mỗi record một lời gọi HTTP hay database đồng bộ thì throughput bị giới hạn ở một request cho mỗi subtask tại một thời điểm. Dùng <code>AsyncDataStream</code> hoặc lookup join có cache."
+ },
+ "1558jen4j": {
+  "en": "<b>Checkpoints that time out.</b> Usually backpressure, or a full snapshot of very large heap state. Enable unaligned and incremental checkpoints, and fix the bottleneck.",
+  "vi": "<b>Checkpoint bị timeout.</b> Thường do backpressure, hoặc do snapshot đầy đủ một state heap quá lớn. Bật unaligned và incremental checkpoint, rồi xử lý chỗ nghẽn."
+ },
+ "y84hfa4u": {
+  "en": "<b>Processing-time logic in a replay.</b> A backfill through processing-time windows lumps a month of data into a few minutes. Use event time for anything that must be reproducible.",
+  "vi": "<b>Logic theo processing time khi replay.</b> Backfill qua window theo processing time sẽ dồn dữ liệu cả tháng vào vài phút. Hãy dùng event time cho mọi thứ cần tái lập được."
+ }
+}
