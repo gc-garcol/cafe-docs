@@ -1,0 +1,1266 @@
+{
+ "@title": {
+  "en": "Oracle TimesTen",
+  "vi": "Oracle TimesTen"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "hl35qzn": {
+  "en": "Engineering · Databases",
+  "vi": "Engineering · Databases"
+ },
+ "124nvckf": {
+  "en": "Oracle TimesTen",
+  "vi": "Oracle TimesTen"
+ },
+ "8491cm9r": {
+  "en": "TimesTen is a relational SQL database that keeps all of its data in memory and can run inside your application's own process. A simple read takes a couple of microseconds, and transactions are still ACID. This page covers what it is used for, how it stays durable, how it caches an Oracle Database, and when Redis or plain Oracle is the better choice.",
+  "vi": "TimesTen là một database quan hệ dùng SQL, giữ toàn bộ dữ liệu trong bộ nhớ và có thể chạy ngay trong process của ứng dụng. Một lần đọc đơn giản chỉ mất vài micro giây mà transaction vẫn đủ ACID. Trang này nói về những việc người ta dùng TimesTen để làm, cách dữ liệu sống sót sau sự cố, cách làm cache cho Oracle Database, và khi nào thì Redis hoặc Oracle thường là lựa chọn tốt hơn."
+ },
+ "1ri6cga": {
+  "en": "What it is",
+  "vi": "TimesTen là gì"
+ },
+ "lpq3og4x": {
+  "en": "You use TimesTen like any other relational database: tables, joins, indexes, transactions, PL/SQL, with access through JDBC, ODBC or OCI. Two design decisions make it different.",
+  "vi": "Bạn dùng TimesTen như mọi database quan hệ khác: bảng, join, index, transaction, PL/SQL, truy cập qua JDBC, ODBC hoặc OCI. Chỗ khác biệt nằm ở hai quyết định thiết kế."
+ },
+ "t6c94nf": {
+  "en": "All data in RAM",
+  "vi": "Toàn bộ dữ liệu nằm trong RAM"
+ },
+ "1xhqgpp5b": {
+  "en": "The whole database sits in a shared memory segment. The engine never asks \"is this page cached?\", so it has no buffer pool to search and its optimizer plans for memory access, not disk reads.",
+  "vi": "Cả database nằm trong một vùng shared memory. Engine không bao giờ phải hỏi \"page này đã có trong cache chưa?\", nên không có buffer pool để tra, và optimizer lập kế hoạch theo chi phí truy cập bộ nhớ chứ không phải đọc đĩa."
+ },
+ "1n8ov5fe": {
+  "en": "No network hop",
+  "vi": "Không phải đi qua mạng"
+ },
+ "10gosyh3m": {
+  "en": "With a direct connection, the engine is a library loaded into your process. A query is a function call, not a message to a server.",
+  "vi": "Với direct connection, engine là một thư viện được nạp vào process của bạn. Mỗi câu truy vấn là một lời gọi hàm, không phải một message gửi tới server."
+ },
+ "1mzp1mzl": {
+  "en": "Still a real database",
+  "vi": "Vẫn là database thực thụ"
+ },
+ "i7cdxv30": {
+  "en": "Commits go to a transaction log, checkpoints go to disk, and the data comes back after a crash or a restart.",
+  "vi": "Commit được ghi vào transaction log, checkpoint được ghi xuống đĩa, và dữ liệu vẫn còn sau khi crash hay khởi động lại."
+ },
+ "1u4c1ws66": {
+  "en": "It is used in two ways. As a <b>standalone database</b>, it is the system of record for a small, hot data set. As a <b>cache for Oracle Database</b>, it holds the hot tables or rows next to the application while Oracle keeps everything.",
+  "vi": "Có hai cách dùng. Khi là <b>database độc lập</b>, TimesTen là nơi lưu chính thức của một tập dữ liệu nhỏ và nóng. Khi là <b>cache cho Oracle Database</b>, TimesTen giữ những bảng hoặc dòng nóng ngay cạnh ứng dụng, còn Oracle giữ tất cả."
+ },
+ "x4cohpf": {
+  "en": "How fast is it?",
+  "vi": "Nhanh đến mức nào?"
+ },
+ "60fesrar": {
+  "en": "Oracle's data sheet for version 22.1 gives under 2 µs for a transaction that reads one record and under 5 µs for one that updates a record. An Oracle blog measured 1.6 µs for a primary key lookup and 45 million lookups per second on one two-socket server. These are vendor numbers for tiny transactions over direct connections, so treat them as a best case and measure your own workload.",
+  "vi": "Data sheet của Oracle cho bản 22.1 ghi dưới 2 µs cho transaction đọc một bản ghi và dưới 5 µs cho transaction cập nhật một bản ghi. Một bài blog của Oracle đo được 1.6 µs cho mỗi lần tra theo primary key, và 45 triệu lần tra mỗi giây trên một server hai socket. Đây là số của nhà cung cấp, đo với transaction rất nhỏ qua direct connection, nên hãy coi là trường hợp tốt nhất và tự đo với workload của bạn."
+ },
+ "fcdcah6s": {
+  "en": "The gain matters most when one request makes many small queries. Suppose a request needs 10 lookups. A networked cache at about 300 µs per round trip, with the lookups made one after another, compares like this with a direct connection at 2 µs:",
+  "vi": "Lợi ích rõ nhất khi một request phải chạy nhiều truy vấn nhỏ. Giả sử một request cần 10 lần tra. Một cache qua mạng tốn khoảng 300 µs mỗi vòng, tra lần lượt từng cái, so với direct connection 2 µs sẽ như sau:"
+ },
+ "abq5e92i": {
+  "en": "Most of the time in a fast lookup is spent getting to the data. TimesTen removes the trip.",
+  "vi": "Với một lần tra nhanh, phần lớn thời gian là để đi tới chỗ dữ liệu. TimesTen bỏ luôn chuyến đi đó."
+ },
+ "1bhxu2h9": {
+  "en": "Use cases",
+  "vi": "Use case"
+ },
+ "1ikhd6i5w": {
+  "en": "The pattern is always similar: a modest amount of hot data, very many short transactions, a response time budget in microseconds or low milliseconds, and data that is too important for a cache that may forget it.",
+  "vi": "Các bài toán hợp với TimesTen thường giống nhau: lượng dữ liệu nóng vừa phải, rất nhiều transaction ngắn, thời gian phản hồi phải tính bằng micro giây hoặc vài mili giây, và dữ liệu quá quan trọng để giao cho một cache có thể quên mất."
+ },
+ "t3guzjr": {
+  "en": "Prepaid charging in telecom",
+  "vi": "Tính cước trả trước trong viễn thông"
+ },
+ "182w4cj87": {
+  "en": "This is the classic case. Before a prepaid call connects, and again every few seconds while it runs, the network asks: does this subscriber have credit, and can you reserve some of it? The answer must come back within milliseconds, for every active call, and a balance must never be spent twice.",
+  "vi": "Đây là trường hợp kinh điển. Trước khi nối một cuộc gọi trả trước, rồi cứ vài giây một lần trong lúc gọi, mạng phải hỏi: thuê bao này còn tiền không, và có giữ trước được một khoản không? Câu trả lời phải có trong vài mili giây, cho mọi cuộc gọi đang diễn ra, và không bao giờ được tiêu một số dư hai lần."
+ },
+ "abxc9m2e": {
+  "en": "The call only waits for the solid orange arrow. Everything to the right happens later.",
+  "vi": "Cuộc gọi chỉ phải chờ mũi tên cam nét liền. Mọi thứ ở bên phải diễn ra sau."
+ },
+ "1jow03vn": {
+  "en": "Trading and market data",
+  "vi": "Giao dịch và dữ liệu thị trường"
+ },
+ "17k1w1qbj": {
+  "en": "Quotes stream in and update a <code>QUOTES</code> table. Trading logic, pre-trade limits and position checks read it in the same process. Oracle's own example goes further: a materialized view keeps only the stocks that meet a rule, such as a P/E ratio below 50, and the application subscribes to changes in that view through the <b>Transaction Log API (XLA)</b>. It is told when something interesting changes, so it never has to poll.",
+  "vi": "Giá chảy về liên tục và cập nhật bảng <code>QUOTES</code>. Logic giao dịch, hạn mức trước lệnh và kiểm tra vị thế đọc bảng đó ngay trong cùng process. Ví dụ của chính Oracle còn đi xa hơn: một materialized view chỉ giữ những cổ phiếu thỏa một điều kiện, chẳng hạn P/E dưới 50, và ứng dụng đăng ký nhận thay đổi của view đó qua <b>Transaction Log API (XLA)</b>. Có gì đáng chú ý thì ứng dụng được báo, nên không bao giờ phải poll."
+ },
+ "he8v0347": {
+  "en": "Another common job is keeping open orders and matching them. The order book case study further down works through it with tables, code and a simulator.",
+  "vi": "Một việc phổ biến khác là giữ các lệnh đang mở và khớp chúng với nhau. Phần ví dụ về order book bên dưới đi qua từng bước, có bảng, code và trình mô phỏng."
+ },
+ "1juxy6vj": {
+  "en": "More places it fits",
+  "vi": "Những chỗ khác cũng hợp"
+ },
+ "1bo1wjjl": {
+  "en": "Profiles and sessions",
+  "vi": "Hồ sơ và session"
+ },
+ "1az88bh4k": {
+  "en": "Subscriber profiles, entitlements, device locations and login sessions: read on every request, updated often, looked up by key but also by a second or third column.",
+  "vi": "Hồ sơ thuê bao, quyền sử dụng, vị trí thiết bị, session đăng nhập: request nào cũng đọc, cập nhật thường xuyên, tra theo key nhưng có lúc tra theo cột thứ hai, thứ ba."
+ },
+ "cgt61v1s": {
+  "en": "<b>Setup:</b> standalone, or a read-only cache if Oracle owns the data.",
+  "vi": "<b>Cấu hình:</b> chạy độc lập, hoặc cache chỉ đọc nếu dữ liệu thuộc về Oracle."
+ },
+ "unfktrj": {
+  "en": "Call center screens",
+  "vi": "Màn hình tổng đài"
+ },
+ "ss17ap4a": {
+  "en": "There are millions of customers but only a few thousand are on the line. Load a customer and their orders when they call, and let them age out afterwards.",
+  "vi": "Có hàng triệu khách hàng nhưng chỉ vài nghìn người đang gọi. Khi khách gọi tới thì nạp khách đó cùng các đơn hàng, xong việc thì để dữ liệu tự hết hạn."
+ },
+ "1s0hsf116": {
+  "en": "<b>Setup:</b> dynamic cache group with LRU aging.",
+  "vi": "<b>Cấu hình:</b> dynamic cache group với LRU aging."
+ },
+ "16udcmgo": {
+  "en": "Fraud and risk decisions",
+  "vi": "Chống gian lận và rủi ro"
+ },
+ "6h7ee44z": {
+  "en": "A card payment is checked against recent activity, limits and rules before it is approved. That takes several joined lookups and one insert, inside a budget of a few milliseconds.",
+  "vi": "Một giao dịch thẻ phải được đối chiếu với hoạt động gần đây, hạn mức và các luật trước khi duyệt. Việc đó cần vài lần tra có join và một lần insert, gói trong vài mili giây."
+ },
+ "19n81yi1s": {
+  "en": "<b>Setup:</b> standalone with time-based aging for the recent activity.",
+  "vi": "<b>Cấu hình:</b> chạy độc lập, dùng aging theo thời gian cho phần hoạt động gần đây."
+ },
+ "1pfnyo4r": {
+  "en": "Reference data near the app",
+  "vi": "Dữ liệu tham chiếu đặt cạnh ứng dụng"
+ },
+ "19mmfn04f": {
+  "en": "Price lists, tariffs, exchange rates and routing tables. They change rarely, every request reads them, and those reads would otherwise load Oracle for nothing.",
+  "vi": "Bảng giá, gói cước, tỷ giá, bảng định tuyến. Chúng hiếm khi đổi nhưng request nào cũng đọc, và nếu không cache thì Oracle phải gánh tải đọc đó một cách vô ích."
+ },
+ "6e0wmo1a": {
+  "en": "<b>Setup:</b> read-only cache group with autorefresh.",
+  "vi": "<b>Cấu hình:</b> read-only cache group với autorefresh."
+ },
+ "1e575y6m": {
+  "en": "Absorbing write bursts",
+  "vi": "Hứng các đợt ghi dồn dập"
+ },
+ "o6meai4i": {
+  "en": "Call records, telemetry or orders arrive faster than the central database can commit them one by one. TimesTen takes the burst and passes it on in the background.",
+  "vi": "Bản ghi cuộc gọi, telemetry hay đơn hàng đổ về nhanh hơn tốc độ database trung tâm commit từng cái. TimesTen hứng cả đợt rồi chuyển tiếp ở phía sau."
+ },
+ "9r3p301f": {
+  "en": "<b>Setup:</b> asynchronous writethrough (AWT) cache group.",
+  "vi": "<b>Cấu hình:</b> cache group asynchronous writethrough (AWT)."
+ },
+ "168nxdwx": {
+  "en": "Keeping going when Oracle is down",
+  "vi": "Vẫn chạy khi Oracle ngừng"
+ },
+ "1oatxa93w": {
+  "en": "Reads of cached rows and writes to AWT tables continue during an outage of the central database. Queued changes are applied once it returns.",
+  "vi": "Khi database trung tâm gặp sự cố, ứng dụng vẫn đọc được các dòng đã cache và vẫn ghi được vào bảng AWT. Các thay đổi xếp hàng sẽ được áp dụng khi Oracle trở lại."
+ },
+ "xlrc7c13": {
+  "en": "<b>Setup:</b> AWT plus an active standby pair.",
+  "vi": "<b>Cấu hình:</b> AWT cộng với một active standby pair."
+ },
+ "kpzg5zi": {
+  "en": "When not to use it",
+  "vi": "Khi nào không nên dùng"
+ },
+ "d78osj2w": {
+  "en": "<b>The data does not fit in memory</b> and you can't name a hot subset. TimesTen does not spill tables to disk.",
+  "vi": "<b>Dữ liệu không vừa bộ nhớ</b> và bạn không chỉ ra được phần nào là nóng. TimesTen không đẩy bớt bảng xuống đĩa."
+ },
+ "1vr58cs2w": {
+  "en": "<b>Large analytical queries</b> over history. Use a column store or Oracle Database In-Memory, described below.",
+  "vi": "<b>Truy vấn phân tích lớn</b> trên dữ liệu lịch sử. Hãy dùng column store hoặc Oracle Database In-Memory, nói ở phần dưới."
+ },
+ "1qct7mb3e": {
+  "en": "<b>The application is far from the data.</b> If every call crosses the network anyway, most of the microsecond advantage is gone.",
+  "vi": "<b>Ứng dụng ở xa dữ liệu.</b> Nếu đằng nào mỗi lời gọi cũng phải qua mạng thì gần như mất hết lợi thế micro giây."
+ },
+ "143pgwn3a": {
+  "en": "<b>You only need a simple shared cache.</b> Losing entries is fine and access is by key: Redis is cheaper and simpler to run.",
+  "vi": "<b>Bạn chỉ cần một cache chung đơn giản.</b> Mất vài entry cũng không sao và chỉ truy cập theo key: Redis rẻ hơn và dễ vận hành hơn."
+ },
+ "leuqx030": {
+  "en": "<b>Your writes need to scale beyond one machine.</b> The current release has no sharding; see the versions section.",
+  "vi": "<b>Lượng ghi phải mở rộng ra nhiều máy.</b> Bản hiện tại không có sharding, xem phần phiên bản."
+ },
+ "ophdcyc": {
+  "en": "Architecture",
+  "vi": "Kiến trúc"
+ },
+ "n21sin3d": {
+  "en": "A direct connection maps the database into the application's address space. Everything else runs in background processes.",
+  "vi": "Direct connection ánh xạ database vào không gian địa chỉ của ứng dụng. Mọi việc còn lại chạy trong các process nền."
+ },
+ "10wbklan": {
+  "en": "Direct or client/server",
+  "vi": "Direct hay client/server"
+ },
+ "38og78h": {
+  "en": "Direct connection",
+  "vi": "Direct connection"
+ },
+ "1pdipuod": {
+  "en": "Client/server",
+  "vi": "Client/server"
+ },
+ "1527aiii": {
+  "en": "Where the app runs",
+  "vi": "Ứng dụng chạy ở đâu"
+ },
+ "y0hv4jw": {
+  "en": "On the same host as the database",
+  "vi": "Cùng máy với database"
+ },
+ "dt98rsn": {
+  "en": "Anywhere on the network",
+  "vi": "Bất cứ đâu trên mạng"
+ },
+ "7plb8ue": {
+  "en": "Cost of a call",
+  "vi": "Chi phí mỗi lời gọi"
+ },
+ "1080ab01a": {
+  "en": "A library call, no inter-process communication",
+  "vi": "Một lời gọi thư viện, không có giao tiếp giữa các process"
+ },
+ "oeevfu16": {
+  "en": "A network round trip plus a server process",
+  "vi": "Một vòng mạng cộng với một process server"
+ },
+ "hj1muh8": {
+  "en": "JDBC URL",
+  "vi": "JDBC URL"
+ },
+ "rtu4wzx": {
+  "en": "<code>jdbc:timesten:direct:dsn=charging</code>",
+  "vi": "<code>jdbc:timesten:direct:dsn=charging</code>"
+ },
+ "xp9d1c10": {
+  "en": "<code>jdbc:timesten:client:dsn=charging_cs</code>",
+  "vi": "<code>jdbc:timesten:client:dsn=charging_cs</code>"
+ },
+ "fffv9z8": {
+  "en": "Good for",
+  "vi": "Hợp với"
+ },
+ "n8n6efs": {
+  "en": "The latency-critical service",
+  "vi": "Service cần độ trễ thấp nhất"
+ },
+ "ic3b0c1k": {
+  "en": "Admin tools, reports, services that can't share the host",
+  "vi": "Công cụ quản trị, báo cáo, service không thể đặt chung máy"
+ },
+ "1h8xw1b6s": {
+  "en": "The API is the same in both, so one database can serve the critical service directly and the others over the network. Direct mode has a price: application and database compete for the same CPU and memory, and you deploy and scale them together.",
+  "vi": "API của hai kiểu giống hệt nhau, nên một database có thể phục vụ trực tiếp service quan trọng nhất và phục vụ các service khác qua mạng. Cái giá của direct mode: ứng dụng và database tranh nhau CPU và bộ nhớ, và bạn phải deploy, mở rộng cả hai cùng lúc."
+ },
+ "2rgb5n": {
+  "en": "Indexes and concurrency",
+  "vi": "Index và truy cập đồng thời"
+ },
+ "1wd9jge6q": {
+  "en": "<b>Hash index:</b> the fastest for an exact match on the full key. It can't do ranges or key prefixes. Set its <code>PAGES</code> to the expected number of rows divided by 256, because an undersized hash index causes collisions and slows down as the table grows.",
+  "vi": "<b>Hash index:</b> nhanh nhất khi khớp chính xác toàn bộ key, nhưng không tra được theo khoảng hay theo phần đầu của key. Hãy đặt <code>PAGES</code> bằng số dòng dự kiến chia cho 256, vì hash index quá nhỏ sẽ bị va chạm nhiều và chậm dần khi bảng lớn lên."
+ },
+ "1kk9o9s2l": {
+  "en": "<b>Range index:</b> for <code>BETWEEN</code>, ordering and prefixes. This is what a plain <code>CREATE INDEX</code> gives you.",
+  "vi": "<b>Range index:</b> dùng cho <code>BETWEEN</code>, sắp xếp và tra theo phần đầu. Lệnh <code>CREATE INDEX</code> bình thường tạo ra loại này."
+ },
+ "7h8ejx4g": {
+  "en": "<b>Isolation:</b> read committed is the default, with row versions so readers and writers don't block each other. Serializable is available. There are no other levels.",
+  "vi": "<b>Isolation:</b> mặc định là read committed, có nhiều phiên bản của mỗi dòng nên bên đọc và bên ghi không chặn nhau. Có thể chọn serializable. Ngoài ra không còn mức nào khác."
+ },
+ "1pkr7ux2x": {
+  "en": "<b>Locks:</b> at row level by default. A waiting statement gives up after 10 seconds unless you change <code>LockWait</code>.",
+  "vi": "<b>Lock:</b> mặc định ở mức dòng. Câu lệnh phải chờ lock sẽ bỏ cuộc sau 10 giây, trừ khi bạn đổi <code>LockWait</code>."
+ },
+ "srdibxm": {
+  "en": "Commit, crash, recover",
+  "vi": "Commit, crash, phục hồi"
+ },
+ "sv26zm5v": {
+  "en": "\"In memory\" raises the obvious question: what happens when the power goes out? It depends on what your commit waits for. Try it below with a charging database whose tables are cached from Oracle in an AWT group.",
+  "vi": "Nghe \"trong bộ nhớ\" thì ai cũng hỏi ngay: mất điện thì sao? Câu trả lời tùy vào việc commit của bạn chờ cái gì. Hãy thử bên dưới với một database tính cước có các bảng được cache từ Oracle bằng nhóm AWT."
+ },
+ "1khw4h5p": {
+  "en": "How to use this simulator",
+  "vi": "Cách dùng trình mô phỏng"
+ },
+ "upc7b44h": {
+  "en": "Pick what a commit waits for, then commit a few transactions. An orange chip exists only in volatile memory on this one host. A green chip would survive a crash.",
+  "vi": "Chọn xem commit phải chờ cái gì, rồi commit vài transaction. Ô màu cam chỉ tồn tại trong bộ nhớ của một máy này. Ô màu xanh sẽ sống sót nếu máy crash."
+ },
+ "1q2u76d2n": {
+  "en": "Press <b>Let 100 ms pass</b> to let the background processes flush the log and send changes to Oracle.",
+  "vi": "Bấm <b>Trôi qua 100 ms</b> để các process nền flush log và gửi thay đổi sang Oracle."
+ },
+ "fit21i2y": {
+  "en": "Press <b>Crash and recover</b> at a bad moment and count what is missing. Repeat with the other two commit modes.",
+  "vi": "Bấm <b>Crash và phục hồi</b> đúng lúc không may rồi đếm xem mất gì. Làm lại với hai kiểu commit kia."
+ },
+ "85wjut2a": {
+  "en": "Take Oracle down, keep committing, then bring it back and watch the backlog drain.",
+  "vi": "Cho Oracle ngừng, cứ commit tiếp, rồi bật lại và xem hàng đợi vơi dần."
+ },
+ "1imyqvo3": {
+  "en": "Lab",
+  "vi": "Thực hành"
+ },
+ "1tgvz8ql": {
+  "en": "What survives a crash",
+  "vi": "Cái gì sống sót sau crash"
+ },
+ "svwc678": {
+  "en": "Commit 1",
+  "vi": "Commit 1"
+ },
+ "rrxxeb8": {
+  "en": "Commit 5",
+  "vi": "Commit 5"
+ },
+ "xm8pgwf": {
+  "en": "Let 100 ms pass",
+  "vi": "Trôi qua 100 ms"
+ },
+ "1qt9yfza": {
+  "en": "Checkpoint",
+  "vi": "Checkpoint"
+ },
+ "14t8y7xg": {
+  "en": "Oracle down / up",
+  "vi": "Tắt / bật Oracle"
+ },
+ "1f05o1h": {
+  "en": "Crash and recover",
+  "vi": "Crash và phục hồi"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Làm lại"
+ },
+ "12pc0bh4c": {
+  "en": "Simplified model. The wait times (5 µs in memory, +100 µs for a log write, +150 µs for a standby round trip) are illustrative, and real flush timing varies.",
+  "vi": "Mô hình đã đơn giản hóa. Các thời gian chờ (5 µs trong bộ nhớ, +100 µs cho một lần ghi log, +150 µs cho một vòng tới standby) chỉ để minh họa, và thời điểm flush thực tế có thể khác."
+ },
+ "xuicyak": {
+  "en": "How durability works",
+  "vi": "Dữ liệu được giữ bền ra sao"
+ },
+ "1l598631r": {
+  "en": "Each change is written to the <b>transaction log buffer</b> in memory.",
+  "vi": "Mỗi thay đổi được ghi vào <b>transaction log buffer</b> trong bộ nhớ."
+ },
+ "1jt41ee3d": {
+  "en": "The buffer is flushed to <b>transaction log files</b>: at once for a durable commit, otherwise shortly after, in the background.",
+  "vi": "Buffer được flush xuống <b>các file transaction log</b>: ngay lập tức nếu là durable commit, còn không thì một lát sau, ở phía nền."
+ },
+ "cize8k48": {
+  "en": "A <b>checkpoint</b> writes changed memory to one of two checkpoint files, taking turns. If the host dies halfway through, the other file is still a good image.",
+  "vi": "<b>Checkpoint</b> ghi phần bộ nhớ đã thay đổi vào một trong hai file checkpoint, luân phiên nhau. Nếu máy chết giữa chừng, file còn lại vẫn là một bản tốt."
+ },
+ "1hgk6my27": {
+  "en": "Recovery loads the latest good checkpoint and replays the log written after it.",
+  "vi": "Khi phục hồi, TimesTen nạp checkpoint tốt mới nhất rồi chạy lại phần log ghi sau đó."
+ },
+ "bc4ioj38": {
+  "en": "A log file is deleted only when both checkpoint files contain its changes and replication and AWT no longer need it.",
+  "vi": "Một file log chỉ bị xóa khi cả hai file checkpoint đã chứa các thay đổi của file đó, và replication cùng AWT không còn cần tới."
+ },
+ "1ao0h8ox": {
+  "en": "The setting that surprises people",
+  "vi": "Thiết lập hay làm người ta bất ngờ"
+ },
+ "pknc67u": {
+  "en": "The reference manual gives <code>DurableCommits</code> a default of <b>0</b>: a commit returns before its log record is safely on disk. A crash of the host can lose the last moments of committed work. With commits arriving at rate <span>$\\lambda$</span> and a flush every <span>$t_{\\text{flush}}$</span>, the exposure is roughly",
+  "vi": "Theo tài liệu tham chiếu, <code>DurableCommits</code> mặc định là <b>0</b>: commit trả về trước khi bản ghi log nằm an toàn trên đĩa. Nếu máy crash, bạn có thể mất những gì vừa commit ngay trước đó. Với tốc độ commit <span>$\\lambda$</span> và cứ <span>$t_{\\text{flush}}$</span> lại flush một lần, số commit có thể mất vào khoảng"
+ },
+ "1uk4d1m2m": {
+  "en": "Set the attribute explicitly so that nobody has to guess, and choose by the value of the data:",
+  "vi": "Hãy ghi rõ thuộc tính này trong cấu hình để không ai phải đoán, và chọn theo giá trị của dữ liệu:"
+ },
+ "1gwynhy6": {
+  "en": "Choice",
+  "vi": "Lựa chọn"
+ },
+ "1y4xsalg": {
+  "en": "Commit waits for",
+  "vi": "Commit chờ"
+ },
+ "bmml03c": {
+  "en": "You can lose",
+  "vi": "Có thể mất"
+ },
+ "2xfztf7": {
+  "en": "Use for",
+  "vi": "Dùng cho"
+ },
+ "1i5llk7g": {
+  "en": "<code>DurableCommits=0</code>",
+  "vi": "<code>DurableCommits=0</code>"
+ },
+ "1eiw57wb": {
+  "en": "Memory only",
+  "vi": "Chỉ bộ nhớ"
+ },
+ "19432i1v": {
+  "en": "The last commits before a crash",
+  "vi": "Những commit cuối trước khi crash"
+ },
+ "1j9hpeg1h": {
+  "en": "Quotes, sessions, telemetry, anything you can rebuild",
+  "vi": "Giá, session, telemetry, những gì dựng lại được"
+ },
+ "1hvlzv8g": {
+  "en": "<code>DurableCommits=1</code>",
+  "vi": "<code>DurableCommits=1</code>"
+ },
+ "im5p43l": {
+  "en": "The log write to disk",
+  "vi": "Ghi log xuống đĩa"
+ },
+ "l1iz6b11": {
+  "en": "Nothing, as long as the disk survives",
+  "vi": "Không mất gì, miễn là đĩa còn"
+ },
+ "19hwd7xw": {
+  "en": "Single host with money or orders",
+  "vi": "Một máy duy nhất, có tiền hoặc lệnh"
+ },
+ "1qlir3oe": {
+  "en": "<code>RETURN TWOSAFE</code>",
+  "vi": "<code>RETURN TWOSAFE</code>"
+ },
+ "13dc4ews": {
+  "en": "The standby committing first",
+  "vi": "Standby commit trước"
+ },
+ "1ick0sy14": {
+  "en": "Nothing, unless both hosts fail together",
+  "vi": "Không mất gì, trừ khi cả hai máy cùng hỏng"
+ },
+ "n4otlp2h": {
+  "en": "Balances with high availability. Oracle notes it is usually faster than a durable commit.",
+  "vi": "Số dư cần high availability. Oracle cho biết cách này thường nhanh hơn durable commit."
+ },
+ "1d92iphf": {
+  "en": "<code>ttDurableCommit</code>",
+  "vi": "<code>ttDurableCommit</code>"
+ },
+ "1l6mmne14": {
+  "en": "The log write, for this transaction only",
+  "vi": "Ghi log, chỉ cho riêng transaction này"
+ },
+ "imiehg19": {
+  "en": "Only other, non-durable commits made after it",
+  "vi": "Chỉ những commit khác, không durable, diễn ra sau đó"
+ },
+ "gr7zmr1k": {
+  "en": "Mixed workloads: make the important transactions durable",
+  "vi": "Workload lẫn lộn: chỉ làm durable cho transaction quan trọng"
+ },
+ "173uabe3m": {
+  "en": "Concurrent durable commits share one disk write (<b>group commit</b>). That raises throughput, but each commit still waits for its write.",
+  "vi": "Các durable commit diễn ra cùng lúc dùng chung một lần ghi đĩa (<b>group commit</b>). Nhờ vậy throughput tăng, nhưng mỗi commit vẫn phải chờ lần ghi của mình."
+ },
+ "s8g5qyq": {
+  "en": "Caching an Oracle Database",
+  "vi": "Làm cache cho Oracle Database"
+ },
+ "1jve67v91": {
+  "en": "The unit of caching is the <b>cache group</b>: one Oracle table, or a root table and its children joined by foreign keys. You can cache all rows and columns or a subset. One root row with all its child rows is a <b>cache instance</b>, and instances are loaded and aged out as a whole, so you never see a customer with half of their orders.",
+  "vi": "Đơn vị để cache là <b>cache group</b>: một bảng Oracle, hoặc một bảng gốc cùng các bảng con nối bằng foreign key. Bạn có thể cache tất cả hoặc chỉ một phần dòng và cột. Một dòng gốc cùng mọi dòng con là một <b>cache instance</b>. Mỗi instance luôn được nạp và loại bỏ trọn vẹn, nên bạn không bao giờ thấy một khách hàng chỉ có nửa số đơn hàng."
+ },
+ "1m2zofh4": {
+  "en": "Type",
+  "vi": "Loại"
+ },
+ "2ops1xa": {
+  "en": "Who writes",
+  "vi": "Bên nào ghi"
+ },
+ "15n0r44i": {
+  "en": "How changes travel",
+  "vi": "Thay đổi đi theo đường nào"
+ },
+ "1goho2cc": {
+  "en": "Compare with",
+  "vi": "Tương đương"
+ },
+ "1xk86dm9": {
+  "en": "<b>Read-only</b>",
+  "vi": "<b>Read-only</b>"
+ },
+ "9c9yjb6": {
+  "en": "Oracle",
+  "vi": "Oracle"
+ },
+ "fgpuzp25": {
+  "en": "Autorefresh copies committed changes from Oracle into TimesTen at an interval",
+  "vi": "Autorefresh định kỳ chép các thay đổi đã commit từ Oracle sang TimesTen"
+ },
+ "140mrfj18": {
+  "en": "Refresh-ahead. Data can be one interval old.",
+  "vi": "Refresh-ahead. Dữ liệu có thể cũ một chu kỳ."
+ },
+ "1xp7n1kv": {
+  "en": "<b>AWT</b> (asynchronous writethrough)",
+  "vi": "<b>AWT</b> (asynchronous writethrough)"
+ },
+ "18fjyh08": {
+  "en": "TimesTen",
+  "vi": "TimesTen"
+ },
+ "9a90d71c": {
+  "en": "Commit locally, send to Oracle in the background",
+  "vi": "Commit tại chỗ, gửi sang Oracle ở phía nền"
+ },
+ "187742j1f": {
+  "en": "Write-behind. Fast, and works while Oracle is down.",
+  "vi": "Write-behind. Nhanh, và vẫn chạy khi Oracle ngừng."
+ },
+ "1x5cu0lu": {
+  "en": "<b>SWT</b> (synchronous writethrough)",
+  "vi": "<b>SWT</b> (synchronous writethrough)"
+ },
+ "ddsn1o1x": {
+  "en": "Commit in Oracle first, then in TimesTen, while the application waits",
+  "vi": "Commit ở Oracle trước, rồi tới TimesTen, ứng dụng đứng chờ"
+ },
+ "13jti4c1o": {
+  "en": "Write-through. As slow as Oracle, and fails when it is down.",
+  "vi": "Write-through. Chậm như Oracle, và lỗi khi Oracle ngừng."
+ },
+ "b5ztkjc": {
+  "en": "<b>User managed</b>",
+  "vi": "<b>User managed</b>"
+ },
+ "1rf6ta5b": {
+  "en": "Your choice",
+  "vi": "Bạn tự chọn"
+ },
+ "1jrqm9p1f": {
+  "en": "You mix autorefresh, propagation and manual flushes",
+  "vi": "Bạn tự phối hợp autorefresh, propagate và flush thủ công"
+ },
+ "ngj10pi": {
+  "en": "Special cases only",
+  "vi": "Chỉ cho trường hợp đặc biệt"
+ },
+ "131w77i1r": {
+  "en": "The same trade-offs, without Oracle, are in <a href=\"../../caching/caching-strategies/caching-strategies.html\">Caching Strategies</a>.",
+  "vi": "Cũng những đánh đổi này, nhưng không gắn với Oracle, có trong bài <a href=\"../../caching/caching-strategies/caching-strategies.html\">Caching Strategies</a>."
+ },
+ "859s3th": {
+  "en": "Static or dynamic",
+  "vi": "Static hay dynamic"
+ },
+ "1xta7nu3c": {
+  "en": "<b>Static:</b> you load everything up front. Every query gets a complete answer from memory. Use it when the whole subset fits.",
+  "vi": "<b>Static:</b> bạn nạp sẵn toàn bộ từ đầu. Truy vấn nào cũng có câu trả lời đầy đủ từ bộ nhớ. Dùng khi cả phần cần cache vừa bộ nhớ."
+ },
+ "arjvpn6x": {
+  "en": "<b>Dynamic:</b> a missing instance is fetched from Oracle on the first lookup. It needs an equality condition on a primary key, foreign key or unique index. A range scan or a <code>COUNT(*)</code> does not trigger a load and sees <b>only the rows that happen to be cached</b>.",
+  "vi": "<b>Dynamic:</b> instance nào chưa có thì được lấy từ Oracle ở lần tra đầu tiên. Điều kiện là phải so sánh bằng trên primary key, foreign key hoặc unique index. Quét theo khoảng hay <code>COUNT(*)</code> không kích hoạt việc nạp, và chỉ thấy <b>những dòng tình cờ đang có trong cache</b>."
+ },
+ "1loc0x1x": {
+  "en": "Rules that keep the cache correct",
+  "vi": "Quy tắc để cache luôn đúng"
+ },
+ "1jvc6bc4s": {
+  "en": "<b>One writer per table.</b> Don't update AWT or SWT tables directly in Oracle. Those changes are not sent to TimesTen by themselves and can conflict with the ones coming from it.",
+  "vi": "<b>Mỗi bảng chỉ một bên ghi.</b> Đừng sửa thẳng trong Oracle các bảng thuộc nhóm AWT hay SWT. Những thay đổi đó không tự chuyển sang TimesTen và có thể xung đột với thay đổi từ TimesTen gửi về."
+ },
+ "hrqdyf32": {
+  "en": "<b>Several TimesTen databases don't share cached rows.</b> Split the customers between them, or use read-only groups.",
+  "vi": "<b>Nhiều database TimesTen không dùng chung các dòng đã cache.</b> Hãy chia khách hàng cho từng database, hoặc dùng nhóm read-only."
+ },
+ "jn024p39": {
+  "en": "<b>Watch the AWT backlog.</b> If Oracle stays down, logs that can't be purged pile up on the TimesTen disk until it is full.",
+  "vi": "<b>Theo dõi hàng đợi AWT.</b> Nếu Oracle ngừng lâu, các file log chưa xóa được sẽ dồn lại trên đĩa của TimesTen cho tới khi đầy."
+ },
+ "11ycly256": {
+  "en": "<b>Passthrough</b> can send a statement to Oracle over the same connection when the tables are not cached. Decide on the level deliberately, because a passed-through query is as slow as Oracle.",
+  "vi": "<b>Passthrough</b> có thể gửi câu lệnh sang Oracle qua cùng connection khi bảng không nằm trong cache. Hãy chọn mức passthrough có chủ đích, vì câu lệnh chuyển tiếp sẽ chậm như Oracle."
+ },
+ "1fmqr2gh": {
+  "en": "High availability",
+  "vi": "High availability"
+ },
+ "uov9wxa1": {
+  "en": "The recommended setup is an <b>active standby pair</b>. Applications write to the active database. The standby receives every committed transaction and passes the changes on to optional read-only subscribers, up to 127 of them. If the active host fails, the standby is promoted, either by Oracle Clusterware, by the TimesTen Kubernetes Operator or by your own scripts.",
+  "vi": "Cấu hình được khuyến nghị là <b>active standby pair</b>. Ứng dụng ghi vào database active. Standby nhận mọi transaction đã commit, rồi chuyển tiếp cho các subscriber chỉ đọc nếu có, tối đa 127 cái. Khi máy active hỏng, standby được đưa lên thay, nhờ Oracle Clusterware, TimesTen Kubernetes Operator hoặc script của bạn."
+ },
+ "17o47g4g": {
+  "en": "Replication mode",
+  "vi": "Kiểu replication"
+ },
+ "kz81g4u": {
+  "en": "The application continues when",
+  "vi": "Ứng dụng chạy tiếp khi"
+ },
+ "1l2fx0h9": {
+  "en": "Trade-off",
+  "vi": "Đánh đổi"
+ },
+ "a70pddm": {
+  "en": "Asynchronous (default)",
+  "vi": "Asynchronous (mặc định)"
+ },
+ "ivbzxgo": {
+  "en": "The active has committed",
+  "vi": "Active đã commit"
+ },
+ "1h4etog1p": {
+  "en": "Fastest. The last transactions may be missing on the standby.",
+  "vi": "Nhanh nhất. Standby có thể thiếu vài transaction cuối."
+ },
+ "2wzu7fe": {
+  "en": "Return receipt",
+  "vi": "Return receipt"
+ },
+ "1b8fjrpz": {
+  "en": "The standby has received the change",
+  "vi": "Standby đã nhận được thay đổi"
+ },
+ "aacxg61s": {
+  "en": "A middle ground. Deprecated in 26.1, so avoid it in new systems.",
+  "vi": "Mức ở giữa. Đã bị deprecated từ bản 26.1, nên tránh dùng cho hệ thống mới."
+ },
+ "usqv3oe": {
+  "en": "Return twosafe",
+  "vi": "Return twosafe"
+ },
+ "1ljfuqf16": {
+  "en": "The standby has committed, then the active",
+  "vi": "Standby đã commit, rồi tới active"
+ },
+ "1owocmm1w": {
+  "en": "No loss when one host fails, at the cost of a round trip per commit.",
+  "vi": "Một máy hỏng thì không mất gì, đổi lại mỗi commit tốn thêm một vòng mạng."
+ },
+ "1vgifym3a": {
+  "en": "In a pair with AWT groups the standby normally sends the changes to Oracle, which takes that work off the active host.",
+  "vi": "Trong một cặp có nhóm AWT, thường standby là bên gửi thay đổi sang Oracle, nhờ vậy máy active bớt việc."
+ },
+ "31e8hmn": {
+  "en": "A small working example",
+  "vi": "Một ví dụ nhỏ chạy được"
+ },
+ "1v0ckxo3a": {
+  "en": "A database is described by a DSN in <code>sys.odbc.ini</code> and is created on the first connection by the instance administrator.",
+  "vi": "Mỗi database được mô tả bằng một DSN trong <code>sys.odbc.ini</code>, và được tạo khi instance administrator kết nối lần đầu."
+ },
+ "1cbad48h": {
+  "en": "Everyday commands",
+  "vi": "Các lệnh thường dùng"
+ },
+ "yzcgtiy": {
+  "en": "Case study: managing an order book",
+  "vi": "Ví dụ thực tế: quản lý order book"
+ },
+ "6679ff7c": {
+  "en": "An order book holds the open buy and sell orders of each symbol. A new order first trades with the best orders on the other side, and whatever is left waits in the book. Orders match by <b>price-time priority</b>: best price first, and at the same price the oldest first.",
+  "vi": "Order book (sổ lệnh) giữ các lệnh mua và bán đang mở của từng mã. Lệnh mới sẽ khớp trước với những lệnh tốt nhất ở phía đối diện, phần còn dư thì nằm chờ trong sổ. Lệnh được khớp theo <b>ưu tiên giá rồi tới thời gian</b>: giá tốt nhất trước, cùng giá thì lệnh vào trước được khớp trước."
+ },
+ "1ffoxexz": {
+  "en": "Is TimesTen the right place for it?",
+  "vi": "TimesTen có hợp với việc này không?"
+ },
+ "13qbhrw6": {
+  "en": "System",
+  "vi": "Hệ thống"
+ },
+ "4u54gc3": {
+  "en": "Fit",
+  "vi": "Mức phù hợp"
+ },
+ "y9m5zt3": {
+  "en": "Why",
+  "vi": "Vì sao"
+ },
+ "14nm6cm1t": {
+  "en": "Broker order management: open orders, holds, limits, order status",
+  "vi": "Quản lý lệnh ở công ty chứng khoán: lệnh đang mở, phong tỏa, hạn mức, trạng thái lệnh"
+ },
+ "y03t2w4": {
+  "en": "<b>Good</b>",
+  "vi": "<b>Tốt</b>"
+ },
+ "mwfnu32t": {
+  "en": "Many lookups by client, account and symbol, transactions over several tables, and nothing may be lost",
+  "vi": "Tra cứu nhiều theo khách hàng, tài khoản và mã, transaction đụng tới nhiều bảng, và không được mất gì"
+ },
+ "461v9s1y": {
+  "en": "Internal crossing, dark pool, OTC or crypto venue with moderate volume",
+  "vi": "Khớp nội bộ, dark pool, sàn OTC hoặc crypto có khối lượng vừa phải"
+ },
+ "4t29r12q": {
+  "en": "The book, trades and balances change in one ACID transaction, and recovery comes with the database",
+  "vi": "Sổ lệnh, giao dịch khớp và số dư đổi trong cùng một transaction ACID, còn việc phục hồi thì database lo"
+ },
+ "4527ll1k": {
+  "en": "A local copy of the exchange's book for pricing and risk",
+  "vi": "Bản sao sổ lệnh của sàn, dùng để định giá và tính rủi ro"
+ },
+ "rimcwa8": {
+  "en": "<b>Possible</b>",
+  "vi": "<b>Tạm được</b>"
+ },
+ "16mmcv82o": {
+  "en": "Easy to join with positions, but you can rebuild it from the feed, so durable commits are wasted",
+  "vi": "Dễ join với vị thế, nhưng dữ liệu dựng lại được từ feed, nên dùng durable commit là lãng phí"
+ },
+ "1yu4j5m10": {
+  "en": "The matching core of a busy exchange",
+  "vi": "Lõi khớp lệnh của một sàn lớn"
+ },
+ "1wglo594": {
+  "en": "<b>Poor</b>",
+  "vi": "<b>Kém</b>"
+ },
+ "18pl54a3b": {
+  "en": "Plain data structures in one thread match an order in well under a microsecond. SQL needs several statements per order.",
+  "vi": "Cấu trúc dữ liệu thuần trong một thread khớp một lệnh chưa tới một micro giây. SQL thì cần vài câu lệnh cho mỗi lệnh đặt."
+ },
+ "1umcbpj7c": {
+  "en": "In the last case, keep the book in process memory and replicate the input log, as in <a href=\"../../aeron/total-ordering/total-ordering.html\">Total Ordering Architectures</a>. TimesTen can still sit behind it and hold order status, positions and limits. The wider picture of a broker is in <a href=\"../../trading-systems/securities-trading-system/securities-trading-system.html\">Inside a Securities Trading System</a>.",
+  "vi": "Ở trường hợp cuối, hãy giữ sổ lệnh trong bộ nhớ của process và replicate log đầu vào, như trong bài <a href=\"../../aeron/total-ordering/total-ordering.html\">Total Ordering Architectures</a>. TimesTen vẫn có thể đứng phía sau để giữ trạng thái lệnh, vị thế và hạn mức. Bức tranh toàn cảnh của một công ty chứng khoán nằm ở bài <a href=\"../../trading-systems/securities-trading-system/securities-trading-system.html\">Inside a Securities Trading System</a>."
+ },
+ "1sf479ay": {
+  "en": "Try it: one symbol, real SQL steps",
+  "vi": "Thử ngay: một mã, đúng các bước SQL"
+ },
+ "214z1oq": {
+  "en": "How to use this order book",
+  "vi": "Cách dùng sổ lệnh này"
+ },
+ "cunah53m": {
+  "en": "Choose a side, a price and a quantity, then press <b>Submit order</b>. The panel on the right lists the SQL that runs in the transaction.",
+  "vi": "Chọn chiều mua bán, giá và khối lượng rồi bấm <b>Gửi lệnh</b>. Khung bên phải liệt kê các câu SQL chạy trong transaction."
+ },
+ "eyf6m12f": {
+  "en": "Buy 300 at 102: the order takes the asks at 101 in order of arrival, before any at 102.",
+  "vi": "Mua 300 giá 102: lệnh lấy các lệnh bán giá 101 theo thứ tự vào sổ, rồi mới tới lệnh giá 102."
+ },
+ "qbchhg2q": {
+  "en": "Press <b>Reset book</b>, then buy 500 at 101: what can't be filled stays in the book as the new best bid.",
+  "vi": "Bấm <b>Làm lại sổ</b>, rồi mua 500 giá 101: phần chưa khớp được sẽ nằm lại trong sổ và thành giá mua tốt nhất mới."
+ },
+ "177oug1u": {
+  "en": "Click a waiting order to cancel it. It is a delete by primary key.",
+  "vi": "Bấm vào một lệnh đang chờ để hủy. Đó chỉ là một lệnh delete theo primary key."
+ },
+ "1og2apeq": {
+  "en": "Price-time matching in SQL",
+  "vi": "Khớp theo giá và thời gian bằng SQL"
+ },
+ "ht8b4hc": {
+  "en": "Submit order",
+  "vi": "Gửi lệnh"
+ },
+ "svj6f9a": {
+  "en": "Reset book",
+  "vi": "Làm lại sổ"
+ },
+ "xviwp238": {
+  "en": "Simplified: limit orders only, no balance checks. The time counts 5 µs per statement and leaves out the commit wait.",
+  "vi": "Đã đơn giản hóa: chỉ có lệnh giới hạn, không kiểm tra số dư. Thời gian tính 5 µs cho mỗi câu lệnh SQL, chưa kể thời gian chờ commit."
+ },
+ "ilpvpda": {
+  "en": "The tables",
+  "vi": "Các bảng"
+ },
+ "1twhzhu6j": {
+  "en": "<b>Why <code>rank_price</code>:</b> the best ask is the lowest price but the best bid is the highest. TimesTen accepts <code>DESC</code> in <code>CREATE INDEX</code> and then ignores it. Negating the price of buy orders makes \"smallest first\" correct on both sides, with one index.",
+  "vi": "<b>Vì sao có <code>rank_price</code>:</b> giá bán tốt nhất là giá thấp nhất, còn giá mua tốt nhất lại là giá cao nhất. TimesTen chấp nhận <code>DESC</code> trong <code>CREATE INDEX</code> nhưng rồi bỏ qua. Đổi dấu giá của lệnh mua thì \"nhỏ nhất đứng trước\" đúng cho cả hai phía, chỉ với một index."
+ },
+ "5m3cw54w": {
+  "en": "<b>Why only live orders:</b> the table stays small and the best order is always at the front of its index range. History goes to a <code>trade</code> table in an AWT cache group, and so to Oracle.",
+  "vi": "<b>Vì sao chỉ giữ lệnh còn hiệu lực:</b> bảng luôn nhỏ và lệnh tốt nhất luôn nằm ở đầu khoảng của mình trong index. Lịch sử thì ghi vào bảng <code>trade</code> thuộc một cache group AWT, từ đó sang Oracle."
+ },
+ "115affz4s": {
+  "en": "<b>Why <code>book_order</code> is not in a cache group:</b> a materialized view can't be built on cached tables. The book belongs to TimesTen alone and is protected by the log and the standby.",
+  "vi": "<b>Vì sao <code>book_order</code> không nằm trong cache group:</b> không thể tạo materialized view trên bảng đã cache. Sổ lệnh chỉ thuộc về TimesTen, được bảo vệ bằng log và standby."
+ },
+ "s8ifwqi": {
+  "en": "Matching one order",
+  "vi": "Khớp một lệnh"
+ },
+ "4934hq8r": {
+  "en": "The lock matters. Under read committed, readers take no locks, so two matchers could both see the same best order and fill it twice. Locking the symbol's row first makes them take turns, while different symbols still run in parallel. Giving each symbol to one fixed thread works too, and avoids waiting on the lock.",
+  "vi": "Cái lock ở đây rất quan trọng. Với read committed, bên đọc không giữ lock, nên hai luồng khớp có thể cùng thấy một lệnh tốt nhất và khớp lệnh đó hai lần. Lock dòng của mã trước tiên thì các luồng phải lần lượt, còn các mã khác nhau vẫn chạy song song. Giao mỗi mã cho một thread cố định cũng được, lại khỏi phải chờ lock."
+ },
+ "qp0fu57c": {
+  "en": "A real version also checks the client's order ID, so that a retry is not entered twice, and moves the cash or securities holds in the same transaction. That is the main advantage over a separate matching engine: <b>the trade, the book and the balances can't disagree</b>.",
+  "vi": "Bản thực tế còn kiểm tra mã lệnh do khách gửi, để lần gửi lại không bị nhập thành hai lệnh, và cập nhật phần tiền hoặc chứng khoán phong tỏa ngay trong transaction đó. Đây là lợi thế chính so với một matching engine tách riêng: <b>giao dịch khớp, sổ lệnh và số dư không thể lệch nhau</b>."
+ },
+ "166onk7r": {
+  "en": "How many orders per second?",
+  "vi": "Được bao nhiêu lệnh mỗi giây?"
+ },
+ "8rudl88d": {
+  "en": "Take an order that fills against three others: 1 lock, then 3 times a select, a trade insert and a book change. That is 10 statements, about 50 µs at 5 µs each. Orders of one symbol run one after another, so the wait for the commit decides the limit. With an illustrative 150 µs for a twosafe standby:",
+  "vi": "Lấy một lệnh khớp với ba lệnh khác: 1 lần lock, rồi 3 lượt, mỗi lượt gồm một select, một insert giao dịch và một thay đổi trong sổ. Tổng cộng 10 câu lệnh SQL, khoảng 50 µs nếu mỗi câu 5 µs. Các lệnh của cùng một mã phải chạy lần lượt, nên thời gian chờ commit quyết định giới hạn. Giả sử standby twosafe tốn 150 µs:"
+ },
+ "1pviwax6b": {
+  "en": "These are limits for <b>one symbol</b>. Batching raises throughput but delays the first order of each batch, and you may confirm an order to the client only after the commit. Measure with your own hardware before you promise a number.",
+  "vi": "Đây là giới hạn cho <b>một mã</b>. Gom nhiều lệnh thì throughput tăng nhưng lệnh đầu của mỗi lô phải đợi lâu hơn, và bạn chỉ được xác nhận với khách sau khi đã commit. Hãy đo trên phần cứng của mình trước khi hứa con số nào."
+ },
+ "1b0e5zwl": {
+  "en": "Telling everyone else",
+  "vi": "Báo cho các bên khác"
+ },
+ "sbt49d3o": {
+  "en": "<b>Screens and market data:</b> subscribe to <code>depth</code> and <code>trade</code> with XLA, and publish the changes. The matcher does not wait for slow readers.",
+  "vi": "<b>Màn hình và dữ liệu thị trường:</b> đăng ký theo dõi <code>depth</code> và <code>trade</code> qua XLA rồi phát các thay đổi đi. Luồng khớp lệnh không phải chờ bên đọc chậm."
+ },
+ "1lp6ico3x": {
+  "en": "<b>Slow XLA readers:</b> each one keeps a bookmark in the transaction log, and logs it has not read can't be purged. Watch for readers that stopped.",
+  "vi": "<b>Bên đọc XLA chậm:</b> mỗi bên giữ một bookmark trong transaction log, và phần log chưa được đọc thì không xóa được. Hãy theo dõi những bên đọc đã ngừng."
+ },
+ "tktwa53f": {
+  "en": "<b>End of day:</b> cancel day orders by deleting them in small batches, so that one huge transaction does not hold locks for long.",
+  "vi": "<b>Cuối ngày:</b> hủy các lệnh trong ngày bằng cách delete theo từng lô nhỏ, để không có một transaction khổng lồ giữ lock quá lâu."
+ },
+ "1u7z56g4v": {
+  "en": "<b>After a failover:</b> the book is already in the standby's memory. Reject new orders until the standby is active, then let clients query the status of any order that got no reply.",
+  "vi": "<b>Sau khi failover:</b> sổ lệnh đã có sẵn trong bộ nhớ của standby. Hãy từ chối lệnh mới cho tới khi standby thành active, rồi để khách tra lại trạng thái của những lệnh chưa nhận được phản hồi."
+ },
+ "1be0czcy": {
+  "en": "TimesTen, Redis, or Oracle itself?",
+  "vi": "TimesTen, Redis, hay chính Oracle?"
+ },
+ "pgojsk5": {
+  "en": "Redis",
+  "vi": "Redis"
+ },
+ "1kjwzwpp": {
+  "en": "Oracle Database In-Memory",
+  "vi": "Oracle Database In-Memory"
+ },
+ "rzycum1i": {
+  "en": "An in-memory relational database, near the application",
+  "vi": "Database quan hệ trong bộ nhớ, đặt gần ứng dụng"
+ },
+ "1e5d88by": {
+  "en": "An in-memory data structure server",
+  "vi": "Server cấu trúc dữ liệu trong bộ nhớ"
+ },
+ "15g34hf1s": {
+  "en": "An option of Oracle Database that adds a columnar copy in memory",
+  "vi": "Option của Oracle Database, thêm một bản dạng cột trong bộ nhớ"
+ },
+ "4rvyq07": {
+  "en": "Best at",
+  "vi": "Mạnh nhất ở"
+ },
+ "zcg4scr": {
+  "en": "Very short SQL transactions",
+  "vi": "Transaction SQL rất ngắn"
+ },
+ "x0wlbh17": {
+  "en": "Key access, counters, queues, shared caches",
+  "vi": "Truy cập theo key, bộ đếm, hàng đợi, cache dùng chung"
+ },
+ "qvm07fv": {
+  "en": "Analytical scans over live data",
+  "vi": "Quét phân tích trên dữ liệu đang sống"
+ },
+ "14spfm7e": {
+  "en": "Query language",
+  "vi": "Ngôn ngữ truy vấn"
+ },
+ "9j27qfi": {
+  "en": "SQL, joins, PL/SQL",
+  "vi": "SQL, join, PL/SQL"
+ },
+ "xrxvyqz": {
+  "en": "Commands per data type, Lua scripts",
+  "vi": "Lệnh riêng cho từng kiểu dữ liệu, script Lua"
+ },
+ "1mcsi26f": {
+  "en": "Full Oracle SQL",
+  "vi": "Đầy đủ Oracle SQL"
+ },
+ "1yngc0he": {
+  "en": "Fastest access",
+  "vi": "Đường truy cập nhanh nhất"
+ },
+ "e93mtqo": {
+  "en": "In process, microseconds",
+  "vi": "Trong process, tính bằng micro giây"
+ },
+ "5so40216": {
+  "en": "A network round trip, often 100 µs or more",
+  "vi": "Một vòng mạng, thường từ 100 µs trở lên"
+ },
+ "z9ingzz": {
+  "en": "A round trip to the database server",
+  "vi": "Một vòng tới database server"
+ },
+ "uwmyrog": {
+  "en": "Sync with Oracle",
+  "vi": "Đồng bộ với Oracle"
+ },
+ "w53f84r": {
+  "en": "Built in, with cache groups",
+  "vi": "Có sẵn, qua cache group"
+ },
+ "phn5rpv": {
+  "en": "You write it, or add a CDC tool",
+  "vi": "Tự viết, hoặc thêm công cụ CDC"
+ },
+ "1w664xuz": {
+  "en": "Not needed, it is the same database",
+  "vi": "Không cần, vì là cùng một database"
+ },
+ "1ez11w69": {
+  "en": "Data size",
+  "vi": "Kích thước dữ liệu"
+ },
+ "vs676ss": {
+  "en": "Up to the memory of one host",
+  "vi": "Tối đa bằng bộ nhớ của một máy"
+ },
+ "9n1l22o": {
+  "en": "Sharded across a cluster",
+  "vi": "Chia shard trên cả cluster"
+ },
+ "e0dfkaw": {
+  "en": "Only the hot columns need to fit",
+  "vi": "Chỉ các cột nóng cần vừa bộ nhớ"
+ },
+ "t05i6w4": {
+  "en": "Cost",
+  "vi": "Chi phí"
+ },
+ "17umgwwi": {
+  "en": "Commercial license",
+  "vi": "License thương mại"
+ },
+ "baytmnh": {
+  "en": "Free to self-host",
+  "vi": "Miễn phí nếu tự vận hành"
+ },
+ "qvtyvyx": {
+  "en": "Paid option on Enterprise Edition",
+  "vi": "Option trả phí trên Enterprise Edition"
+ },
+ "1qe7oyp5b": {
+  "en": "The names cause confusion. <b>Oracle Database In-Memory</b> makes <b>reports</b> faster inside Oracle. <b>TimesTen</b> makes <b>transactions</b> faster outside it. They solve different problems and can be used together.",
+  "vi": "Tên gọi rất dễ nhầm. <b>Oracle Database In-Memory</b> giúp <b>báo cáo</b> chạy nhanh hơn bên trong Oracle. <b>TimesTen</b> giúp <b>transaction</b> chạy nhanh hơn bên ngoài Oracle. Hai thứ giải hai bài toán khác nhau và có thể dùng cùng lúc."
+ },
+ "o0zwee19": {
+  "en": "TimesTen Scaleout: one database on many hosts",
+  "vi": "TimesTen Scaleout: một database trên nhiều máy"
+ },
+ "e05n024g": {
+  "en": "Read this if you run 18.1 or 22.1, or want to learn how a sharded SQL database works. Don't start a new project on it: version 26.1 no longer supports Scaleout.",
+  "vi": "Hãy đọc phần này nếu bạn đang chạy bản 18.1 hoặc 22.1, hay muốn hiểu một database SQL chia shard hoạt động ra sao. Đừng bắt đầu dự án mới với Scaleout: bản 26.1 không còn hỗ trợ nữa."
+ },
+ "15vx79j92": {
+  "en": "Release 18.1 added a second way to run TimesTen. <b>Scaleout</b> spreads one in-memory database over a <b>grid</b> of hosts that share nothing. Oracle's 2018 data sheet gives a limit of 64 hosts and database sizes of hundreds of terabytes. The application still sees one database, with joins, constraints and ACID transactions across hosts.",
+  "vi": "Bản 18.1 thêm một cách chạy TimesTen thứ hai. <b>Scaleout</b> trải một database trong bộ nhớ lên một <b>grid</b> gồm nhiều máy không dùng chung tài nguyên gì. Data sheet năm 2018 của Oracle ghi giới hạn 64 máy và kích thước database tới hàng trăm terabyte. Ứng dụng vẫn chỉ thấy một database duy nhất, có join, ràng buộc và transaction ACID trải trên nhiều máy."
+ },
+ "1u2xp3t2k": {
+  "en": "Four shards, two copies of each. Both copies are active: either one can be read and written.",
+  "vi": "Bốn shard, mỗi shard hai bản sao. Cả hai bản đều active: đọc hay ghi ở bản nào cũng được."
+ },
+ "199uvs13o": {
+  "en": "<b>Element:</b> the part of the database held by one data instance. It is a complete TimesTen engine with its own checkpoint and log files.",
+  "vi": "<b>Element:</b> phần database do một data instance giữ. Đó là một engine TimesTen hoàn chỉnh, có file checkpoint và file log riêng."
+ },
+ "o9xdv44x": {
+  "en": "<b>Replica set:</b> the elements holding the same rows. <b>K-safety</b> is how many copies there are. The whole database stays available while every replica set has at least one live element.",
+  "vi": "<b>Replica set:</b> nhóm element giữ cùng các dòng dữ liệu. <b>K-safety</b> là số bản sao. Cả database vẫn hoạt động chừng nào mỗi replica set còn ít nhất một element sống."
+ },
+ "1g5ez585a": {
+  "en": "<b>Any element answers any query.</b> If the rows are elsewhere, the request is forwarded, which costs a network trip. A routing API lets the application connect to the right element straight away.",
+  "vi": "<b>Element nào cũng trả lời được mọi truy vấn.</b> Nếu dữ liệu nằm ở nơi khác, yêu cầu sẽ được chuyển tiếp và tốn thêm một vòng mạng. Có một API định tuyến để ứng dụng kết nối thẳng tới đúng element."
+ },
+ "1v4q6t439": {
+  "en": "Copies cost memory. With <span>$H$</span> hosts that each give <span>$M$</span> of memory to the database, and <span>$K$</span> copies, the room for data is",
+  "vi": "Bản sao thì tốn bộ nhớ. Với <span>$H$</span> máy, mỗi máy dành <span>$M$</span> bộ nhớ cho database, và <span>$K$</span> bản sao, chỗ chứa dữ liệu thực là"
+ },
+ "14m0gzxj": {
+  "en": "Where each row goes",
+  "vi": "Mỗi dòng nằm ở đâu"
+ },
+ "acecau25": {
+  "en": "This choice decides whether a query stays on one host or crosses the network.",
+  "vi": "Lựa chọn này quyết định một truy vấn chạy gọn trong một máy hay phải đi qua mạng."
+ },
+ "17fvnhe6": {
+  "en": "Scheme",
+  "vi": "Kiểu phân bố"
+ },
+ "13lcvts9": {
+  "en": "Placement",
+  "vi": "Vị trí"
+ },
+ "1ix76ohe": {
+  "en": "<b>Hash</b> (default)",
+  "vi": "<b>Hash</b> (mặc định)"
+ },
+ "ls3pz01l": {
+  "en": "By a consistent hash of the primary key or chosen columns",
+  "vi": "Theo consistent hash của primary key hoặc các cột bạn chọn"
+ },
+ "1862m7l17": {
+  "en": "Large tables read by key, such as customers",
+  "vi": "Bảng lớn, đọc theo key, chẳng hạn khách hàng"
+ },
+ "1c7vrcq9": {
+  "en": "<b>Reference</b>",
+  "vi": "<b>Reference</b>"
+ },
+ "1upq4da11": {
+  "en": "On the same element as the parent row",
+  "vi": "Cùng element với dòng cha"
+ },
+ "1n2qmfx1s": {
+  "en": "Child tables joined to their parent, such as a customer's orders",
+  "vi": "Bảng con hay join với bảng cha, chẳng hạn đơn hàng của khách"
+ },
+ "1xz5c1i9": {
+  "en": "<b>Duplicate</b>",
+  "vi": "<b>Duplicate</b>"
+ },
+ "1kdru3gs": {
+  "en": "A full copy on every element",
+  "vi": "Mỗi element giữ một bản đầy đủ"
+ },
+ "lq0p0l1r": {
+  "en": "Small tables that are mostly read, such as a catalog or tariffs",
+  "vi": "Bảng nhỏ, chủ yếu để đọc, chẳng hạn danh mục sản phẩm hay gói cước"
+ },
+ "1c0ihs4t": {
+  "en": "The benchmark, read carefully",
+  "vi": "Đọc kỹ kết quả benchmark"
+ },
+ "1pfamzr6t": {
+  "en": "The data sheet reports Oracle's own TPTBM test, which models a telecom application, on 64 bare-metal cloud hosts with 10 Gb Ethernet. It peaks at 144 million transactions per second with 20% writes, and 1.24 billion selects per second with none.",
+  "vi": "Data sheet công bố bài test TPTBM của chính Oracle, mô phỏng một ứng dụng viễn thông, chạy trên 64 máy bare-metal trên cloud với mạng Ethernet 10 Gb. Kết quả cao nhất là 144 triệu transaction mỗi giây khi có 20% ghi, và 1.24 tỷ câu select mỗi giây khi chỉ đọc."
+ },
+ "exdf2r27": {
+  "en": "Throughput as elements are added. The two panels use different vertical scales.",
+  "vi": "Throughput khi thêm element. Hai biểu đồ dùng thang dọc khác nhau."
+ },
+ "m4elo8": {
+  "en": "Elements",
+  "vi": "Số element"
+ },
+ "12u9aijn": {
+  "en": "Mixed, total per second",
+  "vi": "Đọc và ghi, tổng mỗi giây"
+ },
+ "1v3m4w3i": {
+  "en": "Mixed, per element",
+  "vi": "Đọc và ghi, mỗi element"
+ },
+ "rnhqnpp": {
+  "en": "Selects, total per second",
+  "vi": "Select, tổng mỗi giây"
+ },
+ "so0is1k": {
+  "en": "Selects, per element",
+  "vi": "Select, mỗi element"
+ },
+ "32x4oz2b": {
+  "en": "The per-element columns are our own division. They show how well the design scales:",
+  "vi": "Hai cột tính theo từng element là do bài này tự chia ra. Chúng cho thấy thiết kế mở rộng tốt tới đâu:"
+ },
+ "mcqevx3k": {
+  "en": "<b>Adding hosts adds throughput, not speed.</b> The charts say nothing about latency. One query does not get faster with more elements.",
+  "vi": "<b>Thêm máy thì tăng throughput, không tăng tốc độ từng câu.</b> Biểu đồ không nói gì về độ trễ. Một truy vấn không chạy nhanh hơn khi có thêm element."
+ },
+ "1jmph9p3z": {
+  "en": "<b>Writes cost much more than reads.</b> With one write in five operations, each element handles about 8 times fewer operations than with reads alone.",
+  "vi": "<b>Ghi đắt hơn đọc rất nhiều.</b> Chỉ cần một phần năm số thao tác là ghi, mỗi element đã xử lý được ít hơn khoảng 8 lần so với khi chỉ đọc."
+ },
+ "8qfehq3q": {
+  "en": "<b>The test suits the design.</b> TPTBM runs tiny operations on a single table. Transactions and joins that cross hosts will scale less well.",
+  "vi": "<b>Bài test hợp sẵn với thiết kế.</b> TPTBM chạy những thao tác rất nhỏ trên một bảng duy nhất. Transaction và join trải trên nhiều máy sẽ khó mở rộng được như vậy."
+ },
+ "1ugcqpt5m": {
+  "en": "<b>Some details are missing.</b> The data sheet does not state the K-safety value, the durability setting or how clients connected, so you can't reproduce the result or compare it fairly with another database.",
+  "vi": "<b>Thiếu vài chi tiết.</b> Data sheet không cho biết giá trị K-safety, thiết lập độ bền hay cách client kết nối, nên bạn không thể chạy lại để kiểm chứng, cũng không thể so sánh công bằng với database khác."
+ },
+ "162o7lug": {
+  "en": "What you give up",
+  "vi": "Bạn phải bỏ lại những gì"
+ },
+ "5gst008h": {
+  "en": "Scaleout is not simply a bigger TimesTen Classic. In 22.1 it supports only static read-only cache groups, so there is no AWT, and XLA is a Classic feature. Its materialized views can't use <code>GROUP BY</code>. The order book above relies on all three, so it would need a redesign and not only a <code>DISTRIBUTE BY</code> clause.",
+  "vi": "Scaleout không đơn thuần là TimesTen Classic cỡ lớn. Ở bản 22.1, Scaleout chỉ hỗ trợ read-only cache group dạng static, nên không có AWT, còn XLA là tính năng của Classic. Materialized view thì không dùng được <code>GROUP BY</code>. Order book ở trên cần cả ba thứ đó, nên phải thiết kế lại chứ không chỉ thêm mệnh đề <code>DISTRIBUTE BY</code>."
+ },
+ "qkiuq66k": {
+  "en": "If you need to split data today, with the supported product, the same ideas still apply in your own code: choose a key that keeps each transaction in one database, store related rows together, and copy small reference tables everywhere.",
+  "vi": "Nếu hôm nay bạn cần chia dữ liệu mà vẫn dùng sản phẩm còn được hỗ trợ, các ý tưởng này vẫn áp dụng được trong code của bạn: chọn key sao cho mỗi transaction nằm gọn trong một database, để các dòng liên quan ở cùng chỗ, và chép các bảng tham chiếu nhỏ ra khắp nơi."
+ },
+ "xgmksv12": {
+  "en": "Versions: check this before you choose",
+  "vi": "Phiên bản: xem kỹ trước khi chọn"
+ },
+ "1yqh6ps8c": {
+  "en": "Many articles still describe <b>TimesTen Scaleout</b>, a sharded grid across many hosts, and the free <b>Express Edition (XE)</b>. The release notes of version 26.1 (March 2026) list both as <b>desupported</b>. What remains is the single-database product, previously called TimesTen Classic, with replication and caching.",
+  "vi": "Nhiều bài viết vẫn giới thiệu <b>TimesTen Scaleout</b>, dạng grid chia shard trên nhiều máy, và bản miễn phí <b>Express Edition (XE)</b>. Release notes của bản 26.1 (tháng 3/2026) ghi cả hai là <b>desupported</b>, tức là không còn được hỗ trợ. Phần còn lại là sản phẩm một database, trước đây gọi là TimesTen Classic, có replication và cache."
+ },
+ "1ymsk4d7": {
+  "en": "Feature",
+  "vi": "Tính năng"
+ },
+ "1n82fq31f": {
+  "en": "Classic database, cache groups, active standby pair",
+  "vi": "Database Classic, cache group, active standby pair"
+ },
+ "1dudzcg3": {
+  "en": "Yes",
+  "vi": "Có"
+ },
+ "mam56fn": {
+  "en": "Scaleout (sharded grid)",
+  "vi": "Scaleout (grid chia shard)"
+ },
+ "166c1jsb": {
+  "en": "Desupported",
+  "vi": "Ngừng hỗ trợ"
+ },
+ "1vxd1wam": {
+  "en": "Express Edition (free)",
+  "vi": "Express Edition (miễn phí)"
+ },
+ "fy88ms11": {
+  "en": "JSON data type and SQL/JSON functions",
+  "vi": "Kiểu dữ liệu JSON và các hàm SQL/JSON"
+ },
+ "r5wqai2": {
+  "en": "No",
+  "vi": "Không"
+ },
+ "z2e6ll12": {
+  "en": "Encryption of checkpoint and log files",
+  "vi": "Mã hóa file checkpoint và file log"
+ },
+ "1poysnik": {
+  "en": "Yes, AES-128/192/256",
+  "vi": "Có, AES-128/192/256"
+ },
+ "1u1smz5z": {
+  "en": "Oracle GoldenGate for cache refresh",
+  "vi": "Dùng Oracle GoldenGate để làm mới cache"
+ },
+ "1hpefxv1d": {
+  "en": "As a separate feed, like a static read-only group",
+  "vi": "Là một luồng riêng, giống nhóm read-only dạng static"
+ },
+ "i8exhb16": {
+  "en": "Built into autorefresh, static and dynamic",
+  "vi": "Tích hợp vào autorefresh, cả static lẫn dynamic"
+ },
+ "1erp82j39": {
+  "en": "So for new systems, plan for one host's memory per database, and split the data in the application if you outgrow it.",
+  "vi": "Vì vậy, với hệ thống mới, hãy tính mỗi database nằm gọn trong bộ nhớ của một máy, và nếu vượt quá thì chia dữ liệu ở tầng ứng dụng."
+ },
+ "v13bss8": {
+  "en": "Pitfalls",
+  "vi": "Những lỗi hay gặp"
+ },
+ "2von7622": {
+  "en": "<b>Assuming a commit is on disk.</b> Check <code>DurableCommits</code> before you store money.",
+  "vi": "<b>Tưởng rằng commit xong là đã nằm trên đĩa.</b> Hãy kiểm tra <code>DurableCommits</code> trước khi lưu chuyện tiền nong."
+ },
+ "1n3pwly5b": {
+  "en": "<b>Running out of <code>PermSize</code>.</b> When the permanent region is full, inserts fail. Set an alert on usage, use aging, and leave headroom. You can increase the size at first connect but never shrink it.",
+  "vi": "<b>Hết <code>PermSize</code>.</b> Khi vùng permanent đầy, lệnh insert sẽ lỗi. Hãy đặt cảnh báo theo mức sử dụng, dùng aging và chừa khoảng trống. Bạn có thể tăng kích thước ở lần kết nối đầu tiên, nhưng không bao giờ giảm được."
+ },
+ "vmz19o5o": {
+  "en": "<b>Forgetting the RAM policy.</b> With the default policy the database is loaded on first use and can be unloaded when the last connection closes, so the next one waits for a full load. Use <code>manual</code> in production.",
+  "vi": "<b>Quên RAM policy.</b> Với policy mặc định, database được nạp khi có người dùng đầu tiên và có thể bị gỡ khỏi bộ nhớ khi connection cuối cùng đóng, nên người kết nối sau phải chờ nạp lại toàn bộ. Trên production hãy dùng <code>manual</code>."
+ },
+ "18xo50z3p": {
+  "en": "<b>Checkpoints and logs on one slow disk.</b> Checkpoints produce bursts of writes that hold up durable commits. Use separate, fast storage.",
+  "vi": "<b>Để checkpoint và log chung một ổ đĩa chậm.</b> Checkpoint tạo ra những đợt ghi lớn, làm durable commit phải chờ. Hãy dùng các ổ riêng và nhanh."
+ },
+ "17ryqy43l": {
+  "en": "<b>Parsing SQL for each call.</b> At this speed, preparing a statement costs far more than running it. Prepare once and bind parameters.",
+  "vi": "<b>Parse SQL ở mỗi lời gọi.</b> Ở tốc độ này, prepare một câu lệnh tốn hơn chạy câu lệnh đó rất nhiều. Hãy prepare một lần rồi bind tham số."
+ },
+ "12reprp2m": {
+  "en": "<b>Measuring over client/server and blaming the database.</b> Compare with a direct connection first.",
+  "vi": "<b>Đo qua client/server rồi đổ lỗi cho database.</b> Hãy so với direct connection trước."
+ },
+ "xdd2ve5e": {
+  "en": "<b>Killing a process in direct mode carelessly.</b> It has the database mapped into its memory. Stop it cleanly and avoid <code>kill -9</code>, because a crash at the wrong moment can force the database to recover.",
+  "vi": "<b>Kill process đang ở direct mode một cách tùy tiện.</b> Process đó đang ánh xạ database vào bộ nhớ của mình. Hãy dừng cho tử tế và tránh <code>kill -9</code>, vì crash đúng lúc không may có thể buộc database phải phục hồi lại."
+ },
+ "4qv68y39": {
+  "en": "<b>Expecting full Oracle compatibility.</b> The SQL and PL/SQL are close, not identical. Test your schema and queries early.",
+  "vi": "<b>Mong tương thích hoàn toàn với Oracle.</b> SQL và PL/SQL rất gần nhưng không giống hệt. Hãy thử schema và truy vấn của bạn từ sớm."
+ },
+ "195ydw17": {
+  "en": "Sources",
+  "vi": "Nguồn tham khảo"
+ },
+ "1ioupco1n": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/introduction/uses-timesten.html\">Uses for TimesTen</a> and the <a href=\"https://docs.oracle.com/database/timesten-18.1/TTCIN/casestudies.htm\">18.1 version with cache scenarios</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/introduction/uses-timesten.html\">Uses for TimesTen</a> và <a href=\"https://docs.oracle.com/database/timesten-18.1/TTCIN/casestudies.htm\">bản 18.1 có các kịch bản dùng cache</a>"
+ },
+ "16ibtqir": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/introduction/timesten-connection-options.html\">TimesTen connection options</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/introduction/timesten-connection-options.html\">TimesTen connection options</a>"
+ },
+ "1d2k1n818": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/operations/durability-options.html\">Durability options</a> and <a href=\"https://docs.oracle.com/database/timesten-18.1/TTREF/attribute.htm\">connection attributes</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/operations/durability-options.html\">Durability options</a> và <a href=\"https://docs.oracle.com/database/timesten-18.1/TTREF/attribute.htm\">các connection attribute</a>"
+ },
+ "fcg0kz16": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/cache/cache-group-types.html\">Cache group types</a> and <a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/cache/dynamic-cache-groups.html\">dynamic cache groups</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/cache/cache-group-types.html\">Các loại cache group</a> và <a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/cache/dynamic-cache-groups.html\">dynamic cache group</a>"
+ },
+ "1haq9hts": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/replication/types-replication-schemes.html\">Types of replication schemes</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/replication/types-replication-schemes.html\">Các kiểu replication scheme</a>"
+ },
+ "1ga4zyp1p": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/sql-reference/create-index.html\">CREATE INDEX</a> and <a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/sql-reference/create-materialized-view.html\">CREATE MATERIALIZED VIEW</a>, for the order book",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/sql-reference/create-index.html\">CREATE INDEX</a> và <a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/sql-reference/create-materialized-view.html\">CREATE MATERIALIZED VIEW</a>, cho phần order book"
+ },
+ "2ejs5a1b": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/release-notes/index.html\">26.1 release notes</a> and the <a href=\"https://blogs.oracle.com/timesten/tt261-release-announcement\">release announcement</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/other-databases/timesten/26.1/release-notes/index.html\">Release notes bản 26.1</a> và <a href=\"https://blogs.oracle.com/timesten/tt261-release-announcement\">bài công bố phát hành</a>"
+ },
+ "1d9mkar2p": {
+  "en": "<a href=\"https://www.oracle.com/technetwork/database/database-technologies/timesten/overview/ds-timesten-scaleout-5022933.pdf\">TimesTen Scaleout data sheet (2018)</a>, with the benchmark on page 5, and <a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/scaleout/defining-table-distribution-schemes.html\">table distribution schemes</a>",
+  "vi": "<a href=\"https://www.oracle.com/technetwork/database/database-technologies/timesten/overview/ds-timesten-scaleout-5022933.pdf\">Data sheet của TimesTen Scaleout (2018)</a>, benchmark nằm ở trang 5, và <a href=\"https://docs.oracle.com/en/database/other-databases/timesten/22.1/scaleout/defining-table-distribution-schemes.html\">các kiểu phân bố bảng</a>"
+ },
+ "1cihv3b1c": {
+  "en": "<a href=\"https://oracle.com/docs/tech/ds-timesten-imdb-129255.pdf\">TimesTen data sheet</a> and <a href=\"https://blogs.oracle.com/timesten/post/how-fast-is-timesten-xe\">How fast is TimesTen XE?</a>",
+  "vi": "<a href=\"https://oracle.com/docs/tech/ds-timesten-imdb-129255.pdf\">Data sheet của TimesTen</a> và <a href=\"https://blogs.oracle.com/timesten/post/how-fast-is-timesten-xe\">How fast is TimesTen XE?</a>"
+ }
+}

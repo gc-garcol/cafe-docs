@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle TimesTen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --ok:#1d6b3a;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font:600 17px var(--sans);margin:28px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+section a:not(.back){color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.15em}
+.katex{color:var(--ink)}
+p .katex{font-size:1.05em}
+
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+
+/* Lab */
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;border-bottom:1px solid var(--rule)}
+.card-title{font-family:var(--serif);font-size:20px}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ctrl .lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.seg{display:inline-flex;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{min-height:34px;padding:0 12px;border:0;background:#fff;color:var(--ink);font:500 12.5px var(--mono);cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.btn{min-height:36px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.danger{border-color:var(--accent);color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px)}
+.lab-main{padding:14px 16px;min-width:0;border-right:1px solid var(--rule)}
+.lab-side{padding:14px 16px;min-width:0}
+.places{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.place{border:1px solid var(--rule-solid);border-radius:6px;padding:10px 12px;min-height:104px}
+.place.ram{border-style:dashed}
+.place.off{background:repeating-linear-gradient(135deg,#f3f3f3 0 6px,#ececec 6px 12px)}
+.place b{display:block;font:600 14px var(--sans)}
+.place small{display:block;font:11px/1.4 var(--mono);color:var(--soft);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:3px}
+.chip{font:600 10.5px var(--mono);padding:2px 5px;border-radius:3px;color:#fff;background:var(--ok)}
+.chip.risk{background:var(--accent)}
+.chip.more{background:var(--soft)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 12px}
+.stt{border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.stt b{display:block;font:600 18px var(--mono)}
+.stt span{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.stt.bad b{color:var(--accent)}
+.log{list-style:none;margin:0;padding:0;max-height:250px;overflow:auto;font:12px/1.55 var(--mono);color:var(--muted)}
+.log li{padding:3px 0;border-bottom:1px dashed var(--rule)}
+.log li.bad{color:var(--accent)} .log li.good{color:var(--ok)} .log li.info{color:var(--link)}
+.ob-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ob-h{font:500 11px/1.4 var(--mono);color:var(--soft);margin:0 0 6px}
+.ob{display:grid;gap:4px}
+.ob-o{display:grid;grid-template-columns:16px 1fr 1fr auto;gap:8px;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--rule-solid);border-left-width:3px;border-radius:5px;background:#fff;color:var(--ink);font:500 13px var(--mono);text-align:left;cursor:pointer}
+.ob-o:hover{border-color:var(--ink)}
+.ob-o.buy{border-left-color:var(--ok)}.ob-o.sell{border-left-color:var(--accent)}
+.ob-e{font:12px var(--mono);color:var(--soft)}
+
+/* figures */
+.fig{margin:20px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
+.scroll svg{display:block;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 0 0}
+
+table.ops{border-collapse:collapse;width:100%;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:6px;font-size:14px}
+table.ops th,table.ops td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+.tscroll{overflow-x:auto}
+ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margin:6px 0}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.cards.two{grid-template-columns:repeat(2,1fr)}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:16px 18px}
+.stat .card-title{display:block;margin-bottom:6px}
+.stat p{font-size:14px;color:var(--muted);margin:0 0 8px}
+.stat p:last-child{margin-bottom:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+@media (max-width:860px){.lab-grid{grid-template-columns:1fr}.lab-main{border-right:0;border-bottom:1px solid var(--rule)}.cards,.cards.two{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.places,.ob-2{grid-template-columns:1fr}.seg{flex-direction:column}.seg:has([data-op]),.seg:has([data-oq]),.seg:has([data-os]){flex-direction:row}.seg button+button{border-left:0;border-top:1px solid var(--rule-solid)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Databases</div>
+  <h1>Oracle TimesTen</h1>
+  <p class="lede">TimesTen is a relational SQL database that keeps all of its data in memory and can run inside your application's own process. A simple read takes a couple of microseconds, and transactions are still ACID. This page covers what it is used for, how it stays durable, how it caches an Oracle Database, and when Redis or plain Oracle is the better choice.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=timesten">#timesten</a><a href="../../../../index.html#tag=oracle">#oracle</a><a href="../../../../index.html#tag=in-memory%20database">#in-memory database</a><a href="../../../../index.html#tag=low%20latency">#low latency</a></nav>
+</header>
+
+<section>
+  <h2>What it is</h2>
+  <p>You use TimesTen like any other relational database: tables, joins, indexes, transactions, PL/SQL, with access through JDBC, ODBC or OCI. Two design decisions make it different.</p>
+  <div class="cards">
+    <div class="stat focal"><span class="card-title">All data in RAM</span><p>The whole database sits in a shared memory segment. The engine never asks "is this page cached?", so it has no buffer pool to search and its optimizer plans for memory access, not disk reads.</p></div>
+    <div class="stat"><span class="card-title">No network hop</span><p>With a direct connection, the engine is a library loaded into your process. A query is a function call, not a message to a server.</p></div>
+    <div class="stat"><span class="card-title">Still a real database</span><p>Commits go to a transaction log, checkpoints go to disk, and the data comes back after a crash or a restart.</p></div>
+  </div>
+  <p style="margin-top:20px">It is used in two ways. As a <b>standalone database</b>, it is the system of record for a small, hot data set. As a <b>cache for Oracle Database</b>, it holds the hot tables or rows next to the application while Oracle keeps everything.</p>
+
+  <h3>How fast is it?</h3>
+  <p>Oracle's data sheet for version 22.1 gives under 2 µs for a transaction that reads one record and under 5 µs for one that updates a record. An Oracle blog measured 1.6 µs for a primary key lookup and 45 million lookups per second on one two-socket server. These are vendor numbers for tiny transactions over direct connections, so treat them as a best case and measure your own workload.</p>
+  <p>The gain matters most when one request makes many small queries. Suppose a request needs 10 lookups. A networked cache at about 300 µs per round trip, with the lookups made one after another, compares like this with a direct connection at 2 µs:</p>
+  <div class="formula">$$\underbrace{10 \times 300\,\mu s}_{\text{over the network}} = 3\ \text{ms} \qquad\text{vs}\qquad \underbrace{10 \times 2\,\mu s}_{\text{direct connection}} = 20\,\mu s$$</div>
+  <p class="callout">Most of the time in a fast lookup is spent getting to the data. TimesTen removes the trip.</p>
+</section>
+
+<section>
+  <h2>Use cases</h2>
+  <p>The pattern is always similar: a modest amount of hot data, very many short transactions, a response time budget in microseconds or low milliseconds, and data that is too important for a cache that may forget it.</p>
+
+  <h3>Prepaid charging in telecom</h3>
+  <p>This is the classic case. Before a prepaid call connects, and again every few seconds while it runs, the network asks: does this subscriber have credit, and can you reserve some of it? The answer must come back within milliseconds, for every active call, and a balance must never be spent twice.</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 900 268" style="min-width:860px;width:100%" role="img" aria-labelledby="tt-use-title tt-use-desc">
+        <title id="tt-use-title">Prepaid charging with TimesTen in front of Oracle</title>
+        <desc id="tt-use-desc">The mobile network asks the charging node to authorize a call. The charging application and the active TimesTen database run on the same host and answer locally. Changes are replicated to a standby TimesTen and written to Oracle Database asynchronously, where billing and reporting read them.</desc>
+        <defs>
+          <marker id="u1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="u2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <g fill="none" stroke-width="1.5">
+          <line x1="146" y1="88" x2="212" y2="88" stroke="#bf4520" marker-start="url(#u2)" marker-end="url(#u2)"/>
+          <line x1="456" y1="88" x2="572" y2="88" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#u1)"/>
+          <line x1="336" y1="144" x2="336" y2="192" stroke="#4f5d75" marker-end="url(#u1)"/>
+          <line x1="728" y1="88" x2="768" y2="88" stroke="#4f5d75" marker-end="url(#u1)"/>
+        </g>
+        <g font-family="Geist, sans-serif" fill="#2d3142" text-anchor="middle">
+          <rect x="16" y="60" width="130" height="56" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="81" y="84" font-weight="600" font-size="13">Mobile network</text>
+          <text x="81" y="102" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">call in progress</text>
+          <rect x="216" y="32" width="240" height="112" rx="8" fill="rgba(191,69,32,.08)" stroke="#bf4520"/>
+          <text x="336" y="56" font-weight="600" font-size="14">Charging app + TimesTen</text>
+          <text x="336" y="74" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">active, same host, direct mode</text>
+          <text x="336" y="100" font-family="Geist Mono, monospace" font-size="10.5">balances · reservations</text>
+          <text x="336" y="118" font-family="Geist Mono, monospace" font-size="10.5">tariffs · recent call records</text>
+          <rect x="216" y="196" width="240" height="56" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="336" y="220" font-weight="600" font-size="13">TimesTen standby</text>
+          <text x="336" y="238" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">takes over if the active fails</text>
+          <rect x="576" y="60" width="152" height="56" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="652" y="84" font-weight="600" font-size="13">Oracle Database</text>
+          <text x="652" y="102" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">full history</text>
+          <rect x="772" y="60" width="112" height="56" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="828" y="84" font-weight="600" font-size="13">Billing</text>
+          <text x="828" y="102" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">invoices, BI</text>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10" text-anchor="middle">
+          <text x="179" y="76" fill="#bf4520">credit?</text>
+          <text x="514" y="76" fill="#4f5d75">async writes</text>
+          <text x="348" y="172" fill="#4f5d75" text-anchor="start">replication</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">The call only waits for the solid orange arrow. Everything to the right happens later.</figcaption>
+  </figure>
+
+  <h3>Trading and market data</h3>
+  <p>Quotes stream in and update a <code>QUOTES</code> table. Trading logic, pre-trade limits and position checks read it in the same process. Oracle's own example goes further: a materialized view keeps only the stocks that meet a rule, such as a P/E ratio below 50, and the application subscribes to changes in that view through the <b>Transaction Log API (XLA)</b>. It is told when something interesting changes, so it never has to poll.</p>
+  <p>Another common job is keeping open orders and matching them. The order book case study further down works through it with tables, code and a simulator.</p>
+
+  <h3>More places it fits</h3>
+  <div class="cards two">
+    <div class="stat"><span class="card-title">Profiles and sessions</span><p>Subscriber profiles, entitlements, device locations and login sessions: read on every request, updated often, looked up by key but also by a second or third column.</p><p><b>Setup:</b> standalone, or a read-only cache if Oracle owns the data.</p></div>
+    <div class="stat"><span class="card-title">Call center screens</span><p>There are millions of customers but only a few thousand are on the line. Load a customer and their orders when they call, and let them age out afterwards.</p><p><b>Setup:</b> dynamic cache group with LRU aging.</p></div>
+    <div class="stat"><span class="card-title">Fraud and risk decisions</span><p>A card payment is checked against recent activity, limits and rules before it is approved. That takes several joined lookups and one insert, inside a budget of a few milliseconds.</p><p><b>Setup:</b> standalone with time-based aging for the recent activity.</p></div>
+    <div class="stat"><span class="card-title">Reference data near the app</span><p>Price lists, tariffs, exchange rates and routing tables. They change rarely, every request reads them, and those reads would otherwise load Oracle for nothing.</p><p><b>Setup:</b> read-only cache group with autorefresh.</p></div>
+    <div class="stat"><span class="card-title">Absorbing write bursts</span><p>Call records, telemetry or orders arrive faster than the central database can commit them one by one. TimesTen takes the burst and passes it on in the background.</p><p><b>Setup:</b> asynchronous writethrough (AWT) cache group.</p></div>
+    <div class="stat"><span class="card-title">Keeping going when Oracle is down</span><p>Reads of cached rows and writes to AWT tables continue during an outage of the central database. Queued changes are applied once it returns.</p><p><b>Setup:</b> AWT plus an active standby pair.</p></div>
+  </div>
+
+  <h3>When not to use it</h3>
+  <ul class="tight">
+    <li><b>The data does not fit in memory</b> and you can't name a hot subset. TimesTen does not spill tables to disk.</li>
+    <li><b>Large analytical queries</b> over history. Use a column store or Oracle Database In-Memory, described below.</li>
+    <li><b>The application is far from the data.</b> If every call crosses the network anyway, most of the microsecond advantage is gone.</li>
+    <li><b>You only need a simple shared cache.</b> Losing entries is fine and access is by key: Redis is cheaper and simpler to run.</li>
+    <li><b>Your writes need to scale beyond one machine.</b> The current release has no sharding; see the versions section.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Architecture</h2>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 900 332" style="min-width:860px;width:100%" role="img" aria-labelledby="tt-arch-title tt-arch-desc">
+        <title id="tt-arch-title">TimesTen architecture</title>
+        <desc id="tt-arch-desc">On one host, an application with the direct driver accesses the TimesTen shared memory segment, which holds tables, indexes and the log buffer. A remote client reaches the same memory through a TimesTen server process over TCP. Subdaemons write the log and checkpoints to files. Cache and replication agents send changes to Oracle Database and a standby.</desc>
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+          <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e5aa8"/></marker>
+        </defs>
+        <rect x="16" y="12" width="652" height="304" rx="8" fill="none" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+        <text x="28" y="32" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">one host</text>
+        <g fill="none" stroke-width="1.5">
+          <line x1="186" y1="96" x2="252" y2="96" stroke="#bf4520" marker-start="url(#a2)" marker-end="url(#a2)"/>
+          <line x1="524" y1="80" x2="460" y2="80" stroke="#4f5d75" marker-start="url(#a1)" marker-end="url(#a1)"/>
+          <line x1="744" y1="80" x2="652" y2="80" stroke="#2e5aa8" marker-start="url(#a3)" marker-end="url(#a3)"/>
+          <line x1="356" y1="176" x2="356" y2="220" stroke="#4f5d75" marker-start="url(#a1)" marker-end="url(#a1)"/>
+          <line x1="256" y1="248" x2="190" y2="248" stroke="#4f5d75" marker-start="url(#a1)" marker-end="url(#a1)"/>
+          <path d="M456 150 H482 Q490 150 490 158 V240 Q490 248 498 248 H520" stroke="#4f5d75" marker-end="url(#a1)"/>
+          <path d="M648 236 H690 Q698 236 698 228 V210 Q698 202 706 202 H740" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#a1)"/>
+          <path d="M648 260 H690 Q698 260 698 268 V274 Q698 282 706 282 H740" stroke="#4f5d75" stroke-dasharray="5,4" marker-end="url(#a1)"/>
+        </g>
+        <g font-family="Geist, sans-serif" fill="#2d3142" text-anchor="middle">
+          <rect x="36" y="48" width="150" height="96" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="111" y="74" font-weight="600" font-size="13">Application</text>
+          <rect x="48" y="90" width="126" height="40" rx="4" fill="#ececec" stroke="#bfc0c0"/>
+          <text x="111" y="107" font-family="Geist Mono, monospace" font-size="10">direct driver</text>
+          <text x="111" y="121" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">= the SQL engine</text>
+
+          <rect x="256" y="48" width="200" height="128" rx="8" fill="rgba(191,69,32,.08)" stroke="#bf4520"/>
+          <text x="356" y="74" font-weight="600" font-size="14">Shared memory</text>
+          <g font-family="Geist Mono, monospace" font-size="10.5">
+            <text x="356" y="98">tables + indexes</text>
+            <text x="356" y="116">system catalog</text>
+            <text x="356" y="134">temporary space</text>
+            <text x="356" y="152">transaction log buffer</text>
+          </g>
+
+          <rect x="524" y="48" width="124" height="64" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="586" y="76" font-weight="600" font-size="13">TimesTen</text>
+          <text x="586" y="94" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">server process</text>
+          <rect x="744" y="48" width="140" height="64" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="814" y="76" font-weight="600" font-size="13">Remote client</text>
+          <text x="814" y="94" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">client driver</text>
+
+          <rect x="256" y="224" width="200" height="48" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="356" y="244" font-weight="600" font-size="13">Subdaemons</text>
+          <text x="356" y="260" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">flush, checkpoint, recover</text>
+          <rect x="36" y="208" width="150" height="80" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="111" y="232" font-weight="600" font-size="13">Files on disk</text>
+          <text x="111" y="252" font-family="Geist Mono, monospace" font-size="10">checkpoint A, B</text>
+          <text x="111" y="268" font-family="Geist Mono, monospace" font-size="10">transaction logs</text>
+
+          <rect x="524" y="216" width="124" height="64" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="586" y="244" font-weight="600" font-size="13">Agents</text>
+          <text x="586" y="262" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">cache, replication</text>
+          <rect x="744" y="176" width="140" height="52" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="814" y="207" font-weight="600" font-size="13">Oracle Database</text>
+          <rect x="744" y="256" width="140" height="52" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="814" y="287" font-weight="600" font-size="13">Standby TimesTen</text>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10" text-anchor="middle">
+          <text x="219" y="84" fill="#bf4520">direct</text>
+          <text x="706" y="68" fill="#2e5aa8">TCP</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">A direct connection maps the database into the application's address space. Everything else runs in background processes.</figcaption>
+  </figure>
+
+  <h3>Direct or client/server</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th></th><th>Direct connection</th><th>Client/server</th></tr></thead>
+    <tbody>
+      <tr><td>Where the app runs</td><td>On the same host as the database</td><td>Anywhere on the network</td></tr>
+      <tr><td>Cost of a call</td><td>A library call, no inter-process communication</td><td>A network round trip plus a server process</td></tr>
+      <tr><td>JDBC URL</td><td><code>jdbc:timesten:direct:dsn=charging</code></td><td><code>jdbc:timesten:client:dsn=charging_cs</code></td></tr>
+      <tr><td>Good for</td><td>The latency-critical service</td><td>Admin tools, reports, services that can't share the host</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The API is the same in both, so one database can serve the critical service directly and the others over the network. Direct mode has a price: application and database compete for the same CPU and memory, and you deploy and scale them together.</p>
+
+  <h3>Indexes and concurrency</h3>
+  <ul class="tight">
+    <li><b>Hash index:</b> the fastest for an exact match on the full key. It can't do ranges or key prefixes. Set its <code>PAGES</code> to the expected number of rows divided by 256, because an undersized hash index causes collisions and slows down as the table grows.</li>
+    <li><b>Range index:</b> for <code>BETWEEN</code>, ordering and prefixes. This is what a plain <code>CREATE INDEX</code> gives you.</li>
+    <li><b>Isolation:</b> read committed is the default, with row versions so readers and writers don't block each other. Serializable is available. There are no other levels.</li>
+    <li><b>Locks:</b> at row level by default. A waiting statement gives up after 10 seconds unless you change <code>LockWait</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Commit, crash, recover</h2>
+  <p>"In memory" raises the obvious question: what happens when the power goes out? It depends on what your commit waits for. Try it below with a charging database whose tables are cached from Oracle in an AWT group.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Pick what a commit waits for, then commit a few transactions. An orange chip exists only in volatile memory on this one host. A green chip would survive a crash.</li>
+      <li>Press <b>Let 100 ms pass</b> to let the background processes flush the log and send changes to Oracle.</li>
+      <li>Press <b>Crash and recover</b> at a bad moment and count what is missing. Repeat with the other two commit modes.</li>
+      <li>Take Oracle down, keep committing, then bring it back and watch the backlog drain.</li>
+    </ol>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Lab</span><span class="card-title">What survives a crash</span></div>
+    <div class="ctrls">
+      <div class="ctrl"><span class="lbl" data-no-i18n>Commit waits for</span><span class="seg" role="group" aria-label="Commit waits for" data-no-i18n><button type="button" data-m="none" aria-pressed="true">nothing</button><button type="button" data-m="disk" aria-pressed="false">log on disk</button><button type="button" data-m="two" aria-pressed="false">standby (twosafe)</button></span></div>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn primary" data-act="c1">Commit 1</button>
+      <button type="button" class="btn" data-act="c5">Commit 5</button>
+      <button type="button" class="btn" data-act="tick">Let 100 ms pass</button>
+      <button type="button" class="btn" data-act="ckpt">Checkpoint</button>
+      <button type="button" class="btn" data-act="ora">Oracle down / up</button>
+      <button type="button" class="btn danger" data-act="crash">Crash and recover</button>
+      <button type="button" class="btn" data-act="reset">Reset</button>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-main"><div class="places" id="places" data-no-i18n></div></div>
+      <div class="lab-side">
+        <div class="stats" id="stats" data-no-i18n></div>
+        <ol class="log" id="log" aria-live="polite" data-no-i18n></ol>
+      </div>
+    </div>
+  </figure>
+  <p class="cap">Simplified model. The wait times (5 µs in memory, +100 µs for a log write, +150 µs for a standby round trip) are illustrative, and real flush timing varies.</p>
+
+  <h3>How durability works</h3>
+  <ol class="tight">
+    <li>Each change is written to the <b>transaction log buffer</b> in memory.</li>
+    <li>The buffer is flushed to <b>transaction log files</b>: at once for a durable commit, otherwise shortly after, in the background.</li>
+    <li>A <b>checkpoint</b> writes changed memory to one of two checkpoint files, taking turns. If the host dies halfway through, the other file is still a good image.</li>
+    <li>Recovery loads the latest good checkpoint and replays the log written after it.</li>
+    <li>A log file is deleted only when both checkpoint files contain its changes and replication and AWT no longer need it.</li>
+  </ol>
+
+  <h3>The setting that surprises people</h3>
+  <p>The reference manual gives <code>DurableCommits</code> a default of <b>0</b>: a commit returns before its log record is safely on disk. A crash of the host can lose the last moments of committed work. With commits arriving at rate $\lambda$ and a flush every $t_{\text{flush}}$, the exposure is roughly</p>
+  <div class="formula">$$N_{\text{lost}} \lesssim \lambda \cdot t_{\text{flush}} = 5{,}000\,\tfrac{\text{commits}}{\text{s}} \times 0.1\,\text{s} = 500\ \text{commits}$$</div>
+  <p>Set the attribute explicitly so that nobody has to guess, and choose by the value of the data:</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Choice</th><th>Commit waits for</th><th>You can lose</th><th>Use for</th></tr></thead>
+    <tbody>
+      <tr><td><code>DurableCommits=0</code></td><td>Memory only</td><td>The last commits before a crash</td><td>Quotes, sessions, telemetry, anything you can rebuild</td></tr>
+      <tr><td><code>DurableCommits=1</code></td><td>The log write to disk</td><td>Nothing, as long as the disk survives</td><td>Single host with money or orders</td></tr>
+      <tr><td><code>RETURN TWOSAFE</code></td><td>The standby committing first</td><td>Nothing, unless both hosts fail together</td><td>Balances with high availability. Oracle notes it is usually faster than a durable commit.</td></tr>
+      <tr><td><code>ttDurableCommit</code></td><td>The log write, for this transaction only</td><td>Only other, non-durable commits made after it</td><td>Mixed workloads: make the important transactions durable</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Concurrent durable commits share one disk write (<b>group commit</b>). That raises throughput, but each commit still waits for its write.</p>
+</section>
+
+<section>
+  <h2>Caching an Oracle Database</h2>
+  <p>The unit of caching is the <b>cache group</b>: one Oracle table, or a root table and its children joined by foreign keys. You can cache all rows and columns or a subset. One root row with all its child rows is a <b>cache instance</b>, and instances are loaded and aged out as a whole, so you never see a customer with half of their orders.</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Type</th><th>Who writes</th><th>How changes travel</th><th>Compare with</th></tr></thead>
+    <tbody>
+      <tr><td><b>Read-only</b></td><td>Oracle</td><td>Autorefresh copies committed changes from Oracle into TimesTen at an interval</td><td>Refresh-ahead. Data can be one interval old.</td></tr>
+      <tr><td><b>AWT</b> (asynchronous writethrough)</td><td>TimesTen</td><td>Commit locally, send to Oracle in the background</td><td>Write-behind. Fast, and works while Oracle is down.</td></tr>
+      <tr><td><b>SWT</b> (synchronous writethrough)</td><td>TimesTen</td><td>Commit in Oracle first, then in TimesTen, while the application waits</td><td>Write-through. As slow as Oracle, and fails when it is down.</td></tr>
+      <tr><td><b>User managed</b></td><td>Your choice</td><td>You mix autorefresh, propagation and manual flushes</td><td>Special cases only</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The same trade-offs, without Oracle, are in <a href="../../caching/caching-strategies/caching-strategies.html">Caching Strategies</a>.</p>
+
+<pre><span class="c">-- Reference data: Oracle owns it, refresh every 30 seconds</span>
+<span class="k">CREATE READONLY CACHE GROUP</span> tariff_cg
+  <span class="k">AUTOREFRESH MODE INCREMENTAL INTERVAL</span> 30 <span class="k">SECONDS</span>
+  <span class="k">FROM</span> billing.tariff (
+    tariff_id   <span class="t">NUMBER(6)</span> <span class="k">NOT NULL PRIMARY KEY</span>,
+    price_cents <span class="t">NUMBER(9)</span> <span class="k">NOT NULL</span>);
+
+<span class="k">LOAD CACHE GROUP</span> tariff_cg <span class="k">COMMIT EVERY</span> 256 <span class="k">ROWS</span>;   <span class="c">-- first load; also starts autorefresh</span>
+
+<span class="c">-- Hot customers only: loaded on first lookup, aged out when memory fills up</span>
+<span class="k">CREATE DYNAMIC ASYNCHRONOUS WRITETHROUGH CACHE GROUP</span> customer_cg
+  <span class="k">FROM</span> billing.customer (
+    cust_id <span class="t">NUMBER(10)</span> <span class="k">NOT NULL PRIMARY KEY</span>,
+    name    <span class="t">VARCHAR2(50)</span>,
+    balance <span class="t">NUMBER(12)</span> <span class="k">NOT NULL</span>)
+  <span class="k">AGING LRU ON</span>;</pre>
+
+  <h3>Static or dynamic</h3>
+  <ul class="tight">
+    <li><b>Static:</b> you load everything up front. Every query gets a complete answer from memory. Use it when the whole subset fits.</li>
+    <li><b>Dynamic:</b> a missing instance is fetched from Oracle on the first lookup. It needs an equality condition on a primary key, foreign key or unique index. A range scan or a <code>COUNT(*)</code> does not trigger a load and sees <b>only the rows that happen to be cached</b>.</li>
+  </ul>
+
+  <h3>Rules that keep the cache correct</h3>
+  <ul class="tight">
+    <li><b>One writer per table.</b> Don't update AWT or SWT tables directly in Oracle. Those changes are not sent to TimesTen by themselves and can conflict with the ones coming from it.</li>
+    <li><b>Several TimesTen databases don't share cached rows.</b> Split the customers between them, or use read-only groups.</li>
+    <li><b>Watch the AWT backlog.</b> If Oracle stays down, logs that can't be purged pile up on the TimesTen disk until it is full.</li>
+    <li><b>Passthrough</b> can send a statement to Oracle over the same connection when the tables are not cached. Decide on the level deliberately, because a passed-through query is as slow as Oracle.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>High availability</h2>
+  <p>The recommended setup is an <b>active standby pair</b>. Applications write to the active database. The standby receives every committed transaction and passes the changes on to optional read-only subscribers, up to 127 of them. If the active host fails, the standby is promoted, either by Oracle Clusterware, by the TimesTen Kubernetes Operator or by your own scripts.</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Replication mode</th><th>The application continues when</th><th>Trade-off</th></tr></thead>
+    <tbody>
+      <tr><td>Asynchronous (default)</td><td>The active has committed</td><td>Fastest. The last transactions may be missing on the standby.</td></tr>
+      <tr><td>Return receipt</td><td>The standby has received the change</td><td>A middle ground. Deprecated in 26.1, so avoid it in new systems.</td></tr>
+      <tr><td>Return twosafe</td><td>The standby has committed, then the active</td><td>No loss when one host fails, at the cost of a round trip per commit.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>In a pair with AWT groups the standby normally sends the changes to Oracle, which takes that work off the active host.</p>
+</section>
+
+<section>
+  <h2>A small working example</h2>
+  <p>A database is described by a DSN in <code>sys.odbc.ini</code> and is created on the first connection by the instance administrator.</p>
+<pre><span class="c"># sys.odbc.ini</span>
+[charging]
+Driver=/u01/timesten/tt26/install/lib/libtten.so
+DataStore=/data/tt/charging          <span class="c"># prefix of the checkpoint files</span>
+LogDir=/logs/tt/charging             <span class="c"># a separate disk from the checkpoints</span>
+DatabaseCharacterSet=AL32UTF8
+PermSize=16384                       <span class="c"># MB for tables and indexes; the default is only 32</span>
+TempSize=1024                        <span class="c"># MB for sorts, hash joins, temporary data</span>
+DurableCommits=1                     <span class="c"># explicit, never by accident</span></pre>
+<pre><span class="k">CREATE TABLE</span> account (
+  msisdn   <span class="t">VARCHAR2(15)</span> <span class="k">NOT NULL PRIMARY KEY</span>,
+  balance  <span class="t">NUMBER(12)</span> <span class="k">NOT NULL</span>
+) <span class="k">UNIQUE HASH ON</span> (msisdn) <span class="k">PAGES</span> = 39063;      <span class="c">-- 10,000,000 rows / 256</span>
+
+<span class="k">CREATE TABLE</span> charge_event (
+  event_id <span class="t">NUMBER(19)</span> <span class="k">NOT NULL PRIMARY KEY</span>,
+  msisdn   <span class="t">VARCHAR2(15)</span> <span class="k">NOT NULL</span>,
+  amount   <span class="t">NUMBER(12)</span> <span class="k">NOT NULL</span>,
+  created  <span class="t">TIMESTAMP</span> <span class="k">NOT NULL</span>
+) <span class="k">AGING USE</span> created <span class="k">LIFETIME</span> 2 <span class="k">DAYS CYCLE</span> 10 <span class="k">MINUTES ON</span>;</pre>
+<pre><span class="c">// Java, direct connection. Prepare once, execute millions of times.</span>
+<span class="t">Connection</span> c = DriverManager.getConnection(<span class="k">"jdbc:timesten:direct:dsn=charging"</span>);
+c.setAutoCommit(<span class="k">false</span>);
+<span class="t">PreparedStatement</span> take = c.prepareStatement(
+    <span class="k">"UPDATE account SET balance = balance - ? WHERE msisdn = ? AND balance >= ?"</span>);
+<span class="t">PreparedStatement</span> event = c.prepareStatement(
+    <span class="k">"INSERT INTO charge_event (event_id, msisdn, amount, created) VALUES (?, ?, ?, SYSDATE)"</span>);
+
+<span class="k">boolean</span> charge(<span class="k">long</span> eventId, <span class="t">String</span> msisdn, <span class="k">long</span> amount) <span class="k">throws</span> <span class="t">SQLException</span> {
+    <span class="k">try</span> {
+        take.setLong(1, amount); take.setString(2, msisdn); take.setLong(3, amount);
+        <span class="k">if</span> (take.executeUpdate() == 0) { c.rollback(); <span class="k">return false</span>; }   <span class="c">// not enough credit</span>
+        event.setLong(1, eventId); event.setString(2, msisdn); event.setLong(3, amount);
+        event.executeUpdate();          <span class="c">// the primary key also stops a retry from charging twice</span>
+        c.commit();
+        <span class="k">return true</span>;
+    } <span class="k">catch</span> (<span class="t">SQLException</span> e) { c.rollback(); <span class="k">throw</span> e; }
+}</pre>
+  <h3>Everyday commands</h3>
+<pre>$ ttIsql charging                        <span class="c"># interactive SQL shell</span>
+$ ttStatus                               <span class="c"># daemon, databases, connected processes</span>
+$ ttAdmin -ramPolicy manual charging     <span class="c"># don't unload when the last connection closes</span>
+$ ttAdmin -ramLoad charging
+$ ttXactAdmin charging                   <span class="c"># open transactions, lock holders and waiters</span>
+Command> call ttCkpt;                    <span class="c"># checkpoint now</span>
+Command> monitor;                        <span class="c"># memory in use, commits, lock waits</span></pre>
+</section>
+
+<section>
+  <h2>Case study: managing an order book</h2>
+  <p>An order book holds the open buy and sell orders of each symbol. A new order first trades with the best orders on the other side, and whatever is left waits in the book. Orders match by <b>price-time priority</b>: best price first, and at the same price the oldest first.</p>
+
+  <h3>Is TimesTen the right place for it?</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>System</th><th>Fit</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Broker order management: open orders, holds, limits, order status</td><td><b>Good</b></td><td>Many lookups by client, account and symbol, transactions over several tables, and nothing may be lost</td></tr>
+      <tr><td>Internal crossing, dark pool, OTC or crypto venue with moderate volume</td><td><b>Good</b></td><td>The book, trades and balances change in one ACID transaction, and recovery comes with the database</td></tr>
+      <tr><td>A local copy of the exchange's book for pricing and risk</td><td><b>Possible</b></td><td>Easy to join with positions, but you can rebuild it from the feed, so durable commits are wasted</td></tr>
+      <tr><td>The matching core of a busy exchange</td><td><b>Poor</b></td><td>Plain data structures in one thread match an order in well under a microsecond. SQL needs several statements per order.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>In the last case, keep the book in process memory and replicate the input log, as in <a href="../../aeron/total-ordering/total-ordering.html">Total Ordering Architectures</a>. TimesTen can still sit behind it and hold order status, positions and limits. The wider picture of a broker is in <a href="../../trading-systems/securities-trading-system/securities-trading-system.html">Inside a Securities Trading System</a>.</p>
+
+  <h3>Try it: one symbol, real SQL steps</h3>
+  <div class="howto">
+    <h3>How to use this order book</h3>
+    <ol>
+      <li>Choose a side, a price and a quantity, then press <b>Submit order</b>. The panel on the right lists the SQL that runs in the transaction.</li>
+      <li>Buy 300 at 102: the order takes the asks at 101 in order of arrival, before any at 102.</li>
+      <li>Press <b>Reset book</b>, then buy 500 at 101: what can't be filled stays in the book as the new best bid.</li>
+      <li>Click a waiting order to cancel it. It is a delete by primary key.</li>
+    </ol>
+  </div>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Lab</span><span class="card-title">Price-time matching in SQL</span></div>
+    <div class="ctrls" data-no-i18n>
+      <div class="ctrl"><span class="lbl">Side</span><span class="seg" role="group" aria-label="Side"><button type="button" data-os="B" aria-pressed="true">Buy</button><button type="button" data-os="S" aria-pressed="false">Sell</button></span></div>
+      <div class="ctrl"><span class="lbl">Price</span><span class="seg" role="group" aria-label="Price"><button type="button" data-op="99" aria-pressed="false">99</button><button type="button" data-op="100" aria-pressed="false">100</button><button type="button" data-op="101" aria-pressed="false">101</button><button type="button" data-op="102" aria-pressed="true">102</button></span></div>
+      <div class="ctrl"><span class="lbl">Qty</span><span class="seg" role="group" aria-label="Quantity"><button type="button" data-oq="100" aria-pressed="false">100</button><button type="button" data-oq="300" aria-pressed="true">300</button><button type="button" data-oq="500" aria-pressed="false">500</button></span></div>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn primary" data-act="osend">Submit order</button>
+      <button type="button" class="btn" data-act="oreset">Reset book</button>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-main"><div id="obook" data-no-i18n></div></div>
+      <div class="lab-side">
+        <div class="stats" id="ostats" data-no-i18n></div>
+        <ol class="log" id="olog" aria-live="polite" data-no-i18n></ol>
+      </div>
+    </div>
+  </figure>
+  <p class="cap">Simplified: limit orders only, no balance checks. The time counts 5 µs per statement and leaves out the commit wait.</p>
+
+  <h3>The tables</h3>
+<pre><span class="c">-- One row per symbol: the lock that serializes matching</span>
+<span class="k">CREATE TABLE</span> book (symbol <span class="t">VARCHAR2(12)</span> <span class="k">NOT NULL PRIMARY KEY</span>);
+
+<span class="c">-- Only live orders. Filled and cancelled orders are deleted.</span>
+<span class="k">CREATE TABLE</span> book_order (
+  order_id   <span class="t">NUMBER(19)</span>   <span class="k">NOT NULL PRIMARY KEY</span>,
+  symbol     <span class="t">VARCHAR2(12)</span> <span class="k">NOT NULL</span>,
+  side       <span class="t">CHAR(1)</span>      <span class="k">NOT NULL</span>,        <span class="c">-- 'B' or 'S'</span>
+  price      <span class="t">NUMBER(12)</span>   <span class="k">NOT NULL</span>,        <span class="c">-- in ticks, never a float</span>
+  rank_price <span class="t">NUMBER(12)</span>   <span class="k">NOT NULL</span>,        <span class="c">-- price for sells, -price for buys</span>
+  seq        <span class="t">NUMBER(19)</span>   <span class="k">NOT NULL</span>,        <span class="c">-- arrival order</span>
+  qty        <span class="t">NUMBER(12)</span>   <span class="k">NOT NULL</span>,
+  account_id <span class="t">NUMBER(10)</span>   <span class="k">NOT NULL</span>);
+
+<span class="k">CREATE INDEX</span> book_best <span class="k">ON</span> book_order (symbol, side, rank_price, seq);
+<span class="k">CREATE INDEX</span> book_acct <span class="k">ON</span> book_order (account_id);   <span class="c">-- "show my open orders"</span>
+<span class="k">CREATE SEQUENCE</span> book_seq;
+
+<span class="c">-- Price levels for the screen, kept current by the database</span>
+<span class="k">CREATE MATERIALIZED VIEW</span> depth <span class="k">AS</span>
+  <span class="k">SELECT</span> symbol, side, price, <span class="k">SUM</span>(qty) total_qty, <span class="k">COUNT</span>(*) orders
+  <span class="k">FROM</span> book_order <span class="k">GROUP BY</span> symbol, side, price;</pre>
+  <ul class="tight">
+    <li><b>Why <code>rank_price</code>:</b> the best ask is the lowest price but the best bid is the highest. TimesTen accepts <code>DESC</code> in <code>CREATE INDEX</code> and then ignores it. Negating the price of buy orders makes "smallest first" correct on both sides, with one index.</li>
+    <li><b>Why only live orders:</b> the table stays small and the best order is always at the front of its index range. History goes to a <code>trade</code> table in an AWT cache group, and so to Oracle.</li>
+    <li><b>Why <code>book_order</code> is not in a cache group:</b> a materialized view can't be built on cached tables. The book belongs to TimesTen alone and is protected by the log and the standby.</li>
+  </ul>
+
+  <h3>Matching one order</h3>
+<pre><span class="c">// lock:  SELECT symbol FROM book WHERE symbol = ? FOR UPDATE</span>
+<span class="c">// best:  SELECT FIRST 1 order_id, price, qty FROM book_order</span>
+<span class="c">//        WHERE symbol = ? AND side = ? AND rank_price <= ? ORDER BY rank_price, seq</span>
+<span class="k">void</span> submit(<span class="t">Order</span> o) <span class="k">throws</span> <span class="t">SQLException</span> {
+    lockBook(o.symbol);                              <span class="c">// one matcher per symbol at a time</span>
+    <span class="k">long</span> left  = o.qty;
+    <span class="k">long</span> limit = o.isBuy() ? o.price : -o.price;     <span class="c">// the worst rank_price we accept</span>
+    <span class="t">Resting</span> m;
+    <span class="k">while</span> (left > 0 && (m = best(o.symbol, o.otherSide(), limit)) != <span class="k">null</span>) {
+        <span class="k">long</span> fill = Math.min(left, m.qty);
+        insertTrade(o.id, m.id, m.price, fill);      <span class="c">// the waiting order sets the price</span>
+        <span class="k">if</span> (fill == m.qty) deleteOrder(m.id);
+        <span class="k">else</span>               reduceOrder(m.id, fill);
+        left -= fill;
+    }
+    <span class="k">if</span> (left > 0) insertOrder(o, left, -limit);      <span class="c">// the rest waits; -limit is its rank_price</span>
+    connection.commit();                             <span class="c">// roll back on any exception</span>
+}</pre>
+  <p>The lock matters. Under read committed, readers take no locks, so two matchers could both see the same best order and fill it twice. Locking the symbol's row first makes them take turns, while different symbols still run in parallel. Giving each symbol to one fixed thread works too, and avoids waiting on the lock.</p>
+  <p>A real version also checks the client's order ID, so that a retry is not entered twice, and moves the cash or securities holds in the same transaction. That is the main advantage over a separate matching engine: <b>the trade, the book and the balances can't disagree</b>.</p>
+
+  <h3>How many orders per second?</h3>
+  <p>Take an order that fills against three others: 1 lock, then 3 times a select, a trade insert and a book change. That is 10 statements, about 50 µs at 5 µs each. Orders of one symbol run one after another, so the wait for the commit decides the limit. With an illustrative 150 µs for a twosafe standby:</p>
+  <div class="formula">$$\frac{1}{50\,\mu s + 150\,\mu s} = 5{,}000\ \tfrac{\text{orders}}{\text{s}} \qquad\text{20 orders per commit:}\quad \frac{20}{20 \times 50\,\mu s + 150\,\mu s} \approx 17{,}400\ \tfrac{\text{orders}}{\text{s}}$$</div>
+  <p>These are limits for <b>one symbol</b>. Batching raises throughput but delays the first order of each batch, and you may confirm an order to the client only after the commit. Measure with your own hardware before you promise a number.</p>
+
+  <h3>Telling everyone else</h3>
+  <ul class="tight">
+    <li><b>Screens and market data:</b> subscribe to <code>depth</code> and <code>trade</code> with XLA, and publish the changes. The matcher does not wait for slow readers.</li>
+    <li><b>Slow XLA readers:</b> each one keeps a bookmark in the transaction log, and logs it has not read can't be purged. Watch for readers that stopped.</li>
+    <li><b>End of day:</b> cancel day orders by deleting them in small batches, so that one huge transaction does not hold locks for long.</li>
+    <li><b>After a failover:</b> the book is already in the standby's memory. Reject new orders until the standby is active, then let clients query the status of any order that got no reply.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>TimesTen, Redis, or Oracle itself?</h2>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th></th><th>TimesTen</th><th>Redis</th><th>Oracle Database In-Memory</th></tr></thead>
+    <tbody>
+      <tr><td>What it is</td><td>An in-memory relational database, near the application</td><td>An in-memory data structure server</td><td>An option of Oracle Database that adds a columnar copy in memory</td></tr>
+      <tr><td>Best at</td><td>Very short SQL transactions</td><td>Key access, counters, queues, shared caches</td><td>Analytical scans over live data</td></tr>
+      <tr><td>Query language</td><td>SQL, joins, PL/SQL</td><td>Commands per data type, Lua scripts</td><td>Full Oracle SQL</td></tr>
+      <tr><td>Fastest access</td><td>In process, microseconds</td><td>A network round trip, often 100 µs or more</td><td>A round trip to the database server</td></tr>
+      <tr><td>Sync with Oracle</td><td>Built in, with cache groups</td><td>You write it, or add a CDC tool</td><td>Not needed, it is the same database</td></tr>
+      <tr><td>Data size</td><td>Up to the memory of one host</td><td>Sharded across a cluster</td><td>Only the hot columns need to fit</td></tr>
+      <tr><td>Cost</td><td>Commercial license</td><td>Free to self-host</td><td>Paid option on Enterprise Edition</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The names cause confusion. <b>Oracle Database In-Memory</b> makes <b>reports</b> faster inside Oracle. <b>TimesTen</b> makes <b>transactions</b> faster outside it. They solve different problems and can be used together.</p>
+</section>
+
+<section>
+  <h2>TimesTen Scaleout: one database on many hosts</h2>
+  <p class="callout">Read this if you run 18.1 or 22.1, or want to learn how a sharded SQL database works. Don't start a new project on it: version 26.1 no longer supports Scaleout.</p>
+  <p>Release 18.1 added a second way to run TimesTen. <b>Scaleout</b> spreads one in-memory database over a <b>grid</b> of hosts that share nothing. Oracle's 2018 data sheet gives a limit of 64 hosts and database sizes of hundreds of terabytes. The application still sees one database, with joins, constraints and ACID transactions across hosts.</p>
+  <figure class="fig">
+    <div class="scroll">
+<svg viewBox="0 0 760 296" style="min-width:720px;width:100%" role="img" aria-labelledby="so-ar-title so-ar-desc">
+<title id="so-ar-title">A TimesTen Scaleout grid with K-safety 2</title>
+<desc id="so-ar-desc">An application connects to any element. Eight elements form four replica sets of two copies, each holding a different quarter of the rows. Management instances configure the grid and take no part in SQL.</desc>
+<defs><marker id="so1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker></defs>
+<line x1="136" y1="80" x2="224" y2="80" stroke="#4f5d75" stroke-width="1.5" marker-start="url(#so1)" marker-end="url(#so1)"/>
+<text x="174" y="68" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">any one</text>
+<g font-family="Geist, sans-serif" fill="#2d3142" text-anchor="middle">
+<rect x="16" y="52" width="120" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="76" y="76" font-weight="600" font-size="13">Application</text><text x="76" y="94" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">sees one database</text>
+<rect x="216" y="40" width="120" height="152" rx="8" fill="none" stroke="#bf4520" stroke-dasharray="5,4"/><rect x="228" y="52" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="276" y="76" font-weight="600" font-size="12">Element</text><text x="276" y="93" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 1 · #1</text><rect x="228" y="124" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="276" y="148" font-weight="600" font-size="12">Element</text><text x="276" y="165" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 1 · #2</text><text x="276" y="210" font-family="Geist Mono, monospace" font-size="10" fill="#bf4520">replica set 1</text>
+<rect x="352" y="40" width="120" height="152" rx="8" fill="none" stroke="#bf4520" stroke-dasharray="5,4"/><rect x="364" y="52" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="412" y="76" font-weight="600" font-size="12">Element</text><text x="412" y="93" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 2 · #1</text><rect x="364" y="124" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="412" y="148" font-weight="600" font-size="12">Element</text><text x="412" y="165" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 2 · #2</text><text x="412" y="210" font-family="Geist Mono, monospace" font-size="10" fill="#bf4520">replica set 2</text>
+<rect x="488" y="40" width="120" height="152" rx="8" fill="none" stroke="#bf4520" stroke-dasharray="5,4"/><rect x="500" y="52" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="548" y="76" font-weight="600" font-size="12">Element</text><text x="548" y="93" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 3 · #1</text><rect x="500" y="124" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="548" y="148" font-weight="600" font-size="12">Element</text><text x="548" y="165" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 3 · #2</text><text x="548" y="210" font-family="Geist Mono, monospace" font-size="10" fill="#bf4520">replica set 3</text>
+<rect x="624" y="40" width="120" height="152" rx="8" fill="none" stroke="#bf4520" stroke-dasharray="5,4"/><rect x="636" y="52" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="684" y="76" font-weight="600" font-size="12">Element</text><text x="684" y="93" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 4 · #1</text><rect x="636" y="124" width="96" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="684" y="148" font-weight="600" font-size="12">Element</text><text x="684" y="165" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">shard 4 · #2</text><text x="684" y="210" font-family="Geist Mono, monospace" font-size="10" fill="#bf4520">replica set 4</text>
+<rect x="216" y="232" width="528" height="48" rx="6" fill="#ececec" stroke="#2d3142"/><text x="480" y="252" font-weight="600" font-size="13">Management instances</text><text x="480" y="269" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">configuration and topology only, no application SQL</text>
+</g></svg>
+    </div>
+    <figcaption class="cap">Four shards, two copies of each. Both copies are active: either one can be read and written.</figcaption>
+  </figure>
+  <ul class="tight">
+    <li><b>Element:</b> the part of the database held by one data instance. It is a complete TimesTen engine with its own checkpoint and log files.</li>
+    <li><b>Replica set:</b> the elements holding the same rows. <b>K-safety</b> is how many copies there are. The whole database stays available while every replica set has at least one live element.</li>
+    <li><b>Any element answers any query.</b> If the rows are elsewhere, the request is forwarded, which costs a network trip. A routing API lets the application connect to the right element straight away.</li>
+  </ul>
+  <p>Copies cost memory. With $H$ hosts that each give $M$ of memory to the database, and $K$ copies, the room for data is</p>
+  <div class="formula">$$\text{capacity} = \frac{H \times M}{K} = \frac{64 \times 512\ \text{GB}}{2} = 16\ \text{TB}$$</div>
+
+  <h3>Where each row goes</h3>
+  <p>This choice decides whether a query stays on one host or crosses the network.</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Scheme</th><th>Placement</th><th>Use for</th></tr></thead>
+    <tbody>
+      <tr><td><b>Hash</b> (default)</td><td>By a consistent hash of the primary key or chosen columns</td><td>Large tables read by key, such as customers</td></tr>
+      <tr><td><b>Reference</b></td><td>On the same element as the parent row</td><td>Child tables joined to their parent, such as a customer's orders</td></tr>
+      <tr><td><b>Duplicate</b></td><td>A full copy on every element</td><td>Small tables that are mostly read, such as a catalog or tariffs</td></tr>
+    </tbody>
+  </table>
+  </div>
+<pre><span class="k">CREATE TABLE</span> customers (
+  cust_id <span class="t">NUMBER(10)</span> <span class="k">NOT NULL PRIMARY KEY</span>,
+  name    <span class="t">VARCHAR2(50)</span> <span class="k">NOT NULL</span>
+) <span class="k">DISTRIBUTE BY HASH</span> (cust_id);
+
+<span class="k">CREATE TABLE</span> orders (
+  order_id   <span class="t">NUMBER(19)</span> <span class="k">NOT NULL PRIMARY KEY</span>,
+  cust_id    <span class="t">NUMBER(10)</span> <span class="k">NOT NULL</span>,
+  product_id <span class="t">NUMBER(10)</span> <span class="k">NOT NULL</span>,
+  <span class="k">CONSTRAINT</span> fk_cust <span class="k">FOREIGN KEY</span> (cust_id) <span class="k">REFERENCES</span> customers (cust_id)
+) <span class="k">DISTRIBUTE BY REFERENCE</span> (fk_cust);      <span class="c">-- a customer and their orders share a host</span>
+
+<span class="k">CREATE TABLE</span> catalog (
+  product_id <span class="t">NUMBER(10)</span> <span class="k">NOT NULL PRIMARY KEY</span>,
+  title      <span class="t">VARCHAR2(100)</span> <span class="k">NOT NULL</span>
+) <span class="k">DUPLICATE</span>;                             <span class="c">-- joins with it are always local</span></pre>
+
+  <h3>The benchmark, read carefully</h3>
+  <p>The data sheet reports Oracle's own TPTBM test, which models a telecom application, on 64 bare-metal cloud hosts with 10 Gb Ethernet. It peaks at 144 million transactions per second with 20% writes, and 1.24 billion selects per second with none.</p>
+  <figure class="fig">
+    <div class="scroll">
+<svg viewBox="0 0 760 310" style="min-width:720px;width:100%" role="img" aria-labelledby="so-ch-title so-ch-desc">
+<title id="so-ch-title">TimesTen Scaleout benchmark throughput</title>
+<desc id="so-ch-desc">Two line charts from 2 to 64 elements. Mixed transactions rise from 5 to 144 million per second, about 10 percent below linear scaling. Selects rise from 39 to 1,237 million per second, almost exactly linear.</desc>
+<g font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">
+<text x="60" y="28" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">80% read, 20% write</text>
+<line x1="60" y1="236" x2="360" y2="236" stroke="rgba(45,49,66,.12)"/><text x="52" y="239.5" text-anchor="end">0 M</text>
+<line x1="60" y1="184.23529411764707" x2="360" y2="184.23529411764707" stroke="rgba(45,49,66,.12)"/><text x="52" y="187.73529411764707" text-anchor="end">50 M</text>
+<line x1="60" y1="132.47058823529412" x2="360" y2="132.47058823529412" stroke="rgba(45,49,66,.12)"/><text x="52" y="135.97058823529412" text-anchor="end">100 M</text>
+<line x1="60" y1="80.70588235294119" x2="360" y2="80.70588235294119" stroke="rgba(45,49,66,.12)"/><text x="52" y="84.20588235294119" text-anchor="end">150 M</text>
+<text x="69.4" y="254" text-anchor="middle">2</text><text x="135.0" y="254" text-anchor="middle">16</text><text x="210.0" y="254" text-anchor="middle">32</text><text x="360.0" y="254" text-anchor="middle">64</text>
+<line x1="69.4" y1="230.8" x2="360" y2="70.2" stroke="#5a6580" stroke-dasharray="5,4"/><polyline points="69.4,230.8 78.8,225.4 97.5,215.5 135.0,195.4 210.0,157.1 360.0,86.7" fill="none" stroke="#bf4520" stroke-width="2"/><circle cx="69.4" cy="230.8" r="3.5" fill="#bf4520"/><circle cx="78.8" cy="225.4" r="3.5" fill="#bf4520"/><circle cx="97.5" cy="215.5" r="3.5" fill="#bf4520"/><circle cx="135.0" cy="195.4" r="3.5" fill="#bf4520"/><circle cx="210.0" cy="157.1" r="3.5" fill="#bf4520"/><circle cx="360.0" cy="86.7" r="3.5" fill="#bf4520"/>
+<text x="210" y="272" text-anchor="middle">database elements</text>
+<text x="440" y="28" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">100% read</text>
+<line x1="440" y1="236" x2="740" y2="236" stroke="rgba(45,49,66,.12)"/><text x="432" y="239.5" text-anchor="end">0 M</text>
+<line x1="440" y1="185.71428571428572" x2="740" y2="185.71428571428572" stroke="rgba(45,49,66,.12)"/><text x="432" y="189.21428571428572" text-anchor="end">400 M</text>
+<line x1="440" y1="135.42857142857144" x2="740" y2="135.42857142857144" stroke="rgba(45,49,66,.12)"/><text x="432" y="138.92857142857144" text-anchor="end">800 M</text>
+<line x1="440" y1="85.14285714285714" x2="740" y2="85.14285714285714" stroke="rgba(45,49,66,.12)"/><text x="432" y="88.64285714285714" text-anchor="end">1200 M</text>
+<text x="449.4" y="254" text-anchor="middle">2</text><text x="515.0" y="254" text-anchor="middle">16</text><text x="590.0" y="254" text-anchor="middle">32</text><text x="740.0" y="254" text-anchor="middle">64</text>
+<line x1="449.4" y1="231.1" x2="740" y2="78.1" stroke="#5a6580" stroke-dasharray="5,4"/><polyline points="449.4,231.1 458.8,226.1 477.5,216.6 515.0,197.2 590.0,158.5 740.0,80.5" fill="none" stroke="#2e5aa8" stroke-width="2"/><circle cx="449.4" cy="231.1" r="3.5" fill="#2e5aa8"/><circle cx="458.8" cy="226.1" r="3.5" fill="#2e5aa8"/><circle cx="477.5" cy="216.6" r="3.5" fill="#2e5aa8"/><circle cx="515.0" cy="197.2" r="3.5" fill="#2e5aa8"/><circle cx="590.0" cy="158.5" r="3.5" fill="#2e5aa8"/><circle cx="740.0" cy="80.5" r="3.5" fill="#2e5aa8"/>
+<text x="590" y="272" text-anchor="middle">database elements</text>
+<line x1="60" y1="297" x2="84" y2="297" stroke="#2d3142" stroke-width="2"/><text x="92" y="300.5">measured</text><line x1="180" y1="297" x2="204" y2="297" stroke="#5a6580" stroke-dasharray="5,4"/><text x="212" y="300.5">linear from 2 elements</text><text x="440" y="300.5">transactions or selects per second</text>
+</g></svg>
+    </div>
+    <figcaption class="cap">Throughput as elements are added. The two panels use different vertical scales.</figcaption>
+  </figure>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Elements</th><th>Mixed, total per second</th><th>Mixed, per element</th><th>Selects, total per second</th><th>Selects, per element</th></tr></thead>
+    <tbody>
+      <tr data-no-i18n><td>2</td><td>5.0 M</td><td>2.50 M</td><td>39.2 M</td><td>19.62 M</td></tr>
+      <tr data-no-i18n><td>4</td><td>10.2 M</td><td>2.55 M</td><td>78.7 M</td><td>19.68 M</td></tr>
+      <tr data-no-i18n><td>8</td><td>19.8 M</td><td>2.48 M</td><td>154.4 M</td><td>19.30 M</td></tr>
+      <tr data-no-i18n><td>16</td><td>39.2 M</td><td>2.45 M</td><td>308.3 M</td><td>19.27 M</td></tr>
+      <tr data-no-i18n><td>32</td><td>76.2 M</td><td>2.38 M</td><td>616.8 M</td><td>19.28 M</td></tr>
+      <tr data-no-i18n><td>64</td><td>144.2 M</td><td>2.25 M</td><td>1236.7 M</td><td>19.32 M</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The per-element columns are our own division. They show how well the design scales:</p>
+  <div class="formula">$$\text{efficiency} = \frac{X_{64} / 64}{X_{2} / 2} \qquad \text{mixed: } \frac{2.25}{2.50} \approx 90\% \qquad \text{selects: } \frac{19.32}{19.62} \approx 98\%$$</div>
+  <ul class="tight">
+    <li><b>Adding hosts adds throughput, not speed.</b> The charts say nothing about latency. One query does not get faster with more elements.</li>
+    <li><b>Writes cost much more than reads.</b> With one write in five operations, each element handles about 8 times fewer operations than with reads alone.</li>
+    <li><b>The test suits the design.</b> TPTBM runs tiny operations on a single table. Transactions and joins that cross hosts will scale less well.</li>
+    <li><b>Some details are missing.</b> The data sheet does not state the K-safety value, the durability setting or how clients connected, so you can't reproduce the result or compare it fairly with another database.</li>
+  </ul>
+
+  <h3>What you give up</h3>
+  <p>Scaleout is not simply a bigger TimesTen Classic. In 22.1 it supports only static read-only cache groups, so there is no AWT, and XLA is a Classic feature. Its materialized views can't use <code>GROUP BY</code>. The order book above relies on all three, so it would need a redesign and not only a <code>DISTRIBUTE BY</code> clause.</p>
+  <p>If you need to split data today, with the supported product, the same ideas still apply in your own code: choose a key that keeps each transaction in one database, store related rows together, and copy small reference tables everywhere.</p>
+</section>
+
+<section>
+  <h2>Versions: check this before you choose</h2>
+  <p>Many articles still describe <b>TimesTen Scaleout</b>, a sharded grid across many hosts, and the free <b>Express Edition (XE)</b>. The release notes of version 26.1 (March 2026) list both as <b>desupported</b>. What remains is the single-database product, previously called TimesTen Classic, with replication and caching.</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Feature</th><th>22.1</th><th>26.1</th></tr></thead>
+    <tbody>
+      <tr><td>Classic database, cache groups, active standby pair</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td>Scaleout (sharded grid)</td><td>Yes</td><td>Desupported</td></tr>
+      <tr><td>Express Edition (free)</td><td>Yes</td><td>Desupported</td></tr>
+      <tr><td>JSON data type and SQL/JSON functions</td><td>No</td><td>Yes</td></tr>
+      <tr><td>Encryption of checkpoint and log files</td><td>No</td><td>Yes, AES-128/192/256</td></tr>
+      <tr><td>Oracle GoldenGate for cache refresh</td><td>As a separate feed, like a static read-only group</td><td>Built into autorefresh, static and dynamic</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>So for new systems, plan for one host's memory per database, and split the data in the application if you outgrow it.</p>
+</section>
+
+<section>
+  <h2>Pitfalls</h2>
+  <ul class="tight">
+    <li><b>Assuming a commit is on disk.</b> Check <code>DurableCommits</code> before you store money.</li>
+    <li><b>Running out of <code>PermSize</code>.</b> When the permanent region is full, inserts fail. Set an alert on usage, use aging, and leave headroom. You can increase the size at first connect but never shrink it.</li>
+    <li><b>Forgetting the RAM policy.</b> With the default policy the database is loaded on first use and can be unloaded when the last connection closes, so the next one waits for a full load. Use <code>manual</code> in production.</li>
+    <li><b>Checkpoints and logs on one slow disk.</b> Checkpoints produce bursts of writes that hold up durable commits. Use separate, fast storage.</li>
+    <li><b>Parsing SQL for each call.</b> At this speed, preparing a statement costs far more than running it. Prepare once and bind parameters.</li>
+    <li><b>Measuring over client/server and blaming the database.</b> Compare with a direct connection first.</li>
+    <li><b>Killing a process in direct mode carelessly.</b> It has the database mapped into its memory. Stop it cleanly and avoid <code>kill -9</code>, because a crash at the wrong moment can force the database to recover.</li>
+    <li><b>Expecting full Oracle compatibility.</b> The SQL and PL/SQL are close, not identical. Test your schema and queries early.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <ul class="tight">
+    <li><a href="https://docs.oracle.com/en/database/other-databases/timesten/26.1/introduction/uses-timesten.html">Uses for TimesTen</a> and the <a href="https://docs.oracle.com/database/timesten-18.1/TTCIN/casestudies.htm">18.1 version with cache scenarios</a></li>
+    <li><a href="https://docs.oracle.com/en/database/other-databases/timesten/22.1/introduction/timesten-connection-options.html">TimesTen connection options</a></li>
+    <li><a href="https://docs.oracle.com/en/database/other-databases/timesten/22.1/operations/durability-options.html">Durability options</a> and <a href="https://docs.oracle.com/database/timesten-18.1/TTREF/attribute.htm">connection attributes</a></li>
+    <li><a href="https://docs.oracle.com/en/database/other-databases/timesten/26.1/cache/cache-group-types.html">Cache group types</a> and <a href="https://docs.oracle.com/en/database/other-databases/timesten/26.1/cache/dynamic-cache-groups.html">dynamic cache groups</a></li>
+    <li><a href="https://docs.oracle.com/en/database/other-databases/timesten/22.1/replication/types-replication-schemes.html">Types of replication schemes</a></li>
+    <li><a href="https://docs.oracle.com/en/database/other-databases/timesten/22.1/sql-reference/create-index.html">CREATE INDEX</a> and <a href="https://docs.oracle.com/en/database/other-databases/timesten/22.1/sql-reference/create-materialized-view.html">CREATE MATERIALIZED VIEW</a>, for the order book</li>
+    <li><a href="https://docs.oracle.com/en/database/other-databases/timesten/26.1/release-notes/index.html">26.1 release notes</a> and the <a href="https://blogs.oracle.com/timesten/tt261-release-announcement">release announcement</a></li>
+    <li><a href="https://www.oracle.com/technetwork/database/database-technologies/timesten/overview/ds-timesten-scaleout-5022933.pdf">TimesTen Scaleout data sheet (2018)</a>, with the benchmark on page 5, and <a href="https://docs.oracle.com/en/database/other-databases/timesten/22.1/scaleout/defining-table-distribution-schemes.html">table distribution schemes</a></li>
+    <li><a href="https://oracle.com/docs/tech/ds-timesten-imdb-129255.pdf">TimesTen data sheet</a> and <a href="https://blogs.oracle.com/timesten/post/how-fast-is-timesten-xe">How fast is TimesTen XE?</a></li>
+  </ul>
+</section>
+
+</main>
+<script>
+(function () {
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const WAIT = { none: 5, disk: 105, two: 155 };   // illustrative microseconds
+  const SHOWN = 14;
+  const logEl = $('#log');
+  let mode = 'none', S;
+
+  // Every list is a prefix of the committed sequence, so one watermark each is enough.
+  function fresh() {
+    return { mem: [], next: 1, disk: 0, standby: 0, oracle: 0, ckpt: [0, 0], turn: 0, oracleUp: true, lost: 0, wait: 0 };
+  }
+  function say(t, cls) {
+    const li = document.createElement('li');
+    li.textContent = t; if (cls) li.className = cls;
+    logEl.appendChild(li); logEl.scrollTop = logEl.scrollHeight;
+  }
+  const last = () => S.mem.length ? S.mem[S.mem.length - 1] : 0;
+  const upTo = id => S.mem.filter(t => t <= id);
+  const safe = t => t <= S.disk || t <= S.standby;
+  const n = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+
+  function commit(k) {
+    for (let i = 0; i < k; i++) S.mem.push(S.next++);
+    S.wait = WAIT[mode];
+    if (mode === 'disk') S.disk = last();
+    if (mode === 'two') S.standby = last();
+    say('Committed ' + (k === 1 ? 'T' + last() : 'T' + (last() - k + 1) + ' to T' + last()) + ': ' +
+      { none: 'in the log buffer only.', disk: 'log written to disk first.', two: 'committed on the standby first.' }[mode],
+      mode === 'none' ? '' : 'good');
+    render();
+  }
+  function tick() {
+    const before = S.disk, sent = S.oracle;
+    S.disk = last(); S.standby = last();
+    if (S.oracleUp) S.oracle = last();
+    const f = upTo(S.disk).length - upTo(before).length, o = upTo(S.oracle).length - upTo(sent).length;
+    const back = S.mem.length - upTo(S.oracle).length;
+    say('100 ms: ' + n(f, 'commit') + ' flushed, ' + n(o, 'commit') + ' sent to Oracle.' +
+      (!S.oracleUp && back ? ' Oracle is down, ' + back + ' waiting.' : ''), !S.oracleUp && back ? 'bad' : 'info');
+    render();
+  }
+  function checkpoint() {
+    S.disk = last();                       // a checkpoint flushes the log buffer too
+    const i = S.turn; S.ckpt[i] = last(); S.turn = 1 - i;
+    say('Checkpoint written to file ' + 'AB'[i] + '. Log needed by neither file, the standby nor Oracle is purged.', 'info');
+    render();
+  }
+  function crash() {
+    const lost = S.mem.filter(t => !safe(t));
+    const viaStandby = S.standby > S.disk;
+    if (viaStandby) {
+      say('Crash. The standby is promoted with everything up to T' + S.standby + '.', 'info');
+    } else {
+      const best = Math.max(S.ckpt[0], S.ckpt[1]);
+      const redo = S.mem.filter(t => t > best && t <= S.disk).length;
+      say('Crash. Load the ' + (best ? 'checkpoint up to T' + best : 'initial checkpoint') + ', then replay ' + n(redo, 'commit') + ' from the log.', 'info');
+    }
+    S.mem = S.mem.filter(safe);
+    // After promotion the surviving copy is written to the new host's disk as well.
+    S.disk = last(); S.standby = last();
+    S.ckpt = S.ckpt.map(c => Math.min(c, last()));
+    S.lost += lost.length;
+    say(lost.length ? n(lost.length, 'committed transaction') + ' lost: ' + (lost.length > 1 ? 'T' + lost[0] + ' to T' + lost[lost.length - 1] : 'T' + lost[0]) + '. The application was told they succeeded.'
+      : 'Nothing lost.', lost.length ? 'bad' : 'good');
+    render();
+  }
+  function oracle() {
+    S.oracleUp = !S.oracleUp;
+    say(S.oracleUp ? 'Oracle is back. The backlog drains with the next 100 ms.' : 'Oracle is down. Commits continue; the log keeps what Oracle still needs.', S.oracleUp ? 'good' : 'bad');
+    render();
+  }
+
+  function chips(list) {
+    const cut = list.slice(-SHOWN), more = list.length - cut.length;
+    return '<div class="chips">' + (more ? '<span class="chip more">+' + more + '</span>' : '') +
+      cut.map(t => '<span class="chip' + (safe(t) ? '' : ' risk') + '">T' + t + '</span>').join('') + '</div>';
+  }
+  function place(name, sub, list, cls) {
+    return '<div class="place ' + (cls || '') + '"><b>' + name + '</b><small>' + sub + '</small>' + chips(list) + '</div>';
+  }
+  function render() {
+    const keep = Math.min(S.ckpt[0], S.ckpt[1], S.oracle, S.standby);
+    const range = c => c ? 'up to T' + c : 'empty';
+    $('#places').innerHTML =
+      place('Tables in memory', 'volatile · what queries see', S.mem, 'ram') +
+      place('Log buffer', 'volatile · not flushed yet', S.mem.filter(t => t > S.disk), 'ram') +
+      place('Log files', 'disk · not purged yet', S.mem.filter(t => t <= S.disk && t > keep)) +
+      '<div class="place"><b>Checkpoint files</b><small>disk · written in turns</small><span class="mono">A: ' + range(S.ckpt[0]) + '<br>B: ' + range(S.ckpt[1]) + '</span></div>' +
+      place('Standby', 'another host', upTo(S.standby)) +
+      place('Oracle Database', S.oracleUp ? 'AWT target · up' : 'AWT target · DOWN', upTo(S.oracle), S.oracleUp ? '' : 'off');
+    const risk = S.mem.filter(t => !safe(t)).length, back = S.mem.length - upTo(S.oracle).length;
+    const box = (v, l, bad) => '<div class="stt' + (bad ? ' bad' : '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
+    $('#stats').innerHTML = box(S.wait ? '~' + S.wait + ' µs' : '–', 'last commit waited') + box(risk, 'lost if it crashes now', risk) +
+      box(back, 'not in Oracle yet') + box(S.lost, 'lost so far', S.lost);
+  }
+  function reset() { S = fresh(); logEl.innerHTML = ''; say('Empty database. Commit something.', ''); render(); }
+
+  $$('[data-m]').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.m; $$('[data-m]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  const on = (a, f) => $('[data-act=' + a + ']').addEventListener('click', f);
+  on('c1', () => commit(1)); on('c5', () => commit(5)); on('tick', tick); on('ckpt', checkpoint);
+  on('ora', oracle); on('crash', crash); on('reset', reset);
+  reset();
+})();
+(function () {
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const pick = { os: 'B', op: 102, oq: 300 };
+  const logEl = $('#olog');
+  let book, nextId, stats;
+  const rank = o => o.side === 'S' ? o.price : -o.price;
+  const sideOf = s => book.filter(o => o.side === s).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+  function say(t, cls) {
+    const li = document.createElement('li');
+    li.textContent = t; if (cls) li.className = cls;
+    logEl.appendChild(li);
+  }
+  function submit(side, price, qty) {
+    logEl.innerHTML = '';
+    const id = nextId++, limit = side === 'B' ? price : -price, other = side === 'B' ? 'S' : 'B';
+    let left = qty, n = 1, cost = 0;
+    say('#' + id + ' ' + (side === 'B' ? 'BUY ' : 'SELL ') + qty + ' @ ' + price, 'info');
+    say('SELECT … FROM book … FOR UPDATE');
+    while (left > 0) {
+      const m = sideOf(other).find(o => rank(o) <= limit); n++;
+      if (!m) { say('SELECT FIRST 1 … → no match'); break; }
+      say('SELECT FIRST 1 … → #' + m.id + ', ' + m.qty + ' @ ' + m.price);
+      const fill = Math.min(left, m.qty);
+      say('INSERT INTO trade: ' + fill + ' @ ' + m.price, 'good'); n++;
+      if (fill === m.qty) { book = book.filter(o => o !== m); say('DELETE book_order #' + m.id); }
+      else { m.qty -= fill; say('UPDATE book_order #' + m.id + ', ' + m.qty + ' left'); }
+      n++; left -= fill; cost += fill * m.price;
+    }
+    if (left > 0) { book.push({ id: id, side: side, price: price, qty: left }); n++; say('INSERT INTO book_order #' + id + ': ' + left + ' @ ' + price); }
+    say('COMMIT');
+    const done = qty - left;
+    stats = { n: n, done: done, avg: done ? (cost / done).toFixed(2) : '–' };
+    render();
+  }
+  function cancel(id) {
+    book = book.filter(o => o.id !== id);
+    logEl.innerHTML = '';
+    say('Cancel #' + id, 'info'); say('SELECT … FROM book … FOR UPDATE'); say('DELETE book_order #' + id); say('COMMIT');
+    stats = { n: 2, done: 0, avg: '–' };
+    render();
+  }
+  function table(title, list) {
+    return '<h4 class="ob-h">' + title + '</h4><div class="ob">' + (list.length ? list.map((o, i) =>
+      '<button type="button" class="ob-o ' + (o.side === 'B' ? 'buy' : 'sell') + '" data-cancel="' + o.id + '" aria-label="Cancel order ' + o.id + '"><span>' + (i + 1) + '</span><b>' + o.price + '</b><span>' + o.qty + '</span><span>#' + o.id + '</span></button>').join('') : '<span class="ob-e">empty</span>') + '</div>';
+  }
+  function render() {
+    const asks = sideOf('S'), bids = sideOf('B');
+    $('#obook').innerHTML = '<div class="ob-2"><div>' + table('Bids · priority, price, qty, id', bids) + '</div><div>' + table('Asks · priority, price, qty, id', asks) + '</div></div>';
+    $$('[data-cancel]').forEach(b => b.addEventListener('click', () => cancel(+b.dataset.cancel)));
+    const box = (v, l) => '<div class="stt"><b>' + v + '</b><span>' + l + '</span></div>';
+    $('#ostats').innerHTML = box((bids[0] ? bids[0].price : '–') + ' / ' + (asks[0] ? asks[0].price : '–'), 'best bid / ask') +
+      box(stats.n ? stats.n + ' · ~' + stats.n * 5 + ' µs' : '–', 'SQL statements') + box(stats.done, 'filled') + box(stats.avg, 'average price');
+  }
+  function reset() {
+    book = [['S', 101, 200], ['S', 101, 100], ['S', 102, 300], ['B', 100, 200], ['B', 99, 400]].map((o, i) => ({ id: i + 1, side: o[0], price: o[1], qty: o[2] }));
+    nextId = 6; stats = { n: 0, done: 0, avg: '–' };
+    logEl.innerHTML = ''; say('Submit an order to see its transaction.');
+    render();
+  }
+  ['os', 'op', 'oq'].forEach(k => $$('[data-' + k + ']').forEach(b => b.addEventListener('click', () => {
+    pick[k] = k === 'os' ? b.dataset[k] : +b.dataset[k];
+    $$('[data-' + k + ']').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  })));
+  $('[data-act=osend]').addEventListener('click', () => submit(pick.os, pick.op, pick.oq));
+  $('[data-act=oreset]').addEventListener('click', reset);
+  reset();
+})();
+document.addEventListener('DOMContentLoaded', function () {
+  renderMathInElement(document.body, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '$', right: '$', display: false }
+    ],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
