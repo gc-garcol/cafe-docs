@@ -1,0 +1,714 @@
+{
+ "@title": {
+  "en": "Oracle TxEventQ",
+  "vi": "Oracle TxEventQ"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về mục Engineering"
+ },
+ "hl35qzn": {
+  "en": "Engineering · Databases",
+  "vi": "Engineering · Databases"
+ },
+ "lfyzn2f": {
+  "en": "Oracle TxEventQ",
+  "vi": "Oracle TxEventQ"
+ },
+ "2zqkw29j": {
+  "en": "Transactional Event Queues (TxEventQ) are message queues that live inside Oracle Database. You send a message in the same transaction that changes your tables, so both happen or neither does. This page covers what they are used for, what that guarantee really protects, how ordering and retries work, and when Kafka is still the better choice.",
+  "vi": "Transactional Event Queues (TxEventQ) là hàng đợi message nằm ngay trong Oracle Database. Bạn gửi message trong cùng transaction sửa các bảng, nên hoặc cả hai cùng xảy ra, hoặc không có gì xảy ra. Trang này nói về các use case, lời cam kết ấy bảo vệ được đến đâu, thứ tự và retry hoạt động thế nào, và khi nào Kafka vẫn hợp hơn."
+ },
+ "1ri6cga": {
+  "en": "What it is",
+  "vi": "TxEventQ là gì"
+ },
+ "kyftc67o": {
+  "en": "A producer <b>enqueues</b> a message, a consumer <b>dequeues</b> it. The queue is stored in partitioned tables that Oracle creates and cleans up for you, with a memory cache in front. There is no broker to install: if you run Oracle Database, the queue is already there, at no extra charge.",
+  "vi": "Producer <b>enqueue</b> message vào, consumer <b>dequeue</b> message ra. Hàng đợi được lưu trong các bảng chia partition mà Oracle tự tạo và tự dọn, phía trước có thêm một lớp cache trong bộ nhớ. Không phải cài broker nào cả: đã chạy Oracle Database thì hàng đợi có sẵn ở đó, không tính thêm phí."
+ },
+ "16wgsjvf": {
+  "en": "One transaction",
+  "vi": "Chung một transaction"
+ },
+ "l1ohes3g": {
+  "en": "An enqueue or a dequeue is part of your database transaction, next to your inserts and updates. One <code>COMMIT</code> covers all of it.",
+  "vi": "Enqueue hay dequeue đều là một phần của database transaction, nằm cạnh các lệnh insert và update của bạn. Một lệnh <code>COMMIT</code> chốt tất cả."
+ },
+ "18phvo2e": {
+  "en": "Queue or topic",
+  "vi": "Queue hoặc topic"
+ },
+ "171kowo3n": {
+  "en": "A single-consumer queue gives each message to one worker. A multi-consumer queue gives every subscriber its own copy, like a topic.",
+  "vi": "Với queue single-consumer, mỗi message chỉ đến tay một worker. Với queue multi-consumer, mỗi subscriber nhận một bản riêng, giống như topic."
+ },
+ "1lsvojud": {
+  "en": "Event streams",
+  "vi": "Event stream"
+ },
+ "ypfynl3l": {
+  "en": "A queue is split into streams so that many sessions can work in parallel. Order is kept inside a stream, as in a Kafka partition.",
+  "vi": "Một queue được chia thành nhiều stream để nhiều session làm việc song song. Thứ tự được giữ trong từng stream, giống partition của Kafka."
+ },
+ "plys1j3r": {
+  "en": "Every subscriber gets every message, from all the streams, and reads at its own pace. A slow analytics job does not hold back shipping.",
+  "vi": "Subscriber nào cũng nhận đủ mọi message từ tất cả các stream, và đọc theo nhịp của mình. Job analytics có chậm thì bộ phận giao hàng cũng không phải chờ."
+ },
+ "1qz1671p": {
+  "en": "Where the name comes from",
+  "vi": "Tên gọi từ đâu ra"
+ },
+ "8n9duk92": {
+  "en": "Oracle has had <b>Advanced Queuing (AQ)</b> since the late 1990s. A partitioned version arrived in 12c as <i>AQ sharded queues</i>, and in 21c it was renamed <b>Transactional Event Queues</b>. You will also meet the short form <b>TEQ</b>, and many parameters and views still say \"shard\" where the manuals now say \"event stream\". They mean the same thing.",
+  "vi": "Oracle có <b>Advanced Queuing (AQ)</b> từ cuối thập niên 1990. Bản chia partition ra đời ở 12c với tên <i>AQ sharded queues</i>, đến 21c thì đổi thành <b>Transactional Event Queues</b>. Bạn cũng sẽ gặp tên viết tắt <b>TEQ</b>, và nhiều tham số, view vẫn ghi \"shard\" trong khi tài liệu giờ gọi là \"event stream\". Hai từ này chỉ cùng một thứ."
+ },
+ "1bhxu2h9": {
+  "en": "Use cases",
+  "vi": "Use case"
+ },
+ "mtdlz63k": {
+  "en": "It fits best when the data that causes an event is already in Oracle, and losing or inventing an event would cost you something.",
+  "vi": "TxEventQ hợp nhất khi dữ liệu sinh ra event vốn đã nằm trong Oracle, và việc mất event hay có event \"ma\" sẽ khiến bạn trả giá."
+ },
+ "12hzho4n": {
+  "en": "Events between services",
+  "vi": "Event giữa các service"
+ },
+ "7gfzhg4f": {
+  "en": "An order is placed, then shipping, email and analytics react. Commit the order and the event together, and no service hears about an order that does not exist.",
+  "vi": "Có đơn hàng mới thì bộ phận giao hàng, email và analytics cùng phản ứng. Commit đơn hàng chung với event thì không service nào nghe tin về một đơn không tồn tại."
+ },
+ "xxlsfh1k": {
+  "en": "<b>Setup:</b> multi-consumer queue, one subscriber per service.",
+  "vi": "<b>Cấu hình:</b> queue multi-consumer, mỗi service là một subscriber."
+ },
+ "13ael7bf": {
+  "en": "Background jobs",
+  "vi": "Job chạy nền"
+ },
+ "1wlzyvk49": {
+  "en": "The web request saves the data and queues the slow part: a PDF, a report, a call to a partner. Workers take jobs in parallel and never take the same one.",
+  "vi": "Web request lưu dữ liệu rồi đẩy phần chậm vào queue: tạo PDF, chạy báo cáo, gọi sang đối tác. Các worker lấy job song song mà không bao giờ lấy trùng nhau."
+ },
+ "7kc3xn1i": {
+  "en": "<b>Setup:</b> single-consumer queue, several worker sessions.",
+  "vi": "<b>Cấu hình:</b> queue single-consumer, nhiều session làm worker."
+ },
+ "ygooa3e": {
+  "en": "Workflow steps",
+  "vi": "Các bước của workflow"
+ },
+ "13wl1r84a": {
+  "en": "Each step dequeues its input, updates the tables and enqueues the next step, all in one transaction. A crash puts the work back at the last finished step.",
+  "vi": "Mỗi bước dequeue đầu vào, cập nhật bảng rồi enqueue cho bước sau, tất cả trong một transaction. Nếu crash, công việc quay về đúng bước hoàn thành gần nhất."
+ },
+ "1mq410b1f": {
+  "en": "<b>Setup:</b> one queue per step, with an exception queue.",
+  "vi": "<b>Cấu hình:</b> mỗi bước một queue, kèm exception queue."
+ },
+ "9a9yudw": {
+  "en": "Something that must happen later",
+  "vi": "Việc phải làm sau một lúc"
+ },
+ "yx4odt3v": {
+  "en": "\"Cancel this order if it is not paid in 15 minutes.\" Enqueue the check now with a delay of 900 seconds. No scheduler has to scan the table.",
+  "vi": "\"Hủy đơn này nếu 15 phút nữa chưa thanh toán.\" Enqueue việc kiểm tra ngay bây giờ với delay 900 giây. Không cần scheduler nào quét bảng."
+ },
+ "9mjbqqy": {
+  "en": "<b>Setup:</b> the <code>delay</code> message property.",
+  "vi": "<b>Cấu hình:</b> thuộc tính <code>delay</code> của message."
+ },
+ "7srqxy11": {
+  "en": "Bank notifications and one-time codes",
+  "vi": "Thông báo ngân hàng và mã OTP"
+ },
+ "224xz53f": {
+  "en": "The debit and the request to notify the customer commit together. The code expires by itself if nobody picks it up in time.",
+  "vi": "Lệnh trừ tiền và yêu cầu báo cho khách được commit cùng nhau. Mã OTP tự hết hạn nếu không ai lấy ra kịp."
+ },
+ "1j5b0ds1f": {
+  "en": "<b>Setup:</b> the <code>expiration</code> message property, in seconds.",
+  "vi": "<b>Cấu hình:</b> thuộc tính <code>expiration</code> của message, tính bằng giây."
+ },
+ "1pm2uklp": {
+  "en": "A safe exit towards Kafka",
+  "vi": "Lối ra an toàn sang Kafka"
+ },
+ "lei8w73p": {
+  "en": "The company uses Kafka, but this service's data is in Oracle. Enqueue locally, and let Kafka Connect carry the events to the cluster.",
+  "vi": "Công ty dùng Kafka, nhưng dữ liệu của service này lại nằm trong Oracle. Bạn enqueue tại chỗ, rồi để Kafka Connect chuyển event sang cluster."
+ },
+ "1lahtky11": {
+  "en": "<b>Setup:</b> the TxEventQ source connector.",
+  "vi": "<b>Cấu hình:</b> source connector của TxEventQ."
+ },
+ "kpzg5zi": {
+  "en": "When not to use it",
+  "vi": "Khi nào không nên dùng"
+ },
+ "1rzdrmi3r": {
+  "en": "<b>Your data is not in Oracle.</b> The main benefit is the shared transaction. Without it you are paying for an Oracle licence to run a queue.",
+  "vi": "<b>Dữ liệu của bạn không nằm trong Oracle.</b> Lợi ích chính là dùng chung transaction. Không có nó thì bạn đang trả tiền license Oracle chỉ để chạy một hàng đợi."
+ },
+ "388y9e4j": {
+  "en": "<b>Very large event streams,</b> such as clickstreams or telemetry that many teams replay. They would compete with your business transactions for CPU, memory and storage.",
+  "vi": "<b>Luồng event rất lớn,</b> như clickstream hay telemetry mà nhiều team cùng đọc lại. Chúng sẽ tranh CPU, bộ nhớ và ổ đĩa với các giao dịch nghiệp vụ."
+ },
+ "h0i4ah2y": {
+  "en": "<b>You need the Kafka ecosystem:</b> Kafka Streams, ksqlDB, hundreds of connectors, or clients in many languages.",
+  "vi": "<b>Bạn cần hệ sinh thái Kafka:</b> Kafka Streams, ksqlDB, hàng trăm connector, hoặc client cho nhiều ngôn ngữ."
+ },
+ "105q7aw2q": {
+  "en": "<b>Services must survive a database outage independently.</b> When the database is down, so is the queue.",
+  "vi": "<b>Các service phải sống được khi database sập.</b> Database ngừng thì queue cũng ngừng theo."
+ },
+ "1k477a91b": {
+  "en": "The problem it removes: two systems, one change",
+  "vi": "Vấn đề được giải quyết: một thay đổi, hai hệ thống"
+ },
+ "187dwxj6x": {
+  "en": "Save an order in the database, then send an event to a broker. These are two separate commits, and a process can die between them. This is called the <b>dual write</b> problem. The lab below places one order at a time and breaks things at the worst moment.",
+  "vi": "Lưu đơn hàng vào database, rồi gửi event sang broker. Đó là hai lần commit tách rời, và process có thể chết ở giữa. Người ta gọi đây là vấn đề <b>dual write</b>. Lab dưới đây đặt từng đơn một và gây lỗi đúng vào lúc tệ nhất."
+ },
+ "1khw4h5p": {
+  "en": "How to use this simulator",
+  "vi": "Cách dùng mô phỏng"
+ },
+ "itun7i20": {
+  "en": "Choose how the event is sent, and what goes wrong. Press <b>Place an order</b>.",
+  "vi": "Chọn cách gửi event và chọn chỗ bị lỗi. Bấm <b>Đặt một đơn</b>."
+ },
+ "rontd23b": {
+  "en": "Compare the three columns. Every order should have exactly one shipment. An orange chip has no match or is there twice.",
+  "vi": "So sánh ba cột. Mỗi đơn hàng phải có đúng một lần giao. Ô màu cam là thứ không có cặp, hoặc bị lặp lại."
+ },
+ "1wr0yu35": {
+  "en": "Press <b>Try every failure</b> to run all four situations for the chosen design, then do the same for the other designs.",
+  "vi": "Bấm <b>Thử mọi kiểu lỗi</b> để chạy cả bốn tình huống cho thiết kế đang chọn, rồi làm lại với các thiết kế khác."
+ },
+ "1w1cxp35": {
+  "en": "Lab 1",
+  "vi": "Lab 1"
+ },
+ "xde63mo": {
+  "en": "One order, one shipment?",
+  "vi": "Một đơn, một lần giao?"
+ },
+ "1w1u657e": {
+  "en": "Place an order",
+  "vi": "Đặt một đơn"
+ },
+ "bs4qrvh": {
+  "en": "Try every failure",
+  "vi": "Thử mọi kiểu lỗi"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Làm lại"
+ },
+ "1kntqq64f": {
+  "en": "The consumer writes a SHIPMENTS row in the same Oracle Database and has no duplicate check. With Kafka, its database commit and its offset commit are separate.",
+  "vi": "Consumer ghi một dòng SHIPMENTS vào cùng Oracle Database và không kiểm tra trùng. Với Kafka, commit database và commit offset là hai việc tách rời."
+ },
+ "1vgl45sj": {
+  "en": "What you should see",
+  "vi": "Bạn sẽ thấy gì"
+ },
+ "1sivvfz6": {
+  "en": "Design",
+  "vi": "Thiết kế"
+ },
+ "1wnu8jbc": {
+  "en": "Sender crash",
+  "vi": "Bên gửi crash"
+ },
+ "qs4nvae": {
+  "en": "Consumer crash",
+  "vi": "Consumer crash"
+ },
+ "1wk27uh": {
+  "en": "What you must add",
+  "vi": "Bạn phải làm thêm"
+ },
+ "15oe6ufh": {
+  "en": "<b>Commit, then send</b>",
+  "vi": "<b>Commit rồi mới gửi</b>"
+ },
+ "6dw03310": {
+  "en": "The order exists, but nobody is told",
+  "vi": "Có đơn hàng nhưng không ai được báo"
+ },
+ "1amats8d": {
+  "en": "Shipped twice",
+  "vi": "Giao hai lần"
+ },
+ "jxmu28y": {
+  "en": "Some job that finds missing events",
+  "vi": "Một job đi tìm các event bị thiếu"
+ },
+ "1q97pvxh": {
+  "en": "<b>Send, then commit</b>",
+  "vi": "<b>Gửi rồi mới commit</b>"
+ },
+ "hp41es17": {
+  "en": "A shipment for an order that does not exist",
+  "vi": "Giao hàng cho một đơn không tồn tại"
+ },
+ "1dp10dln": {
+  "en": "Nothing fixes this well",
+  "vi": "Không có cách chữa nào ổn"
+ },
+ "1nka15s6": {
+  "en": "<b>Outbox</b>",
+  "vi": "<b>Outbox</b>"
+ },
+ "12blmzvv": {
+  "en": "Not lost, but may be sent twice",
+  "vi": "Không mất, nhưng có thể bị gửi hai lần"
+ },
+ "1jm84381f": {
+  "en": "An outbox table, a relay and an idempotent consumer",
+  "vi": "Bảng outbox, một relay và consumer idempotent"
+ },
+ "1rmr6bi8": {
+  "en": "<b>TxEventQ</b>",
+  "vi": "<b>TxEventQ</b>"
+ },
+ "1jpel3p12": {
+  "en": "Neither the order nor the event exists",
+  "vi": "Không có cả đơn lẫn event"
+ },
+ "154zivw19": {
+  "en": "The dequeue is undone, so the message returns",
+  "vi": "Dequeue bị hoàn tác nên message quay lại"
+ },
+ "6pxkjn1c": {
+  "en": "Nothing, while all effects stay in this database",
+  "vi": "Không gì cả, miễn là mọi tác động nằm trong database này"
+ },
+ "4qzv8c7s": {
+  "en": "An outbox is the usual cure: write the event to a table in the same transaction, and let a relay publish it. TxEventQ is close to an outbox that Oracle runs for you, except that consumers can read it directly. The pattern itself is explained in <a href=\"../../trading-systems/securities-trading-system/securities-trading-system.html\">Inside a Securities Trading System</a>.",
+  "vi": "Cách chữa quen thuộc là outbox: ghi event vào một bảng trong cùng transaction, rồi để relay gửi đi. TxEventQ gần giống một outbox do Oracle vận hành hộ, chỉ khác là consumer đọc thẳng từ đó được. Bản thân pattern này được giải thích trong <a href=\"../../trading-systems/securities-trading-system/securities-trading-system.html\">Inside a Securities Trading System</a>."
+ },
+ "1jua7ouq": {
+  "en": "What \"exactly once\" covers",
+  "vi": "\"Exactly once\" đúng đến đâu"
+ },
+ "56bkk1as": {
+  "en": "Oracle advertises exactly-once delivery. It is true in a precise sense: the dequeue and the consumer's changes commit together <b>in the same database</b>. It stops being true the moment the consumer does something outside, such as calling a payment API or sending an email. If the consumer sends the email and then crashes before its commit, the message comes back and the email goes out again.",
+  "vi": "Oracle quảng cáo là giao message exactly-once. Điều đó đúng theo một nghĩa rất cụ thể: dequeue và các thay đổi của consumer được commit cùng nhau <b>trong cùng một database</b>. Nó hết đúng ngay khi consumer làm gì đó ở bên ngoài, như gọi API thanh toán hay gửi email. Nếu consumer gửi email xong rồi crash trước khi commit, message sẽ quay lại và email được gửi thêm lần nữa."
+ },
+ "1eyqxd036": {
+  "en": "The transaction protects rows, not the outside world. For outside calls, send an idempotency key with the request.",
+  "vi": "Transaction bảo vệ các dòng dữ liệu, không bảo vệ thế giới bên ngoài. Khi gọi ra ngoài, hãy gửi kèm idempotency key."
+ },
+ "1dotgblq": {
+  "en": "Event streams and ordering",
+  "vi": "Event stream và thứ tự"
+ },
+ "1jeyb1961": {
+  "en": "With one stream, the whole queue has one order, but the work can't spread well. With several streams, sessions work side by side and order holds only <b>within</b> a stream. So the question is which stream a message goes to.",
+  "vi": "Chỉ có một stream thì cả queue có một thứ tự duy nhất, nhưng khó chia việc. Có nhiều stream thì các session làm song song, còn thứ tự chỉ được giữ <b>bên trong</b> từng stream. Vậy câu hỏi là message sẽ vào stream nào."
+ },
+ "1027h5f55": {
+  "en": "<b>By session (the default):</b> a session is bound to one stream at its first enqueue and stays there. Two events about the same order, sent by two web servers, can land in different streams.",
+  "vi": "<b>Theo session (mặc định):</b> session được gắn với một stream ở lần enqueue đầu tiên rồi ở yên đó. Hai event của cùng một đơn, gửi từ hai web server, có thể rơi vào hai stream khác nhau."
+ },
+ "1afj1653v": {
+  "en": "<b>By key:</b> set <code>KEY_BASED_ENQUEUE</code> to 1 and give each message a key, such as the order number. All messages with that key go to the same stream.",
+  "vi": "<b>Theo key:</b> đặt <code>KEY_BASED_ENQUEUE</code> bằng 1 và gắn cho mỗi message một key, ví dụ mã đơn hàng. Mọi message cùng key sẽ vào cùng một stream."
+ },
+ "2bmv1z5l": {
+  "en": "Routing by key is only half of it. Set <code>STICKY_DEQUEUE</code> to 1 as well, so that a consumer session stays on one stream. Otherwise two sessions could work on the same stream at once and overtake each other.",
+  "vi": "Định tuyến theo key mới là một nửa. Hãy đặt cả <code>STICKY_DEQUEUE</code> bằng 1 để mỗi session consumer bám vào một stream. Nếu không, hai session có thể cùng xử lý một stream và vượt mặt nhau."
+ },
+ "k0h1zn3z": {
+  "en": "Four orders, A to D, each send three events: 1 placed, 2 paid, 3 shipped. Press <b>Next round</b>: each stream's consumer handles one event per round.",
+  "vi": "Bốn đơn A đến D, mỗi đơn gửi ba event: 1 là đặt hàng, 2 là thanh toán, 3 là giao hàng. Bấm <b>Vòng tiếp theo</b>: consumer của mỗi stream xử lý một event mỗi vòng."
+ },
+ "bfhjws2x": {
+  "en": "Look for an orange event. It was handled before, or at the same time as, the step that should come first.",
+  "vi": "Tìm event màu cam. Nó được xử lý trước, hoặc cùng lúc với, bước đáng lẽ phải xong trước."
+ },
+ "11at5vp2c": {
+  "en": "Switch to routing by key, then to a single stream, and compare the number of rounds.",
+  "vi": "Chuyển sang định tuyến theo key, rồi sang một stream, và so sánh số vòng."
+ },
+ "1wbcje25": {
+  "en": "Lab 2",
+  "vi": "Lab 2"
+ },
+ "dml0mzj": {
+  "en": "Order against speed",
+  "vi": "Thứ tự đổi lấy tốc độ"
+ },
+ "1x5mlb4a": {
+  "en": "Next round",
+  "vi": "Vòng tiếp theo"
+ },
+ "pev431e": {
+  "en": "Run to the end",
+  "vi": "Chạy đến hết"
+ },
+ "1m7e7kc2p": {
+  "en": "Simplified: three web sessions take turns sending, and every event takes the same time to handle.",
+  "vi": "Đã đơn giản hóa: ba web session thay phiên nhau gửi, và event nào cũng tốn thời gian xử lý như nhau."
+ },
+ "1bwilai6u": {
+  "en": "By key takes six rounds, not four, because orders A and D share a stream. That is a <b>hot stream</b>, the same problem as a hot Kafka partition. Choose a key with many different values, and never one that dominates, such as a country or a big customer.",
+  "vi": "Định tuyến theo key mất sáu vòng chứ không phải bốn, vì đơn A và D nằm chung một stream. Đó là <b>hot stream</b>, giống hệt chuyện hot partition của Kafka. Hãy chọn key có thật nhiều giá trị khác nhau, và tránh key mà một giá trị chiếm phần lớn, như quốc gia hay một khách hàng lớn."
+ },
+ "1uwim037d": {
+  "en": "The <code>SHARD_NUM</code> parameter sets the number of streams. The default is 5 per instance, and with key-based routing the number counts for the whole cluster. <code>KEY_BASED_ENQUEUE</code> and <code>STICKY_DEQUEUE</code> can't be switched off once they are on, so decide before the queue goes live.",
+  "vi": "Tham số <code>SHARD_NUM</code> quy định số stream. Mặc định là 5 cho mỗi instance, còn khi định tuyến theo key thì con số này tính cho cả cluster. <code>KEY_BASED_ENQUEUE</code> và <code>STICKY_DEQUEUE</code> đã bật thì không tắt được, nên hãy quyết định trước khi đưa queue vào chạy thật."
+ },
+ "k0ryjkh": {
+  "en": "Life of a message",
+  "vi": "Vòng đời của một message"
+ },
+ "6r5amr30": {
+  "en": "A message enqueued with a delay starts in \"Waiting\". A message that expires goes to the exception queue too.",
+  "vi": "Message được enqueue kèm delay sẽ bắt đầu ở \"Waiting\". Message hết hạn cũng đi vào exception queue."
+ },
+ "1nhygzwr": {
+  "en": "Retries and poison messages",
+  "vi": "Retry và poison message"
+ },
+ "q1lmp96n": {
+  "en": "A rollback after a dequeue adds one to the message's retry count. When the count is <b>greater than</b> <code>max_retries</code>, the message moves to the exception queue, which is Oracle's dead-letter queue. A message that always fails is therefore delivered",
+  "vi": "Mỗi lần rollback sau khi dequeue, retry count của message tăng thêm một. Khi con số này <b>lớn hơn</b> <code>max_retries</code>, message chuyển sang exception queue, tức là dead-letter queue của Oracle. Vì vậy một message luôn lỗi sẽ được giao"
+ },
+ "133983r7w": {
+  "en": "times: six times with <code>max_retries =&gt; 5</code>. There is a trap here. If the server process is killed or the instance aborts, the retry count does <b>not</b> go up. A message that kills its session on every attempt would come back forever, so watch for the same message ID appearing again and again.",
+  "vi": "lần: sáu lần nếu <code>max_retries =&gt; 5</code>. Có một cái bẫy ở đây. Nếu server process bị kill hoặc instance abort, retry count <b>không</b> tăng. Một message lần nào cũng làm chết session sẽ quay lại mãi, nên hãy để ý khi cùng một message ID cứ xuất hiện liên tục."
+ },
+ "bm0ork": {
+  "en": "Retention and replay",
+  "vi": "Retention và đọc lại"
+ },
+ "uvczblag": {
+  "en": "By default a message can be removed as soon as every subscriber has dequeued it. Set <code>retention_time</code> to keep it longer. A subscriber can then <b>seek</b> back to a point in time, or to a message, and read again, for example after fixing a bug. The clock starts when the last subscriber has read the message, so a subscriber that has stopped reading makes the queue grow without limit.",
+  "vi": "Mặc định, message có thể bị xóa ngay khi mọi subscriber đã dequeue. Đặt <code>retention_time</code> để giữ lâu hơn. Khi đó subscriber có thể <b>seek</b> về một thời điểm hoặc một message rồi đọc lại, chẳng hạn sau khi sửa xong bug. Đồng hồ chỉ bắt đầu chạy khi subscriber cuối cùng đã đọc message, nên một subscriber ngừng đọc sẽ làm queue phình ra không giới hạn."
+ },
+ "4i14pt37": {
+  "en": "Retained messages live in database storage, and that adds up. For 500 messages per second of 2 KB, kept for 7 days:",
+  "vi": "Message được giữ lại nằm trong ổ đĩa của database, và cộng dồn rất nhanh. Với 500 message mỗi giây, mỗi message 2 KB, giữ 7 ngày:"
+ },
+ "qv807v3e": {
+  "en": "That is before redo, backups and the copy on a standby database. For long history, send the events to a data lake instead.",
+  "vi": "Đó là chưa tính redo, backup và bản sao trên standby database. Nếu cần lịch sử dài, hãy chuyển event sang data lake."
+ },
+ "1ir0f8yk": {
+  "en": "An example in PL/SQL",
+  "vi": "Ví dụ bằng PL/SQL"
+ },
+ "1fdv7oo30": {
+  "en": "Create the queue, set its parameters, and only then start it. A new queue accepts nothing until <code>START_QUEUE</code>.",
+  "vi": "Tạo queue, đặt tham số, rồi mới start. Queue mới tạo không nhận gì cho đến khi bạn gọi <code>START_QUEUE</code>."
+ },
+ "117o0oe30": {
+  "en": "Add subscribers before producers start: a new subscriber only receives messages enqueued after it was added.",
+  "vi": "Hãy thêm subscriber trước khi producer bắt đầu chạy: subscriber mới chỉ nhận những message được enqueue sau khi nó được thêm vào."
+ },
+ "z5nt8zx": {
+  "en": "Producer: the order and its event",
+  "vi": "Producer: đơn hàng và event của nó"
+ },
+ "qdfrcf10": {
+  "en": "Consumer: the message and its effect",
+  "vi": "Consumer: message và kết quả xử lý"
+ },
+ "1d8gij17j": {
+  "en": "Keep <code>visibility</code> at its default, <code>ON_COMMIT</code>. With <code>IMMEDIATE</code> the enqueue or dequeue runs in its own transaction, and the guarantee this page is about is gone. The PL/SQL here follows the manuals but was not run for this page, and <code>log_error</code> is a procedure you write yourself.",
+  "vi": "Giữ nguyên <code>visibility</code> ở giá trị mặc định <code>ON_COMMIT</code>. Với <code>IMMEDIATE</code>, enqueue hay dequeue chạy trong transaction riêng, và lời cam kết mà cả trang này nói tới không còn nữa. Đoạn PL/SQL ở đây viết theo tài liệu của Oracle nhưng chưa được chạy thử, còn <code>log_error</code> là procedure bạn tự viết."
+ },
+ "1khxv2910": {
+  "en": "Kafka clients without a Kafka broker",
+  "vi": "Dùng Kafka client mà không cần Kafka broker"
+ },
+ "p096k59l": {
+  "en": "<b>OKafka</b> is Oracle's implementation of the Kafka Java client API. The producer and consumer code looks like Kafka, but it connects to the database listener over JDBC, and a topic is a TxEventQ. The part Kafka can't give you is <code>getDBConnection()</code>. It returns the JDBC connection that the producer itself uses, so your SQL joins the same transaction.",
+  "vi": "<b>OKafka</b> là bản Kafka Java client API do Oracle viết. Code producer và consumer trông giống Kafka, nhưng kết nối đến listener của database qua JDBC, và mỗi topic là một TxEventQ. Thứ mà Kafka không cho bạn được là <code>getDBConnection()</code>. Hàm này trả về chính JDBC connection mà producer đang dùng, nên SQL của bạn nằm trong cùng transaction."
+ },
+ "mnlm0p19": {
+  "en": "Before you plan a migration, know the limits:",
+  "vi": "Trước khi lên kế hoạch chuyển sang, hãy biết các giới hạn:"
+ },
+ "edadbc2h": {
+  "en": "Only part of the Kafka API is covered, and only the Java client. Test every call you use.",
+  "vi": "Chỉ hỗ trợ một phần Kafka API, và chỉ có Java client. Hãy test từng hàm bạn dùng."
+ },
+ "6pgw1t4n": {
+  "en": "Create the topic with <code>DBMS_AQADM.CREATE_DATABASE_KAFKA_TOPIC</code> or the OKafka admin client. An OKafka consumer can't read other queues. Topic names must be in upper case.",
+  "vi": "Tạo topic bằng <code>DBMS_AQADM.CREATE_DATABASE_KAFKA_TOPIC</code> hoặc admin client của OKafka. Consumer của OKafka không đọc được các queue khác. Tên topic phải viết hoa."
+ },
+ "dny20s4r": {
+  "en": "<code>commitSync</code> commits the database transaction with everything consumed so far. Committing to a chosen offset is not supported in 23ai, and <code>commitAsync</code> is really synchronous.",
+  "vi": "<code>commitSync</code> commit luôn database transaction cùng mọi thứ đã đọc tới lúc đó. Bản 23ai không hỗ trợ commit đến một offset tùy chọn, còn <code>commitAsync</code> thực chất vẫn là đồng bộ."
+ },
+ "16vjw645d": {
+  "en": "If other teams need the events in a real Kafka cluster, use the <b>Kafka Connect</b> source and sink connectors. That bridge is a second system again, so make the consumers on the far side idempotent.",
+  "vi": "Nếu các team khác cần event trong một Kafka cluster thật, hãy dùng source và sink connector của <b>Kafka Connect</b>. Cây cầu đó lại là một hệ thống thứ hai, nên consumer ở phía bên kia phải idempotent."
+ },
+ "6w2aba78": {
+  "en": "Other clients include JMS, Python, Node.js, C and .NET, plus REST through Oracle REST Data Services. Support differs by payload type and driver: TxEventQ does not work with the JDBC thick (OCI) driver, and python-oracledb needs its Thick mode for JMS payloads.",
+  "vi": "Ngoài ra còn có client cho JMS, Python, Node.js, C và .NET, cùng REST qua Oracle REST Data Services. Mức hỗ trợ khác nhau theo kiểu payload và driver: TxEventQ không chạy với JDBC thick (OCI) driver, còn python-oracledb phải dùng Thick mode nếu payload là JMS."
+ },
+ "58plb0u": {
+  "en": "TxEventQ, classic AQ or Kafka?",
+  "vi": "TxEventQ, AQ cổ điển hay Kafka?"
+ },
+ "1arc3bfa": {
+  "en": "Classic AQ",
+  "vi": "AQ cổ điển"
+ },
+ "1ks7fsdl": {
+  "en": "Kafka, with an outbox",
+  "vi": "Kafka kèm outbox"
+ },
+ "1w7av18n": {
+  "en": "<b>Commit with your tables</b>",
+  "vi": "<b>Commit chung với bảng</b>"
+ },
+ "1dudzcg3": {
+  "en": "Yes",
+  "vi": "Có"
+ },
+ "4ofn3l1b": {
+  "en": "Only the outbox row. The rest is at least once.",
+  "vi": "Chỉ dòng outbox. Phần còn lại là at least once."
+ },
+ "6wrg3b5": {
+  "en": "<b>Order</b>",
+  "vi": "<b>Thứ tự</b>"
+ },
+ "1so0bdgg": {
+  "en": "Per event stream",
+  "vi": "Theo từng event stream"
+ },
+ "12zblq513": {
+  "en": "Per queue, by the sort order you choose",
+  "vi": "Theo queue, dựa trên cách sắp xếp bạn chọn"
+ },
+ "1ydcmayd": {
+  "en": "Per partition",
+  "vi": "Theo từng partition"
+ },
+ "1ly225e7": {
+  "en": "<b>Scaling</b>",
+  "vi": "<b>Mở rộng</b>"
+ },
+ "ap933l11": {
+  "en": "More streams, then more RAC instances",
+  "vi": "Thêm stream, rồi thêm instance RAC"
+ },
+ "ql61lhw": {
+  "en": "Limited, contention on one table",
+  "vi": "Có hạn, do tranh chấp trên một bảng"
+ },
+ "1e67i6rx": {
+  "en": "More partitions and cheap brokers",
+  "vi": "Thêm partition và broker giá rẻ"
+ },
+ "1ywsgdu6": {
+  "en": "<b>Replay</b>",
+  "vi": "<b>Đọc lại</b>"
+ },
+ "1l9c6ok12": {
+  "en": "Yes, by seek within the retention time",
+  "vi": "Có, seek trong khoảng retention time"
+ },
+ "1ocxpbfm": {
+  "en": "Awkward, by message ID",
+  "vi": "Bất tiện, phải theo message ID"
+ },
+ "1ex8jkux": {
+  "en": "Yes, this is what it is built for",
+  "vi": "Có, Kafka sinh ra để làm việc này"
+ },
+ "nju5fq1e": {
+  "en": "<b>Per-message delay, priority, retries, dead letters</b>",
+  "vi": "<b>Delay, priority, retry, dead letter cho từng message</b>"
+ },
+ "3l91ca8": {
+  "en": "Built in",
+  "vi": "Có sẵn"
+ },
+ "1m6tx8pv": {
+  "en": "Mostly built in the application",
+  "vi": "Phần lớn phải tự viết trong ứng dụng"
+ },
+ "1rbzyvdf": {
+  "en": "<b>If it goes down</b>",
+  "vi": "<b>Nếu bị sập</b>"
+ },
+ "c4unxs": {
+  "en": "The database is down as well",
+  "vi": "Database cũng sập theo"
+ },
+ "1io9d2a8": {
+  "en": "The same",
+  "vi": "Như bên trái"
+ },
+ "1m00vhq1e": {
+  "en": "The database keeps working and the outbox fills up",
+  "vi": "Database vẫn chạy, outbox dồn dần lên"
+ },
+ "12ryzlkg": {
+  "en": "<b>What you operate</b>",
+  "vi": "<b>Thứ bạn phải vận hành</b>"
+ },
+ "bdz4bz16": {
+  "en": "Nothing new, but more load on the database",
+  "vi": "Không có gì mới, nhưng database nặng tải hơn"
+ },
+ "rhfscd13": {
+  "en": "A Kafka cluster and a relay or Debezium",
+  "vi": "Một Kafka cluster và relay hoặc Debezium"
+ },
+ "1m80dpn9": {
+  "en": "<b>Ecosystem</b>",
+  "vi": "<b>Hệ sinh thái</b>"
+ },
+ "wev8uso": {
+  "en": "Small, centred on Oracle",
+  "vi": "Nhỏ, xoay quanh Oracle"
+ },
+ "k474fg5": {
+  "en": "Small",
+  "vi": "Nhỏ"
+ },
+ "mhphdaa": {
+  "en": "Very large",
+  "vi": "Rất lớn"
+ },
+ "1r92o0db9": {
+  "en": "Choose <b>TxEventQ</b> for events between parts of a system that already shares an Oracle Database. Choose <b>Kafka</b> when events are a product of their own, read by many teams and kept for a long time. Using both is common: TxEventQ at the edge of the transaction, Kafka between departments. See <a href=\"../../kafka/kafka-use-cases/kafka-use-cases.html\">Kafka Use Cases</a>. For new work, prefer TxEventQ to classic AQ unless you need one of the features it lacks, listed below.",
+  "vi": "Chọn <b>TxEventQ</b> cho event giữa các phần của một hệ thống vốn đã dùng chung Oracle Database. Chọn <b>Kafka</b> khi bản thân event là một sản phẩm, có nhiều team đọc và cần giữ lâu. Dùng cả hai cũng rất phổ biến: TxEventQ ở sát transaction, Kafka giữa các phòng ban. Xem <a href=\"../../kafka/kafka-use-cases/kafka-use-cases.html\">Kafka Use Cases</a>. Với hệ thống mới, hãy ưu tiên TxEventQ hơn AQ cổ điển, trừ khi bạn cần một trong các tính năng còn thiếu được liệt kê bên dưới."
+ },
+ "m1h2ifm": {
+  "en": "About the speed claims",
+  "vi": "Về các con số tốc độ"
+ },
+ "pfl5iap": {
+  "en": "Oracle's product page mentions about one million messages per second on RAC. The page does not state the hardware, message size or number of streams, and we found no independent benchmark. Remember what you are spending, too: each message costs CPU, redo and storage in the same database that serves your customers, often on cores you pay a licence for. Measure with your own messages.",
+  "vi": "Trang sản phẩm của Oracle nói đến khoảng một triệu message mỗi giây trên RAC. Trang đó không ghi phần cứng, kích thước message hay số stream, và chúng tôi không tìm thấy benchmark độc lập nào. Cũng đừng quên bạn đang tiêu vào đâu: mỗi message tốn CPU, redo và ổ đĩa của chính database đang phục vụ khách hàng, thường là trên những core bạn phải trả tiền license. Hãy tự đo bằng message của mình."
+ },
+ "11s2x6ha": {
+  "en": "Running it",
+  "vi": "Vận hành"
+ },
+ "yehpaus": {
+  "en": "Give the cache enough memory",
+  "vi": "Cấp đủ bộ nhớ cho cache"
+ },
+ "1uy0fku6j": {
+  "en": "The message cache sits in the <b>Streams pool</b>. Consumers that keep up are served from memory. Once they fall behind what fits, messages are read back from disk, which makes them slower still. As a first guess, take the backlog you expect:",
+  "vi": "Message cache nằm trong <b>Streams pool</b>. Consumer theo kịp thì được phục vụ từ bộ nhớ. Khi tụt lại quá mức cache chứa nổi, message phải đọc lại từ đĩa, và consumer lại càng chậm hơn. Để ước lượng ban đầu, hãy lấy lượng message tồn mà bạn dự kiến:"
+ },
+ "ed3d4w3t": {
+  "en": "Then replace the guess with Oracle's own advice under real load. <code>STREAMS_POOL_SIZE</code> sets a minimum when automatic memory management is on.",
+  "vi": "Sau đó thay con số ước lượng bằng khuyến nghị của chính Oracle khi chạy tải thật. <code>STREAMS_POOL_SIZE</code> là mức tối thiểu khi bật quản lý bộ nhớ tự động."
+ },
+ "1cq4kyng": {
+  "en": "What to alert on",
+  "vi": "Nên cảnh báo những gì"
+ },
+ "le5qio2n": {
+  "en": "<b>Consumer lag:</b> messages ready, and the age of the oldest one. Age tells you more than the count.",
+  "vi": "<b>Consumer lag:</b> số message đang ready và tuổi của message cũ nhất. Tuổi cho bạn biết nhiều hơn số lượng."
+ },
+ "1y6tp6q1m": {
+  "en": "<b>Anything in the exception queue.</b> It does not empty itself.",
+  "vi": "<b>Bất cứ thứ gì trong exception queue.</b> Nó không tự vơi đi."
+ },
+ "e6wgw03k": {
+  "en": "<b>Subscribers nobody uses.</b> A retired service that is still subscribed keeps every message alive. Remove it with <code>REMOVE_SUBSCRIBER</code>.",
+  "vi": "<b>Subscriber không còn ai dùng.</b> Một service đã ngừng mà vẫn còn đăng ký thì message nào cũng bị giữ lại. Hãy gỡ nó bằng <code>REMOVE_SUBSCRIBER</code>."
+ },
+ "11iop6a6": {
+  "en": "On RAC",
+  "vi": "Trên RAC"
+ },
+ "1etykiwb9": {
+  "en": "Each stream is owned by one instance. If a consumer is connected elsewhere, messages are forwarded between instances, which costs time. Run consumers for every subscriber on every instance, and expect <code>ORA-25228</code> (no messages) from an instance whose streams are empty even though other streams have work. With key-based routing, a PL/SQL enqueue can't cross to the owning instance; Java and OCI clients can.",
+  "vi": "Mỗi stream thuộc về một instance. Consumer kết nối vào instance khác thì message phải chuyển qua lại giữa các instance, tốn thêm thời gian. Hãy chạy consumer của mọi subscriber trên mọi instance, và chuẩn bị tinh thần gặp <code>ORA-25228</code> (không có message) từ instance có các stream đang rỗng dù stream khác vẫn còn việc. Khi định tuyến theo key, lệnh enqueue bằng PL/SQL không sang được instance sở hữu stream; client Java và OCI thì được."
+ },
+ "1fd2yadm": {
+  "en": "Moving from classic AQ",
+  "vi": "Chuyển từ AQ cổ điển"
+ },
+ "uqdlzs95": {
+  "en": "Version 23ai added the <code>DBMS_AQMIGTOOL</code> package. It checks a queue for features that TxEventQ lacks, creates a second queue next to the old one, and lets you either commit the migration or fall back. Start with <code>CHECK_MIGRATION_TO_TXEVENTQ</code>, which only reports. To keep one total order, migrate to a queue with a single event stream.",
+  "vi": "Bản 23ai có thêm package <code>DBMS_AQMIGTOOL</code>. Nó kiểm tra xem queue có dùng tính năng nào TxEventQ không hỗ trợ, tạo một queue thứ hai bên cạnh queue cũ, rồi cho bạn chọn chốt việc chuyển hoặc quay lại. Hãy bắt đầu với <code>CHECK_MIGRATION_TO_TXEVENTQ</code>, hàm này chỉ báo cáo. Muốn giữ một thứ tự chung cho toàn queue, hãy chuyển sang queue có đúng một event stream."
+ },
+ "v13bss8": {
+  "en": "Pitfalls",
+  "vi": "Những lỗi hay gặp"
+ },
+ "1ru2rur47": {
+  "en": "<b>Long consumer transactions.</b> Calling a slow HTTP service between the dequeue and the commit holds the message and a database session for the whole call.",
+  "vi": "<b>Transaction của consumer quá dài.</b> Gọi một HTTP service chậm giữa lúc dequeue và commit sẽ giữ message cùng một database session suốt cuộc gọi."
+ },
+ "wvtcao47": {
+  "en": "<b>Committing in the middle.</b> A <code>COMMIT</code> in a helper procedure, or JDBC auto-commit, splits your one transaction in two. Then you are back to the dual write.",
+  "vi": "<b>Commit giữa chừng.</b> Một lệnh <code>COMMIT</code> trong procedure phụ, hoặc auto-commit của JDBC, sẽ xé một transaction thành hai. Thế là bạn quay về dual write."
+ },
+ "1a66sqs46": {
+  "en": "<b>Assuming a global order.</b> The default queue has several streams, and order holds only inside each. With no key, related events can overtake each other.",
+  "vi": "<b>Tưởng là có thứ tự toàn cục.</b> Queue mặc định có nhiều stream, và thứ tự chỉ được giữ trong từng stream. Không có key thì các event liên quan có thể vượt nhau."
+ },
+ "dyos9836": {
+  "en": "<b>Several sessions on one stream.</b> Without <code>STICKY_DEQUEUE</code>, key-based routing alone does not keep processing in order.",
+  "vi": "<b>Nhiều session trên một stream.</b> Thiếu <code>STICKY_DEQUEUE</code> thì chỉ riêng định tuyến theo key chưa giữ được thứ tự xử lý."
+ },
+ "1iv4rfg4u": {
+  "en": "<b>A retry changes the order.</b> While a failed message waits for its retry delay, don't assume that later messages wait too. Put a version number in the event and ignore old ones.",
+  "vi": "<b>Retry làm đổi thứ tự.</b> Khi một message lỗi đang chờ hết retry delay, đừng cho rằng các message sau cũng chờ. Hãy ghi số version vào event và bỏ qua event cũ."
+ },
+ "tjg8hs39": {
+  "en": "<b>Big payloads.</b> Put the document in a table and its ID in the message. Both are covered by the same transaction anyway.",
+  "vi": "<b>Payload lớn.</b> Cất tài liệu vào bảng và chỉ gửi ID trong message. Đằng nào cả hai cũng nằm trong cùng một transaction."
+ },
+ "1ij4axn2n": {
+  "en": "<b>Touching the queue's tables.</b> Never insert or delete rows in them, and don't add global indexes.",
+  "vi": "<b>Động vào các bảng của queue.</b> Đừng bao giờ insert hay delete dòng trong đó, và đừng thêm global index."
+ },
+ "46f42m5g": {
+  "en": "<b>Features TxEventQ does not have:</b> message transformations, transaction grouping, several queues in one queue table, the Messaging Gateway, and propagation between a TxEventQ and a classic AQ queue.",
+  "vi": "<b>Những tính năng TxEventQ không có:</b> message transformation, transaction grouping, nhiều queue trong một queue table, Messaging Gateway, và propagation giữa TxEventQ với queue AQ cổ điển."
+ },
+ "195ydw17": {
+  "en": "Sources",
+  "vi": "Nguồn tham khảo"
+ },
+ "jb0m2v2g": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/adque/aq-introduction.html\">Introduction to Transactional Event Queues and Advanced Queuing</a>, Oracle AI Database 26ai",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/adque/aq-introduction.html\">Introduction to Transactional Event Queues and Advanced Queuing</a>, Oracle AI Database 26ai"
+ },
+ "elm2tz2o": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/adque/aq-performance-scalability.html\">Performance and scalability</a>: event streams, message cache, seek, restrictions, RAC and migration",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/adque/aq-performance-scalability.html\">Hiệu năng và khả năng mở rộng</a>: event stream, message cache, seek, các hạn chế, RAC và migration"
+ },
+ "1a6ae6g10": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_AQADM.html\">DBMS_AQADM</a>, <a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_AQ.html\">DBMS_AQ</a> and <a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/advanced-queuing-AQ-types.html\">the AQ types</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_AQADM.html\">DBMS_AQADM</a>, <a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_AQ.html\">DBMS_AQ</a> và <a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/advanced-queuing-AQ-types.html\">các kiểu dữ liệu của AQ</a>"
+ },
+ "1pbdavx1v": {
+  "en": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/23/adque/interoperability_TEQ_AQ.html\">Kafka APIs for Transactional Event Queues</a> and the <a href=\"https://github.com/oracle/okafka\">OKafka repository</a>",
+  "vi": "<a href=\"https://docs.oracle.com/en/database/oracle/oracle-database/23/adque/interoperability_TEQ_AQ.html\">Kafka API cho Transactional Event Queues</a> và <a href=\"https://github.com/oracle/okafka\">repository OKafka</a>"
+ },
+ "1fn9n5i3c": {
+  "en": "<a href=\"https://blogs.oracle.com/database/oracle-transactional-event-queues-txeventq-scalable-messaging-streaming-in-the-database\">TxEventQ: scalable messaging and streaming in the database</a> and <a href=\"https://blogs.oracle.com/database/post/oracle-txeventq-and-apache-kafka-integration-two-powerful-paths-to-modern-event-streaming\">TxEventQ and Apache Kafka integration</a>, Oracle blogs, 2025",
+  "vi": "<a href=\"https://blogs.oracle.com/database/oracle-transactional-event-queues-txeventq-scalable-messaging-streaming-in-the-database\">TxEventQ: scalable messaging and streaming in the database</a> và <a href=\"https://blogs.oracle.com/database/post/oracle-txeventq-and-apache-kafka-integration-two-powerful-paths-to-modern-event-streaming\">TxEventQ and Apache Kafka integration</a>, blog của Oracle, 2025"
+ },
+ "139e6gj1z": {
+  "en": "<a href=\"https://www.oracle.com/cz/database/advanced-queuing/\">Product page</a>, for the throughput claim, and <a href=\"https://python-oracledb.readthedocs.io/en/latest/user_guide/aq.html\">python-oracledb on TxEventQ</a>",
+  "vi": "<a href=\"https://www.oracle.com/cz/database/advanced-queuing/\">Trang sản phẩm</a>, nơi có con số throughput, và <a href=\"https://python-oracledb.readthedocs.io/en/latest/user_guide/aq.html\">python-oracledb với TxEventQ</a>"
+ }
+}

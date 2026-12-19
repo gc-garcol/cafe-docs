@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle TxEventQ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --ok:#1d6b3a;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font:600 17px var(--sans);margin:28px 0 8px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+section a:not(.back){color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.15em}
+.katex{color:var(--ink)}
+p .katex{font-size:1.05em}
+
+.howto{margin:16px 0 0;padding:16px 20px;background:#fff;border:1px solid var(--rule-solid);border-left:3px solid var(--accent);border-radius:8px;max-width:760px}
+.howto h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 8px}
+.howto ol{margin:0;padding-left:20px}.howto li{margin:4px 0}
+
+/* Lab */
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;border-bottom:1px solid var(--rule)}
+.card-title{font-family:var(--serif);font-size:20px}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ctrl .lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.seg{display:inline-flex;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{min-height:34px;padding:0 12px;border:0;background:#fff;color:var(--ink);font:500 12.5px var(--mono);cursor:pointer}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.btn{min-height:36px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.danger{border-color:var(--accent);color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px)}
+.lab-main{padding:14px 16px;min-width:0;border-right:1px solid var(--rule)}
+.lab-side{padding:14px 16px;min-width:0}
+.places{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.place{border:1px solid var(--rule-solid);border-radius:6px;padding:10px 12px;min-height:104px}
+.place b{display:block;font:600 14px var(--sans)}
+.place small{display:block;font:11px/1.4 var(--mono);color:var(--soft);margin-bottom:6px}
+.places.three{grid-template-columns:repeat(3,1fr)}
+.chips{display:flex;flex-wrap:wrap;gap:3px}
+.chip{font:600 10.5px var(--mono);padding:2px 5px;border-radius:3px;color:#fff;background:var(--ok)}
+.chip.risk{background:var(--accent)}
+.chip.more{background:var(--soft)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 12px}
+.stt{border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.stt b{display:block;font:600 18px var(--mono)}
+.stt span{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.stt.bad b{color:var(--accent)}
+.log{list-style:none;margin:0;padding:0;max-height:250px;overflow:auto;font:12px/1.55 var(--mono);color:var(--muted)}
+.log li{padding:3px 0;border-bottom:1px dashed var(--rule)}
+.log li.bad{color:var(--accent)} .log li.good{color:var(--ok)} .log li.info{color:var(--link)}
+.ob-e{font:12px var(--mono);color:var(--soft)}
+
+/* figures */
+.fig{margin:20px 0 8px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
+.scroll svg{display:block;height:auto}
+.cap{font-family:var(--mono);font-size:11px;color:var(--soft);margin:8px 0 0}
+
+table.ops{border-collapse:collapse;width:100%;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:6px;font-size:14px}
+table.ops th,table.ops td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+.tscroll{overflow-x:auto}
+ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margin:6px 0}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.cards.two{grid-template-columns:repeat(2,1fr)}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:16px 18px}
+.stat .card-title{display:block;margin-bottom:6px}
+.stat p{font-size:14px;color:var(--muted);margin:0 0 8px}
+.stat p:last-child{margin-bottom:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+@media (max-width:860px){.lab-grid{grid-template-columns:1fr}.lab-main{border-right:0;border-bottom:1px solid var(--rule)}.cards,.cards.two{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.places.three{grid-template-columns:1fr}.seg{flex-direction:column}.seg button+button{border-left:0;border-top:1px solid var(--rule-solid)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Databases</div>
+  <h1>Oracle TxEventQ</h1>
+  <p class="lede">Transactional Event Queues (TxEventQ) are message queues that live inside Oracle Database. You send a message in the same transaction that changes your tables, so both happen or neither does. This page covers what they are used for, what that guarantee really protects, how ordering and retries work, and when Kafka is still the better choice.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=txeventq">#txeventq</a><a href="../../../../index.html#tag=oracle">#oracle</a><a href="../../../../index.html#tag=message%20queue">#message queue</a><a href="../../../../index.html#tag=event-driven">#event-driven</a></nav>
+</header>
+
+<section>
+  <h2>What it is</h2>
+  <p>A producer <b>enqueues</b> a message, a consumer <b>dequeues</b> it. The queue is stored in partitioned tables that Oracle creates and cleans up for you, with a memory cache in front. There is no broker to install: if you run Oracle Database, the queue is already there, at no extra charge.</p>
+  <div class="cards">
+    <div class="stat focal"><span class="card-title">One transaction</span><p>An enqueue or a dequeue is part of your database transaction, next to your inserts and updates. One <code>COMMIT</code> covers all of it.</p></div>
+    <div class="stat"><span class="card-title">Queue or topic</span><p>A single-consumer queue gives each message to one worker. A multi-consumer queue gives every subscriber its own copy, like a topic.</p></div>
+    <div class="stat"><span class="card-title">Event streams</span><p>A queue is split into streams so that many sessions can work in parallel. Order is kept inside a stream, as in a Kafka partition.</p></div>
+  </div>
+
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 900 292" style="min-width:860px;width:100%" role="img" aria-labelledby="tq-arch-title tq-arch-desc">
+        <title id="tq-arch-title">A business change and its event in one transaction</title>
+        <desc id="tq-arch-desc">The order service inserts a row into the orders table and enqueues an event into TxEventQ inside the same Oracle Database, with one commit. Three subscribers, shipping, email and analytics, each dequeue their own copy of the event.</desc>
+        <defs>
+          <marker id="q1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="q2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <rect x="236" y="12" width="436" height="268" rx="8" fill="none" stroke="#bfc0c0" stroke-dasharray="4,4"/>
+        <text x="248" y="32" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">Oracle Database</text>
+        <g fill="none" stroke-width="1.5">
+          <path d="M152 128 H184 Q192 128 192 120 V84 Q192 76 200 76 H252" stroke="#bf4520" marker-end="url(#q2)"/>
+          <path d="M152 152 H184 Q192 152 192 160 V192 Q192 200 200 200 H252" stroke="#bf4520" marker-end="url(#q2)"/>
+          <path d="M652 176 H692 Q700 176 700 168 V72 Q700 64 708 64 H740" stroke="#4f5d75" marker-end="url(#q1)"/>
+          <path d="M652 204 H712 Q720 204 720 196 V160 Q720 152 728 152 H740" stroke="#4f5d75" marker-end="url(#q1)"/>
+          <line x1="652" y1="240" x2="740" y2="240" stroke="#4f5d75" marker-end="url(#q1)"/>
+        </g>
+        <g font-family="Geist, sans-serif" fill="#2d3142" text-anchor="middle">
+          <rect x="16" y="108" width="136" height="64" rx="6" fill="#fff" stroke="#2d3142"/>
+          <text x="84" y="136" font-weight="600" font-size="13">Order service</text>
+          <text x="84" y="154" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">one transaction</text>
+          <rect x="256" y="48" width="160" height="56" rx="6" fill="#ececec" stroke="#2d3142"/>
+          <text x="336" y="72" font-weight="600" font-size="13">ORDERS table</text>
+          <text x="336" y="90" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">business data</text>
+          <rect x="256" y="132" width="396" height="132" rx="8" fill="rgba(191,69,32,.08)" stroke="#bf4520"/>
+          <text x="272" y="156" font-weight="600" font-size="14" text-anchor="start">TxEventQ: ORDER_EVENTS</text>
+          <g fill="#fff" stroke="#bfc0c0"><rect x="272" y="168" width="364" height="24" rx="4"/><rect x="272" y="198" width="364" height="24" rx="4"/><rect x="272" y="228" width="364" height="24" rx="4"/></g>
+          <g font-family="Geist Mono, monospace" font-size="10" text-anchor="start">
+            <text x="284" y="184">event stream 0</text><text x="284" y="214">event stream 1</text><text x="284" y="244">event stream 2</text>
+          </g>
+          <g fill="#4f5d75"><rect x="520" y="174" width="12" height="12" rx="2"/><rect x="540" y="174" width="12" height="12" rx="2"/><rect x="560" y="174" width="12" height="12" rx="2"/><rect x="580" y="174" width="12" height="12" rx="2"/><rect x="600" y="174" width="12" height="12" rx="2"/><rect x="580" y="204" width="12" height="12" rx="2"/><rect x="600" y="204" width="12" height="12" rx="2"/><rect x="560" y="234" width="12" height="12" rx="2"/><rect x="580" y="234" width="12" height="12" rx="2"/><rect x="600" y="234" width="12" height="12" rx="2"/></g>
+          <rect x="744" y="36" width="140" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="814" y="69" font-weight="600" font-size="13">Shipping</text>
+          <rect x="744" y="124" width="140" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="814" y="157" font-weight="600" font-size="13">Email</text>
+          <rect x="744" y="212" width="140" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="814" y="245" font-weight="600" font-size="13">Analytics</text>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10" fill="#bf4520">
+          <text x="180" y="64" text-anchor="middle">INSERT</text><text x="180" y="222" text-anchor="middle">ENQUEUE</text>
+          <text x="436" y="80">one COMMIT covers both</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">Every subscriber gets every message, from all the streams, and reads at its own pace. A slow analytics job does not hold back shipping.</figcaption>
+  </figure>
+
+  <h3>Where the name comes from</h3>
+  <p>Oracle has had <b>Advanced Queuing (AQ)</b> since the late 1990s. A partitioned version arrived in 12c as <i>AQ sharded queues</i>, and in 21c it was renamed <b>Transactional Event Queues</b>. You will also meet the short form <b>TEQ</b>, and many parameters and views still say "shard" where the manuals now say "event stream". They mean the same thing.</p>
+</section>
+
+<section>
+  <h2>Use cases</h2>
+  <p>It fits best when the data that causes an event is already in Oracle, and losing or inventing an event would cost you something.</p>
+  <div class="cards two">
+    <div class="stat"><span class="card-title">Events between services</span><p>An order is placed, then shipping, email and analytics react. Commit the order and the event together, and no service hears about an order that does not exist.</p><p><b>Setup:</b> multi-consumer queue, one subscriber per service.</p></div>
+    <div class="stat"><span class="card-title">Background jobs</span><p>The web request saves the data and queues the slow part: a PDF, a report, a call to a partner. Workers take jobs in parallel and never take the same one.</p><p><b>Setup:</b> single-consumer queue, several worker sessions.</p></div>
+    <div class="stat"><span class="card-title">Workflow steps</span><p>Each step dequeues its input, updates the tables and enqueues the next step, all in one transaction. A crash puts the work back at the last finished step.</p><p><b>Setup:</b> one queue per step, with an exception queue.</p></div>
+    <div class="stat"><span class="card-title">Something that must happen later</span><p>"Cancel this order if it is not paid in 15 minutes." Enqueue the check now with a delay of 900 seconds. No scheduler has to scan the table.</p><p><b>Setup:</b> the <code>delay</code> message property.</p></div>
+    <div class="stat"><span class="card-title">Bank notifications and one-time codes</span><p>The debit and the request to notify the customer commit together. The code expires by itself if nobody picks it up in time.</p><p><b>Setup:</b> the <code>expiration</code> message property, in seconds.</p></div>
+    <div class="stat"><span class="card-title">A safe exit towards Kafka</span><p>The company uses Kafka, but this service's data is in Oracle. Enqueue locally, and let Kafka Connect carry the events to the cluster.</p><p><b>Setup:</b> the TxEventQ source connector.</p></div>
+  </div>
+
+  <h3>When not to use it</h3>
+  <ul class="tight">
+    <li><b>Your data is not in Oracle.</b> The main benefit is the shared transaction. Without it you are paying for an Oracle licence to run a queue.</li>
+    <li><b>Very large event streams,</b> such as clickstreams or telemetry that many teams replay. They would compete with your business transactions for CPU, memory and storage.</li>
+    <li><b>You need the Kafka ecosystem:</b> Kafka Streams, ksqlDB, hundreds of connectors, or clients in many languages.</li>
+    <li><b>Services must survive a database outage independently.</b> When the database is down, so is the queue.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>The problem it removes: two systems, one change</h2>
+  <p>Save an order in the database, then send an event to a broker. These are two separate commits, and a process can die between them. This is called the <b>dual write</b> problem. The lab below places one order at a time and breaks things at the worst moment.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Choose how the event is sent, and what goes wrong. Press <b>Place an order</b>.</li>
+      <li>Compare the three columns. Every order should have exactly one shipment. An orange chip has no match or is there twice.</li>
+      <li>Press <b>Try every failure</b> to run all four situations for the chosen design, then do the same for the other designs.</li>
+    </ol>
+  </div>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Lab 1</span><span class="card-title">One order, one shipment?</span></div>
+    <div class="ctrls" data-no-i18n>
+      <div class="ctrl"><span class="lbl">Design</span><span class="seg" role="group" aria-label="Design"><button type="button" data-d="after" aria-pressed="true">commit, then send</button><button type="button" data-d="before" aria-pressed="false">send, then commit</button><button type="button" data-d="outbox" aria-pressed="false">outbox</button><button type="button" data-d="teq" aria-pressed="false">TxEventQ</button></span></div>
+      <div class="ctrl"><span class="lbl">What fails</span><span class="seg" role="group" aria-label="What fails"><button type="button" data-f="none" aria-pressed="true">nothing</button><button type="button" data-f="rollback" aria-pressed="false">order rejected</button><button type="button" data-f="crash" aria-pressed="false">sender crash</button><button type="button" data-f="consumer" aria-pressed="false">consumer crash</button></span></div>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn primary" data-act="place">Place an order</button>
+      <button type="button" class="btn" data-act="all">Try every failure</button>
+      <button type="button" class="btn" data-act="reset">Reset</button>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-main"><div class="places three" id="places" data-no-i18n></div></div>
+      <div class="lab-side">
+        <div class="stats" id="stats" data-no-i18n></div>
+        <ol class="log" id="log" aria-live="polite" data-no-i18n></ol>
+      </div>
+    </div>
+  </figure>
+  <p class="cap">The consumer writes a SHIPMENTS row in the same Oracle Database and has no duplicate check. With Kafka, its database commit and its offset commit are separate.</p>
+
+  <h3>What you should see</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Design</th><th>Sender crash</th><th>Consumer crash</th><th>What you must add</th></tr></thead>
+    <tbody>
+      <tr><td><b>Commit, then send</b></td><td>The order exists, but nobody is told</td><td>Shipped twice</td><td>Some job that finds missing events</td></tr>
+      <tr><td><b>Send, then commit</b></td><td>A shipment for an order that does not exist</td><td>Shipped twice</td><td>Nothing fixes this well</td></tr>
+      <tr><td><b>Outbox</b></td><td>Not lost, but may be sent twice</td><td>Shipped twice</td><td>An outbox table, a relay and an idempotent consumer</td></tr>
+      <tr><td><b>TxEventQ</b></td><td>Neither the order nor the event exists</td><td>The dequeue is undone, so the message returns</td><td>Nothing, while all effects stay in this database</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>An outbox is the usual cure: write the event to a table in the same transaction, and let a relay publish it. TxEventQ is close to an outbox that Oracle runs for you, except that consumers can read it directly. The pattern itself is explained in <a href="../../trading-systems/securities-trading-system/securities-trading-system.html">Inside a Securities Trading System</a>.</p>
+
+  <h3>What "exactly once" covers</h3>
+  <p>Oracle advertises exactly-once delivery. It is true in a precise sense: the dequeue and the consumer's changes commit together <b>in the same database</b>. It stops being true the moment the consumer does something outside, such as calling a payment API or sending an email. If the consumer sends the email and then crashes before its commit, the message comes back and the email goes out again.</p>
+  <p class="callout">The transaction protects rows, not the outside world. For outside calls, send an idempotency key with the request.</p>
+</section>
+
+<section>
+  <h2>Event streams and ordering</h2>
+  <p>With one stream, the whole queue has one order, but the work can't spread well. With several streams, sessions work side by side and order holds only <b>within</b> a stream. So the question is which stream a message goes to.</p>
+  <ul class="tight">
+    <li><b>By session (the default):</b> a session is bound to one stream at its first enqueue and stays there. Two events about the same order, sent by two web servers, can land in different streams.</li>
+    <li><b>By key:</b> set <code>KEY_BASED_ENQUEUE</code> to 1 and give each message a key, such as the order number. All messages with that key go to the same stream.</li>
+  </ul>
+  <p>Routing by key is only half of it. Set <code>STICKY_DEQUEUE</code> to 1 as well, so that a consumer session stays on one stream. Otherwise two sessions could work on the same stream at once and overtake each other.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Four orders, A to D, each send three events: 1 placed, 2 paid, 3 shipped. Press <b>Next round</b>: each stream's consumer handles one event per round.</li>
+      <li>Look for an orange event. It was handled before, or at the same time as, the step that should come first.</li>
+      <li>Switch to routing by key, then to a single stream, and compare the number of rounds.</li>
+    </ol>
+  </div>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Lab 2</span><span class="card-title">Order against speed</span></div>
+    <div class="ctrls" data-no-i18n>
+      <div class="ctrl"><span class="lbl">Route</span><span class="seg" role="group" aria-label="Route"><button type="button" data-r="session" aria-pressed="true">3 streams, by session</button><button type="button" data-r="key" aria-pressed="false">3 streams, by key</button><button type="button" data-r="one" aria-pressed="false">1 stream</button></span></div>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn primary" data-act="round">Next round</button>
+      <button type="button" class="btn" data-act="drain">Run to the end</button>
+      <button type="button" class="btn" data-act="sreset">Reset</button>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-main" id="streams" data-no-i18n></div>
+      <div class="lab-side">
+        <div class="stats" id="sstats" data-no-i18n></div>
+        <ol class="log" id="slog" aria-live="polite" data-no-i18n></ol>
+      </div>
+    </div>
+  </figure>
+  <p class="cap">Simplified: three web sessions take turns sending, and every event takes the same time to handle.</p>
+
+  <p style="margin-top:20px">By key takes six rounds, not four, because orders A and D share a stream. That is a <b>hot stream</b>, the same problem as a hot Kafka partition. Choose a key with many different values, and never one that dominates, such as a country or a big customer.</p>
+  <p>The <code>SHARD_NUM</code> parameter sets the number of streams. The default is 5 per instance, and with key-based routing the number counts for the whole cluster. <code>KEY_BASED_ENQUEUE</code> and <code>STICKY_DEQUEUE</code> can't be switched off once they are on, so decide before the queue goes live.</p>
+</section>
+
+<section>
+  <h2>Life of a message</h2>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 900 272" style="min-width:860px;width:100%" role="img" aria-labelledby="tq-life-title tq-life-desc">
+        <title id="tq-life-title">States of a message</title>
+        <desc id="tq-life-desc">An enqueued message is ready. Dequeue hands it to a consumer. A commit makes it processed. A rollback makes it wait for the retry delay and become ready again. When the retries are used up it moves to the exception queue.</desc>
+        <defs>
+          <marker id="l1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker>
+          <marker id="l2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker>
+        </defs>
+        <g fill="none" stroke="#4f5d75" stroke-width="1.5">
+          <line x1="36" y1="68" x2="156" y2="68" marker-end="url(#l1)"/>
+          <line x1="296" y1="68" x2="396" y2="68" marker-end="url(#l1)"/>
+          <line x1="560" y1="68" x2="716" y2="68" marker-end="url(#l1)"/>
+          <path d="M452 96 V204 Q452 212 444 212 H300" marker-end="url(#l1)"/>
+          <path d="M508 96 V204 Q508 212 516 212 H716" stroke="#bf4520" marker-end="url(#l2)"/>
+          <line x1="228" y1="184" x2="228" y2="100" marker-end="url(#l1)"/>
+        </g>
+        <circle cx="32" cy="68" r="5" fill="#2d3142"/>
+        <g font-family="Geist, sans-serif" fill="#2d3142" text-anchor="middle">
+          <rect x="160" y="40" width="136" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="228" y="73" font-weight="600" font-size="13">Ready</text>
+          <rect x="400" y="40" width="160" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="480" y="64" font-weight="600" font-size="13">With a consumer</text><text x="480" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">transaction open</text>
+          <rect x="720" y="40" width="164" height="56" rx="6" fill="#ececec" stroke="#2d3142"/><text x="802" y="64" font-weight="600" font-size="13">Processed</text><text x="802" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">kept for retention</text>
+          <rect x="160" y="184" width="136" height="56" rx="6" fill="#fff" stroke="#2d3142"/><text x="228" y="217" font-weight="600" font-size="13">Waiting</text>
+          <rect x="720" y="184" width="164" height="56" rx="6" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="802" y="208" font-weight="600" font-size="13">Exception queue</text><text x="802" y="226" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">a person looks at it</text>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75" text-anchor="middle">
+          <text x="96" y="56">ENQUEUE</text><text x="346" y="56">DEQUEUE</text><text x="638" y="56">COMMIT</text>
+          <text x="372" y="200">ROLLBACK</text><text x="612" y="200" fill="#bf4520">retries used up</text>
+          <text x="240" y="144" text-anchor="start">after retry_delay</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">A message enqueued with a delay starts in "Waiting". A message that expires goes to the exception queue too.</figcaption>
+  </figure>
+
+  <h3>Retries and poison messages</h3>
+  <p>A rollback after a dequeue adds one to the message's retry count. When the count is <b>greater than</b> <code>max_retries</code>, the message moves to the exception queue, which is Oracle's dead-letter queue. A message that always fails is therefore delivered</p>
+  <div class="formula">$$\text{deliveries} = \text{max\_retries} + 1$$</div>
+  <p>times: six times with <code>max_retries =&gt; 5</code>. There is a trap here. If the server process is killed or the instance aborts, the retry count does <b>not</b> go up. A message that kills its session on every attempt would come back forever, so watch for the same message ID appearing again and again.</p>
+
+  <h3>Retention and replay</h3>
+  <p>By default a message can be removed as soon as every subscriber has dequeued it. Set <code>retention_time</code> to keep it longer. A subscriber can then <b>seek</b> back to a point in time, or to a message, and read again, for example after fixing a bug. The clock starts when the last subscriber has read the message, so a subscriber that has stopped reading makes the queue grow without limit.</p>
+  <p>Retained messages live in database storage, and that adds up. For 500 messages per second of 2 KB, kept for 7 days:</p>
+  <div class="formula">$$500\,\tfrac{\text{msg}}{\text{s}} \times 2\,\text{KB} \times 7 \times 86{,}400\,\text{s} \approx 605\ \text{GB}$$</div>
+  <p>That is before redo, backups and the copy on a standby database. For long history, send the events to a data lake instead.</p>
+</section>
+
+<section>
+  <h2>An example in PL/SQL</h2>
+  <p>Create the queue, set its parameters, and only then start it. A new queue accepts nothing until <code>START_QUEUE</code>.</p>
+<pre><span class="k">DECLARE</span>
+  props <span class="t">DBMS_AQADM.QUEUE_PROPS_T</span>;
+<span class="k">BEGIN</span>
+  props.retry_delay    := 10;          <span class="c">-- seconds before another attempt</span>
+  props.retention_time := 86400;       <span class="c">-- keep one day after the last dequeue</span>
+
+  DBMS_AQADM.<span class="t">CREATE_TRANSACTIONAL_EVENT_QUEUE</span>(
+    queue_name         => <span class="t">'ORDER_EVENTS'</span>,
+    multiple_consumers => <span class="k">TRUE</span>,         <span class="c">-- a topic: every subscriber gets a copy</span>
+    max_retries        => 5,
+    queue_payload_type => <span class="t">'JSON'</span>,
+    queue_properties   => props);
+
+  <span class="c">-- Keep all events of one order in order. Neither flag can be unset later.</span>
+  DBMS_AQADM.SET_QUEUE_PARAMETER(<span class="t">'ORDER_EVENTS'</span>, <span class="t">'SHARD_NUM'</span>, 8);
+  DBMS_AQADM.SET_QUEUE_PARAMETER(<span class="t">'ORDER_EVENTS'</span>, <span class="t">'KEY_BASED_ENQUEUE'</span>, 1);
+  DBMS_AQADM.SET_QUEUE_PARAMETER(<span class="t">'ORDER_EVENTS'</span>, <span class="t">'STICKY_DEQUEUE'</span>, 1);
+
+  DBMS_AQADM.CREATE_EQ_EXCEPTION_QUEUE(<span class="t">'ORDER_EVENTS'</span>, <span class="t">'ORDER_EVENTS_DLQ'</span>);
+  DBMS_AQADM.START_QUEUE(<span class="t">'ORDER_EVENTS'</span>);
+  DBMS_AQADM.START_QUEUE(<span class="t">'ORDER_EVENTS_DLQ'</span>, enqueue => <span class="k">FALSE</span>, dequeue => <span class="k">TRUE</span>);
+
+  DBMS_AQADM.ADD_SUBSCRIBER(<span class="t">'ORDER_EVENTS'</span>, SYS.AQ$_AGENT(<span class="t">'SHIPPING'</span>, <span class="k">NULL</span>, <span class="k">NULL</span>));
+  DBMS_AQADM.ADD_SUBSCRIBER(<span class="t">'ORDER_EVENTS'</span>, SYS.AQ$_AGENT(<span class="t">'EMAIL'</span>, <span class="k">NULL</span>, <span class="k">NULL</span>));
+<span class="k">END</span>;
+/</pre>
+  <p>Add subscribers before producers start: a new subscriber only receives messages enqueued after it was added.</p>
+
+  <h3>Producer: the order and its event</h3>
+<pre><span class="k">DECLARE</span>
+  opts  <span class="t">DBMS_AQ.ENQUEUE_OPTIONS_T</span>;      <span class="c">-- visibility defaults to ON_COMMIT</span>
+  props <span class="t">DBMS_AQ.MESSAGE_PROPERTIES_T</span>;
+  msgid <span class="t">RAW(16)</span>;
+  body  <span class="t">JSON</span>;
+<span class="k">BEGIN</span>
+  <span class="k">INSERT INTO</span> orders (id, customer_id, status) <span class="k">VALUES</span> (1042, 7, <span class="t">'PLACED'</span>);
+
+  <span class="k">SELECT</span> JSON_OBJECT(<span class="t">'orderId'</span> <span class="k">VALUE</span> 1042, <span class="t">'status'</span> <span class="k">VALUE</span> <span class="t">'PLACED'</span> <span class="k">RETURNING JSON</span>)
+    <span class="k">INTO</span> body <span class="k">FROM</span> dual;
+  props.correlation := <span class="t">'1042'</span>;         <span class="c">-- the routing key</span>
+  DBMS_AQ.<span class="t">ENQUEUE</span>(<span class="t">'ORDER_EVENTS'</span>, opts, props, body, msgid);
+
+  <span class="k">COMMIT</span>;                             <span class="c">-- the row and the event appear together</span>
+<span class="k">END</span>;
+/</pre>
+
+  <h3>Consumer: the message and its effect</h3>
+<pre><span class="k">DECLARE</span>
+  opts  <span class="t">DBMS_AQ.DEQUEUE_OPTIONS_T</span>;
+  props <span class="t">DBMS_AQ.MESSAGE_PROPERTIES_T</span>;
+  msgid <span class="t">RAW(16)</span>;
+  body  <span class="t">JSON</span>;
+  no_messages <span class="k">EXCEPTION</span>;
+  <span class="k">PRAGMA</span> EXCEPTION_INIT(no_messages, -25228);
+<span class="k">BEGIN</span>
+  opts.consumer_name := <span class="t">'SHIPPING'</span>;
+  opts.navigation    := DBMS_AQ.FIRST_MESSAGE;
+  opts.wait          := 5;                 <span class="c">-- seconds; the default waits forever</span>
+  <span class="k">LOOP</span>
+    <span class="k">BEGIN</span>
+      msgid := <span class="k">NULL</span>;
+      DBMS_AQ.<span class="t">DEQUEUE</span>(<span class="t">'ORDER_EVENTS'</span>, opts, props, body, msgid);
+      <span class="k">INSERT INTO</span> shipments (order_id)
+        <span class="k">VALUES</span> (JSON_VALUE(body, <span class="t">'$.orderId'</span> <span class="k">RETURNING NUMBER</span>));
+      <span class="k">COMMIT</span>;                              <span class="c">-- message consumed, shipment saved</span>
+    <span class="k">EXCEPTION</span>
+      <span class="k">WHEN</span> no_messages <span class="k">THEN EXIT</span>;
+      <span class="k">WHEN OTHERS THEN ROLLBACK</span>;            <span class="c">-- message returns after retry_delay</span>
+        <span class="k">IF</span> msgid <span class="k">IS NULL THEN RAISE</span>; <span class="k">END IF</span>;   <span class="c">-- the dequeue itself failed: stop</span>
+        log_error(props.attempts, msgid, SQLERRM);
+    <span class="k">END</span>;
+  <span class="k">END LOOP</span>;
+<span class="k">END</span>;
+/</pre>
+  <p>Keep <code>visibility</code> at its default, <code>ON_COMMIT</code>. With <code>IMMEDIATE</code> the enqueue or dequeue runs in its own transaction, and the guarantee this page is about is gone. The PL/SQL here follows the manuals but was not run for this page, and <code>log_error</code> is a procedure you write yourself.</p>
+</section>
+
+<section>
+  <h2>Kafka clients without a Kafka broker</h2>
+  <p><b>OKafka</b> is Oracle's implementation of the Kafka Java client API. The producer and consumer code looks like Kafka, but it connects to the database listener over JDBC, and a topic is a TxEventQ. The part Kafka can't give you is <code>getDBConnection()</code>. It returns the JDBC connection that the producer itself uses, so your SQL joins the same transaction.</p>
+<pre><span class="t">Properties</span> p = <span class="k">new</span> Properties();
+p.put(<span class="t">"bootstrap.servers"</span>, <span class="t">"dbhost:1521"</span>);             <span class="c">// the database listener</span>
+p.put(<span class="t">"oracle.service.name"</span>, <span class="t">"freepdb1"</span>);
+p.put(<span class="t">"security.protocol"</span>, <span class="t">"PLAINTEXT"</span>);               <span class="c">// use TLS with a wallet in production</span>
+p.put(<span class="t">"oracle.net.tns_admin"</span>, <span class="t">"/etc/app/db"</span>);          <span class="c">// folder with ojdbc.properties (user, password)</span>
+p.put(<span class="t">"oracle.transactional.producer"</span>, <span class="t">"true"</span>);
+p.put(<span class="t">"key.serializer"</span>, StringSerializer.<span class="k">class</span>.getName());
+p.put(<span class="t">"value.serializer"</span>, StringSerializer.<span class="k">class</span>.getName());
+
+<span class="c">// org.oracle.okafka.clients.producer.KafkaProducer</span>
+<span class="t">KafkaProducer</span>&lt;String, String> producer = <span class="k">new</span> KafkaProducer&lt;>(p);
+producer.initTransactions();
+<span class="t">Connection</span> db = producer.getDBConnection();
+
+producer.beginTransaction();
+<span class="k">try</span> (<span class="t">PreparedStatement</span> ps = db.prepareStatement(
+        <span class="t">"INSERT INTO orders (id, customer_id, status) VALUES (?, ?, 'PLACED')"</span>)) {
+  ps.setLong(1, 1042);
+  ps.setLong(2, 7);
+  ps.executeUpdate();
+  producer.send(<span class="k">new</span> ProducerRecord&lt;>(<span class="t">"ORDERS_TOPIC"</span>, <span class="t">"1042"</span>, <span class="t">"{\"status\":\"PLACED\"}"</span>));
+  producer.commitTransaction();                        <span class="c">// the row and the record together</span>
+} <span class="k">catch</span> (<span class="t">SQLException</span> | <span class="t">KafkaException</span> e) {
+  producer.abortTransaction();                         <span class="c">// neither</span>
+  <span class="k">throw</span> e;
+}</pre>
+  <p>Before you plan a migration, know the limits:</p>
+  <ul class="tight">
+    <li>Only part of the Kafka API is covered, and only the Java client. Test every call you use.</li>
+    <li>Create the topic with <code>DBMS_AQADM.CREATE_DATABASE_KAFKA_TOPIC</code> or the OKafka admin client. An OKafka consumer can't read other queues. Topic names must be in upper case.</li>
+    <li><code>commitSync</code> commits the database transaction with everything consumed so far. Committing to a chosen offset is not supported in 23ai, and <code>commitAsync</code> is really synchronous.</li>
+    <li>If other teams need the events in a real Kafka cluster, use the <b>Kafka Connect</b> source and sink connectors. That bridge is a second system again, so make the consumers on the far side idempotent.</li>
+  </ul>
+  <p>Other clients include JMS, Python, Node.js, C and .NET, plus REST through Oracle REST Data Services. Support differs by payload type and driver: TxEventQ does not work with the JDBC thick (OCI) driver, and python-oracledb needs its Thick mode for JMS payloads.</p>
+</section>
+
+<section>
+  <h2>TxEventQ, classic AQ or Kafka?</h2>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th></th><th>TxEventQ</th><th>Classic AQ</th><th>Kafka, with an outbox</th></tr></thead>
+    <tbody>
+      <tr><td><b>Commit with your tables</b></td><td>Yes</td><td>Yes</td><td>Only the outbox row. The rest is at least once.</td></tr>
+      <tr><td><b>Order</b></td><td>Per event stream</td><td>Per queue, by the sort order you choose</td><td>Per partition</td></tr>
+      <tr><td><b>Scaling</b></td><td>More streams, then more RAC instances</td><td>Limited, contention on one table</td><td>More partitions and cheap brokers</td></tr>
+      <tr><td><b>Replay</b></td><td>Yes, by seek within the retention time</td><td>Awkward, by message ID</td><td>Yes, this is what it is built for</td></tr>
+      <tr><td><b>Per-message delay, priority, retries, dead letters</b></td><td>Built in</td><td>Built in</td><td>Mostly built in the application</td></tr>
+      <tr><td><b>If it goes down</b></td><td>The database is down as well</td><td>The same</td><td>The database keeps working and the outbox fills up</td></tr>
+      <tr><td><b>What you operate</b></td><td>Nothing new, but more load on the database</td><td>The same</td><td>A Kafka cluster and a relay or Debezium</td></tr>
+      <tr><td><b>Ecosystem</b></td><td>Small, centred on Oracle</td><td>Small</td><td>Very large</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Choose <b>TxEventQ</b> for events between parts of a system that already shares an Oracle Database. Choose <b>Kafka</b> when events are a product of their own, read by many teams and kept for a long time. Using both is common: TxEventQ at the edge of the transaction, Kafka between departments. See <a href="../../kafka/kafka-use-cases/kafka-use-cases.html">Kafka Use Cases</a>. For new work, prefer TxEventQ to classic AQ unless you need one of the features it lacks, listed below.</p>
+
+  <h3>About the speed claims</h3>
+  <p>Oracle's product page mentions about one million messages per second on RAC. The page does not state the hardware, message size or number of streams, and we found no independent benchmark. Remember what you are spending, too: each message costs CPU, redo and storage in the same database that serves your customers, often on cores you pay a licence for. Measure with your own messages.</p>
+</section>
+
+<section>
+  <h2>Running it</h2>
+  <h3>Give the cache enough memory</h3>
+  <p>The message cache sits in the <b>Streams pool</b>. Consumers that keep up are served from memory. Once they fall behind what fits, messages are read back from disk, which makes them slower still. As a first guess, take the backlog you expect:</p>
+  <div class="formula">$$M \approx \text{rate} \times \text{size} \times \text{lag} = 5{,}000\,\tfrac{\text{msg}}{\text{s}} \times 2\,\text{KB} \times 60\,\text{s} = 600\ \text{MB}$$</div>
+  <p>Then replace the guess with Oracle's own advice under real load. <code>STREAMS_POOL_SIZE</code> sets a minimum when automatic memory management is on.</p>
+<pre><span class="c">-- How much memory does the message cache want? Run it at peak load.</span>
+<span class="k">SELECT</span> inst_id, estd_size_type, <span class="t">MAX</span>(size_for_estimate)
+<span class="k">FROM</span>   gv$aq_message_cache_advice
+<span class="k">GROUP BY</span> inst_id, estd_size_type;      <span class="c">-- MINIMUM, PREFERRED, MAXIMUM</span>
+
+<span class="c">-- Messages by state in each queue</span>
+<span class="k">SELECT</span> q.name, v.waiting, v.ready, v.expired, v.average_wait
+<span class="k">FROM</span>   v$aq v <span class="k">JOIN</span> user_queues q <span class="k">ON</span> q.qid = v.qid;</pre>
+
+  <h3>What to alert on</h3>
+  <ul class="tight">
+    <li><b>Consumer lag:</b> messages ready, and the age of the oldest one. Age tells you more than the count.</li>
+    <li><b>Anything in the exception queue.</b> It does not empty itself.</li>
+    <li><b>Subscribers nobody uses.</b> A retired service that is still subscribed keeps every message alive. Remove it with <code>REMOVE_SUBSCRIBER</code>.</li>
+  </ul>
+
+  <h3>On RAC</h3>
+  <p>Each stream is owned by one instance. If a consumer is connected elsewhere, messages are forwarded between instances, which costs time. Run consumers for every subscriber on every instance, and expect <code>ORA-25228</code> (no messages) from an instance whose streams are empty even though other streams have work. With key-based routing, a PL/SQL enqueue can't cross to the owning instance; Java and OCI clients can.</p>
+
+  <h3>Moving from classic AQ</h3>
+  <p>Version 23ai added the <code>DBMS_AQMIGTOOL</code> package. It checks a queue for features that TxEventQ lacks, creates a second queue next to the old one, and lets you either commit the migration or fall back. Start with <code>CHECK_MIGRATION_TO_TXEVENTQ</code>, which only reports. To keep one total order, migrate to a queue with a single event stream.</p>
+</section>
+
+<section>
+  <h2>Pitfalls</h2>
+  <ul class="tight">
+    <li><b>Long consumer transactions.</b> Calling a slow HTTP service between the dequeue and the commit holds the message and a database session for the whole call.</li>
+    <li><b>Committing in the middle.</b> A <code>COMMIT</code> in a helper procedure, or JDBC auto-commit, splits your one transaction in two. Then you are back to the dual write.</li>
+    <li><b>Assuming a global order.</b> The default queue has several streams, and order holds only inside each. With no key, related events can overtake each other.</li>
+    <li><b>Several sessions on one stream.</b> Without <code>STICKY_DEQUEUE</code>, key-based routing alone does not keep processing in order.</li>
+    <li><b>A retry changes the order.</b> While a failed message waits for its retry delay, don't assume that later messages wait too. Put a version number in the event and ignore old ones.</li>
+    <li><b>Big payloads.</b> Put the document in a table and its ID in the message. Both are covered by the same transaction anyway.</li>
+    <li><b>Touching the queue's tables.</b> Never insert or delete rows in them, and don't add global indexes.</li>
+    <li><b>Features TxEventQ does not have:</b> message transformations, transaction grouping, several queues in one queue table, the Messaging Gateway, and propagation between a TxEventQ and a classic AQ queue.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <ul class="tight">
+    <li><a href="https://docs.oracle.com/en/database/oracle/oracle-database/26/adque/aq-introduction.html">Introduction to Transactional Event Queues and Advanced Queuing</a>, Oracle AI Database 26ai</li>
+    <li><a href="https://docs.oracle.com/en/database/oracle/oracle-database/26/adque/aq-performance-scalability.html">Performance and scalability</a>: event streams, message cache, seek, restrictions, RAC and migration</li>
+    <li><a href="https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_AQADM.html">DBMS_AQADM</a>, <a href="https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/DBMS_AQ.html">DBMS_AQ</a> and <a href="https://docs.oracle.com/en/database/oracle/oracle-database/26/arpls/advanced-queuing-AQ-types.html">the AQ types</a></li>
+    <li><a href="https://docs.oracle.com/en/database/oracle/oracle-database/23/adque/interoperability_TEQ_AQ.html">Kafka APIs for Transactional Event Queues</a> and the <a href="https://github.com/oracle/okafka">OKafka repository</a></li>
+    <li><a href="https://blogs.oracle.com/database/oracle-transactional-event-queues-txeventq-scalable-messaging-streaming-in-the-database">TxEventQ: scalable messaging and streaming in the database</a> and <a href="https://blogs.oracle.com/database/post/oracle-txeventq-and-apache-kafka-integration-two-powerful-paths-to-modern-event-streaming">TxEventQ and Apache Kafka integration</a>, Oracle blogs, 2025</li>
+    <li><a href="https://www.oracle.com/cz/database/advanced-queuing/">Product page</a>, for the throughput claim, and <a href="https://python-oracledb.readthedocs.io/en/latest/user_guide/aq.html">python-oracledb on TxEventQ</a></li>
+  </ul>
+</section>
+
+</main>
+<script>
+// Lab 1: one order, one shipment?
+(function () {
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const logEl = $('#log');
+  const FAILS = ['none', 'rollback', 'crash', 'consumer'];
+  const NAME = { none: 'nothing fails', rollback: 'order rejected', crash: 'sender crash', consumer: 'consumer crash' };
+  let design = 'after', fail = 'none', S;
+
+  function say(t, cls) {
+    const li = document.createElement('li');
+    li.textContent = t; if (cls) li.className = cls;
+    logEl.appendChild(li); logEl.scrollTop = logEl.scrollHeight;
+  }
+  const count = (list, x) => list.filter(y => y === x).length;
+
+  function place(f) {
+    const id = 'O' + S.next++;
+    say(id + ' · ' + NAME[f], 'info');
+    let sent = 0;                                  // copies of the event that reach the broker
+    if (design === 'after') {
+      if (f === 'rollback') say('INSERT, then ROLLBACK. Nothing is sent.', 'good');
+      else {
+        S.orders.push(id); say('INSERT order, COMMIT.');
+        if (f === 'crash') say('Crash before the send. Nobody is told.', 'bad');
+        else { sent = 1; say('Event sent.'); }
+      }
+    } else if (design === 'before') {
+      sent = 1; say('Event sent.');
+      if (f === 'rollback') say('ROLLBACK. The event is already out.', 'bad');
+      else if (f === 'crash') say('Crash before COMMIT. The event is already out.', 'bad');
+      else { S.orders.push(id); say('INSERT order, COMMIT.'); }
+    } else if (design === 'outbox') {
+      if (f === 'rollback') say('INSERT order and outbox row, then ROLLBACK. Both gone.', 'good');
+      else {
+        S.orders.push(id); say('INSERT order and outbox row, COMMIT.');
+        sent = 1; say('Relay sends the event.');
+        if (f === 'crash') { sent = 2; say('Relay crashes before marking the row, then sends again.', 'bad'); }
+      }
+    } else {
+      if (f === 'rollback') say('INSERT and ENQUEUE, then ROLLBACK. Both gone.', 'good');
+      else if (f === 'crash') say('Crash before COMMIT. The database undoes both, and the caller can retry.', 'good');
+      else { S.orders.push(id); sent = 1; say('INSERT and ENQUEUE, one COMMIT.'); }
+    }
+    for (let i = 0; i < sent; i++) S.events.push(id);
+    for (let i = 0; i < sent; i++) {
+      if (f === 'consumer' && design === 'teq') {
+        say('Consumer dequeues, inserts, crashes. Both are undone.');
+        S.ships.push(id); say('Message returns. Dequeue, INSERT shipment, COMMIT.', 'good');
+      } else if (f === 'consumer') {
+        S.ships.push(id); say('Consumer commits the shipment, crashes before its offset.');
+        S.ships.push(id); say('Event is delivered again: second shipment.', 'bad');
+      } else { S.ships.push(id); say(i ? 'Same event again: second shipment.' : 'Shipment created.', i ? 'bad' : ''); }
+    }
+    render();
+  }
+
+  function chips(list, risky) {
+    return '<div class="chips">' + list.map(t => '<span class="chip' + (risky(t) ? ' risk' : '') + '">' + t + '</span>').join('') + '</div>';
+  }
+  const box = (n, s, c) => '<div class="place"><b>' + n + '</b><small>' + s + '</small>' + c + '</div>';
+  function render() {
+    const broker = design === 'teq' ? ['TxEventQ', 'events delivered · same database'] : ['Kafka', 'events delivered · separate system'];
+    $('#places').innerHTML =
+      box('ORDERS', 'committed rows', chips(S.orders, t => count(S.ships, t) === 0)) +
+      box(broker[0], broker[1], chips(S.events, t => count(S.events, t) > 1 || !S.orders.includes(t))) +
+      box('SHIPMENTS', 'written by the consumer', chips(S.ships, t => count(S.ships, t) > 1 || !S.orders.includes(t)));
+    const missing = S.orders.filter(t => !S.ships.includes(t)).length;
+    const ghost = new Set(S.ships.filter(t => !S.orders.includes(t))).size;
+    const twice = S.ships.length - new Set(S.ships).size;
+    const st = (v, l, bad) => '<div class="stt' + (bad ? ' bad' : '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
+    $('#stats').innerHTML = st(S.orders.length, 'orders') + st(missing, 'never shipped', missing) +
+      st(ghost, 'no such order', ghost) + st(twice, 'extra shipments', twice);
+  }
+  function reset() { S = { next: 1, orders: [], events: [], ships: [] }; logEl.innerHTML = ''; say('Place an order.'); render(); }
+  function press(attr, b) { $$('[' + attr + ']').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
+
+  $$('[data-d]').forEach(b => b.addEventListener('click', () => { design = b.dataset.d; press('data-d', b); reset(); }));
+  $$('[data-f]').forEach(b => b.addEventListener('click', () => { fail = b.dataset.f; press('data-f', b); }));
+  $('[data-act=place]').addEventListener('click', () => place(fail));
+  $('[data-act=all]').addEventListener('click', () => { reset(); logEl.innerHTML = ''; FAILS.forEach(place); });
+  $('[data-act=reset]').addEventListener('click', reset);
+  reset();
+})();
+
+// Lab 2: event streams and ordering
+(function () {
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const EVENTS = ['A1', 'B1', 'A2', 'C1', 'D1', 'B2', 'A3', 'C2', 'D2', 'B3', 'C3', 'D3'];   // in the order they happened
+  const KEY = { A: 0, B: 1, C: 2, D: 0 };
+  const logEl = $('#slog');
+  let route = 'session', streams, done, round, late;
+
+  const target = (e, i) => route === 'one' ? 0 : route === 'key' ? KEY[e[0]] : i % 3;
+  function say(t, cls) {
+    const li = document.createElement('li');
+    li.textContent = t; if (cls) li.className = cls;
+    logEl.appendChild(li); logEl.scrollTop = logEl.scrollHeight;
+  }
+  function next() {
+    if (!streams.some(s => s.length)) return false;
+    round++;
+    const now = [];
+    streams.forEach(s => { if (s.length) now.push(s.shift()); });
+    // An event is late-ordered if the previous step of the same order had not finished in an earlier round.
+    const bad = now.filter(e => +e[1] > 1 && !(done[e[0] + (e[1] - 1)] < round));
+    now.forEach(e => { done[e] = round; });
+    bad.forEach(e => late.add(e));
+    say('Round ' + round + ': ' + now.join(', ') + (bad.length ? '. Too early: ' + bad.join(', ') : ''), bad.length ? 'bad' : 'good');
+    render();
+    return true;
+  }
+  function render() {
+    const chip = (e, c) => '<span class="chip ' + c + '">' + e + '</span>';
+    $('#streams').innerHTML = streams.map((s, i) => {
+      const past = EVENTS.filter((e, j) => target(e, j) === i && done[e]);
+      return '<div class="place" style="min-height:0;margin-bottom:10px"><b>Stream ' + i + '</b><small>waiting, next one first</small><div class="chips">' +
+        (s.map(e => chip(e, 'more')).join('') || '<span class="ob-e">empty</span>') + '</div><small style="margin-top:8px">handled</small><div class="chips" style="min-height:20px">' +
+        past.map(e => chip(e, late.has(e) ? 'risk' : '')).join('') + '</div></div>';
+    }).join('');
+    const st = (v, l, bad) => '<div class="stt' + (bad ? ' bad' : '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
+    $('#sstats').innerHTML = st(round, 'rounds') + st(Object.keys(done).length + '/12', 'handled') + st(late.size, 'out of order', late.size) + st(streams.length, 'consumers');
+  }
+  function reset() {
+    streams = route === 'one' ? [[]] : [[], [], []];
+    EVENTS.forEach((e, i) => streams[target(e, i)].push(e));
+    done = {}; round = 0; late = new Set(); logEl.innerHTML = ''; say('12 events are waiting.'); render();
+  }
+  $$('[data-r]').forEach(b => b.addEventListener('click', () => {
+    route = b.dataset.r; $$('[data-r]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); reset();
+  }));
+  $('[data-act=round]').addEventListener('click', () => { if (!next()) say('The queue is empty. Press Reset.', 'info'); });
+  $('[data-act=drain]').addEventListener('click', () => { while (next()) { /* keep going */ } });
+  $('[data-act=sreset]').addEventListener('click', reset);
+  reset();
+})();
+document.addEventListener('DOMContentLoaded', function () {
+  renderMathInElement(document.body, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '$', right: '$', display: false }
+    ],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
