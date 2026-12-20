@@ -75,6 +75,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .lab-side{padding:14px 16px;min-width:0}
 .lab-main svg{display:block;width:100%;height:auto}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
+.stats.four{grid-template-columns:repeat(4,1fr)}
+.ctrl[hidden]{display:none}
 .st{border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
 .st b{display:block;font:600 20px var(--mono)}
 .st span{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
@@ -111,6 +113,7 @@ ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margi
 .stat.focal{border-color:var(--accent);background:var(--accent-tint)}
 
 @media (max-width:860px){.lab-grid{grid-template-columns:1fr}.lab-main{border-right:0;border-bottom:1px solid var(--rule)}.cards{grid-template-columns:1fr}.btns{margin-left:0}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.seg{flex-wrap:wrap}.stats.four{grid-template-columns:1fr 1fr}#wa .lab-main,#jn .lab-main{overflow-x:auto}#wa-svg,#jn-svg{min-width:640px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
 </style>
 </head>
@@ -123,7 +126,7 @@ ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margi
 <header>
   <div class="eyebrow">Engineering · Big data</div>
   <h1>Apache Flink</h1>
-  <p class="lede">Flink is a stream processor that keeps state. It reads events as they happen, groups them by key and by time, remembers what it needs in local state, and can survive a crash without losing or double counting anything. This page explains event time and watermarks with a simulator, then the runtime, state, checkpoints and exactly-once delivery, and how to run it in production.</p>
+  <p class="lede">Flink is a stream processor that keeps state. It reads events as they happen, groups them by key and by time, remembers what it needs in local state, and can survive a crash without losing or double counting anything. This page explains event time and watermarks with a simulator, then the runtime, the operators you build a job from (windows, joins, timers, async calls), state, checkpoints and exactly-once delivery.</p>
   <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=flink">#flink</a><a href="../../../../index.html#tag=stream%20processing">#stream processing</a><a href="../../../../index.html#tag=watermark">#watermark</a><a href="../../../../index.html#tag=exactly-once">#exactly-once</a></nav>
 </header>
 
@@ -368,6 +371,99 @@ env.execute(<span class="k">"click-counter"</span>);</pre>
 </section>
 
 <section>
+  <h2>Operators: the building blocks</h2>
+  <p>An <b>operator</b> takes one or more streams and produces a new one. What you can call next depends on the type of stream you hold. <code>keyBy</code> opens the door to state, timers and windows, and almost every path leads back to a plain <code>DataStream</code>.</p>
+  <figure class="fig">
+    <div class="scroll">
+      <svg viewBox="0 0 900 224" style="min-width:860px;width:100%" role="img" aria-labelledby="op-title op-desc">
+        <title id="op-title">How stream types lead to each other</title>
+        <desc id="op-desc">A DataStream becomes a KeyedStream through keyBy, and a KeyedStream becomes a WindowedStream through window. Applying a function to a WindowedStream or a process function to a KeyedStream returns a DataStream.</desc>
+        <defs><marker id="op-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f5d75"/></marker><marker id="op-ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bf4520"/></marker></defs>
+        <g fill="none" stroke="#4f5d75" stroke-width="1.5">
+          <line x1="220" y1="112" x2="348" y2="112" stroke="#bf4520" marker-end="url(#op-ac)"/>
+          <line x1="548" y1="112" x2="676" y2="112" marker-end="url(#op-ar)"/>
+          <path d="M780 80 V40 Q780 32 772 32 H128 Q120 32 120 40 V76" marker-end="url(#op-ar)"/>
+          <path d="M448 144 V184 Q448 192 440 192 H128 Q120 192 120 184 V148" marker-end="url(#op-ar)"/>
+        </g>
+        <g font-family="Geist, sans-serif" fill="#2d3142" text-anchor="middle">
+          <rect x="20" y="80" width="200" height="64" rx="6" fill="#fff" stroke="#2d3142"/><text x="120" y="108" font-weight="600" font-size="14">DataStream</text><text x="120" y="127" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">map, flatMap, filter, union</text>
+          <rect x="352" y="80" width="196" height="64" rx="6" fill="rgba(191,69,32,.08)" stroke="#bf4520"/><text x="450" y="108" font-weight="600" font-size="14">KeyedStream</text><text x="450" y="127" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">state and timers per key</text>
+          <rect x="680" y="80" width="200" height="64" rx="6" fill="#fff" stroke="#2d3142"/><text x="780" y="108" font-weight="600" font-size="14">WindowedStream</text><text x="780" y="127" font-family="Geist Mono, monospace" font-size="10" fill="#5a6580">elements per key and window</text>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="10.5" fill="#4f5d75" text-anchor="middle">
+          <text x="284" y="100" fill="#bf4520">keyBy</text><text x="612" y="100">window</text>
+          <text x="450" y="20">reduce, aggregate, process</text><text x="284" y="212">reduce, process</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="cap">Without keyBy you can still call windowAll, but then one task handles the whole stream.</figcaption>
+  </figure>
+
+  <h3>One stream in, one stream out</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Operator</th><th>What it does</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>map</code></td><td>One element in, exactly one out.</td><td>Parse a JSON line into a <code>Click</code>.</td></tr>
+      <tr><td><code>flatMap</code></td><td>One element in, zero or more out.</td><td>Split an order into its order lines.</td></tr>
+      <tr><td><code>filter</code></td><td>Keeps an element when the test returns true.</td><td>Drop clicks from bots.</td></tr>
+      <tr><td><code>keyBy</code></td><td>Sends all elements with the same key to the same subtask.</td><td>All payments of one card together.</td></tr>
+      <tr><td><code>reduce</code> on a keyed stream</td><td>Combines each element with the last result and emits the new one every time.</td><td>A running balance per account.</td></tr>
+      <tr><td><code>window</code>, <code>windowAll</code></td><td>Groups elements into finite buckets, per key or for the whole stream.</td><td>Sales per shop per hour.</td></tr>
+      <tr><td><code>process</code></td><td>The low-level operator: full access to state, timers and side outputs.</td><td>"No payment within 15 minutes."</td></tr>
+      <tr><td><code>fullWindowPartition</code></td><td>Collects everything in a partition and runs once, when the input ends.</td><td>Sort each partition of a batch job.</td></tr>
+      <tr><td><code>cache</code></td><td>Keeps an intermediate result so later jobs can reuse it. Batch mode only.</td><td>Two reports built on one cleaned data set.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A key needs a stable <code>hashCode()</code>. Arrays can't be keys, and neither can a class that inherits <code>hashCode()</code> from <code>Object</code>, because two equal keys would then hash differently. A rolling <code>reduce</code> keeps one value for every key it has ever seen, so use it only when the number of keys is limited.</p>
+
+  <h3>Two streams in</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Operator</th><th>What you get</th><th>Use it for</th></tr></thead>
+    <tbody>
+      <tr><td><code>union</code></td><td>One stream with the elements of all inputs. All inputs must have the same type.</td><td>The same events from several regions.</td></tr>
+      <tr><td><code>connect</code></td><td>Two streams that keep their own types but are handled by one function, so they can share state.</td><td>Orders and payments, or data and the rules applied to it.</td></tr>
+      <tr><td><code>join</code>, <code>coGroup</code></td><td>Elements with the same key in the same window, as pairs or as two groups.</td><td>Ad views and clicks in the same hour.</td></tr>
+      <tr><td><code>intervalJoin</code></td><td>Pairs whose timestamps are close enough, with no fixed window.</td><td>A payment up to 15 minutes after its order.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Uniting a stream with itself delivers every element twice. The join operators have their own section below.</p>
+
+  <h3>Which subtask gets the record</h3>
+  <p>Between two operators, Flink must decide where each record goes. You can choose it yourself:</p>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Method</th><th>Where records go</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>(nothing)</td><td>Straight to the matching subtask if the parallelism is equal, otherwise spread evenly.</td><td>The normal case.</td></tr>
+      <tr><td><code>keyBy</code></td><td>By hash of the key.</td><td>State, windows, joins.</td></tr>
+      <tr><td><code>rebalance</code></td><td>Round-robin to every subtask.</td><td>Some source partitions are much busier than others.</td></tr>
+      <tr><td><code>rescale</code></td><td>Round-robin, but only to a fixed subset of subtasks. Can avoid the network.</td><td>Fan out cheaply when the load is already even.</td></tr>
+      <tr><td><code>shuffle</code></td><td>A random subtask.</td><td>Rarely better than <code>rebalance</code>.</td></tr>
+      <tr><td><code>broadcast</code></td><td>A copy to every subtask.</td><td>Small rules or config streams.</td></tr>
+      <tr><td><code>partitionCustom</code></td><td>Wherever your <code>Partitioner</code> says.</td><td>You know something about the data that Flink doesn't.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>For example, going from 2 to 6 subtasks, <code>rescale</code> gives each sender its own 3 receivers, while <code>rebalance</code> connects every sender to all 6. Only <code>keyBy</code> gives you a keyed stream. <code>partitionCustom</code> moves records, but you don't get keyed state from it.</p>
+
+  <h3>Chaining, slots and names</h3>
+  <p>Flink runs neighbouring operators in one thread when it can, which saves serialization and a hand-over. Step in only when you have measured a reason to:</p>
+<pre>stream.map(<span class="k">new</span> Parse())
+      .map(<span class="k">new</span> HeavyModel()).startNewChain()          <span class="c">// own thread, starting here</span>
+      .filter(r -&gt; r.score() &gt; <span class="t">0</span>.<span class="t">8</span>).disableChaining() <span class="c">// never chained with either neighbour</span>
+      .name(<span class="k">"high-score"</span>)                             <span class="c">// short: UI, logs, metrics</span>
+      .setDescription(<span class="k">"keep predictions above 0.8"</span>)   <span class="c">// longer: details in the web UI</span>
+      .uid(<span class="k">"high-score-filter"</span>);                      <span class="c">// stable: ties state to a savepoint</span>
+
+stream.map(<span class="k">new</span> GpuInference()).slotSharingGroup(<span class="k">"gpu"</span>);  <span class="c">// kept out of the other operators' slots</span></pre>
+  <p>These methods apply to the transformation just before them. <code>someStream.startNewChain()</code> on its own does not work. A slot sharing group is inherited by the operators after it, so name the next group explicitly if you want to go back to <code>"default"</code>.</p>
+</section>
+
+<section>
   <h2>Time and windows</h2>
   <div class="tscroll">
   <table class="ops">
@@ -385,13 +481,158 @@ env.execute(<span class="k">"click-counter"</span>);</pre>
     <thead><tr><th>Window</th><th>Shape</th><th>Example</th></tr></thead>
     <tbody>
       <tr><td>Tumbling</td><td>Fixed size, no overlap. Each event is in exactly one window.</td><td>Views per page per minute.</td></tr>
-      <tr><td>Sliding</td><td>Fixed size, a new window every slide. An event is in size ÷ slide windows.</td><td>Last 5 minutes, updated every 30 seconds.</td></tr>
+      <tr><td>Sliding</td><td>Fixed size, a new window every slide. An event is in about size ÷ slide windows.</td><td>Last 5 minutes, updated every 30 seconds.</td></tr>
       <tr><td>Session</td><td>Closes after a gap with no events for that key. Windows merge when a late event fills a gap.</td><td>A user's visit, ended by 30 minutes of inactivity.</td></tr>
       <tr><td>Global + trigger</td><td>One window per key that never ends. A custom trigger decides when to emit.</td><td>Emit every 100 events per key.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Prefer an incremental <code>AggregateFunction</code> or <code>reduce</code>: the window then keeps one accumulator per key and window. A plain <code>ProcessWindowFunction</code> keeps every element until the window fires, which is far more state. The example above combines both: the aggregate keeps a count, and the process function only adds the window bounds to the result.</p>
+  <h3>Try the window assigners</h3>
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Twelve events of one key sit on a 40-second timeline. Pick an assigner. Each bar is a window, with the number of events in it.</li>
+      <li>With <b>sliding</b>, make the slide smaller than the size and watch how many copies are stored. Then make it larger than the size and look for events that no window counts.</li>
+      <li>With <b>session</b>, widen the gap and watch separate sessions merge into one.</li>
+    </ol>
+  </div>
+  <figure class="card" id="wa">
+    <div class="card-top"><span class="eyebrow">Lab</span><span class="card-title">Which windows does an event fall into?</span></div>
+    <div class="ctrls">
+      <div class="ctrl"><span class="seg" role="group" aria-label="Window assigner" data-no-i18n><button type="button" data-wa="tumbling" aria-pressed="true">tumbling</button><button type="button" data-wa="sliding" aria-pressed="false">sliding</button><button type="button" data-wa="session" aria-pressed="false">session</button><button type="button" data-wa="count" aria-pressed="false">global + count</button></span></div>
+      <div class="ctrl" data-for="tumbling sliding" data-no-i18n><label for="wa-size">Size</label><input type="range" id="wa-size" min="5" max="20" step="5" value="10"><span class="val" id="wa-size-v"></span></div>
+      <div class="ctrl" data-for="sliding" data-no-i18n><label for="wa-slide">Slide</label><input type="range" id="wa-slide" min="5" max="20" step="5" value="5"><span class="val" id="wa-slide-v"></span></div>
+      <div class="ctrl" data-for="session" data-no-i18n><label for="wa-gap">Gap</label><input type="range" id="wa-gap" min="2" max="9" step="1" value="4"><span class="val" id="wa-gap-v"></span></div>
+      <div class="ctrl" data-for="count" data-no-i18n><label for="wa-n">Count</label><input type="range" id="wa-n" min="2" max="6" step="1" value="5"><span class="val" id="wa-n-v"></span></div>
+    </div>
+    <div class="lab-main" style="border-right:0">
+      <div class="stats four" id="wa-stats" data-no-i18n></div>
+      <svg id="wa-svg" viewBox="0 0 900 356" role="img" aria-labelledby="wa-title wa-desc"><title id="wa-title">Events and their windows</title><desc id="wa-desc">Events are dots on a time axis. Below them, every window is a bar from its start to its end, labelled with the number of events it holds.</desc></svg>
+    </div>
+  </figure>
+  <p class="cap">"Copies stored" is what a window keeps when it buffers elements. With an incremental aggregate it stores one accumulator per window.</p>
+
+  <h3>Aligning windows with your day</h3>
+  <p>Windows are aligned with the epoch, in UTC. A plain one-day window therefore starts at midnight UTC, which is 7 a.m. in Vietnam. Give the assigner an offset to move it:</p>
+<pre><span class="c">// a calendar day in UTC+7 starts at 17:00 UTC the day before</span>
+.window(TumblingEventTimeWindows.of(Duration.ofDays(<span class="t">1</span>), Duration.ofHours(-<span class="t">7</span>)))</pre>
+  <p>The offset is fixed, so it can't follow daylight saving time.</p>
+
+  <h3>The full anatomy of a window</h3>
+<pre>stream
+    .keyBy(...)                  <span class="c">// leave out: use windowAll, parallelism 1</span>
+    .window(...)                 <span class="c">// required: the assigner, which bucket?</span>
+    .trigger(...)                <span class="c">// optional: when to compute?</span>
+    .evictor(...)                <span class="c">// optional: drop some elements first</span>
+    .allowedLateness(...)        <span class="c">// optional: how long to keep the state, default 0</span>
+    .sideOutputLateData(...)     <span class="c">// optional: where the too-late ones go</span>
+    .aggregate(...)              <span class="c">// required: the function, or reduce / process</span>
+    .getSideOutput(...)          <span class="c">// optional: read the late stream</span></pre>
+  <p>A window is created by its first element, so empty windows don't exist and emit nothing. If you need a zero for a quiet minute, use a timer. The window is removed when the watermark passes its end plus the allowed lateness.</p>
+
+  <h3>Window functions</h3>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Function</th><th>State per key and window</th><th>Use it when</th></tr></thead>
+    <tbody>
+      <tr><td><code>ReduceFunction</code></td><td>One element</td><td>Input and output have the same type: sum, min, max.</td></tr>
+      <tr><td><code>AggregateFunction</code></td><td>One accumulator</td><td>The accumulator differs from the result, such as sum and count for an average.</td></tr>
+      <tr><td><code>ProcessWindowFunction</code></td><td>Every element</td><td>You really need them all at once: a median, a sorted list.</td></tr>
+      <tr><td>Aggregate + process</td><td>One accumulator</td><td>The usual choice: cheap state, and you still get the key and the window bounds.</td></tr>
+    </tbody>
+  </table>
+  </div>
+<pre><span class="k">class</span> Average implements AggregateFunction&lt;Trade, <span class="k">long</span>[], Double&gt; {
+    <span class="k">public</span> <span class="k">long</span>[] createAccumulator()            { <span class="k">return</span> <span class="k">new</span> <span class="k">long</span>[<span class="t">2</span>]; }          <span class="c">// sum, count</span>
+    <span class="k">public</span> <span class="k">long</span>[] add(Trade t, <span class="k">long</span>[] a)         { a[<span class="t">0</span>] += t.cents(); a[<span class="t">1</span>]++; <span class="k">return</span> a; }
+    <span class="k">public</span> Double getResult(<span class="k">long</span>[] a)            { <span class="k">return</span> (double) a[<span class="t">0</span>] / a[<span class="t">1</span>]; }
+    <span class="k">public</span> <span class="k">long</span>[] merge(<span class="k">long</span>[] a, <span class="k">long</span>[] b)      { a[<span class="t">0</span>] += b[<span class="t">0</span>]; a[<span class="t">1</span>] += b[<span class="t">1</span>]; <span class="k">return</span> a; }  <span class="c">// session windows need this</span>
+}</pre>
+  <p>The process function in the last row receives an <code>Iterable</code> with exactly one item: the finished result. Its context also offers <code>windowState()</code>, state that belongs to this key and this window only. It is handy for remembering what an earlier firing emitted, and you must delete it yourself in <code>clear()</code>.</p>
+
+  <h3>Triggers and evictors</h3>
+  <p>A <b>trigger</b> decides when a window is computed. It answers every event and every timer with one of four results: <code>CONTINUE</code> (do nothing), <code>FIRE</code> (compute, keep the contents), <code>PURGE</code> (throw the contents away) or <code>FIRE_AND_PURGE</code>.</p>
+  <ul class="tight">
+    <li><b><code>EventTimeTrigger</code></b> is the default for event-time windows. It fires when the watermark passes the end of the window, and again for each late element that is still allowed.</li>
+    <li><b><code>ProcessingTimeTrigger</code></b> does the same with the wall clock.</li>
+    <li><b><code>CountTrigger</code></b> fires each time the given number of elements is reached.</li>
+    <li><b><code>PurgingTrigger</code></b> wraps another trigger and empties the window after each firing.</li>
+  </ul>
+  <p>Global windows have a default trigger that never fires, so you must supply one. And setting a trigger <b>replaces</b> the default: a tumbling window with a <code>CountTrigger</code> no longer fires at its end, so the last few elements are never emitted. "Every 100 events or after one minute" needs a trigger of your own.</p>
+  <p>An <b>evictor</b> removes elements after the trigger fires, before or after the function runs. <code>CountEvictor</code> keeps the last <i>n</i>, <code>TimeEvictor</code> keeps those close to the newest timestamp, and <code>DeltaEvictor</code> compares each element with the last one. The price is high: with an evictor, Flink has to buffer every element, even if you use an aggregate. Elements inside a window have no guaranteed order either, so "the first ones" may not be the oldest.</p>
+
+  <h3>Results, late firings and chained windows</h3>
+  <p>With allowed lateness, a window can fire more than once. Each extra firing is a <b>corrected result</b>, not an addition. The sink must overwrite by key and window, or you will count twice. In session windows a late event can even join two sessions that were already emitted.</p>
+  <p>The result of a window is a plain stream, and it doesn't say which window it came from unless you add that yourself. It does carry a timestamp: the window's end minus 1 ms. That small detail lets you chain windows, because results of <span>$[0, 5)$</span> land in the next operator's <span>$[0, 5)$</span> window:</p>
+<pre>DataStream&lt;PageCount&gt; perPage = clicks
+    .keyBy(Click::pageId)
+    .window(TumblingEventTimeWindows.of(Duration.ofSeconds(<span class="t">5</span>)))
+    .aggregate(<span class="k">new</span> CountAgg(), <span class="k">new</span> AttachWindow());      <span class="c">// many subtasks, small results</span>
+
+DataStream&lt;PageCount&gt; top10 = perPage
+    .windowAll(TumblingEventTimeWindows.of(Duration.ofSeconds(<span class="t">5</span>)))
+    .process(<span class="k">new</span> TopN(<span class="t">10</span>));                              <span class="c">// one subtask, but only few records</span></pre>
+
+  <h3>How much state will a window need?</h3>
+  <p>An element is stored once for every window it belongs to. For a sliding window that number is</p>
+  <div class="formula">$$\text{copies} = \left\lceil \frac{\text{size}}{\text{slide}} \right\rceil \qquad \frac{1\ \text{day}}{1\ \text{s}} = 86{,}400$$</div>
+  <p>An incremental aggregate replaces the elements with one accumulator per window, but that is still 86,400 accumulators per active key. Choose a coarser slide, or count in one-minute tumbling windows and add them up in a process function.</p>
+</section>
+
+<section>
+  <h2>Joining two streams</h2>
+  <p>A database join sees two complete tables. A stream join never does, so it needs a rule for how long to wait for the other side. Window joins use a shared window. An interval join uses the distance between two timestamps.</p>
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Orders are on top, payments below, all with the same key. Each line is a joined pair.</li>
+      <li>With <b>tumbling</b>, find the order at 4 s and the payment at 5 s. They are one second apart but are not joined, because a window boundary lies between them.</li>
+      <li>With <b>sliding</b>, count the pairs that are emitted more than once. Then try <b>interval</b> and move its bounds.</li>
+    </ol>
+  </div>
+  <figure class="card" id="jn">
+    <div class="card-top"><span class="eyebrow">Lab</span><span class="card-title">Who meets whom?</span></div>
+    <div class="ctrls">
+      <div class="ctrl"><span class="seg" role="group" aria-label="Join type" data-no-i18n><button type="button" data-jn="tumbling" aria-pressed="true">tumbling 5 s</button><button type="button" data-jn="sliding" aria-pressed="false">sliding 6 s / 2 s</button><button type="button" data-jn="interval" aria-pressed="false">interval</button></span></div>
+      <div class="ctrl" data-for="interval" data-no-i18n><label for="jn-lo">Lower</label><input type="range" id="jn-lo" min="-5" max="0" step="1" value="0"><span class="val" id="jn-lo-v"></span></div>
+      <div class="ctrl" data-for="interval" data-no-i18n><label for="jn-hi">Upper</label><input type="range" id="jn-hi" min="0" max="5" step="1" value="3"><span class="val" id="jn-hi-v"></span></div>
+    </div>
+    <div class="lab-main" style="border-right:0">
+      <div class="stats four" id="jn-stats" data-no-i18n></div>
+      <svg id="jn-svg" viewBox="0 0 900 220" role="img" aria-labelledby="jn-title jn-desc"><title id="jn-title">Joined orders and payments</title><desc id="jn-desc">Orders are dots on an upper time axis and payments are dots on a lower one. Lines connect the pairs that the chosen join emits.</desc></svg>
+    </div>
+  </figure>
+  <p class="cap">Orange lines are pairs that come out more than once. Hollow dots never find a partner.</p>
+
+  <div class="tscroll" style="margin-top:20px">
+  <table class="ops">
+    <thead><tr><th>Join</th><th>Matches when</th><th>Watch out for</th></tr></thead>
+    <tbody>
+      <tr><td>Tumbling window</td><td>Same key, same fixed window</td><td>Neighbours on either side of a boundary never meet.</td></tr>
+      <tr><td>Sliding window</td><td>Same key, at least one shared window</td><td>The same pair is emitted once per shared window.</td></tr>
+      <tr><td>Session window</td><td>Same key, both sides in one burst of activity</td><td>Constant activity makes a session that never closes.</td></tr>
+      <tr><td>Interval</td><td><span>$a + \text{lower} \le b \le a + \text{upper}$</span></td><td>Event time only. A wide interval keeps a lot of state.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Both <code>join</code> and <code>intervalJoin</code> are inner joins: an element without a partner disappears silently. When "no match" is the interesting case, use <code>coGroup</code>, which also calls you with an empty side, or a process function.</p>
+<pre><span class="c">// window join: pairs from the same 5-second window</span>
+orders.join(payments)
+    .where(Order::id).equalTo(Payment::orderId)
+    .window(TumblingEventTimeWindows.of(Duration.ofSeconds(<span class="t">5</span>)))
+    .apply((order, payment) -&gt; <span class="k">new</span> PaidOrder(order, payment), Types.POJO(PaidOrder.<span class="k">class</span>));
+
+<span class="c">// interval join: the payment comes 0 to 15 minutes after its order</span>
+orders.keyBy(Order::id)
+    .intervalJoin(payments.keyBy(Payment::orderId))
+    .between(Duration.ZERO, Duration.ofMinutes(<span class="t">15</span>))      <span class="c">// both ends included by default</span>
+    .process(<span class="k">new</span> ProcessJoinFunction&lt;Order, Payment, PaidOrder&gt;() {
+        <span class="k">@Override</span>
+        <span class="k">public</span> <span class="k">void</span> processElement(Order o, Payment p, Context ctx, Collector&lt;PaidOrder&gt; out) {
+            out.collect(<span class="k">new</span> PaidOrder(o, p));
+        }
+    });</pre>
+  <p>The timestamp of the result differs too. A window join stamps it with the window's end minus 1 ms, an interval join with the later of the two elements.</p>
 </section>
 
 <section>
@@ -449,6 +690,113 @@ env.execute(<span class="k">"click-counter"</span>);</pre>
     </tbody>
   </table>
   </div>
+</section>
+
+<section>
+  <h2>Process functions and timers</h2>
+  <p>When no window or join fits, go one level down. A <code>KeyedProcessFunction</code> gets three things: each event, the state of its key, and <b>timers</b> that call you back later. <code>SmallThenLarge</code> above is one. With two inputs, use <code>connect</code> and a <code>KeyedCoProcessFunction</code>. This one pairs orders with payments and, unlike an interval join, also reports the orders nobody paid for:</p>
+<pre><span class="c">// orders.keyBy(Order::id).connect(payments.keyBy(Payment::orderId)).process(new MatchPayment())</span>
+<span class="k">public</span> <span class="k">class</span> MatchPayment <span class="k">extends</span> KeyedCoProcessFunction&lt;String, Order, Payment, PaidOrder&gt; {
+    static final OutputTag&lt;Order&gt; UNPAID = <span class="k">new</span> OutputTag&lt;&gt;(<span class="k">"unpaid"</span>) {};
+    static final <span class="k">long</span> WAIT = <span class="t">15</span> * <span class="t">60_000L</span>;
+    <span class="k">private</span> <span class="k">transient</span> ValueState&lt;Order&gt; order;
+    <span class="k">private</span> <span class="k">transient</span> ValueState&lt;Payment&gt; payment;
+
+    <span class="k">@Override</span>
+    <span class="k">public</span> <span class="k">void</span> open(OpenContext ctx) {
+        order = getRuntimeContext().getState(<span class="k">new</span> ValueStateDescriptor&lt;&gt;(<span class="k">"order"</span>, Order.<span class="k">class</span>));
+        payment = getRuntimeContext().getState(<span class="k">new</span> ValueStateDescriptor&lt;&gt;(<span class="k">"payment"</span>, Payment.<span class="k">class</span>));
+    }
+
+    <span class="k">@Override</span>
+    <span class="k">public</span> <span class="k">void</span> processElement1(Order o, Context ctx, Collector&lt;PaidOrder&gt; out) <span class="k">throws</span> Exception {
+        order.update(o);
+        match(ctx, out, o.time());
+    }
+
+    <span class="k">@Override</span>
+    <span class="k">public</span> <span class="k">void</span> processElement2(Payment p, Context ctx, Collector&lt;PaidOrder&gt; out) <span class="k">throws</span> Exception {
+        payment.update(p);                                <span class="c">// may arrive before its order</span>
+        match(ctx, out, p.time());
+    }
+
+    <span class="k">private</span> <span class="k">void</span> match(Context ctx, Collector&lt;PaidOrder&gt; out, <span class="k">long</span> time) <span class="k">throws</span> Exception {
+        <span class="k">if</span> (order.value() != <span class="k">null</span> &amp;&amp; payment.value() != <span class="k">null</span>) {
+            out.collect(<span class="k">new</span> PaidOrder(order.value(), payment.value()));
+            order.clear();
+            payment.clear();                              <span class="c">// the old timer will find nothing to do</span>
+        } <span class="k">else</span> {
+            ctx.timerService().registerEventTimeTimer(time + WAIT);
+        }
+    }
+
+    <span class="k">@Override</span>
+    <span class="k">public</span> <span class="k">void</span> onTimer(<span class="k">long</span> ts, OnTimerContext ctx, Collector&lt;PaidOrder&gt; out) <span class="k">throws</span> Exception {
+        <span class="k">if</span> (order.value() != <span class="k">null</span>) ctx.output(UNPAID, order.value());
+        order.clear();                                    <span class="c">// always clean up, or state grows forever</span>
+        payment.clear();
+    }
+}</pre>
+  <p>This version assumes one order and one payment per key.</p>
+  <h3>What to know about timers</h3>
+  <ul class="tight">
+    <li><b>Event-time timers fire when the watermark passes them,</b> not at that moment on the clock. If the stream goes quiet, they wait. Processing-time timers follow the clock.</li>
+    <li><b>There is at most one timer per key and timestamp.</b> Registering the same one twice still calls <code>onTimer</code> once.</li>
+    <li><b>No locking is needed.</b> Flink never runs <code>onTimer</code> and <code>processElement</code> at the same time for one operator instance.</li>
+    <li><b>Timers are part of the checkpoint.</b> After a restart, processing-time timers that should have fired during the outage fire immediately, all together.</li>
+    <li><b>You can delete a timer</b> with <code>deleteEventTimeTimer(ts)</code>, so you need to know the timestamp you registered.</li>
+  </ul>
+  <p>Millions of timers slow down checkpoints. If you don't need millisecond precision, round the time so that many events share one timer. Rounding up to a full second gives at most one timer per key per second, and it never fires early:</p>
+<pre><span class="k">long</span> t = ctx.timestamp() + timeout;
+<span class="k">long</span> rounded = (t + <span class="t">999</span>) / <span class="t">1000</span> * <span class="t">1000</span>;           <span class="c">// Flink's docs round down: up to 1 s early</span>
+ctx.timerService().registerEventTimeTimer(rounded);</pre>
+</section>
+
+<section>
+  <h2>Async I/O: asking another system</h2>
+  <p>Often a record needs something from outside: a customer name from a database, a score from a model service. In a plain <code>map</code>, the subtask sends a request and waits, doing nothing else. With async I/O, it has many requests in flight at once. For a lookup of 5 ms and a capacity of 100, the upper limit per subtask changes like this:</p>
+  <div class="formula">$$\underbrace{\frac{1}{5\,\text{ms}} = 200/\text{s}}_{\text{map, one at a time}} \qquad \underbrace{\frac{100}{5\,\text{ms}} = 20{,}000/\text{s}}_{\text{async, capacity 100}}$$</div>
+  <p>That is only a limit: the database must be able to take the load as well.</p>
+<pre><span class="k">class</span> AddCustomer <span class="k">extends</span> RichAsyncFunction&lt;Order, EnrichedOrder&gt; {
+    <span class="k">private</span> <span class="k">transient</span> AsyncDbClient client;                <span class="c">// must be a truly asynchronous client</span>
+
+    <span class="k">@Override</span>
+    <span class="k">public</span> <span class="k">void</span> open(OpenContext ctx) { client = AsyncDbClient.connect(<span class="k">"db:5432"</span>); }
+
+    <span class="k">@Override</span>
+    <span class="k">public</span> <span class="k">void</span> asyncInvoke(Order o, ResultFuture&lt;EnrichedOrder&gt; result) {
+        client.findCustomer(o.customerId())                <span class="c">// returns a CompletableFuture at once</span>
+            .whenComplete((customer, error) -&gt; {
+                <span class="k">if</span> (error != <span class="k">null</span>) result.completeExceptionally(error);
+                <span class="k">else</span> result.complete(List.of(<span class="k">new</span> EnrichedOrder(o, customer)));
+            });
+    }
+
+    <span class="k">@Override</span>
+    <span class="k">public</span> <span class="k">void</span> timeout(Order o, ResultFuture&lt;EnrichedOrder&gt; result) {
+        result.complete(List.of(EnrichedOrder.withoutCustomer(o)));   <span class="c">// default: fail and restart the job</span>
+    }
+}
+
+DataStream&lt;EnrichedOrder&gt; enriched = AsyncDataStream.unorderedWait(
+    orders, <span class="k">new</span> AddCustomer(), <span class="t">1</span>, TimeUnit.SECONDS, <span class="t">100</span>);  <span class="c">// total timeout, capacity</span></pre>
+  <div class="tscroll">
+  <table class="ops">
+    <thead><tr><th>Mode</th><th>Output order</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td><code>unorderedWait</code></td><td>Whoever finishes first. In event time, records never cross a watermark.</td><td>Lowest latency. Two updates of the same key may swap places.</td></tr>
+      <tr><td><code>orderedWait</code></td><td>Same as the input</td><td>One slow request holds back everything behind it.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="tight">
+    <li><b>Never block inside <code>asyncInvoke</code>.</b> It is called by one thread, one record after another. A <code>future.get()</code> there turns it back into a slow <code>map</code>.</li>
+    <li><b>Always complete the <code>ResultFuture</code>,</b> also on errors. Otherwise the record waits for the timeout, which by default fails the job. To drop a record, complete it with an empty list.</li>
+    <li><b>Capacity is a safety valve.</b> When it is full, the operator applies backpressure and does not collect more work.</li>
+    <li><b>"Exactly once" means the results, not the calls.</b> Requests in flight are saved in the checkpoint and sent again after a failure. Lookups are fine. A call that changes something must be idempotent.</li>
+  </ul>
+  <p>For temporary errors there is <code>unorderedWaitWithRetry</code> with a fixed or exponential delay. The timeout covers all attempts together. Records waiting for a retry take up capacity, so add roughly</p>
+  <div class="formula">$$\text{rate} \times \text{retry share} \times \text{retry time} = 100/\text{s} \times 1\% \times 60\,\text{s} = 60$$</div>
 </section>
 
 <section>
@@ -596,6 +944,18 @@ $ flink run -s s3://flink-state/savepoints/savepoint-7f3c2a-1b9e4d -p 8 click-co
     <li><b>Blocking calls in map.</b> A synchronous HTTP or database call per record limits throughput to one request per subtask at a time. Use <code>AsyncDataStream</code> or a lookup join with a cache.</li>
     <li><b>Checkpoints that time out.</b> Usually backpressure, or a full snapshot of very large heap state. Enable unaligned and incremental checkpoints, and fix the bottleneck.</li>
     <li><b>Processing-time logic in a replay.</b> A backfill through processing-time windows lumps a month of data into a few minutes. Use event time for anything that must be reproducible.</li>
+    <li><b>A daily window that starts at the wrong hour.</b> Windows follow UTC. Set the offset for your time zone.</li>
+    <li><b>Joined records that vanish.</b> Window and interval joins drop elements without a partner and don't warn you. Use <code>coGroup</code> or a process function, and count what is left over.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <p>The operator sections follow the Flink 2.3 documentation. The code was written for this page and has not been run on a cluster.</p>
+  <ul class="tight">
+    <li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/overview/">Operators overview</a> and <a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/full_window_partition/">full window partition</a></li>
+    <li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/windows/">Windows</a> and <a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/joining/">joining</a></li>
+    <li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/process_function/">Process function</a> and <a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/asyncio/">asynchronous I/O</a></li>
   </ul>
 </section>
 
@@ -756,12 +1116,112 @@ $ flink run -s s3://flink-state/savepoints/savepoint-7f3c2a-1b9e4d -p 8 click-co
   });
   $('[data-act=reset]').addEventListener('click', reset);
   $('#delay').addEventListener('input', e => { delay = +e.target.value; $('#delay-v').textContent = delay + ' s'; reset(); });
-  $$('.seg button').forEach(b => b.addEventListener('click', () => {
+  $$('[data-l]').forEach(b => b.addEventListener('click', () => {
     lateness = +b.dataset.l;
-    $$('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $$('[data-l]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     reset();
   }));
   reset();
+})();
+// Window assigners, and joins
+(function () {
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const INK = '#2d3142', RED = '#bf4520', BLUE = '#2e5aa8', SOFT = '#5a6580';
+  const X0 = 30, X1 = 870;
+  const st = (v, l, bad) => '<div class="st"><b' + (bad ? ' style="color:' + RED + '"' : '') + '>' + v + '</b><span>' + l + '</span></div>';
+  const text = (x, y, t, o) => '<text x="' + x + '" y="' + y + '" font-family="Geist Mono, monospace" font-size="11" fill="' + SOFT + '" ' + (o || 'text-anchor="middle"') + '>' + t + '</text>';
+  const paint = (svg, html) => { $$(svg + ' > g').forEach(g => g.remove()); $(svg).insertAdjacentHTML('beforeend', '<g>' + html + '</g>'); };
+  function wire(name, set) {
+    const show = v => $$('#' + (name === 'data-wa' ? 'wa' : 'jn') + ' [data-for]').forEach(c => { c.hidden = !c.dataset.for.split(' ').includes(v); });
+    const key = name.slice(5);
+    $$('[' + name + ']').forEach(b => b.addEventListener('click', () => {
+      $$('[' + name + ']').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      show(b.dataset[key]); set(b.dataset[key]);
+    }));
+    show('tumbling');
+  }
+
+  // --- assigners
+  const EV = [1, 3, 4, 9, 12, 13, 14, 21, 22, 29, 30, 38], TMAX = 45;
+  let kind = 'tumbling';
+  function assign() {
+    const size = +$('#wa-size').value, slide = +$('#wa-slide').value, gap = +$('#wa-gap').value, n = +$('#wa-n').value;
+    if (kind === 'session') {
+      const out = [];
+      EV.forEach(t => {
+        const w = out[out.length - 1];
+        if (w && t <= w.end) { w.end = t + gap; w.ev.push(t); } else out.push({ start: t, end: t + gap, ev: [t] });
+      });
+      return out;
+    }
+    if (kind === 'count') {
+      const out = [];
+      for (let i = 0; i < EV.length; i += n) { const ev = EV.slice(i, i + n); out.push({ start: ev[0], end: ev[ev.length - 1], ev: ev, open: ev.length < n, span: true }); }
+      return out;
+    }
+    const step = kind === 'tumbling' ? size : slide, map = new Map();
+    EV.forEach(t => { for (let a = t - t % step; a > t - size; a -= step) { if (!map.has(a)) map.set(a, []); map.get(a).push(t); } });
+    return [...map.keys()].sort((a, b) => a - b).map(a => ({ start: a, end: a + size, ev: map.get(a) }));
+  }
+  function drawWa() {
+    ['size', 'slide', 'gap'].forEach(k => { $('#wa-' + k + '-v').textContent = $('#wa-' + k).value + ' s'; });
+    $('#wa-n-v').textContent = $('#wa-n').value;
+    const ws = assign(), x = t => X0 + (X1 - X0) * Math.max(0, Math.min(t, TMAX)) / TMAX;
+    const seen = new Set(ws.flatMap(w => w.ev)), missed = EV.length - seen.size;
+    const waiting = ws.filter(w => w.open).length, copies = ws.reduce((a, w) => a + w.ev.length, 0);
+    let h = '<line x1="' + X0 + '" y1="44" x2="' + X1 + '" y2="44" stroke="#bfc0c0"/>';
+    for (let t = 0; t <= TMAX; t += 5) h += '<line x1="' + x(t) + '" y1="44" x2="' + x(t) + '" y2="350" stroke="#ececec"/>' + text(x(t), 16, t + ' s');
+    EV.forEach(t => { h += '<circle cx="' + x(t) + '" cy="44" r="6" fill="' + (seen.has(t) ? INK : '#fff') + '" stroke="' + (seen.has(t) ? INK : RED) + '" stroke-width="2"/>'; });
+    ws.forEach((w, i) => {
+      const a = x(w.start) - (w.span ? 8 : -1), b = x(w.end) + (w.span ? 8 : -1), y = 66 + i * 26;
+      h += '<rect x="' + a + '" y="' + y + '" width="' + (b - a) + '" height="20" rx="4" fill="' + (w.open ? '#fff' : 'rgba(46,90,168,.12)') + '" stroke="' + (w.open ? RED : BLUE) + '"' + (w.open ? ' stroke-dasharray="4,3"' : '') + '/>';
+      w.ev.forEach(t => { h += '<circle cx="' + x(t) + '" cy="' + (y + 10) + '" r="3.5" fill="' + (w.open ? RED : BLUE) + '"/>'; });
+      h += text(b + 8, y + 14, w.open ? w.ev.length + ', still waiting' : w.ev.length, 'text-anchor="start"');
+    });
+    paint('#wa-svg', h);
+    $('#wa-stats').innerHTML = st(ws.length - waiting, 'results') + st(copies, 'copies stored', copies > EV.length) +
+      st((copies / EV.length).toFixed(1), 'windows per event') + (kind === 'count' ? st(waiting ? ws[ws.length - 1].ev.length : 0, 'not emitted', waiting) : st(missed, 'in no window', missed));
+  }
+  ['size', 'slide', 'gap', 'n'].forEach(k => $('#wa-' + k).addEventListener('input', drawWa));
+  wire('data-wa', v => { kind = v; drawWa(); });
+  drawWa();
+
+  // --- joins
+  const A = [1, 4, 8, 13, 17], B = [2, 5, 6, 12, 14, 19];
+  let join = 'tumbling';
+  function pairs() {
+    const lo = +$('#jn-lo').value, hi = +$('#jn-hi').value, out = [];
+    A.forEach(a => B.forEach(b => {
+      let n = 0;
+      if (join === 'interval') n = b >= a + lo && b <= a + hi ? 1 : 0;
+      else if (join === 'tumbling') n = Math.floor(a / 5) === Math.floor(b / 5) ? 1 : 0;
+      else for (let w = -4; w <= 20; w += 2) if (a >= w && a < w + 6 && b >= w && b < w + 6) n++;
+      if (n) out.push({ a: a, b: b, n: n });
+    }));
+    return out;
+  }
+  function drawJn() {
+    ['lo', 'hi'].forEach(k => { const v = +$('#jn-' + k).value; $('#jn-' + k + '-v').textContent = (v > 0 ? '+' : '') + v + ' s'; });
+    const ps = pairs(), x = t => 110 + 750 * t / 20, YA = 66, YB = 166;
+    let h = '';
+    if (join === 'tumbling') for (let w = 0; w < 20; w += 5) h += '<rect x="' + (x(w) + 2) + '" y="30" width="' + (x(5) - x(0) - 4) + '" height="170" rx="6" fill="' + (w % 10 ? '#f5f5f5' : 'rgba(46,90,168,.08)') + '"/>' + text(x(w + 2.5), 22, '[' + w + ', ' + (w + 5) + ')');
+    h += '<line x1="' + x(0) + '" y1="' + YA + '" x2="' + x(20) + '" y2="' + YA + '" stroke="#bfc0c0"/><line x1="' + x(0) + '" y1="' + YB + '" x2="' + x(20) + '" y2="' + YB + '" stroke="#bfc0c0"/>' +
+      text(16, YA + 4, 'orders', 'text-anchor="start"') + text(16, YB + 4, 'payments', 'text-anchor="start"');
+    ps.forEach(p => {
+      h += '<line x1="' + x(p.a) + '" y1="' + YA + '" x2="' + x(p.b) + '" y2="' + YB + '" stroke="' + (p.n > 1 ? RED : BLUE) + '" stroke-width="1.6"/>';
+    });
+    const dot = (t, y, hit, dy) => '<circle cx="' + x(t) + '" cy="' + y + '" r="7" fill="' + (hit ? INK : '#fff') + '" stroke="' + INK + '" stroke-width="2"/>' + text(x(t), y + dy, t + ' s');
+    A.forEach(a => { h += dot(a, YA, ps.some(p => p.a === a), -14); });
+    B.forEach(b => { h += dot(b, YB, ps.some(p => p.b === b), 24); });
+    paint('#jn-svg', h);
+    const total = ps.reduce((s, p) => s + p.n, 0);
+    const alone = A.filter(a => !ps.some(p => p.a === a)).length + B.filter(b => !ps.some(p => p.b === b)).length;
+    $('#jn-stats').innerHTML = st(total, 'results') + st(ps.length, 'different pairs') + st(total - ps.length, 'repeats', total > ps.length) + st(alone, 'without partner', alone);
+  }
+  ['lo', 'hi'].forEach(k => $('#jn-' + k).addEventListener('input', drawJn));
+  wire('data-jn', v => { join = v; drawJn(); });
+  drawJn();
 })();
 document.addEventListener('DOMContentLoaded', function () {
   renderMathInElement(document.body, {

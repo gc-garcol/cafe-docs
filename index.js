@@ -2218,8 +2218,8 @@ const DOCS = [
     topic: 'Big data',
     order: 43,
     level: 'Intermediate',
-    tags: ['flink', 'stream processing', 'watermark', 'exactly-once', 'event time', 'windowing', 'checkpoint', 'stateful processing', 'backpressure', 'rocksdb', 'kafka', 'flink sql', 'savepoint', 'big data'],
-    summary: 'Step out-of-order events through a watermark and window simulator, then learn the Flink runtime: JobManager, TaskManagers and slots, parallel dataflows and keyBy, keyed state and state backends, checkpoint barriers, savepoints, end-to-end exactly-once with a transactional Kafka sink, backpressure, Flink SQL and the usual pitfalls.',
+    tags: ['flink', 'stream processing', 'watermark', 'exactly-once', 'event time', 'windowing', 'checkpoint', 'stateful processing', 'backpressure', 'rocksdb', 'kafka', 'flink sql', 'savepoint', 'operators', 'stream join', 'timers', 'async i/o', 'triggers', 'big data'],
+    summary: 'Step out-of-order events through a watermark and window simulator, then learn the Flink runtime: JobManager, TaskManagers and slots, parallel dataflows and keyBy. Covers the DataStream operators in depth: partitioning and chaining, window assigners, functions, triggers and evictors, window and interval joins, process functions with timers, and async I/O, with two more simulators. Then keyed state and state backends, checkpoint barriers, savepoints, end-to-end exactly-once with a transactional Kafka sink, backpressure, Flink SQL and the usual pitfalls.',
     related: ['Kafka Use Cases', 'HDFS (Hadoop Distributed File System)', 'Logical Clocks', 'Total Ordering Architectures', 'AWS Messaging and Streaming'],
   },
   {
