@@ -93,6 +93,12 @@ td.bad{color:var(--accent);font-weight:600} td.good{color:var(--ok);font-weight:
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .sw{width:14px;height:3px;display:inline-block}
 
+.ws-body{padding:14px 16px}
+.ws-body .stats{margin:12px 0 0}
+.ws-msg{max-width:none;min-height:3.2em;margin:0 0 10px}
+.ws-scroll{overflow-x:auto}
+.ws-scroll svg{display:block;width:100%;min-width:640px;height:auto}
+
 /* figures */
 .fig{margin:20px 0 8px}
 .scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
@@ -134,18 +140,83 @@ ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margi
   <h2>Watermarks and windows, step by step</h2>
   <p>Events do not arrive in the order they happened. A phone goes through a tunnel, a Kafka partition lags, a retry comes a few seconds later. Flink counts by <b>event time</b>, the time written inside the event, so it needs a rule for when a time window is complete. That rule is the <b>watermark</b>.</p>
 
+  <h3>A watermark is a marker inside the stream</h3>
+  <p>A watermark is not an event and not a property of one. It is a small extra record that the source slips in between the events, carrying a single timestamp. <code>W(11)</code> tells the operator: "event time has reached 11, so everything with a timestamp of 11 or less should already be here." The figure below replays the two streams drawn in the Flink documentation.</p>
+
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Read the strip <b>from right to left</b>. The operator is on the right, so the rightmost event arrives first. The number in a box is the event's timestamp, not its position.</li>
+      <li>Press <b>Next</b>. The box that was just read turns dark, and its dot appears on the event-time axis below. The strip shows the order of arrival, the axis shows the order of time.</li>
+      <li>Watch <b>max</b>. When it is time to send a watermark, the source takes max, subtracts the delay, and puts the result into the stream.</li>
+      <li>Lower the delay on the out-of-order stream to 2 and play again. Events that break the watermark's promise turn orange.</li>
+    </ol>
+  </div>
+
+  <figure class="card" id="ws">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Watermarks travelling with the events</span></div>
+    <div class="ctrls">
+      <div class="ctrl"><span class="seg"><button type="button" data-stream="in" aria-pressed="false">In order</button><button type="button" data-stream="out" aria-pressed="true">Out of order</button></span></div>
+      <div class="ctrl"><label for="ws-delay">Delay</label><input type="range" id="ws-delay" min="0" max="6" step="1" value="4"><span class="val" id="ws-delay-v">4 s</span></div>
+      <div class="btns">
+        <button type="button" class="btn" data-wm="back">Back</button>
+        <button type="button" class="btn primary" data-wm="next">Next</button>
+        <button type="button" class="btn" data-wm="play" data-no-i18n><span>Play</span><span hidden>Pause</span></button>
+        <button type="button" class="btn" data-wm="reset">Reset</button>
+      </div>
+    </div>
+    <div class="ws-body">
+      <p class="ws-msg" id="ws-msg" aria-live="polite" data-no-i18n></p>
+      <div class="ws-scroll">
+        <svg id="ws-svg" viewBox="0 0 728 276" role="img" aria-labelledby="ws-title ws-desc">
+          <title id="ws-title">A stream of events with watermarks between them</title>
+          <desc id="ws-desc">On top, a strip of event boxes that is read from right to left, with watermarks as dashed lines between the boxes. Below, the same events as dots on an event-time axis, with the largest timestamp and the current watermark marked.</desc>
+        </svg>
+      </div>
+      <div class="stats" data-no-i18n>
+        <div class="st"><b id="ws-max">—</b><span>max seen</span></div>
+        <div class="st"><b id="ws-wm">−∞</b><span>watermark</span></div>
+        <div class="st"><b id="ws-late">0</b><span>late events</span></div>
+      </div>
+      <ul hidden>
+        <li data-msg="start">Nothing has arrived yet. The first event to be read is the rightmost one, with timestamp {t}.</li>
+        <li data-msg="max">Event {t} arrives. It is the largest timestamp so far, so max = {m}. The watermark is still {w}: it only moves when the source sends a new one.</li>
+        <li data-msg="same">Event {t} arrives. It equals the largest timestamp so far, so max stays {m} and the watermark stays {w}.</li>
+        <li data-msg="behind">Event {t} arrives out of order, after {m}. Max stays {m} because it never goes back. The event is above the watermark ({w}), so it is on time.</li>
+        <li data-msg="late">Event {t} arrives, but W({w}) already said that nothing at {w} or below was left. The event is late: the delay was too short for this stream.</li>
+        <li data-msg="wm">The source sends a watermark: max − delay = {m} − {d} = {w}. The operator moves its event-time clock to {w} and treats everything up to {w} as complete.</li>
+        <li data-msg="endok">End of the stream: no event broke a watermark's promise.</li>
+        <li data-msg="endlate">End of the stream. Late events: {n}.</li>
+      </ul>
+    </div>
+  </figure>
+  <p class="cap">To match the documentation's figure, a watermark is sent after the 5th and the 11th event. The built-in generator also subtracts 1 ms, so in a real job an event exactly one delay behind max is still on time.</p>
+
+  <h3>Why W(11), when 15 has already arrived?</h3>
+  <p>This is the confusing part of the out-of-order figure. When the first watermark is sent, the source has read 7, 11, 15, 9 and 12, so max is 15. It cannot send <code>W(15)</code>, because 14 and another 12 are still on their way and both would be late. It holds back by 4 and sends <code>W(11)</code>. Everything to the left of that line is indeed greater than 11.</p>
+  <ul class="tight">
+    <li><b>In order:</b> nothing older can follow, so no delay is needed. After 11 comes <code>W(11)</code>, after 20 comes <code>W(20)</code>.</li>
+    <li><b>Out of order:</b> the watermark trails max on purpose. The events to its right may be larger than it (15 and 12 came before <code>W(11)</code>), and that is fine. The promise only concerns what comes <b>after</b> it.</li>
+    <li><b>Why the documentation shows W(17):</b> at that point max is 22, so a delay of 4 gives <code>W(18)</code> and a delay of 5 gives <code>W(17)</code>. Both are safe, since only 19 and 21 follow. The figure illustrates the promise, not one fixed delay.</li>
+    <li><b>Flink does not know the future.</b> You choose the delay from how late your data usually is, with <code>forBoundedOutOfOrderness</code>. Guess too low and events are late, guess too high and results wait longer.</li>
+  </ul>
+
+  <h3>From watermarks to windows</h3>
+  <p>The operator uses the watermark as its clock. A window <code>[0,10)</code> does not close when an event at 11 shows up, but when the watermark reaches 10. The next simulator draws the same kind of stream vertically: one row per event, and the watermark becomes a line that steps to the right.</p>
+
   <div class="howto">
     <h3>How to use this simulator</h3>
     <ol>
       <li>Each row is one event, in the order it arrives. Its position left to right is its event time. The job counts events in 10-second tumbling windows.</li>
-      <li>Press <b>Next event</b> or <b>Play</b>. The orange staircase is the watermark: the largest event time seen so far minus the delay.</li>
-      <li>When the watermark passes the end of a window, the window fires and emits its count. An event that arrives for a window that already closed is late.</li>
+      <li>Press <b>Next event</b> or <b>Play</b>. The orange staircase is the watermark: the largest event time seen so far minus the delay. It is the <code>W(…)</code> of Fig 1, placed on the time axis and updated on every row.</li>
+      <li>A dot to the left of the staircase is behind the watermark, but it is still counted as long as its window has not fired.</li>
+      <li>When the watermark reaches the end of a window, the window fires and emits its count. An event that arrives for a window that has already fired is late: it is dropped, or counted again if the allowed lateness still covers it.</li>
       <li>Change the delay and the allowed lateness, and compare the counts with the true counts. A larger delay drops fewer events but makes every result wait longer.</li>
     </ol>
   </div>
 
   <figure class="card">
-    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Event-time windows · count per 10 s</span></div>
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Event-time windows · count per 10 s</span></div>
     <div class="ctrls">
       <div class="ctrl"><label for="delay">Watermark delay</label><input type="range" id="delay" min="0" max="10" step="1" value="2"><span class="val" id="delay-v">2 s</span></div>
       <div class="ctrl"><span class="lbl">Allowed lateness</span><span class="seg" role="group" aria-label="Allowed lateness" data-no-i18n><button type="button" data-l="0" aria-pressed="true">0 s</button><button type="button" data-l="5" aria-pressed="false">5 s</button></span></div>
@@ -161,7 +232,7 @@ ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margi
           <title id="tl-title">Events by event time and arrival order</title>
           <desc id="tl-desc">Each event is a dot placed by its event time on the horizontal axis and by arrival order from top to bottom. Vertical bands are 10-second windows. A staircase line shows the watermark after each event.</desc>
         </svg>
-        <div class="legend" data-no-i18n><span><i class="dot" style="background:#2d3142"></i>on time</span><span><i class="dot" style="background:#2e5aa8"></i>late, still accepted</span><span><i class="dot" style="background:#bf4520"></i>late, dropped</span><span><i class="sw" style="background:#bf4520"></i>watermark</span><span><i class="sw" style="background:#1d6b3a"></i>window fires</span></div>
+        <div class="legend" data-no-i18n><span><i class="dot" style="background:#2d3142"></i>counted, window still open</span><span><i class="dot" style="background:#2e5aa8"></i>late, still accepted</span><span><i class="dot" style="background:#bf4520"></i>late, dropped</span><span><i class="sw" style="background:#bf4520"></i>watermark</span><span><i class="sw" style="background:#1d6b3a"></i>window fires</span></div>
       </div>
       <div class="lab-side">
         <div class="stats" data-no-i18n>
@@ -177,7 +248,7 @@ ul.tight,ol.tight{padding-left:20px;max-width:70ch}ul.tight li,ol.tight li{margi
       </div>
     </div>
   </figure>
-  <p class="cap">The watermark here moves after every event. Real sources emit it on a timer, every 200 ms by default, which changes nothing in the outcome.</p>
+  <p class="cap">The watermark here moves after every event. Real sources emit it on a timer, every 200 ms by default, so a window can fire slightly later and a straggler may still slip in before that.</p>
 
   <h3>What the simulator shows</h3>
   <p>With a delay <span>$d$</span>, the watermark after <span>$n$</span> events is the largest event time seen so far, minus the delay. A window that ends at <span>$e$</span> fires once the watermark reaches <span>$e$</span>, and with an allowed lateness <span>$L$</span> its state is kept until the watermark reaches <span>$e + L$</span>:</p>
@@ -953,6 +1024,7 @@ $ flink run -s s3://flink-state/savepoints/savepoint-7f3c2a-1b9e4d -p 8 click-co
   <h2>Sources</h2>
   <p>The operator sections follow the Flink 2.3 documentation. The code was written for this page and has not been run on a cluster.</p>
   <ul class="tight">
+    <li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/concepts/time/#event-time-and-watermarks">Event time and watermarks</a>, the source of the two streams in Fig 1</li>
     <li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/overview/">Operators overview</a> and <a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/full_window_partition/">full window partition</a></li>
     <li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/windows/">Windows</a> and <a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/joining/">joining</a></li>
     <li><a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/process_function/">Process function</a> and <a href="https://nightlies.apache.org/flink/flink-docs-release-2.3/docs/dev/datastream/operators/asyncio/">asynchronous I/O</a></li>
@@ -960,6 +1032,148 @@ $ flink run -s s3://flink-state/savepoints/savepoint-7f3c2a-1b9e4d -p 8 click-co
 </section>
 
 </main>
+<script>
+// Fig 1: watermarks as markers inside the stream
+(function () {
+  const root = document.getElementById('ws');
+  const $ = s => root.querySelector(s), $$ = s => Array.from(root.querySelectorAll(s));
+  // Arrival order of the two figures in the Flink docs. A watermark follows events number 5 and 11.
+  const STREAMS = {
+    in: { ev: [7, 9, 9, 10, 11, 14, 15, 17, 18, 19, 20, 21, 23], delay: 0 },
+    out: { ev: [7, 11, 15, 9, 12, 14, 17, 12, 22, 17, 20, 19, 21], delay: 4 }
+  };
+  const EMIT_AFTER = [5, 11];
+  const NS = 'http://www.w3.org/2000/svg', MONO = 'Geist Mono, monospace';
+  const INK = '#2d3142', SOFT = '#5a6580', RULE = '#bfc0c0', ACC = '#bf4520';
+  const svg = $('#ws-svg'), msg = $('#ws-msg');
+  const SLOT = 44, RIGHT = 676, SY = 52, BH = 32;          // strip
+  const TMIN = 4, TMAX = 24, AY = 236;                     // time axis
+  const sx = slot => RIGHT - slot * SLOT;
+  const tx = t => 44 + (t - TMIN) / (TMAX - TMIN) * 632;
+  let mode = 'out', delay = STREAMS.out.delay, pos, items, timer = null;
+
+  // One pass over the stream: every item stores the state right after it is read.
+  function build() {
+    let max = -Infinity, wm = -Infinity, late = 0;
+    items = [];
+    const push = o => items.push(Object.assign({ max, wm, late }, o));
+    STREAMS[mode].ev.forEach((t, i) => {
+      const isLate = t <= wm, kind = isLate ? 'late' : t > max ? 'max' : t === max ? 'same' : 'behind';
+      if (isLate) late++;
+      max = Math.max(max, t);
+      push({ type: 'ev', t, kind });
+      if (EMIT_AFTER.includes(i + 1)) { wm = Math.max(wm, max - delay); push({ type: 'wm', kind: 'wm' }); }
+    });
+  }
+  const show = v => isFinite(v) ? String(v) : '−∞';
+  function say(key, vars) {
+    const li = $('[data-msg="' + key + '"]');
+    return li.textContent.replace(/\{(\w)\}/g, (m, k) => vars[k]);
+  }
+  function el(tag, attrs, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    if (text != null) e.textContent = text;
+    svg.appendChild(e);
+    return e;
+  }
+  const label = (x, y, text, o) => el('text', Object.assign({ x, y, 'font-family': MONO, 'font-size': 11, fill: SOFT, 'text-anchor': 'middle' }, o), text);
+
+  function draw() {
+    const keep = Array.from(svg.children).slice(0, 2);
+    svg.innerHTML = ''; keep.forEach(k => svg.appendChild(k));
+    const cur = pos > 0 ? items[pos - 1] : null;
+    // strip
+    label(12, 20, 'source, arrives last', { 'text-anchor': 'start' });
+    label(708, 20, 'arrives first, operator', { 'text-anchor': 'end' });
+    el('rect', { x: 28, y: SY - 12, width: 680, height: BH + 24, fill: '#ececec', rx: 4 });
+    el('path', { d: `M4 ${SY + 16} h12 m-5 -5 l5 5 l-5 5 M712 ${SY + 16} h12 m-5 -5 l5 5 l-5 5`, stroke: SOFT, 'stroke-width': 2, fill: 'none' });
+    items.forEach((it, i) => {
+      const x = sx(i), read = i < pos, now = i === pos - 1;
+      if (it.type === 'wm') {
+        el('line', { x1: x, x2: x, y1: SY - 18, y2: SY + BH + 18, stroke: read ? ACC : RULE, 'stroke-width': read ? 2.5 : 1.5, 'stroke-dasharray': '6,4' });
+        label(x, SY + BH + 34, read ? 'W(' + it.wm + ')' : 'W(?)', { fill: read ? ACC : SOFT, 'font-size': 13, 'font-weight': now ? 700 : 500 });
+        return;
+      }
+      const late = read && it.kind === 'late';
+      el('rect', { x: x - 16, y: SY, width: 32, height: BH, rx: 3, fill: late ? ACC : read ? INK : '#fff', stroke: late ? ACC : read ? INK : RULE });
+      if (now) el('rect', { x: x - 20, y: SY - 4, width: 40, height: BH + 8, rx: 5, fill: 'none', stroke: late ? ACC : INK, 'stroke-width': 1.5 });
+      label(x, SY + 21, String(it.t), { fill: read ? '#fff' : SOFT, 'font-size': 14, 'font-weight': 600 });
+    });
+    // time axis
+    const max = cur ? cur.max : -Infinity, wm = cur ? cur.wm : -Infinity;
+    if (isFinite(wm)) {
+      el('rect', { x: tx(TMIN), y: 166, width: tx(wm) - tx(TMIN), height: AY - 166, fill: 'rgba(191,69,32,.08)' });
+      label(tx(TMIN) + 6, 180, '≤ ' + wm + ' declared complete', { fill: ACC, 'text-anchor': 'start' });
+      el('line', { x1: tx(wm), x2: tx(wm), y1: 160, y2: AY, stroke: ACC, 'stroke-width': 2.5 });
+      label(tx(wm), 154, 'W(' + wm + ')', { fill: ACC, 'font-weight': 700, 'font-size': 12 });
+    }
+    el('line', { x1: tx(TMIN), x2: tx(TMAX), y1: AY, y2: AY, stroke: INK });
+    for (let t = TMIN; t <= TMAX; t += 2) {
+      el('line', { x1: tx(t), x2: tx(t), y1: AY, y2: AY + 4, stroke: INK });
+      label(tx(t), AY + 17, String(t));
+    }
+    label(tx(TMAX), AY + 34, 'event time →', { 'text-anchor': 'end' });
+    const seen = {};
+    items.slice(0, pos).forEach((it, i) => {
+      if (it.type !== 'ev') return;
+      const n = seen[it.t] = (seen[it.t] || 0) + 1;
+      el('circle', { cx: tx(it.t), cy: AY - 9 - (n - 1) * 13, r: 5, fill: it.kind === 'late' ? ACC : INK });
+      if (i === pos - 1) el('circle', { cx: tx(it.t), cy: AY - 9 - (n - 1) * 13, r: 8, fill: 'none', stroke: it.kind === 'late' ? ACC : INK });
+    });
+    if (isFinite(max)) {
+      const y = 200;
+      if (cur.type === 'wm' && max > wm) {
+        el('path', { d: `M${tx(max)} ${y} H${tx(wm) + 4} m5 -4 l-5 4 l5 4`, stroke: ACC, 'stroke-width': 1.5, fill: 'none' });
+        label((tx(max) + tx(wm)) / 2, y - 6, '− ' + delay, { fill: ACC, 'font-weight': 600 });
+      }
+      el('line', { x1: tx(max), x2: tx(max), y1: 192, y2: AY - 18, stroke: INK, 'stroke-width': 1.5 });
+      label(tx(max), 188, 'max ' + max, { fill: INK, 'font-weight': 600 });
+    }
+  }
+  function render() {
+    const cur = pos > 0 ? items[pos - 1] : null, done = pos >= items.length;
+    draw();
+    $('#ws-max').textContent = cur ? show(cur.max) : '—';
+    $('#ws-wm').textContent = cur ? show(cur.wm) : '−∞';
+    $('#ws-late').textContent = cur ? cur.late : 0;
+    const prev = pos > 1 ? items[pos - 2] : { max: -Infinity };
+    let text = cur
+      ? say(cur.kind, { t: cur.t, m: cur.kind === 'behind' ? prev.max : cur.max, w: show(cur.wm), d: delay })
+      : say('start', { t: items[0].t });
+    if (done) text += ' ' + say(cur.late ? 'endlate' : 'endok', { n: cur.late });
+    msg.textContent = text;
+    $('[data-wm=next]').disabled = done;
+    $('[data-wm=back]').disabled = pos === 0;
+    $('[data-wm=play]').disabled = done;
+    $('[data-wm=play]').firstElementChild.hidden = !!timer;
+    $('[data-wm=play]').lastElementChild.hidden = !timer;
+    $('#ws-delay-v').textContent = delay + ' s';
+  }
+  function stop() { clearInterval(timer); timer = null; }
+  function reset() { stop(); build(); pos = 0; render(); }
+  function next() { if (pos < items.length) pos++; if (pos >= items.length) stop(); render(); }
+
+  $('[data-wm=next]').addEventListener('click', () => { stop(); next(); });
+  $('[data-wm=back]').addEventListener('click', () => { stop(); if (pos > 0) pos--; render(); });
+  $('[data-wm=reset]').addEventListener('click', reset);
+  $('[data-wm=play]').addEventListener('click', () => {
+    if (timer) { stop(); render(); return; }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { pos = items.length; render(); return; }
+    timer = setInterval(next, 1600);
+    next();
+  });
+  $('#ws-delay').addEventListener('input', e => { delay = +e.target.value; reset(); });
+  $$('[data-stream]').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.stream; delay = STREAMS[mode].delay; $('#ws-delay').value = delay;
+    $$('[data-stream]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    reset();
+  }));
+  // lang.js sets <html lang> after swapping the text, so the message is rebuilt in the new language.
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  reset();
+})();
+</script>
 <script>
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
