@@ -1,0 +1,846 @@
+{
+ "@title": {
+  "en": "Apache Iceberg",
+  "vi": "Apache Iceberg"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1m02a39m": {
+  "en": "Engineering · Big data",
+  "vi": "Engineering · Big data"
+ },
+ "1c6a1ie": {
+  "en": "Apache Iceberg",
+  "vi": "Apache Iceberg"
+ },
+ "19vj1bce6": {
+  "en": "Iceberg turns a pile of Parquet files in object storage into a real table: one that many engines can read and write safely at the same time, with atomic commits, snapshots you can travel back to, and schema and partition changes that never rewrite old data. The trick is a tree of metadata files that lists every data file explicitly. This page lets you change a small table and watch that tree, then explains snapshots, commits, scan planning, hidden partitioning, row-level deletes, maintenance and catalogs.",
+  "vi": "Iceberg biến một đống file Parquet nằm trên object storage thành một bảng thực thụ: nhiều engine đọc và ghi cùng lúc vẫn an toàn, commit là nguyên tử, có snapshot để quay về quá khứ, và đổi schema hay partition mà không phải ghi lại dữ liệu cũ. Bí quyết nằm ở một cây file metadata liệt kê tường minh từng file dữ liệu. Trang này cho bạn thay đổi một bảng nhỏ và quan sát cây đó, rồi giải thích snapshot, commit, scan planning, hidden partitioning, xoá theo dòng, bảo trì và catalog."
+ },
+ "6ofr8z11": {
+  "en": "Change a table and watch its metadata",
+  "vi": "Thay đổi bảng và quan sát metadata"
+ },
+ "15kvb725p": {
+  "en": "Below is a table <code>db.orders</code>, partitioned by day. Every change you make creates a new <b>snapshot</b> and a new metadata file, and the catalog pointer moves to it. Old snapshots stay readable until you expire them.",
+  "vi": "Bên dưới là bảng <code>db.orders</code>, partition theo ngày. Mỗi thay đổi bạn làm tạo ra một <b>snapshot</b> mới và một file metadata mới, rồi con trỏ trong catalog chuyển sang đó. Snapshot cũ vẫn đọc được cho tới khi bạn expire chúng."
+ },
+ "1khw4h5p": {
+  "en": "How to use this simulator",
+  "vi": "Cách dùng trình mô phỏng"
+ },
+ "zkk7zo39": {
+  "en": "<b>Append</b> a day of orders. Each append adds two data files and one new manifest; the old manifests are reused unchanged.",
+  "vi": "<b>Append</b> thêm một ngày đơn hàng. Mỗi lần append thêm hai file dữ liệu và một manifest mới; các manifest cũ được dùng lại nguyên vẹn."
+ },
+ "t0ej6e5x": {
+  "en": "<b>Delete</b> the cancelled orders of the oldest day. With <b>copy-on-write</b> the affected files are rewritten; with <b>merge-on-read</b> a small delete file is added instead. Compare the bytes written and the bytes read afterwards.",
+  "vi": "<b>Delete</b> các đơn bị huỷ của ngày cũ nhất. Với <b>copy-on-write</b>, các file bị ảnh hưởng được ghi lại; với <b>merge-on-read</b>, chỉ thêm một delete file nhỏ. Hãy so sánh số byte phải ghi và số byte phải đọc sau đó."
+ },
+ "18ft6p57": {
+  "en": "Click an older snapshot to <b>time travel</b>: the read panel shows what a query <code>VERSION AS OF</code> that snapshot would scan. Set the read filter to one day and see manifests and files being skipped.",
+  "vi": "Bấm vào một snapshot cũ để <b>time travel</b>: khung đọc cho thấy truy vấn <code>VERSION AS OF</code> snapshot đó sẽ quét những gì. Đặt bộ lọc đọc về một ngày để thấy các manifest và file bị bỏ qua."
+ },
+ "1es3cqi4f": {
+  "en": "<b>Compact</b> to merge small files and apply delete files, then <b>Expire snapshots</b> to drop old ones and delete files nobody references any more. Try time travel again.",
+  "vi": "<b>Compact</b> để gộp file nhỏ và áp dụng delete file, rồi <b>Expire snapshots</b> để bỏ snapshot cũ và xoá những file không còn ai tham chiếu. Thử time travel lại xem."
+ },
+ "p9gzte3o": {
+  "en": "<b>Two writers at once</b> shows optimistic concurrency: both prepare a commit from the same version, one wins the swap, the other retries.",
+  "vi": "<b>Two writers at once</b> minh hoạ optimistic concurrency: cả hai chuẩn bị commit từ cùng một phiên bản, một bên thắng lượt swap, bên kia thử lại."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "yj54lv15": {
+  "en": "db.orders · PARTITIONED BY days(order_ts)",
+  "vi": "db.orders · PARTITIONED BY days(order_ts)"
+ },
+ "4u407kc": {
+  "en": "Append a day",
+  "vi": "Thêm một ngày"
+ },
+ "1xa72q7t": {
+  "en": "Delete cancelled (oldest day)",
+  "vi": "Xoá đơn huỷ (ngày cũ nhất)"
+ },
+ "1f846fa7": {
+  "en": "Compact",
+  "vi": "Compact"
+ },
+ "dmcqmvp": {
+  "en": "Expire snapshots (keep 2)",
+  "vi": "Expire snapshot (giữ 2)"
+ },
+ "yzhgh7j": {
+  "en": "Two writers at once",
+  "vi": "Hai writer cùng lúc"
+ },
+ "2zps2o5": {
+  "en": "Reset",
+  "vi": "Làm lại"
+ },
+ "1qxz69z49": {
+  "en": "Snapshot ids are really random 64-bit numbers, and files have long UUID names; they are shortened here. Sizes assume 500,000 rows per 64 MB Parquet file.",
+  "vi": "Snapshot id thật ra là số 64-bit ngẫu nhiên, còn tên file là UUID dài; ở đây đã rút gọn. Kích thước giả định 500.000 dòng cho mỗi file Parquet 64 MB."
+ },
+ "18nebo0e": {
+  "en": "What to notice",
+  "vi": "Điều cần để ý"
+ },
+ "z42b6z4h": {
+  "en": "An append writes one manifest and points to the old ones. Committing never copies the metadata of the whole table, so it stays cheap even with millions of files.",
+  "vi": "Một lần append ghi một manifest và trỏ tới các manifest cũ. Commit không bao giờ sao chép metadata của cả bảng, nên vẫn rẻ dù bảng có hàng triệu file."
+ },
+ "ankc3847": {
+  "en": "Copy-on-write deletes 10% of the rows but writes 90% of the bytes again. Merge-on-read writes a tiny delete file, and every later read has to apply it.",
+  "vi": "Copy-on-write xoá 10% số dòng nhưng phải ghi lại 90% số byte. Merge-on-read chỉ ghi một delete file bé xíu, đổi lại mọi lần đọc sau đều phải áp dụng nó."
+ },
+ "xfc3k136": {
+  "en": "Time travel works because nothing is overwritten: an old snapshot still points to its own manifest list and files.",
+  "vi": "Time travel chạy được vì không có gì bị ghi đè: snapshot cũ vẫn trỏ tới manifest list và các file của riêng nó."
+ },
+ "zqj6m43p": {
+  "en": "Compaction adds a snapshot; it does not free any space. The old files are only deleted when the snapshots that reference them expire.",
+  "vi": "Compaction tạo thêm một snapshot chứ không giải phóng chỗ nào. File cũ chỉ bị xoá khi các snapshot tham chiếu tới chúng bị expire."
+ },
+ "1qmltzi43": {
+  "en": "With the read filter on one day, whole manifests are skipped using the partition ranges stored in the manifest list, before any manifest is opened.",
+  "vi": "Khi lọc đọc theo một ngày, cả manifest bị bỏ qua nhờ khoảng giá trị partition lưu trong manifest list, trước khi mở bất kỳ manifest nào."
+ },
+ "1x5pd89i": {
+  "en": "Why a table format",
+  "vi": "Vì sao cần table format"
+ },
+ "1dbd0fj8s": {
+  "en": "Before Iceberg, a \"table\" on a data lake was usually a Hive table: a directory per partition, such as <code>/orders/day=2026-12-20/</code>, with the partition list in the Hive Metastore. The table was whatever files happened to be in those directories. That works on HDFS for a single writer, and breaks in several ways at scale:",
+  "vi": "Trước Iceberg, một \"bảng\" trên data lake thường là bảng Hive: mỗi partition một thư mục, như <code>/orders/day=2026-12-20/</code>, còn danh sách partition nằm trong Hive Metastore. Bảng là bất cứ file nào tình cờ đang nằm trong các thư mục đó. Cách này ổn trên HDFS với một writer, nhưng vỡ theo nhiều kiểu khi quy mô lớn:"
+ },
+ "1ytlqms4e": {
+  "en": "<b>Listing is the source of truth.</b> Planning a query means listing directories. On object storage a listing is slow, paged, and costs a request per thousand keys.",
+  "vi": "<b>Listing là nguồn sự thật.</b> Lập plan truy vấn nghĩa là liệt kê thư mục. Trên object storage, listing chậm, phải phân trang, và cứ một nghìn key là tốn một request."
+ },
+ "1sp5zqw3g": {
+  "en": "<b>No atomic commits.</b> A job that writes 200 files is visible half done. On S3 there is no atomic directory rename to hide that.",
+  "vi": "<b>Không có commit nguyên tử.</b> Một job ghi 200 file thì người khác thấy được lúc nó mới ghi một nửa. S3 không có thao tác rename thư mục nguyên tử để che chuyện đó."
+ },
+ "15w27da49": {
+  "en": "<b>Partitions leak into queries.</b> Users must filter on the partition column itself (<code>day = '2026-12-20'</code>), not on the timestamp, or the whole table is scanned.",
+  "vi": "<b>Partition lộ ra trong truy vấn.</b> Người dùng phải lọc đúng trên cột partition (<code>day = '2026-12-20'</code>), không phải trên timestamp, nếu không sẽ quét cả bảng."
+ },
+ "al5evh36": {
+  "en": "<b>Changes are dangerous.</b> Renaming a column, or switching from daily to hourly partitions, means rewriting the table.",
+  "vi": "<b>Thay đổi rất nguy hiểm.</b> Đổi tên một cột, hay chuyển từ partition theo ngày sang theo giờ, đều phải ghi lại cả bảng."
+ },
+ "10uaeuh8b": {
+  "en": "Iceberg was built at Netflix in 2017 to fix this and became a top-level Apache project in 2020. It is a <b>specification</b> of files and rules, not a server: any engine that follows it, including Spark, Flink, Trino, Hive, Snowflake, BigQuery, Athena, DuckDB and others, can read and write the same table.",
+  "vi": "Iceberg được xây ở Netflix năm 2017 để giải quyết chuyện này và trở thành dự án Apache cấp cao nhất năm 2020. Nó là một <b>đặc tả</b> về file và quy tắc, không phải một server: engine nào tuân theo đặc tả, gồm Spark, Flink, Trino, Hive, Snowflake, BigQuery, Athena, DuckDB và nhiều engine khác, đều đọc và ghi được cùng một bảng."
+ },
+ "13y14iew": {
+  "en": "Files are listed, not discovered",
+  "vi": "File được liệt kê, không phải đi tìm"
+ },
+ "v1s3xo2w": {
+  "en": "The metadata names every data file with its partition and column statistics. No directory listing, ever.",
+  "vi": "Metadata ghi tên từng file dữ liệu kèm partition và thống kê cột. Không bao giờ phải liệt kê thư mục."
+ },
+ "eqp083r": {
+  "en": "Commits are one atomic swap",
+  "vi": "Commit là một lần swap nguyên tử"
+ },
+ "1mpve9m3n": {
+  "en": "A change becomes visible when one pointer moves to a new metadata file. Readers see the old table or the new one, never half of it.",
+  "vi": "Thay đổi hiện ra khi một con trỏ chuyển sang file metadata mới. Người đọc thấy bảng cũ hoặc bảng mới, không bao giờ thấy một nửa."
+ },
+ "1kkc9fwq": {
+  "en": "Old versions stay readable",
+  "vi": "Phiên bản cũ vẫn đọc được"
+ },
+ "9g93k737": {
+  "en": "Each commit is an immutable snapshot, so readers are never blocked and you can query the table as it was yesterday.",
+  "vi": "Mỗi commit là một snapshot bất biến, nên người đọc không bao giờ bị chặn và bạn có thể truy vấn bảng như nó của ngày hôm qua."
+ },
+ "4c2x2nh": {
+  "en": "The metadata tree",
+  "vi": "Cây metadata"
+ },
+ "tv3o8w30": {
+  "en": "An Iceberg table is four layers of files, all immutable once written, plus one mutable pointer in a catalog:",
+  "vi": "Một bảng Iceberg gồm bốn tầng file, tất cả đều bất biến sau khi ghi, cộng thêm một con trỏ thay đổi được trong catalog:"
+ },
+ "xa29gx34": {
+  "en": "Snapshot S3 appended one manifest (m3) and reuses m1 and m2 from S2. Dashed arrows belong to the older snapshot.",
+  "vi": "Snapshot S3 thêm một manifest (m3) và dùng lại m1, m2 từ S2. Mũi tên nét đứt thuộc về snapshot cũ hơn."
+ },
+ "1csm4d25": {
+  "en": "Layer",
+  "vi": "Tầng"
+ },
+ "1yy13026": {
+  "en": "Format",
+  "vi": "Định dạng"
+ },
+ "1yt9yled": {
+  "en": "What it holds",
+  "vi": "Chứa gì"
+ },
+ "1a8eq487": {
+  "en": "Catalog",
+  "vi": "Catalog"
+ },
+ "1qqxbbll": {
+  "en": "A service or database",
+  "vi": "Một service hoặc cơ sở dữ liệu"
+ },
+ "1egwio31": {
+  "en": "For each table name, the location of its current metadata file. The only thing that is ever updated in place.",
+  "vi": "Với mỗi tên bảng, vị trí file metadata hiện tại của nó. Đây là thứ duy nhất từng bị cập nhật tại chỗ."
+ },
+ "aptm8md": {
+  "en": "Metadata file",
+  "vi": "File metadata"
+ },
+ "1q2vmwz4": {
+  "en": "JSON",
+  "vi": "JSON"
+ },
+ "1ap93jq4f": {
+  "en": "Every schema and partition spec the table has had, sort orders, properties, the list of snapshots, the current snapshot id and a log of earlier metadata files.",
+  "vi": "Mọi schema và partition spec bảng từng có, sort order, property, danh sách snapshot, id của snapshot hiện tại và nhật ký các file metadata trước đó."
+ },
+ "o2qbv8d": {
+  "en": "Manifest list",
+  "vi": "Manifest list"
+ },
+ "95sb9cm": {
+  "en": "Avro, one per snapshot",
+  "vi": "Avro, mỗi snapshot một file"
+ },
+ "g4p6v841": {
+  "en": "One row per manifest: its path, how many files it adds, keeps or deletes, and the lower and upper bound of each partition field across its files.",
+  "vi": "Mỗi manifest một dòng: đường dẫn, số file nó thêm, giữ hoặc xoá, và cận dưới, cận trên của từng trường partition trên các file của nó."
+ },
+ "w98rd08": {
+  "en": "Manifest",
+  "vi": "Manifest"
+ },
+ "z83u2p4": {
+  "en": "Avro",
+  "vi": "Avro"
+ },
+ "t3ztyr4t": {
+  "en": "One row per data or delete file: its status (added, existing, deleted), path, partition values, row count, size, and per-column value counts, null counts and min/max values.",
+  "vi": "Mỗi file dữ liệu hoặc delete file một dòng: trạng thái (added, existing, deleted), đường dẫn, giá trị partition, số dòng, kích thước, và theo từng cột: số giá trị, số null, giá trị min/max."
+ },
+ "1tfgyskl": {
+  "en": "Data and delete files",
+  "vi": "File dữ liệu và delete file"
+ },
+ "14qzj3gk": {
+  "en": "Parquet, ORC or Avro",
+  "vi": "Parquet, ORC hoặc Avro"
+ },
+ "iue7541y": {
+  "en": "The rows, and in format v2 and later, files that mark rows as deleted.",
+  "vi": "Các dòng dữ liệu, và từ format v2 trở đi có thêm các file đánh dấu dòng đã bị xoá."
+ },
+ "3e6osmy": {
+  "en": "Commits and optimistic concurrency",
+  "vi": "Commit và optimistic concurrency"
+ },
+ "1f715z1h": {
+  "en": "A writer never edits an existing file. To commit, it:",
+  "vi": "Writer không bao giờ sửa một file đã có. Để commit, nó:"
+ },
+ "uxrint2q": {
+  "en": "Reads the current metadata file, say <code>v5.metadata.json</code>, and plans its change against that snapshot.",
+  "vi": "Đọc file metadata hiện tại, ví dụ <code>v5.metadata.json</code>, và lập kế hoạch thay đổi dựa trên snapshot đó."
+ },
+ "1avbt2l40": {
+  "en": "Writes its new data files, then new manifests for them, then a new manifest list that points to the new manifests and to the unchanged old ones.",
+  "vi": "Ghi các file dữ liệu mới, rồi manifest mới cho chúng, rồi một manifest list mới trỏ tới các manifest mới và các manifest cũ không đổi."
+ },
+ "1fbtwfb1z": {
+  "en": "Writes <code>v6.metadata.json</code> with the new snapshot added and marked current.",
+  "vi": "Ghi <code>v6.metadata.json</code> với snapshot mới được thêm vào và đánh dấu là hiện tại."
+ },
+ "msorjl3j": {
+  "en": "Asks the catalog to swap the table's pointer from <code>v5</code> to <code>v6</code>, <b>only if it still points to v5</b>. This compare-and-swap is the commit.",
+  "vi": "Yêu cầu catalog đổi con trỏ của bảng từ <code>v5</code> sang <code>v6</code>, <b>chỉ khi nó vẫn đang trỏ tới v5</b>. Thao tác compare-and-swap này chính là commit."
+ },
+ "1rc8i19cg": {
+  "en": "If another writer committed first, the swap fails. The loser re-reads the new current metadata and checks whether the other commit conflicts with its own: two appends never conflict, but a delete that removed a file the loser also rewrote does. Without a conflict it writes a new manifest list and metadata file on top of the new version, reusing its data files and manifests, and tries again. With a conflict the operation fails and must be rerun.",
+  "vi": "Nếu một writer khác đã commit trước thì swap thất bại. Bên thua đọc lại metadata hiện tại mới và kiểm tra commit kia có xung đột với mình không: hai lần append thì không bao giờ xung đột, còn một lần delete đã xoá file mà bên thua cũng ghi lại thì có. Không xung đột thì nó ghi manifest list và file metadata mới lên trên phiên bản mới, dùng lại các file dữ liệu và manifest của mình, rồi thử lại. Có xung đột thì thao tác thất bại và phải chạy lại."
+ },
+ "1b6hiar4a": {
+  "en": "Everything is written first and published last, by moving one pointer. That single swap is what makes a commit atomic on storage that has no transactions.",
+  "vi": "Mọi thứ được ghi trước, công bố sau cùng bằng cách dời một con trỏ. Chính lần swap duy nhất đó làm commit trở nên nguyên tử trên một storage không hề có transaction."
+ },
+ "hrqurdaa": {
+  "en": "This is optimistic concurrency, and it works well when commits are much rarer than reads, which is the normal case for analytics. It works badly when dozens of writers commit to one table every second: they keep failing and retrying. Streaming jobs therefore commit every minute or so, not every event. The retry budget is set by <code>commit.retry.num-retries</code> (4 by default).",
+  "vi": "Đây là optimistic concurrency, và nó chạy tốt khi commit hiếm hơn nhiều so với đọc, vốn là chuyện bình thường với phân tích dữ liệu. Nó chạy tệ khi hàng chục writer commit vào một bảng mỗi giây: chúng cứ thất bại rồi thử lại. Vì vậy job streaming thường commit khoảng mỗi phút một lần, không phải mỗi event. Số lần thử lại do <code>commit.retry.num-retries</code> quyết định (mặc định 4)."
+ },
+ "v3lecp4i": {
+  "en": "Readers need no locks at all. A query reads one snapshot from start to end, so it gets snapshot isolation for free, and long queries are never blocked by writers.",
+  "vi": "Người đọc hoàn toàn không cần khoá. Một truy vấn đọc một snapshot từ đầu tới cuối, nên tự nhiên có snapshot isolation, và truy vấn dài không bao giờ bị writer chặn."
+ },
+ "14870c9d": {
+  "en": "Scan planning",
+  "vi": "Scan planning"
+ },
+ "1ixmu9p29": {
+  "en": "Planning a query is reading metadata, top down, and pruning as early as possible:",
+  "vi": "Lập plan truy vấn là đọc metadata từ trên xuống, và cắt tỉa càng sớm càng tốt:"
+ },
+ "dje2262w": {
+  "en": "Load the current metadata file and pick the snapshot (the current one, or an older one for time travel).",
+  "vi": "Nạp file metadata hiện tại và chọn snapshot (snapshot hiện tại, hoặc một snapshot cũ hơn khi time travel)."
+ },
+ "pymqw22j": {
+  "en": "Read its manifest list. Skip every manifest whose partition ranges cannot match the filter.",
+  "vi": "Đọc manifest list của nó. Bỏ qua mọi manifest có khoảng partition không thể khớp bộ lọc."
+ },
+ "14n0lmq37": {
+  "en": "Read the remaining manifests. Skip every file whose partition values, or whose column min/max values, cannot match.",
+  "vi": "Đọc các manifest còn lại. Bỏ qua mọi file có giá trị partition, hoặc min/max của cột, không thể khớp."
+ },
+ "1yr7am139": {
+  "en": "Hand the surviving files to the engine as splits. Parquet's own row-group statistics then skip more inside each file.",
+  "vi": "Giao các file còn sót lại cho engine dưới dạng split. Sau đó thống kê row group của chính Parquet còn bỏ qua thêm được bên trong từng file."
+ },
+ "1b6ervxa7": {
+  "en": "Column statistics make pruning work on columns that are not partition columns. A filter <code>customer_id = 42</code> skips every file whose <code>customer_id</code> range does not include 42, which is effective when data is <b>sorted or clustered</b> by that column and useless when the values are spread randomly. That is why Iceberg tables often declare a sort order or are compacted with Z-order.",
+  "vi": "Thống kê cột giúp cắt tỉa cả trên những cột không phải cột partition. Bộ lọc <code>customer_id = 42</code> bỏ qua mọi file mà khoảng <code>customer_id</code> không chứa 42; cách này hiệu quả khi dữ liệu được <b>sort hoặc gom cụm</b> theo cột đó, và vô dụng khi giá trị rải ngẫu nhiên. Đó là lý do bảng Iceberg thường khai báo sort order hoặc được compact theo Z-order."
+ },
+ "580aye3p": {
+  "en": "Suppose a table has <span><span>$N$</span></span> files spread evenly over <span><span>$D$</span></span> days and a query asks for <span><span>$d$</span></span> days. With partition pruning the engine opens only",
+  "vi": "Giả sử bảng có <span><span>$N$</span></span> file rải đều trên <span><span>$D$</span></span> ngày và truy vấn hỏi <span><span>$d$</span></span> ngày. Có partition pruning thì engine chỉ mở"
+ },
+ "1kflnr15s": {
+  "en": "without listing any directory, and the manifests for the other 364 days are never opened if each manifest covers a narrow date range. Keeping manifests aligned with partitions is the job of <code>rewrite_manifests</code>.",
+  "vi": "mà không phải liệt kê thư mục nào, và manifest của 364 ngày còn lại không bao giờ bị mở nếu mỗi manifest chỉ phủ một khoảng ngày hẹp. Giữ manifest khớp với partition là việc của <code>rewrite_manifests</code>."
+ },
+ "1g6nn55j": {
+  "en": "Hidden partitioning",
+  "vi": "Hidden partitioning"
+ },
+ "18rzlqa2v": {
+  "en": "In Iceberg a partition is defined as a <b>transform of a column</b>, and the table, not the user, computes it:",
+  "vi": "Trong Iceberg, partition được định nghĩa là một <b>phép biến đổi trên cột</b>, và chính bảng, không phải người dùng, tính ra nó:"
+ },
+ "1c55ayj9": {
+  "en": "Transform",
+  "vi": "Phép biến đổi"
+ },
+ "lp2088f": {
+  "en": "Partition value",
+  "vi": "Giá trị partition"
+ },
+ "1kvw0dcb": {
+  "en": "Typical use",
+  "vi": "Hay dùng cho"
+ },
+ "1hr39ekd": {
+  "en": "<code>identity(col)</code>",
+  "vi": "<code>identity(col)</code>"
+ },
+ "y4qu98g": {
+  "en": "The value itself",
+  "vi": "Chính giá trị đó"
+ },
+ "tniidy12": {
+  "en": "Low-cardinality columns such as <code>region</code>",
+  "vi": "Cột ít giá trị khác nhau, như <code>region</code>"
+ },
+ "1aztu8im": {
+  "en": "<code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>",
+  "vi": "<code>year</code>, <code>month</code>, <code>day</code>, <code>hour</code>"
+ },
+ "a71ojmr": {
+  "en": "Time truncated to that unit",
+  "vi": "Thời gian cắt xuống tới đơn vị đó"
+ },
+ "tuvsufq": {
+  "en": "Event and order timestamps",
+  "vi": "Timestamp của event và đơn hàng"
+ },
+ "jfiidse": {
+  "en": "<code>bucket(N, col)</code>",
+  "vi": "<code>bucket(N, col)</code>"
+ },
+ "1pfe21du": {
+  "en": "A hash of the value modulo <span><span>$N$</span></span>",
+  "vi": "Hash của giá trị modulo <span><span>$N$</span></span>"
+ },
+ "c7sye91r": {
+  "en": "High-cardinality ids, to spread data and speed up joins on them",
+  "vi": "Id có rất nhiều giá trị khác nhau, để rải dữ liệu và tăng tốc join trên chúng"
+ },
+ "1fi8m2rg": {
+  "en": "<code>truncate(W, col)</code>",
+  "vi": "<code>truncate(W, col)</code>"
+ },
+ "10457bi20": {
+  "en": "Strings cut to <span><span>$W$</span></span> characters, numbers rounded down to a multiple of <span><span>$W$</span></span>",
+  "vi": "Chuỗi cắt còn <span><span>$W$</span></span> ký tự, số làm tròn xuống bội của <span><span>$W$</span></span>"
+ },
+ "11k7ryij": {
+  "en": "Prefixes and ranges",
+  "vi": "Tiền tố và khoảng giá trị"
+ },
+ "17g03px53": {
+  "en": "Because the partition is derived, a query on <code>order_ts</code> is pruned automatically, nobody can write a row into the wrong partition, and file paths do not have to look like <code>day=2026-12-20</code>.",
+  "vi": "Vì partition được suy ra, truy vấn trên <code>order_ts</code> được cắt tỉa tự động, không ai ghi nhầm dòng vào partition sai được, và đường dẫn file cũng không cần trông như <code>day=2026-12-20</code>."
+ },
+ "1i9mgvsj": {
+  "en": "Partition evolution",
+  "vi": "Partition evolution"
+ },
+ "1tinv4fa1": {
+  "en": "Partitioning can change without rewriting data. <code>ALTER TABLE db.orders REPLACE PARTITION FIELD days(order_ts) WITH hours(order_ts)</code> adds a new partition spec; files written before keep the old spec, new files use the new one. Every data file records which spec it was written with, and planning applies each spec to its own files. The same applies to sort orders.",
+  "vi": "Cách partition có thể đổi mà không phải ghi lại dữ liệu. <code>ALTER TABLE db.orders REPLACE PARTITION FIELD days(order_ts) WITH hours(order_ts)</code> thêm một partition spec mới; file ghi trước đó giữ spec cũ, file mới dùng spec mới. Mỗi file dữ liệu ghi lại nó được viết theo spec nào, và khi lập plan, mỗi spec được áp cho đúng các file của nó. Sort order cũng vậy."
+ },
+ "5y6ku7g": {
+  "en": "Schema evolution",
+  "vi": "Schema evolution"
+ },
+ "17nb7f651": {
+  "en": "Iceberg tracks columns by a unique <b>field id</b>, not by name or position. Data files store the ids, so the table can rename or reorder columns while old files keep their original names.",
+  "vi": "Iceberg theo dõi cột bằng một <b>field id</b> duy nhất, không theo tên hay vị trí. File dữ liệu lưu id, nên bảng có thể đổi tên hoặc đổi thứ tự cột trong khi file cũ vẫn giữ tên gốc."
+ },
+ "18wuq596": {
+  "en": "Change",
+  "vi": "Thay đổi"
+ },
+ "qc8831p": {
+  "en": "What happens to old files",
+  "vi": "File cũ bị ảnh hưởng ra sao"
+ },
+ "sp3pl3c": {
+  "en": "Add a column",
+  "vi": "Thêm cột"
+ },
+ "xzmgc22f": {
+  "en": "Nothing. Readers return null (or the default value, in format v3) for files without it.",
+  "vi": "Không sao cả. Với file không có cột đó, người đọc nhận null (hoặc giá trị mặc định, ở format v3)."
+ },
+ "5vkz67d": {
+  "en": "Drop a column",
+  "vi": "Xoá cột"
+ },
+ "1haxyvg2q": {
+  "en": "Nothing. Its id is never reused, so a new column with the same name does not pick up the old data.",
+  "vi": "Không sao cả. Id của cột không bao giờ được dùng lại, nên một cột mới trùng tên không nhặt nhầm dữ liệu cũ."
+ },
+ "679g4yf": {
+  "en": "Rename a column",
+  "vi": "Đổi tên cột"
+ },
+ "1hdfyjdv": {
+  "en": "Nothing. The id stays the same.",
+  "vi": "Không sao cả. Id vẫn giữ nguyên."
+ },
+ "hdycmbf": {
+  "en": "Reorder columns",
+  "vi": "Đổi thứ tự cột"
+ },
+ "1fa2s7g8": {
+  "en": "Nothing.",
+  "vi": "Không sao cả."
+ },
+ "z68nqdc": {
+  "en": "Widen a type",
+  "vi": "Mở rộng kiểu"
+ },
+ "1bkbtgc21": {
+  "en": "Nothing. Allowed: <code>int</code> to <code>long</code>, <code>float</code> to <code>double</code>, larger decimal precision.",
+  "vi": "Không sao cả. Được phép: <code>int</code> sang <code>long</code>, <code>float</code> sang <code>double</code>, tăng độ chính xác của decimal."
+ },
+ "1odl0t45z": {
+  "en": "Hive-style tables that match columns by name or by position cannot do this safely: dropping a column and adding another with the same name silently resurrects old values, and reordering by position mixes up columns.",
+  "vi": "Bảng kiểu Hive khớp cột theo tên hoặc theo vị trí thì không làm vậy an toàn được: xoá một cột rồi thêm cột khác trùng tên sẽ lặng lẽ làm sống lại giá trị cũ, còn đổi thứ tự theo vị trí thì làm lẫn các cột với nhau."
+ },
+ "lnnh651e": {
+  "en": "Row-level deletes: copy-on-write and merge-on-read",
+  "vi": "Xoá theo dòng: copy-on-write và merge-on-read"
+ },
+ "fz9llr5x": {
+  "en": "<code>DELETE</code>, <code>UPDATE</code> and <code>MERGE INTO</code> change individual rows in files that are immutable. There are two strategies, chosen per operation with the table properties <code>write.delete.mode</code>, <code>write.update.mode</code> and <code>write.merge.mode</code>:",
+  "vi": "<code>DELETE</code>, <code>UPDATE</code> và <code>MERGE INTO</code> sửa từng dòng trong những file bất biến. Có hai chiến lược, chọn riêng cho từng loại thao tác bằng các table property <code>write.delete.mode</code>, <code>write.update.mode</code> và <code>write.merge.mode</code>:"
+ },
+ "bd68igd": {
+  "en": "Copy-on-write",
+  "vi": "Copy-on-write"
+ },
+ "muostid": {
+  "en": "Merge-on-read",
+  "vi": "Merge-on-read"
+ },
+ "1xek5j38": {
+  "en": "On write",
+  "vi": "Khi ghi"
+ },
+ "fk173z21": {
+  "en": "Rewrite every data file that contains an affected row, without those rows",
+  "vi": "Ghi lại mọi file dữ liệu có chứa dòng bị ảnh hưởng, bỏ những dòng đó đi"
+ },
+ "9ga1491g": {
+  "en": "Write small delete files that mark the affected rows",
+  "vi": "Ghi các delete file nhỏ đánh dấu những dòng bị ảnh hưởng"
+ },
+ "st5wspa": {
+  "en": "Write cost",
+  "vi": "Chi phí ghi"
+ },
+ "pvz5vow": {
+  "en": "High: whole files for a few rows",
+  "vi": "Cao: cả file chỉ vì vài dòng"
+ },
+ "1dcndpd3": {
+  "en": "Low",
+  "vi": "Thấp"
+ },
+ "nctnxi9": {
+  "en": "Read cost",
+  "vi": "Chi phí đọc"
+ },
+ "31lur1a": {
+  "en": "None extra",
+  "vi": "Không tốn thêm"
+ },
+ "v0eb5u1e": {
+  "en": "Readers merge the delete files with the data files",
+  "vi": "Người đọc phải merge delete file với file dữ liệu"
+ },
+ "dk1nl94": {
+  "en": "Fits",
+  "vi": "Phù hợp với"
+ },
+ "ohp9hh12": {
+  "en": "Rare, large changes; read-heavy tables",
+  "vi": "Thay đổi lớn nhưng hiếm; bảng đọc nhiều"
+ },
+ "fctbn91a": {
+  "en": "Frequent small changes, streaming upserts, CDC",
+  "vi": "Thay đổi nhỏ thường xuyên, upsert streaming, CDC"
+ },
+ "gw27x23b": {
+  "en": "The write amplification of copy-on-write is easy to see. Deleting <span><span>$k$</span></span> rows from a file of <span><span>$n$</span></span> rows rewrites <span><span>$n-k$</span></span> rows:",
+  "vi": "Hệ số khuếch đại ghi của copy-on-write rất dễ thấy. Xoá <span><span>$k$</span></span> dòng khỏi một file <span><span>$n$</span></span> dòng thì phải ghi lại <span><span>$n-k$</span></span> dòng:"
+ },
+ "1ufljb81d": {
+  "en": "Merge-on-read uses three kinds of delete markers:",
+  "vi": "Merge-on-read dùng ba loại dấu xoá:"
+ },
+ "1ip3ra34i": {
+  "en": "<b>Position deletes</b> (v2): a file of <code>(data file path, row position)</code> pairs. Cheap to apply, but the writer must first find the positions, which means reading the data.",
+  "vi": "<b>Position delete</b> (v2): một file các cặp <code>(data file path, row position)</code>. Áp dụng thì rẻ, nhưng writer phải tìm ra vị trí trước, tức là phải đọc dữ liệu."
+ },
+ "1tzoy8g81": {
+  "en": "<b>Equality deletes</b> (v2): a file of column values, such as <code>order_id = 1001</code>, meaning \"delete every row with these values\". The writer does not need to read anything, which suits streaming upserts from Flink, but every reader must compare rows against them, so they must be compacted away soon.",
+  "vi": "<b>Equality delete</b> (v2): một file các giá trị cột, ví dụ <code>order_id = 1001</code>, nghĩa là \"xoá mọi dòng có các giá trị này\". Writer không cần đọc gì, rất hợp với upsert streaming từ Flink, nhưng người đọc nào cũng phải so từng dòng với chúng, nên cần compact sớm cho hết."
+ },
+ "8msg1451": {
+  "en": "<b>Deletion vectors</b> (v3): a Roaring bitmap of deleted positions for one data file, stored in a Puffin file. At most one per data file, so readers never merge many small position files.",
+  "vi": "<b>Deletion vector</b> (v3): một Roaring bitmap các vị trí đã xoá của một file dữ liệu, lưu trong file Puffin. Mỗi file dữ liệu có tối đa một cái, nên người đọc không bao giờ phải merge nhiều file position nhỏ."
+ },
+ "yznm6453": {
+  "en": "Every commit has a <b>sequence number</b>, and a delete file only applies to data files with an older one. So a row inserted after a delete is not removed by it, even if it has the same key.",
+  "vi": "Mỗi commit có một <b>sequence number</b>, và delete file chỉ áp lên những file dữ liệu có số cũ hơn. Nhờ vậy, một dòng được chèn sau lần xoá sẽ không bị nó xoá mất, kể cả khi trùng key."
+ },
+ "w7gu3yu": {
+  "en": "Time travel, branches and tags",
+  "vi": "Time travel, branch và tag"
+ },
+ "1dgnxir82": {
+  "en": "Snapshots form a history, and Iceberg also supports named references to them. A <b>tag</b> is a name for one snapshot, kept as long as you like, for example the state of the table at the end of each month for an audit. A <b>branch</b> is a separate line of snapshots that can be written to independently.",
+  "vi": "Các snapshot tạo thành một lịch sử, và Iceberg còn hỗ trợ đặt tên cho chúng. <b>Tag</b> là tên gắn với một snapshot, giữ bao lâu tuỳ bạn, ví dụ trạng thái bảng vào cuối mỗi tháng để phục vụ kiểm toán. <b>Branch</b> là một nhánh snapshot riêng, có thể ghi vào độc lập."
+ },
+ "zxg1275p": {
+  "en": "Branches enable the <b>write-audit-publish</b> pattern: a job writes to a branch, checks run against the branch, and if they pass the main branch is fast-forwarded to it. Readers of <code>main</code> never see unchecked data.",
+  "vi": "Branch cho phép làm theo mẫu <b>write-audit-publish</b>: job ghi vào một branch, các bước kiểm tra chạy trên branch đó, nếu đạt thì nhánh main được fast-forward tới nó. Người đọc <code>main</code> không bao giờ thấy dữ liệu chưa được kiểm tra."
+ },
+ "xbirkwb": {
+  "en": "Maintenance",
+  "vi": "Bảo trì"
+ },
+ "c6gvio2o": {
+  "en": "Iceberg tables need routine housekeeping, and most problems in production come from skipping it:",
+  "vi": "Bảng Iceberg cần được dọn dẹp định kỳ, và phần lớn sự cố trên production đến từ việc bỏ qua chuyện này:"
+ },
+ "1giq25q9": {
+  "en": "Procedure",
+  "vi": "Procedure"
+ },
+ "y9m5zt3": {
+  "en": "Why",
+  "vi": "Để làm gì"
+ },
+ "1j38mtgg": {
+  "en": "<code>expire_snapshots</code>",
+  "vi": "<code>expire_snapshots</code>"
+ },
+ "1mxk67h50": {
+  "en": "Removes old snapshots from the metadata and deletes data and manifest files that only they reference. Without it storage grows forever. It also ends time travel to those snapshots.",
+  "vi": "Bỏ snapshot cũ khỏi metadata và xoá các file dữ liệu, manifest mà chỉ chúng tham chiếu. Không chạy thì storage tăng mãi. Nó cũng chấm dứt khả năng time travel về những snapshot đó."
+ },
+ "4b8l6oi": {
+  "en": "<code>rewrite_data_files</code>",
+  "vi": "<code>rewrite_data_files</code>"
+ },
+ "12ynfw83z": {
+  "en": "Compaction: combines small files into files near <code>write.target-file-size-bytes</code> (512 MB), applies delete files, and can sort or Z-order the data.",
+  "vi": "Compaction: gộp file nhỏ thành file có kích thước gần <code>write.target-file-size-bytes</code> (512 MB), áp dụng delete file, và có thể sort hoặc Z-order dữ liệu."
+ },
+ "7gba9rt": {
+  "en": "<code>rewrite_position_delete_files</code>",
+  "vi": "<code>rewrite_position_delete_files</code>"
+ },
+ "k2622a24": {
+  "en": "Merges many small position delete files and drops ones that no longer apply.",
+  "vi": "Gộp nhiều position delete file nhỏ và bỏ những file không còn tác dụng."
+ },
+ "mwzrc2h": {
+  "en": "<code>rewrite_manifests</code>",
+  "vi": "<code>rewrite_manifests</code>"
+ },
+ "16hk0tn32": {
+  "en": "Regroups manifests so each covers a narrow partition range, which speeds up planning after many small commits.",
+  "vi": "Sắp xếp lại manifest để mỗi cái chỉ phủ một khoảng partition hẹp, giúp lập plan nhanh hơn sau nhiều commit nhỏ."
+ },
+ "1fm043sj": {
+  "en": "<code>remove_orphan_files</code>",
+  "vi": "<code>remove_orphan_files</code>"
+ },
+ "1mdoaoj60": {
+  "en": "Deletes files in the table location that no metadata references, left behind by failed writes. Only touches files older than a safety margin (3 days by default), because a running write's files are not committed yet.",
+  "vi": "Xoá những file trong thư mục của bảng mà không metadata nào tham chiếu, sót lại từ các lần ghi thất bại. Chỉ đụng tới file cũ hơn một khoảng an toàn (mặc định 3 ngày), vì file của một lần ghi đang chạy thì chưa được commit."
+ },
+ "14jrbp469": {
+  "en": "A streaming job that commits every minute creates 1,440 snapshots and at least 1,440 small files per day per writer. Schedule compaction and snapshot expiry for such tables from day one, or use a managed service that does it.",
+  "vi": "Một job streaming commit mỗi phút tạo ra 1.440 snapshot và ít nhất 1.440 file nhỏ mỗi ngày cho mỗi writer. Với những bảng như vậy, hãy lên lịch compaction và expire snapshot ngay từ ngày đầu, hoặc dùng một dịch vụ managed làm việc đó."
+ },
+ "7bxocx8": {
+  "en": "Catalogs",
+  "vi": "Catalog"
+ },
+ "eafunj4j": {
+  "en": "The catalog is the one component that must provide an atomic compare-and-swap. The choice decides which engines can find the table and how commits are coordinated:",
+  "vi": "Catalog là thành phần duy nhất bắt buộc phải có compare-and-swap nguyên tử. Chọn catalog nào quyết định engine nào tìm được bảng và commit được điều phối ra sao:"
+ },
+ "4f76ga5": {
+  "en": "Notes",
+  "vi": "Ghi chú"
+ },
+ "1y8k9woc": {
+  "en": "REST catalog",
+  "vi": "REST catalog"
+ },
+ "15zwnqw6a": {
+  "en": "An open HTTP API, implemented by Apache Polaris, Unity Catalog, AWS Glue, Snowflake and others. Engines need only a URL and credentials, and the server can vend short-lived storage credentials. The usual choice for new setups.",
+  "vi": "Một API HTTP mở, được Apache Polaris, Unity Catalog, AWS Glue, Snowflake và nhiều bên khác hiện thực. Engine chỉ cần một URL và thông tin xác thực, còn server có thể cấp credential storage ngắn hạn. Đây là lựa chọn thường gặp cho hệ thống mới."
+ },
+ "1o0uulxe": {
+  "en": "Hive Metastore",
+  "vi": "Hive Metastore"
+ },
+ "1do4mqr2v": {
+  "en": "Stores the pointer as a table property and uses a lock to swap it. Common on existing Hadoop platforms.",
+  "vi": "Lưu con trỏ dưới dạng một table property và dùng khoá để swap. Phổ biến trên các nền tảng Hadoop có sẵn."
+ },
+ "pw60oz8": {
+  "en": "AWS Glue",
+  "vi": "AWS Glue"
+ },
+ "1s760zg1l": {
+  "en": "Swaps with an optimistic version check on the Glue table.",
+  "vi": "Swap bằng cách kiểm tra version kiểu lạc quan trên bảng Glue."
+ },
+ "14hlls84": {
+  "en": "JDBC",
+  "vi": "JDBC"
+ },
+ "1bsk8j524": {
+  "en": "A row per table in a relational database, swapped with a conditional <code>UPDATE</code>.",
+  "vi": "Mỗi bảng một dòng trong cơ sở dữ liệu quan hệ, swap bằng một câu <code>UPDATE</code> có điều kiện."
+ },
+ "46rat06": {
+  "en": "Nessie",
+  "vi": "Nessie"
+ },
+ "urgw7p1q": {
+  "en": "Adds git-like branches and commits across many tables at once.",
+  "vi": "Thêm branch và commit kiểu git trên nhiều bảng cùng lúc."
+ },
+ "1slxurqk": {
+  "en": "Hadoop (file system)",
+  "vi": "Hadoop (file system)"
+ },
+ "ndukma3f": {
+  "en": "Uses an atomic rename to publish a version. Safe on HDFS, unsafe on S3, which has no atomic rename; avoid it in production.",
+  "vi": "Dùng rename nguyên tử để công bố phiên bản. An toàn trên HDFS, không an toàn trên S3 vì S3 không có rename nguyên tử; tránh dùng trên production."
+ },
+ "16e38kjs": {
+  "en": "Writing with Spark and Flink",
+  "vi": "Ghi bằng Spark và Flink"
+ },
+ "o34kx742": {
+  "en": "A Spark <code>MERGE INTO</code> is one commit, however many files it touches. A failed job leaves no partial result, only orphan files for <code>remove_orphan_files</code>.",
+  "vi": "Một lệnh <code>MERGE INTO</code> của Spark là một commit, dù đụng tới bao nhiêu file. Job lỗi không để lại kết quả dở dang, chỉ để lại file mồ côi cho <code>remove_orphan_files</code> dọn."
+ },
+ "1xa8yxh4p": {
+  "en": "The Flink sink commits on every Flink checkpoint, which gives exactly-once delivery into the table. In upsert mode it writes equality deletes, so plan compaction for it.",
+  "vi": "Flink sink commit ở mỗi checkpoint của Flink, nhờ vậy dữ liệu vào bảng đúng exactly once. Ở chế độ upsert nó ghi equality delete, nên hãy tính trước việc compaction."
+ },
+ "p547w44w": {
+  "en": "Readers can also consume a table <b>incrementally</b>: Spark and Flink can read only the rows appended between two snapshots, which turns an Iceberg table into a slow, durable stream.",
+  "vi": "Người đọc cũng có thể tiêu thụ bảng theo kiểu <b>incremental</b>: Spark và Flink chỉ đọc những dòng được append giữa hai snapshot, biến bảng Iceberg thành một luồng chậm nhưng bền."
+ },
+ "z6vso6s": {
+  "en": "Iceberg, Delta Lake and Hudi",
+  "vi": "Iceberg, Delta Lake và Hudi"
+ },
+ "cawirf20": {
+  "en": "Three open table formats solve the same problem with different emphasis:",
+  "vi": "Ba table format mở cùng giải một bài toán, mỗi cái nhấn mạnh một điểm khác nhau:"
+ },
+ "wiymrm7": {
+  "en": "Iceberg",
+  "vi": "Iceberg"
+ },
+ "1ngr8mga": {
+  "en": "Delta Lake",
+  "vi": "Delta Lake"
+ },
+ "1mqzwrh4": {
+  "en": "Hudi",
+  "vi": "Hudi"
+ },
+ "8re0dr6": {
+  "en": "Origin",
+  "vi": "Nguồn gốc"
+ },
+ "x359h5f": {
+  "en": "Netflix, Apache",
+  "vi": "Netflix, Apache"
+ },
+ "1rt50rws": {
+  "en": "Databricks, Linux Foundation",
+  "vi": "Databricks, Linux Foundation"
+ },
+ "1idf0jc": {
+  "en": "Uber, Apache",
+  "vi": "Uber, Apache"
+ },
+ "17ae7348": {
+  "en": "Metadata",
+  "vi": "Metadata"
+ },
+ "lw37qg1f": {
+  "en": "Tree of metadata file, manifest lists and manifests",
+  "vi": "Cây gồm file metadata, manifest list và manifest"
+ },
+ "1wahsc01k": {
+  "en": "Ordered JSON log in <code>_delta_log</code>, with Parquet checkpoints",
+  "vi": "Log JSON có thứ tự trong <code>_delta_log</code>, kèm checkpoint Parquet"
+ },
+ "ih3g481i": {
+  "en": "A timeline of actions, plus an internal metadata table",
+  "vi": "Một timeline các hành động, cộng một metadata table nội bộ"
+ },
+ "1okjnww8": {
+  "en": "Strength",
+  "vi": "Thế mạnh"
+ },
+ "wtt9vl1y": {
+  "en": "Engine neutrality, hidden partitioning, partition and schema evolution",
+  "vi": "Trung lập với engine, hidden partitioning, tiến hoá partition và schema"
+ },
+ "13ttroz17": {
+  "en": "Tight integration with Spark and Databricks",
+  "vi": "Tích hợp chặt với Spark và Databricks"
+ },
+ "15vl1cg1k": {
+  "en": "Record-level upserts with indexes, incremental pipelines",
+  "vi": "Upsert theo bản ghi có index, pipeline incremental"
+ },
+ "bjjv1dh": {
+  "en": "Row-level changes",
+  "vi": "Thay đổi theo dòng"
+ },
+ "yxiblh1y": {
+  "en": "Copy-on-write, or merge-on-read with delete files and deletion vectors",
+  "vi": "Copy-on-write, hoặc merge-on-read với delete file và deletion vector"
+ },
+ "1wym1qly": {
+  "en": "Copy-on-write, or deletion vectors",
+  "vi": "Copy-on-write, hoặc deletion vector"
+ },
+ "13l6txt1n": {
+  "en": "Copy-on-write tables or merge-on-read tables with log files",
+  "vi": "Bảng copy-on-write hoặc bảng merge-on-read với log file"
+ },
+ "1vn77ir6m": {
+  "en": "The formats are converging, and tools such as Apache XTable and Delta UniForm let one copy of the data be read as more than one format. For a platform shared by many engines, Iceberg with a REST catalog has become the most common default.",
+  "vi": "Các format đang xích lại gần nhau, và những công cụ như Apache XTable hay Delta UniForm cho phép một bản dữ liệu được đọc dưới nhiều format. Với một nền tảng dùng chung cho nhiều engine, Iceberg cùng REST catalog đã trở thành lựa chọn mặc định phổ biến nhất."
+ },
+ "1p64byjf": {
+  "en": "Format versions",
+  "vi": "Các phiên bản format"
+ },
+ "18h07742x": {
+  "en": "<b>v1:</b> analytic tables with immutable files: appends, overwrites, snapshots, schema and partition evolution.",
+  "vi": "<b>v1:</b> bảng phân tích với file bất biến: append, overwrite, snapshot, tiến hoá schema và partition."
+ },
+ "ckzj1p2q": {
+  "en": "<b>v2:</b> row-level deletes with position and equality delete files, and sequence numbers to order them.",
+  "vi": "<b>v2:</b> xoá theo dòng bằng position delete file và equality delete file, cùng sequence number để sắp thứ tự chúng."
+ },
+ "1bbqn4554": {
+  "en": "<b>v3:</b> deletion vectors, row lineage (a stable id and last-updated sequence number for each row), default column values, and new types such as <code>variant</code>, geometry and nanosecond timestamps.",
+  "vi": "<b>v3:</b> deletion vector, row lineage (id ổn định và sequence number cập nhật gần nhất cho từng dòng), giá trị mặc định cho cột, và kiểu mới như <code>variant</code>, geometry và timestamp nano giây."
+ },
+ "1chw7d03v": {
+  "en": "The version is a table property. Upgrading is a metadata change, but every engine that writes the table must support the new version first.",
+  "vi": "Phiên bản là một table property. Nâng cấp chỉ là thay đổi metadata, nhưng mọi engine ghi vào bảng phải hỗ trợ phiên bản mới trước đã."
+ },
+ "v13bss8": {
+  "en": "Pitfalls",
+  "vi": "Những lỗi hay gặp"
+ },
+ "133q3353k": {
+  "en": "<b>Never expiring snapshots.</b> Deleted and compacted data is never freed, and metadata files keep growing. Schedule <code>expire_snapshots</code>.",
+  "vi": "<b>Không bao giờ expire snapshot.</b> Dữ liệu đã xoá và đã compact không bao giờ được giải phóng, còn file metadata cứ phình ra. Hãy lên lịch <code>expire_snapshots</code>."
+ },
+ "1mwjm764f": {
+  "en": "<b>Too many small files.</b> Streaming and highly parallel writes create thousands of tiny files and manifests. Compact regularly and set a sensible target file size.",
+  "vi": "<b>Quá nhiều file nhỏ.</b> Ghi streaming và ghi song song cao tạo ra hàng nghìn file và manifest bé xíu. Hãy compact thường xuyên và đặt kích thước file mục tiêu hợp lý."
+ },
+ "u3zr9s5o": {
+  "en": "<b>Over-partitioning.</b> <code>hours(ts)</code> plus a bucket on a small table gives files of a few kilobytes. Aim for partitions of at least a few hundred megabytes; rely on sorting and column statistics for finer pruning.",
+  "vi": "<b>Partition quá mịn.</b> <code>hours(ts)</code> cộng thêm bucket trên một bảng nhỏ cho ra file chỉ vài kilobyte. Hãy nhắm partition ít nhất vài trăm megabyte; muốn cắt tỉa mịn hơn thì dựa vào sort và thống kê cột."
+ },
+ "sd4rdh38": {
+  "en": "<b>Merge-on-read without compaction.</b> Each equality or position delete file slows every read until it is compacted away.",
+  "vi": "<b>Merge-on-read mà không compaction.</b> Mỗi equality hay position delete file làm chậm mọi lần đọc cho tới khi được compact đi."
+ },
+ "2q2vcx40": {
+  "en": "<b>Deleting files by hand.</b> Removing a data file from storage without a commit breaks every snapshot that lists it. Always delete through the table.",
+  "vi": "<b>Xoá file bằng tay.</b> Xoá một file dữ liệu khỏi storage mà không qua commit sẽ làm hỏng mọi snapshot có liệt kê nó. Luôn xoá thông qua bảng."
+ },
+ "y4inz37": {
+  "en": "<b>The Hadoop catalog on S3.</b> Without an atomic swap, two concurrent commits can both succeed and one is silently lost.",
+  "vi": "<b>Hadoop catalog trên S3.</b> Không có swap nguyên tử, hai commit đồng thời có thể cùng \"thành công\" và một cái lặng lẽ biến mất."
+ },
+ "1ushcc13w": {
+  "en": "<b>Many writers committing to one table at high frequency.</b> Optimistic retries pile up. Batch commits, or have one job write and others feed it.",
+  "vi": "<b>Nhiều writer commit vào một bảng với tần suất cao.</b> Các lần thử lại kiểu lạc quan chồng chất. Hãy gom commit, hoặc để một job ghi còn các job khác đẩy dữ liệu cho nó."
+ }
+}
