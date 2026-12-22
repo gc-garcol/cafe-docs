@@ -1,0 +1,622 @@
+{
+ "@title": {
+  "en": "Apache Spark",
+  "vi": "Apache Spark"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1m02a39m": {
+  "en": "Engineering · Big data",
+  "vi": "Engineering · Big data"
+ },
+ "1ilyokmc": {
+  "en": "Apache Spark",
+  "vi": "Apache Spark"
+ },
+ "1aekjykeb": {
+  "en": "Spark runs one program on hundreds of machines at once. You describe what to compute with DataFrames or SQL; Spark turns that into a plan, cuts the plan into stages at every shuffle, and runs each stage as many parallel tasks on executors. This page lets you run a small job and watch its stages and tasks, then explains the driver and executors, lazy evaluation, narrow and wide dependencies, the shuffle, the Catalyst optimizer, join strategies, adaptive query execution, memory, caching and Structured Streaming.",
+  "vi": "Spark chạy một chương trình trên hàng trăm máy cùng lúc. Bạn mô tả cần tính gì bằng DataFrame hoặc SQL; Spark biến mô tả đó thành một plan, cắt plan thành các stage ở mỗi lần shuffle, rồi chạy mỗi stage thành nhiều task song song trên các executor. Trang này cho bạn chạy thử một job nhỏ và xem stage, task của nó, sau đó giải thích driver và executor, lazy evaluation, phụ thuộc hẹp và rộng, shuffle, bộ tối ưu Catalyst, các chiến lược join, adaptive query execution, bộ nhớ, cache và Structured Streaming."
+ },
+ "14a3bfuu": {
+  "en": "Run a job and watch the stages",
+  "vi": "Chạy một job và xem các stage"
+ },
+ "12e37fu6p": {
+  "en": "The cluster below has two executors with two cores each, so four tasks can run at the same time. Pick a query and see how many stages Spark makes, how much data crosses the network in the shuffle, and how the tasks line up on the four cores.",
+  "vi": "Cluster bên dưới có hai executor, mỗi executor hai core, nên chạy được bốn task cùng lúc. Chọn một truy vấn để xem Spark tạo bao nhiêu stage, bao nhiêu dữ liệu đi qua mạng khi shuffle, và các task xếp lên bốn core ra sao."
+ },
+ "1khw4h5p": {
+  "en": "How to use this simulator",
+  "vi": "Cách dùng trình mô phỏng"
+ },
+ "1icmugt36": {
+  "en": "Pick a query. A filter needs one stage; a <code>groupBy</code> or a <code>join</code> needs a shuffle, and every shuffle starts a new stage.",
+  "vi": "Chọn một truy vấn. Filter chỉ cần một stage; còn <code>groupBy</code> hay <code>join</code> thì cần shuffle, và mỗi lần shuffle lại mở ra một stage mới."
+ },
+ "lu00wd4j": {
+  "en": "Change <code>spark.sql.shuffle.partitions</code>, the number of tasks after a shuffle. The default is 200, which is far too many for small data and too few for very large data.",
+  "vi": "Đổi <code>spark.sql.shuffle.partitions</code>, tức số task sau một lần shuffle. Mặc định là 200: quá nhiều với dữ liệu nhỏ, lại quá ít với dữ liệu rất lớn."
+ },
+ "1et0vay38": {
+  "en": "Turn on <b>key skew</b>: one customer owns half of all orders. Watch one join task run long after the others have finished.",
+  "vi": "Bật <b>key skew</b>: một khách hàng chiếm một nửa số đơn hàng. Bạn sẽ thấy một task join chạy mãi sau khi các task khác đã xong."
+ },
+ "9g4hto3n": {
+  "en": "Turn on <b>AQE</b> (adaptive query execution) to let Spark look at the real shuffle sizes, merge tiny partitions and split the skewed one.",
+  "vi": "Bật <b>AQE</b> (adaptive query execution) để Spark nhìn kích thước shuffle thật, gộp các partition quá nhỏ và chia nhỏ partition bị lệch."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1gw3bsb1i": {
+  "en": "2 executors × 2 cores · orders 2 GB · customers 256 MB",
+  "vi": "2 executor × 2 core · orders 2 GB · customers 256 MB"
+ },
+ "2dq89o5w": {
+  "en": "A simplified cost model: each task costs 0.2 s of scheduling and startup, scans read 100 MB/s per core, and sort-merge join tasks process 40 MB/s per core. Stages that do not depend on each other share the cores.",
+  "vi": "Mô hình chi phí đã được đơn giản hoá: mỗi task tốn 0.2 s cho việc lập lịch và khởi động, scan đọc 100 MB/s mỗi core, còn task sort-merge join xử lý 40 MB/s mỗi core. Các stage không phụ thuộc nhau thì dùng chung các core."
+ },
+ "18nebo0e": {
+  "en": "What to notice",
+  "vi": "Điều cần để ý"
+ },
+ "15f8b1s3j": {
+  "en": "The filter query has no shuffle: one stage, one task per 128 MB input split, and each task streams its split from start to end.",
+  "vi": "Truy vấn filter không có shuffle: một stage, mỗi split đầu vào 128 MB là một task, và task đọc split đó một mạch từ đầu đến cuối."
+ },
+ "ivfquu5w": {
+  "en": "The <code>groupBy</code> shuffles almost nothing, because each map task first counts per country locally (partial aggregation). With 200 shuffle partitions the second stage is pure overhead: 200 tasks of a few kilobytes each.",
+  "vi": "<code>groupBy</code> gần như không shuffle gì, vì mỗi map task đã đếm theo quốc gia ngay tại chỗ trước (partial aggregation). Với 200 shuffle partition, stage thứ hai toàn là chi phí phụ: 200 task, mỗi task chỉ vài kilobyte."
+ },
+ "d5xwhy3z": {
+  "en": "With skew on and AQE off, the join stage lasts as long as its slowest task. Three cores sit idle while one core works through the hot customer.",
+  "vi": "Khi bật skew mà tắt AQE, stage join kéo dài bằng đúng task chậm nhất. Ba core ngồi chơi trong lúc một core cày qua khách hàng \"nóng\"."
+ },
+ "ew16895f": {
+  "en": "AQE merges the small partitions into a few tasks of about 64 MB and cuts the skewed partition into pieces. With only 4 partitions the hot one is not five times the median, so AQE leaves it alone.",
+  "vi": "AQE gộp các partition nhỏ thành vài task khoảng 64 MB và cắt partition bị lệch thành nhiều mảnh. Nếu chỉ có 4 partition thì partition nóng không lớn gấp năm lần trung vị, nên AQE để yên nó."
+ },
+ "1welr5hh": {
+  "en": "What Spark is for",
+  "vi": "Spark dùng để làm gì"
+ },
+ "b1kdwc5p": {
+  "en": "Spark started at UC Berkeley's AMPLab in 2009 as a faster alternative to Hadoop MapReduce, and became an Apache project in 2013. It is a general engine for processing data that does not fit on one machine:",
+  "vi": "Spark ra đời ở AMPLab của UC Berkeley năm 2009, như một lựa chọn nhanh hơn Hadoop MapReduce, và trở thành dự án Apache năm 2013. Đây là một engine tổng quát để xử lý dữ liệu không vừa một máy:"
+ },
+ "m2xxiba": {
+  "en": "One engine",
+  "vi": "Một engine cho tất cả"
+ },
+ "cilztb35": {
+  "en": "Batch jobs, SQL, streaming and machine learning share one runtime and one API, in Scala, Java, Python, R and SQL.",
+  "vi": "Batch job, SQL, streaming và machine learning dùng chung một runtime và một API, bằng Scala, Java, Python, R và SQL."
+ },
+ "vgn0lnl": {
+  "en": "Plan first, run later",
+  "vi": "Lập plan trước, chạy sau"
+ },
+ "16q5gdh3s": {
+  "en": "Transformations only build a plan. Spark optimizes the whole plan before it runs, and only an action such as <code>count</code> or <code>write</code> starts work.",
+  "vi": "Transformation chỉ dựng plan. Spark tối ưu cả plan trước khi chạy, và chỉ khi gặp action như <code>count</code> hay <code>write</code> thì mới thực sự làm việc."
+ },
+ "177di79k": {
+  "en": "Memory between steps",
+  "vi": "Giữ dữ liệu trong bộ nhớ giữa các bước"
+ },
+ "1dq5lt540": {
+  "en": "MapReduce wrote every step to HDFS. Spark keeps intermediate data in memory where it can, which makes iterative and multi-step jobs much faster.",
+  "vi": "MapReduce ghi mọi bước xuống HDFS. Spark giữ dữ liệu trung gian trong bộ nhớ khi có thể, nhờ vậy job lặp và job nhiều bước nhanh hơn hẳn."
+ },
+ "1dmvtr37v": {
+  "en": "Spark does not store data. It reads from and writes to HDFS, object storage such as S3, table formats such as Apache Iceberg and Delta Lake, Kafka and databases. Its strength is large scans, joins and aggregations over many files; it is not a database for small, low-latency queries.",
+  "vi": "Spark không lưu dữ liệu. Nó đọc và ghi vào HDFS, object storage như S3, table format như Apache Iceberg và Delta Lake, Kafka và cơ sở dữ liệu. Thế mạnh của Spark là scan lớn, join và aggregation trên rất nhiều file; nó không phải cơ sở dữ liệu cho các truy vấn nhỏ cần độ trễ thấp."
+ },
+ "ophdcyc": {
+  "en": "Architecture",
+  "vi": "Kiến trúc"
+ },
+ "we7bj17w": {
+  "en": "Every Spark application has one <b>driver</b> and a set of <b>executors</b>. The driver runs your <code>main</code> program, plans the work and schedules tasks; the executors are JVM processes on the worker machines that run the tasks and hold cached data. A <b>cluster manager</b> starts the executors for the driver.",
+  "vi": "Mỗi ứng dụng Spark có một <b>driver</b> và một nhóm <b>executor</b>. Driver chạy chương trình <code>main</code> của bạn, lập plan và lập lịch task; executor là các tiến trình JVM trên máy worker, chạy task và giữ dữ liệu đã cache. <b>Cluster manager</b> là bên khởi động executor cho driver."
+ },
+ "14rcm3r2z": {
+  "en": "The driver plans and schedules; executors do the work and talk to each other only to exchange shuffle data.",
+  "vi": "Driver lập plan và lập lịch; executor làm việc, và chỉ nói chuyện với nhau để trao đổi dữ liệu shuffle."
+ },
+ "9pdy474": {
+  "en": "Term",
+  "vi": "Thuật ngữ"
+ },
+ "1az3v8k7": {
+  "en": "Meaning",
+  "vi": "Ý nghĩa"
+ },
+ "9mg0rpb": {
+  "en": "Application",
+  "vi": "Application"
+ },
+ "1i144ka1x": {
+  "en": "One <code>SparkSession</code> with its driver and executors. It can run many jobs.",
+  "vi": "Một <code>SparkSession</code> cùng driver và các executor của nó. Một application chạy được nhiều job."
+ },
+ "ijqa2k3": {
+  "en": "Job",
+  "vi": "Job"
+ },
+ "2vf02b1w": {
+  "en": "The work started by one action, such as <code>count()</code>, <code>collect()</code> or <code>write</code>.",
+  "vi": "Phần việc do một action khởi động, ví dụ <code>count()</code>, <code>collect()</code> hay <code>write</code>."
+ },
+ "cscafh5": {
+  "en": "Stage",
+  "vi": "Stage"
+ },
+ "relf2n2g": {
+  "en": "A part of a job that runs without a shuffle. Stages are separated at shuffle boundaries.",
+  "vi": "Một phần của job chạy được mà không cần shuffle. Ranh giới giữa các stage chính là các lần shuffle."
+ },
+ "x0051o4": {
+  "en": "Task",
+  "vi": "Task"
+ },
+ "1nvvjeg2n": {
+  "en": "One stage applied to one partition, run by one core. A stage with 200 partitions has 200 tasks.",
+  "vi": "Một stage áp lên một partition, chạy trên một core. Stage có 200 partition thì có 200 task."
+ },
+ "1ew00x59": {
+  "en": "Partition",
+  "vi": "Partition"
+ },
+ "d43s7239": {
+  "en": "A slice of the data. Input partitions usually follow file splits of about 128 MB (<code>spark.sql.files.maxPartitionBytes</code>).",
+  "vi": "Một lát cắt của dữ liệu. Partition đầu vào thường theo các split file khoảng 128 MB (<code>spark.sql.files.maxPartitionBytes</code>)."
+ },
+ "121zjn265": {
+  "en": "The driver is a single point of failure for the application: if it dies, the job dies. Executors are disposable. If one is lost, the driver reruns its tasks elsewhere, recomputing any lost shuffle output from the lineage.",
+  "vi": "Driver là điểm lỗi đơn của ứng dụng: driver chết thì job chết. Executor thì có thể thay thế. Mất một executor, driver chạy lại các task của nó ở chỗ khác, và tính lại phần shuffle output bị mất từ lineage."
+ },
+ "4byp8f18": {
+  "en": "Lazy evaluation: transformations and actions",
+  "vi": "Lazy evaluation: transformation và action"
+ },
+ "nt5ia6n": {
+  "en": "A DataFrame is not data; it is a description of how to compute data. Every <b>transformation</b> (<code>filter</code>, <code>select</code>, <code>join</code>, <code>groupBy</code>) returns a new DataFrame with a longer plan and does no work. Only an <b>action</b> makes Spark optimize the plan and run it.",
+  "vi": "DataFrame không phải là dữ liệu; nó là bản mô tả cách tính ra dữ liệu. Mỗi <b>transformation</b> (<code>filter</code>, <code>select</code>, <code>join</code>, <code>groupBy</code>) trả về một DataFrame mới với plan dài hơn và chẳng làm gì cả. Chỉ <b>action</b> mới khiến Spark tối ưu plan và chạy nó."
+ },
+ "mds5556q": {
+  "en": "Seeing the whole plan before running it lets Spark read only the columns it needs, push the filter into the Parquet reader, and combine steps into one pass. The cost is that the two actions above compute <code>by_country</code> twice, unless you cache it.",
+  "vi": "Thấy cả plan trước khi chạy nên Spark chỉ đọc những cột cần, đẩy filter xuống tận bộ đọc Parquet, và gộp nhiều bước thành một lượt. Cái giá phải trả là hai action ở trên tính <code>by_country</code> hai lần, trừ khi bạn cache nó."
+ },
+ "y14yjr3": {
+  "en": "API",
+  "vi": "API"
+ },
+ "1ri6cga": {
+  "en": "What it is",
+  "vi": "Là gì"
+ },
+ "6aq8fme": {
+  "en": "When to use it",
+  "vi": "Khi nào dùng"
+ },
+ "1b492053": {
+  "en": "RDD",
+  "vi": "RDD"
+ },
+ "x5qs9f42": {
+  "en": "The original API: a distributed collection of objects with functional operators. Spark cannot see inside your lambdas, so it cannot optimize them.",
+  "vi": "API đời đầu: một tập object phân tán với các toán tử kiểu hàm. Spark không nhìn được vào bên trong lambda của bạn nên không tối ưu được."
+ },
+ "1oog5m1h": {
+  "en": "Rarely now: custom partitioning or low-level control.",
+  "vi": "Giờ hiếm khi dùng: khi cần partition tuỳ biến hoặc điều khiển ở mức thấp."
+ },
+ "1ed5sna9": {
+  "en": "DataFrame",
+  "vi": "DataFrame"
+ },
+ "1hzp6qm2u": {
+  "en": "A distributed table with a schema. Operations are expressions that Catalyst understands and optimizes.",
+  "vi": "Một bảng phân tán có schema. Các phép toán là biểu thức mà Catalyst hiểu và tối ưu được."
+ },
+ "1321lj5v": {
+  "en": "The default, in every language.",
+  "vi": "Lựa chọn mặc định, ở mọi ngôn ngữ."
+ },
+ "1lx8q2r7": {
+  "en": "Dataset",
+  "vi": "Dataset"
+ },
+ "1i8foyu2a": {
+  "en": "A typed DataFrame in Scala and Java (<code>Dataset[Order]</code>). A DataFrame is <code>Dataset[Row]</code>.",
+  "vi": "DataFrame có kiểu trong Scala và Java (<code>Dataset[Order]</code>). DataFrame chính là <code>Dataset[Row]</code>."
+ },
+ "akklzo1k": {
+  "en": "When compile-time types matter more than a little speed.",
+  "vi": "Khi kiểm tra kiểu lúc compile quan trọng hơn một chút tốc độ."
+ },
+ "zueyyi9": {
+  "en": "Spark SQL",
+  "vi": "Spark SQL"
+ },
+ "13tqz291l": {
+  "en": "SQL strings that compile to the same plans as DataFrames.",
+  "vi": "Câu SQL được compile ra cùng loại plan như DataFrame."
+ },
+ "10p1nhm1e": {
+  "en": "Analysts, and logic that is easier to read as SQL.",
+  "vi": "Cho analyst, và cho logic đọc dưới dạng SQL thì dễ hơn."
+ },
+ "kakzhns": {
+  "en": "Narrow and wide dependencies",
+  "vi": "Phụ thuộc hẹp và rộng"
+ },
+ "1dzekgm2u": {
+  "en": "How Spark cuts a job into stages depends on how each output partition depends on the input partitions:",
+  "vi": "Spark cắt job thành stage dựa vào việc mỗi partition đầu ra phụ thuộc vào các partition đầu vào như thế nào:"
+ },
+ "1heubz65e": {
+  "en": "<b>Narrow:</b> each output partition needs only one input partition. <code>filter</code>, <code>select</code>, <code>withColumn</code> and <code>union</code> are narrow. Spark chains them inside one task, row by row, without writing anything in between.",
+  "vi": "<b>Hẹp (narrow):</b> mỗi partition đầu ra chỉ cần một partition đầu vào. <code>filter</code>, <code>select</code>, <code>withColumn</code> và <code>union</code> là phép hẹp. Spark nối chúng lại trong cùng một task, xử lý từng dòng, không ghi gì ra giữa chừng."
+ },
+ "ikump768": {
+  "en": "<b>Wide:</b> an output partition needs rows from many input partitions. <code>groupBy</code>, <code>join</code> (unless broadcast), <code>distinct</code>, <code>orderBy</code> and <code>repartition</code> are wide. They need a <b>shuffle</b>, and the shuffle is where one stage ends and the next begins.",
+  "vi": "<b>Rộng (wide):</b> một partition đầu ra cần dòng từ nhiều partition đầu vào. <code>groupBy</code>, <code>join</code> (trừ khi broadcast), <code>distinct</code>, <code>orderBy</code> và <code>repartition</code> là phép rộng. Chúng cần <b>shuffle</b>, và shuffle chính là chỗ một stage kết thúc, stage sau bắt đầu."
+ },
+ "wy3x4b2n": {
+  "en": "Narrow steps fuse into one task per partition; every wide step costs a shuffle and a new stage.",
+  "vi": "Các bước hẹp gộp thành một task mỗi partition; mỗi bước rộng tốn một lần shuffle và một stage mới."
+ },
+ "10guhld63": {
+  "en": "The plan of stages is a DAG (directed acyclic graph). The <b>DAGScheduler</b> submits a stage when all the stages it depends on have finished, so independent stages, such as scanning both sides of a join, run at the same time.",
+  "vi": "Plan các stage là một DAG (đồ thị có hướng không chu trình). <b>DAGScheduler</b> chỉ nộp một stage khi mọi stage nó phụ thuộc đã xong, nên các stage độc lập, như scan hai phía của một phép join, chạy cùng lúc."
+ },
+ "79iwr934": {
+  "en": "A stage takes as long as its tasks need on the cores available. With <span><span>$S$</span></span> cores and task times <span><span>$t_1, \\dots, t_n$</span></span>,",
+  "vi": "Thời gian một stage tuỳ vào lượng việc của các task trên số core đang có. Với <span><span>$S$</span></span> core và thời gian các task là <span><span>$t_1, \\dots, t_n$</span></span>,"
+ },
+ "1gein9g3r": {
+  "en": "The first term is why one skewed task ruins a stage: no matter how many cores you add, the stage cannot finish before its longest task.",
+  "vi": "Số hạng đầu giải thích vì sao chỉ một task bị lệch cũng phá hỏng cả stage: thêm bao nhiêu core thì stage cũng không thể xong trước task dài nhất."
+ },
+ "1nlqvn1b": {
+  "en": "The shuffle",
+  "vi": "Shuffle"
+ },
+ "1hydmug57": {
+  "en": "A shuffle moves rows so that all rows with the same key end up in the same partition. It is the most expensive thing Spark does: it writes to disk, crosses the network, and usually sorts.",
+  "vi": "Shuffle di chuyển các dòng sao cho mọi dòng cùng key nằm chung một partition. Đây là việc tốn kém nhất mà Spark làm: ghi đĩa, đi qua mạng, và thường phải sort."
+ },
+ "1pbrn1b61": {
+  "en": "<b>Map side.</b> Each task of the earlier stage computes the target partition of every row, <span><span>$p = \\text{hash}(\\text{key}) \\bmod N$</span></span>, sorts its output by partition, and writes one data file and one index file to its local disk.",
+  "vi": "<b>Phía map.</b> Mỗi task của stage trước tính partition đích cho từng dòng, <span><span>$p = \\text{hash}(\\text{key}) \\bmod N$</span></span>, sort output theo partition, rồi ghi một file dữ liệu và một file index xuống đĩa cục bộ."
+ },
+ "6z0g0n5x": {
+  "en": "<b>Reduce side.</b> Each task of the next stage fetches its own slice from every map output, over the network, then merges and processes it. With <span><span>$M$</span></span> map tasks and <span><span>$N$</span></span> reduce tasks there are <span><span>$M \\times N$</span></span> blocks to fetch.",
+  "vi": "<b>Phía reduce.</b> Mỗi task của stage sau lấy phần của mình từ mọi map output qua mạng, rồi merge và xử lý. Có <span><span>$M$</span></span> map task và <span><span>$N$</span></span> reduce task thì có <span><span>$M \\times N$</span></span> block phải fetch."
+ },
+ "1o158296x": {
+  "en": "<b>Failure.</b> If an executor dies, its shuffle files are lost and the driver reruns the map tasks that wrote them. An <b>external shuffle service</b> (or shuffle tracking on Kubernetes) keeps the files available when executors are removed by dynamic allocation.",
+  "vi": "<b>Khi lỗi.</b> Executor chết thì shuffle file của nó mất theo, và driver chạy lại các map task đã ghi chúng. <b>External shuffle service</b> (hoặc shuffle tracking trên Kubernetes) giữ cho file vẫn đọc được khi dynamic allocation gỡ bớt executor."
+ },
+ "1nydmyj5f": {
+  "en": "The number of reduce partitions after a DataFrame shuffle is <code>spark.sql.shuffle.partitions</code>, 200 by default. A good size for one shuffle partition is roughly 100 to 200 MB, so a reasonable count is",
+  "vi": "Số reduce partition sau một lần shuffle DataFrame là <code>spark.sql.shuffle.partitions</code>, mặc định 200. Kích thước hợp lý cho một shuffle partition vào khoảng 100 đến 200 MB, nên số partition nên chọn là"
+ },
+ "1p7upqg5n": {
+  "en": "Too few partitions and each task spills to disk or runs out of memory. Too many and the job drowns in scheduling overhead and tiny files. AQE, below, picks the number at run time from the real data size.",
+  "vi": "Ít partition quá thì task nào cũng spill xuống đĩa hoặc hết bộ nhớ. Nhiều quá thì job chìm trong chi phí lập lịch và file li ti. AQE, ở phần dưới, chọn con số này lúc chạy dựa trên kích thước dữ liệu thật."
+ },
+ "1qsqarj3b": {
+  "en": "Count the shuffles in your plan before you tune anything else. Each one is a full write, transfer and read of the data.",
+  "vi": "Hãy đếm số lần shuffle trong plan trước khi tinh chỉnh bất cứ thứ gì khác. Mỗi lần là một lượt ghi, truyền và đọc trọn bộ dữ liệu."
+ },
+ "11kal0xl": {
+  "en": "Catalyst and Tungsten",
+  "vi": "Catalyst và Tungsten"
+ },
+ "xaln9j2f": {
+  "en": "DataFrame and SQL queries go through <b>Catalyst</b>, Spark's optimizer, before any task runs:",
+  "vi": "Truy vấn DataFrame và SQL đều đi qua <b>Catalyst</b>, bộ tối ưu của Spark, trước khi có task nào chạy:"
+ },
+ "16dm0x3h": {
+  "en": "Python, Scala and SQL end up as the same optimized plan, which is why a DataFrame in Python is about as fast as one in Scala.",
+  "vi": "Python, Scala và SQL đều ra cùng một plan đã tối ưu, nên DataFrame viết bằng Python chạy nhanh gần bằng viết bằng Scala."
+ },
+ "g1vzko4c": {
+  "en": "<b>Predicate pushdown:</b> filters move as close to the source as possible, into the Parquet or ORC reader, where row-group statistics let whole chunks be skipped.",
+  "vi": "<b>Predicate pushdown:</b> filter được đẩy càng gần nguồn càng tốt, vào tận bộ đọc Parquet hay ORC, nơi thống kê của từng row group cho phép bỏ qua cả khối dữ liệu."
+ },
+ "gp2dx93b": {
+  "en": "<b>Column pruning:</b> only the columns the query uses are read. In a columnar file that can be a small fraction of the bytes.",
+  "vi": "<b>Column pruning:</b> chỉ đọc những cột truy vấn dùng tới. Với file dạng cột, đó có thể chỉ là một phần nhỏ số byte."
+ },
+ "1livyt44n": {
+  "en": "<b>Constant folding, join reordering</b> and many other rules rewrite the logical plan. With table statistics (<code>ANALYZE TABLE</code>) the cost-based optimizer also picks join orders.",
+  "vi": "<b>Constant folding, join reordering</b> và nhiều quy tắc khác viết lại logical plan. Có thống kê bảng (<code>ANALYZE TABLE</code>) thì bộ tối ưu dựa trên chi phí còn chọn được thứ tự join."
+ },
+ "qv9r4962": {
+  "en": "<b>Whole-stage code generation</b> (Tungsten) compiles a chain of operators into one Java function with a tight loop, instead of calling each operator per row. Data is kept in a compact binary format off the JVM object model.",
+  "vi": "<b>Whole-stage code generation</b> (Tungsten) biên dịch một chuỗi toán tử thành một hàm Java với vòng lặp chặt, thay vì gọi từng toán tử cho mỗi dòng. Dữ liệu được giữ ở dạng nhị phân gọn, không dùng mô hình object của JVM."
+ },
+ "eijpyi5f": {
+  "en": "Each <code>Exchange</code> in the physical plan is a shuffle. Note the two aggregates: a partial sum before the shuffle and a final sum after it. That is why the <code>groupBy</code> in the simulator moves so little data.",
+  "vi": "Mỗi <code>Exchange</code> trong physical plan là một lần shuffle. Để ý có hai aggregate: một partial sum trước shuffle và một final sum sau shuffle. Đó là lý do <code>groupBy</code> trong trình mô phỏng chỉ chuyển rất ít dữ liệu."
+ },
+ "1o4vtyo5u": {
+  "en": "Python UDFs are a black box to Catalyst and run in a separate Python process, so every row is serialized across. Prefer built-in functions; if you need Python, use pandas UDFs, which move data in Arrow batches.",
+  "vi": "Python UDF là hộp đen với Catalyst và chạy trong một tiến trình Python riêng, nên dòng nào cũng phải serialize qua lại. Hãy ưu tiên hàm có sẵn; nếu buộc phải dùng Python thì dùng pandas UDF, vốn chuyển dữ liệu theo từng batch Arrow."
+ },
+ "eh0rbqf": {
+  "en": "Join strategies",
+  "vi": "Các chiến lược join"
+ },
+ "1coxirp2g": {
+  "en": "A join is often the most expensive part of a query, and Spark has several ways to do it:",
+  "vi": "Join thường là phần tốn kém nhất của một truy vấn, và Spark có nhiều cách để làm:"
+ },
+ "1h0k7yc8": {
+  "en": "Strategy",
+  "vi": "Chiến lược"
+ },
+ "1lrzbkgc": {
+  "en": "How it works",
+  "vi": "Cách hoạt động"
+ },
+ "1wq2y2vj": {
+  "en": "When Spark picks it",
+  "vi": "Khi nào Spark chọn"
+ },
+ "y1tqs4j": {
+  "en": "Broadcast hash join",
+  "vi": "Broadcast hash join"
+ },
+ "1uv6vpc3j": {
+  "en": "The small side is collected and sent whole to every executor, which builds a hash table. The large side is not shuffled at all.",
+  "vi": "Phía nhỏ được gom lại và gửi nguyên vẹn tới mọi executor, executor dựng một bảng hash từ nó. Phía lớn hoàn toàn không phải shuffle."
+ },
+ "1tv8znt2x": {
+  "en": "One side is below <code>spark.sql.autoBroadcastJoinThreshold</code> (10 MB by default), or you add a <code>broadcast()</code> hint.",
+  "vi": "Một phía nhỏ hơn <code>spark.sql.autoBroadcastJoinThreshold</code> (mặc định 10 MB), hoặc bạn thêm hint <code>broadcast()</code>."
+ },
+ "c48p3sf": {
+  "en": "Sort-merge join",
+  "vi": "Sort-merge join"
+ },
+ "91bl062y": {
+  "en": "Both sides are shuffled by the join key, each partition is sorted, then the two sorted streams are merged.",
+  "vi": "Cả hai phía được shuffle theo join key, mỗi partition được sort, rồi hai luồng đã sort được merge với nhau."
+ },
+ "q6o6i22a": {
+  "en": "The default for two large tables. Scales to any size because it can spill to disk.",
+  "vi": "Mặc định cho hai bảng lớn. Mở rộng tới bất kỳ kích thước nào vì có thể spill xuống đĩa."
+ },
+ "8fzglyi": {
+  "en": "Shuffled hash join",
+  "vi": "Shuffled hash join"
+ },
+ "93zuop2i": {
+  "en": "Both sides are shuffled; each task builds a hash table from its slice of the smaller side.",
+  "vi": "Cả hai phía được shuffle; mỗi task dựng bảng hash từ phần của phía nhỏ hơn."
+ },
+ "s6h0u32z": {
+  "en": "When one side is much smaller but too big to broadcast, and preferred by AQE when the partitions are small.",
+  "vi": "Khi một phía nhỏ hơn hẳn nhưng quá lớn để broadcast, và được AQE ưu tiên khi các partition nhỏ."
+ },
+ "n81yojl": {
+  "en": "Broadcast nested loop",
+  "vi": "Broadcast nested loop"
+ },
+ "cynf821z": {
+  "en": "Every row of one side is compared with every row of the broadcast side.",
+  "vi": "Mỗi dòng của một phía được so với mọi dòng của phía được broadcast."
+ },
+ "1x6l2nr20": {
+  "en": "Non-equi joins such as <code>a.ts BETWEEN b.start AND b.end</code>. Can be very slow.",
+  "vi": "Join không phải so sánh bằng, ví dụ <code>a.ts BETWEEN b.start AND b.end</code>. Có thể rất chậm."
+ },
+ "b9leek72": {
+  "en": "Broadcasting removes the shuffle of the big side, which is often the biggest win available. But the broadcast table must fit in the driver and in every executor's memory, so hinting a table that is larger than you think fails with an out-of-memory error.",
+  "vi": "Broadcast bỏ được lần shuffle của phía lớn, và đó thường là lợi ích lớn nhất có thể có. Nhưng bảng broadcast phải vừa bộ nhớ của driver và của từng executor, nên hint cho một bảng lớn hơn bạn tưởng sẽ dẫn tới lỗi hết bộ nhớ."
+ },
+ "r438ito": {
+  "en": "Adaptive query execution",
+  "vi": "Adaptive query execution"
+ },
+ "xqd1bv5h": {
+  "en": "A plan made before the job starts has to guess data sizes. <b>AQE</b>, on by default since Spark 3.2, re-plans at every shuffle boundary, using the real sizes of the map output that has just been written:",
+  "vi": "Plan lập trước khi job chạy thì phải đoán kích thước dữ liệu. <b>AQE</b>, bật mặc định từ Spark 3.2, lập lại plan ở mỗi ranh giới shuffle, dựa trên kích thước thật của map output vừa ghi xong:"
+ },
+ "skawxd5w": {
+  "en": "<b>Coalescing partitions.</b> Adjacent small shuffle partitions are merged until each is about <code>spark.sql.adaptive.advisoryPartitionSizeInBytes</code> (64 MB). You can set the shuffle partition count high and let AQE shrink it.",
+  "vi": "<b>Gộp partition.</b> Các shuffle partition nhỏ nằm cạnh nhau được gộp lại cho tới khi mỗi cái khoảng <code>spark.sql.adaptive.advisoryPartitionSizeInBytes</code> (64 MB). Bạn có thể đặt số shuffle partition cao rồi để AQE thu nhỏ lại."
+ },
+ "pn3jdd3p": {
+  "en": "<b>Switching join strategy.</b> If one side of a sort-merge join turns out to be small after filtering, AQE switches it to a broadcast join.",
+  "vi": "<b>Đổi chiến lược join.</b> Nếu sau khi filter một phía của sort-merge join hoá ra nhỏ, AQE chuyển sang broadcast join."
+ },
+ "1ymjnao68": {
+  "en": "<b>Splitting skewed partitions.</b> A partition is skewed when it is larger than both 5 times the median partition and 256 MB. AQE splits it into several tasks, each joined with a copy of the matching partition from the other side.",
+  "vi": "<b>Chia nhỏ partition bị lệch.</b> Một partition bị coi là lệch khi nó lớn hơn cả 5 lần partition trung vị lẫn 256 MB. AQE chia nó thành nhiều task, mỗi task join với một bản sao của partition tương ứng ở phía bên kia."
+ },
+ "wyb2687q": {
+  "en": "AQE cannot fix skew in every operator. It splits skewed partitions of sort-merge and shuffled hash joins, but not of a window function or a final aggregation. For those, the classic fix is <b>salting</b>: add a random number to the hot key, aggregate in two steps, and remove the salt.",
+  "vi": "AQE không sửa được skew ở mọi toán tử. Nó chia partition lệch của sort-merge join và shuffled hash join, nhưng không làm được với window function hay aggregation cuối. Với những trường hợp đó, cách chữa kinh điển là <b>salting</b>: thêm một số ngẫu nhiên vào key nóng, aggregate làm hai bước, rồi bỏ salt đi."
+ },
+ "oopaku6": {
+  "en": "Memory",
+  "vi": "Bộ nhớ"
+ },
+ "pqflcb5v": {
+  "en": "Each executor is a JVM. Spark sets aside 300 MB of its heap and splits a fraction of the rest into one <b>unified memory</b> region, shared by execution (shuffles, joins, sorts, aggregations) and storage (cached data):",
+  "vi": "Mỗi executor là một JVM. Spark giữ riêng 300 MB heap, rồi lấy một phần của chỗ còn lại làm một vùng <b>unified memory</b>, dùng chung cho execution (shuffle, join, sort, aggregation) và storage (dữ liệu đã cache):"
+ },
+ "1pw815650": {
+  "en": "Execution and storage borrow from each other. Execution can evict cached blocks down to <code>spark.memory.storageFraction</code> (half of the region); storage can never evict execution memory.",
+  "vi": "Execution và storage mượn qua lại của nhau. Execution có thể đẩy block cache ra cho tới khi storage chỉ còn <code>spark.memory.storageFraction</code> (một nửa vùng nhớ); còn storage thì không bao giờ đẩy được bộ nhớ execution."
+ },
+ "ezh5dv4n": {
+  "en": "The memory is shared by the tasks running at the same time, so with 4 cores each task can count on about a quarter. More cores per executor means less memory per task.",
+  "vi": "Vùng nhớ này chia cho các task đang chạy cùng lúc, nên với 4 core thì mỗi task trông vào khoảng một phần tư. Executor càng nhiều core thì mỗi task càng ít bộ nhớ."
+ },
+ "1th98ee3r": {
+  "en": "When execution memory runs out, sorts and aggregations <b>spill</b> to local disk. Spilling is slow but safe; the Spark UI shows it per stage.",
+  "vi": "Hết bộ nhớ execution thì sort và aggregation sẽ <b>spill</b> xuống đĩa cục bộ. Spill thì chậm nhưng an toàn; Spark UI hiển thị lượng spill theo từng stage."
+ },
+ "3i7gi08n": {
+  "en": "The rest of the heap holds your objects and Spark's metadata. Outside the heap, <code>spark.executor.memoryOverhead</code> (10% by default, at least 384 MB) covers native memory, Python workers and network buffers. Containers killed by YARN or Kubernetes for exceeding their memory usually need more overhead, not more heap.",
+  "vi": "Phần heap còn lại chứa object của bạn và metadata của Spark. Ngoài heap, <code>spark.executor.memoryOverhead</code> (mặc định 10%, tối thiểu 384 MB) dành cho bộ nhớ native, Python worker và buffer mạng. Container bị YARN hay Kubernetes kill vì vượt bộ nhớ thường cần thêm overhead chứ không phải thêm heap."
+ },
+ "896mm67": {
+  "en": "Caching",
+  "vi": "Cache"
+ },
+ "6x4m6g5o": {
+  "en": "When a DataFrame is used by several actions, <code>cache()</code> keeps its partitions in executor memory after the first action computes them. It is lazy, like everything else: nothing is cached until an action runs.",
+  "vi": "Khi một DataFrame được nhiều action dùng, <code>cache()</code> giữ các partition của nó trong bộ nhớ executor sau khi action đầu tiên tính xong. Nó cũng lười như mọi thứ khác: chưa có action nào chạy thì chưa có gì được cache."
+ },
+ "1ft8vlsd": {
+  "en": "Storage level",
+  "vi": "Storage level"
+ },
+ "8mnfif8": {
+  "en": "Behavior",
+  "vi": "Hành vi"
+ },
+ "hv5jfsf": {
+  "en": "<code>MEMORY_AND_DISK</code>",
+  "vi": "<code>MEMORY_AND_DISK</code>"
+ },
+ "1qhc5cq2a": {
+  "en": "The default for DataFrames. Partitions that do not fit in memory go to local disk.",
+  "vi": "Mặc định cho DataFrame. Partition nào không vừa bộ nhớ thì xuống đĩa cục bộ."
+ },
+ "pvxbb1b": {
+  "en": "<code>MEMORY_ONLY</code>",
+  "vi": "<code>MEMORY_ONLY</code>"
+ },
+ "u803bl1z": {
+  "en": "Partitions that do not fit are recomputed from the lineage when needed.",
+  "vi": "Partition không vừa thì khi cần sẽ tính lại từ lineage."
+ },
+ "to16gr9": {
+  "en": "<code>DISK_ONLY</code>",
+  "vi": "<code>DISK_ONLY</code>"
+ },
+ "1rdeh8b1n": {
+  "en": "Only local disk. Useful when recomputing is very expensive.",
+  "vi": "Chỉ dùng đĩa cục bộ. Hữu ích khi tính lại rất tốn kém."
+ },
+ "gb85s2c": {
+  "en": "<code>*_2</code> variants",
+  "vi": "Các biến thể <code>*_2</code>"
+ },
+ "d07yml2a": {
+  "en": "Each partition is kept on two executors, so losing one does not force a recompute.",
+  "vi": "Mỗi partition được giữ trên hai executor, nên mất một cái cũng không phải tính lại."
+ },
+ "1i7ert28f": {
+  "en": "Cache only what is reused, and unpersist it when done. Caching everything fills the memory that joins and sorts need, and they start spilling. For results that must survive the application, write them to storage instead. <code>checkpoint()</code> does that and also cuts the lineage, which helps long iterative jobs.",
+  "vi": "Chỉ cache thứ được dùng lại, và unpersist khi xong. Cache mọi thứ sẽ chiếm hết bộ nhớ mà join và sort cần, và chúng bắt đầu spill. Kết quả nào cần tồn tại sau khi application kết thúc thì hãy ghi xuống storage. <code>checkpoint()</code> làm đúng việc đó và còn cắt lineage, có ích cho các job lặp dài."
+ },
+ "fc80nkf": {
+  "en": "Fault tolerance",
+  "vi": "Chịu lỗi"
+ },
+ "1tp7k796w": {
+  "en": "Spark does not replicate intermediate data. Every partition remembers its <b>lineage</b>, the chain of transformations that produced it from stable input, so a lost partition is recomputed by rerunning those transformations on the partitions it came from.",
+  "vi": "Spark không nhân bản dữ liệu trung gian. Mỗi partition nhớ <b>lineage</b> của nó, tức chuỗi transformation đã tạo ra nó từ dữ liệu đầu vào ổn định, nên partition bị mất sẽ được tính lại bằng cách chạy lại các transformation đó trên những partition gốc."
+ },
+ "glr51831": {
+  "en": "A failed task is retried, by default up to 4 times (<code>spark.task.maxFailures</code>), on another executor if possible.",
+  "vi": "Task lỗi được thử lại, mặc định tối đa 4 lần (<code>spark.task.maxFailures</code>), trên executor khác nếu được."
+ },
+ "ywvenn3k": {
+  "en": "If shuffle files are missing, the reduce task fails with a fetch failure and the driver reruns the map stage that produced them.",
+  "vi": "Nếu thiếu shuffle file, reduce task sẽ lỗi fetch failure và driver chạy lại map stage đã tạo ra chúng."
+ },
+ "1ei8o0c6q": {
+  "en": "<b>Speculative execution</b> (<code>spark.speculation</code>) starts a second copy of a task that runs much slower than its peers and keeps whichever finishes first. It helps with a slow machine, not with skew, because the copy gets the same oversized partition.",
+  "vi": "<b>Speculative execution</b> (<code>spark.speculation</code>) chạy thêm một bản sao cho task chậm hơn hẳn các task cùng stage, và giữ kết quả của bản nào xong trước. Cách này giúp khi một máy bị chậm, không giúp được khi bị skew, vì bản sao nhận đúng partition quá cỡ đó."
+ },
+ "1ra05x2k": {
+  "en": "Structured Streaming",
+  "vi": "Structured Streaming"
+ },
+ "1nnfwp57j": {
+  "en": "Structured Streaming runs a DataFrame query over an unbounded table: new rows from Kafka or files are appended, and Spark updates the result incrementally. By default it works in <b>micro-batches</b>: every trigger, it reads the new offsets, runs a small batch job, and commits.",
+  "vi": "Structured Streaming chạy một truy vấn DataFrame trên một bảng không có điểm kết thúc: dòng mới từ Kafka hay từ file được nối thêm vào, và Spark cập nhật kết quả dần dần. Mặc định nó chạy theo <b>micro-batch</b>: mỗi lần trigger, đọc các offset mới, chạy một batch job nhỏ, rồi commit."
+ },
+ "1a20hhx56": {
+  "en": "The checkpoint location stores the Kafka offsets of every batch and the state of aggregations. With a replayable source and an idempotent or transactional sink, results are exactly once.",
+  "vi": "Checkpoint location lưu offset Kafka của từng batch và state của các aggregation. Có nguồn đọc lại được và sink idempotent hoặc có transaction thì kết quả là exactly once."
+ },
+ "q5z4te48": {
+  "en": "Watermarks bound how long Spark keeps window state, as in Flink: a window is finished once the maximum event time seen, minus the delay, passes its end.",
+  "vi": "Watermark giới hạn thời gian Spark giữ state của window, giống Flink: một window xong khi event time lớn nhất đã thấy trừ đi độ trễ cho phép vượt qua điểm cuối của nó."
+ },
+ "2j82qi74": {
+  "en": "Latency is usually seconds. Flink processes each event as it arrives and has richer state and timers, so it is the common choice when you need milliseconds or complex event-by-event logic. Spark is attractive when the same team and code also do batch work.",
+  "vi": "Độ trễ thường tính bằng giây. Flink xử lý từng event ngay khi tới, có state và timer phong phú hơn, nên hay được chọn khi cần mili giây hoặc logic phức tạp theo từng event. Spark hấp dẫn khi cùng một team và cùng code còn làm cả batch."
+ },
+ "1puwngur": {
+  "en": "Submitting and sizing a job",
+  "vi": "Nộp job và chọn kích thước"
+ },
+ "ecps9t5l": {
+  "en": "<b>Cores per executor:</b> 4 or 5 is a common choice. One huge executor per machine means long garbage collection pauses; one core per executor wastes memory on JVM overhead and cannot share broadcast tables.",
+  "vi": "<b>Số core mỗi executor:</b> 4 hoặc 5 là lựa chọn phổ biến. Một executor khổng lồ mỗi máy thì garbage collection dừng lâu; một core mỗi executor thì phí bộ nhớ vào overhead của JVM và không chia sẻ được bảng broadcast."
+ },
+ "9mo2za4c": {
+  "en": "<b>Deploy mode:</b> in <code>cluster</code> mode the driver runs inside the cluster, so the job survives your laptop closing; <code>client</code> mode keeps it local, which suits notebooks.",
+  "vi": "<b>Deploy mode:</b> ở chế độ <code>cluster</code>, driver chạy trong cluster nên job vẫn sống khi bạn gập laptop; chế độ <code>client</code> giữ driver ở máy bạn, hợp với notebook."
+ },
+ "128qna835": {
+  "en": "<b>Dynamic allocation</b> adds executors when tasks are waiting and removes idle ones, which matters on shared clusters.",
+  "vi": "<b>Dynamic allocation</b> thêm executor khi có task đang chờ và gỡ executor rảnh, rất quan trọng trên cluster dùng chung."
+ },
+ "17g3zy75z": {
+  "en": "The <b>Spark UI</b> (port 4040 on the driver, or the history server afterwards) is where tuning starts: look at the stage with the longest duration, the spread between median and maximum task time, shuffle sizes and spill.",
+  "vi": "<b>Spark UI</b> (cổng 4040 trên driver, hoặc history server sau khi chạy xong) là nơi bắt đầu tinh chỉnh: tìm stage lâu nhất, độ chênh giữa thời gian task trung vị và lớn nhất, kích thước shuffle và lượng spill."
+ },
+ "v13bss8": {
+  "en": "Pitfalls",
+  "vi": "Những lỗi hay gặp"
+ },
+ "xj2yfe36": {
+  "en": "<b><code>collect()</code> on a big DataFrame.</b> It pulls every row into the driver and kills it. Use <code>take</code>, <code>show</code> or write to storage.",
+  "vi": "<b><code>collect()</code> trên một DataFrame lớn.</b> Lệnh này kéo mọi dòng về driver và làm nó chết. Hãy dùng <code>take</code>, <code>show</code> hoặc ghi xuống storage."
+ },
+ "3hrh6v4k": {
+  "en": "<b>Leaving 200 shuffle partitions everywhere.</b> Too many tiny tasks for small data, huge spilling tasks for big data. Size it, or rely on AQE with a high starting value.",
+  "vi": "<b>Để nguyên 200 shuffle partition ở mọi nơi.</b> Dữ liệu nhỏ thì quá nhiều task li ti, dữ liệu lớn thì task khổng lồ phải spill. Hãy chọn con số phù hợp, hoặc dựa vào AQE với giá trị khởi đầu cao."
+ },
+ "1chrvk84w": {
+  "en": "<b>Skewed keys.</b> One <code>null</code> or default key can hold most of the rows. Look at the maximum task time in the UI; filter nulls before joining, enable AQE skew handling, or salt the key.",
+  "vi": "<b>Key bị lệch.</b> Chỉ một key <code>null</code> hay key mặc định có thể chiếm phần lớn số dòng. Xem thời gian task lớn nhất trong UI; lọc null trước khi join, bật xử lý skew của AQE, hoặc salt key."
+ },
+ "b8ttdu35": {
+  "en": "<b>Python UDFs for simple logic.</b> Built-in functions run in the JVM with code generation and can be ten times faster.",
+  "vi": "<b>Dùng Python UDF cho logic đơn giản.</b> Hàm có sẵn chạy trong JVM với code generation và có thể nhanh hơn tới mười lần."
+ },
+ "1p1nit56j": {
+  "en": "<b>Writing thousands of small files.</b> Each task writes its own files, so many partitions times many output partitions means tiny files that slow down every later read. <code>coalesce</code> or repartition by the output partition columns before writing.",
+  "vi": "<b>Ghi ra hàng nghìn file nhỏ.</b> Mỗi task ghi file riêng, nên nhiều partition nhân với nhiều partition đầu ra thành ra file li ti, làm chậm mọi lần đọc sau. Hãy <code>coalesce</code> hoặc repartition theo các cột partition đầu ra trước khi ghi."
+ },
+ "1hkz84s3b": {
+  "en": "<b>Recomputing a DataFrame used twice.</b> Every action reruns the whole lineage. Cache it, or write it once and read it back.",
+  "vi": "<b>Tính lại một DataFrame dùng hai lần.</b> Mỗi action chạy lại toàn bộ lineage. Hãy cache nó, hoặc ghi ra một lần rồi đọc lại."
+ },
+ "559yda3y": {
+  "en": "<b>Wide transformations inside loops.</b> Iterative code that joins or unions in every iteration builds a huge plan. Checkpoint every few iterations.",
+  "vi": "<b>Phép rộng trong vòng lặp.</b> Code lặp mà lần nào cũng join hay union sẽ dựng nên một plan khổng lồ. Hãy checkpoint sau vài vòng lặp."
+ }
+}
