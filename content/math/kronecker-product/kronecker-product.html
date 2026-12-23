@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronecker Product: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.eq{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:12px 16px 20px}
+.eq .op{font-family:var(--serif);font-size:32px;color:var(--muted)}
+.mat{text-align:center}.mat .nm{font-family:var(--serif);font-size:22px;margin-bottom:4px}
+.mx{gap:5px;margin:0;padding:6px 10px}
+.mx input,.mx button,.mx .cell{width:50px;min-width:0;height:40px;min-height:0;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;color:var(--ink);font:500 14px var(--mono);text-align:center;padding:0}
+.mx input{appearance:textfield;-moz-appearance:textfield}.mx input::-webkit-inner-spin-button,.mx input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.mx button{cursor:pointer}.mx .hot{box-shadow:inset 0 0 0 2px var(--accent);border-color:var(--accent);font-weight:600}
+.mx button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink);border-color:var(--ink);font-weight:600}
+.row{grid-template-columns:84px 1fr 52px}
+@media (max-width:520px){.mx input,.mx button,.mx .cell{width:42px;font-size:13px}.eq{padding:12px 8px 16px}}
+.blk{display:inline-grid;gap:8px;padding:6px 10px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px}
+.blk .b{display:grid;gap:4px;padding:4px;border:1px dashed var(--rule-solid);border-radius:6px}.blk .b.on{border:1px solid var(--accent);background:var(--accent-tint)}
+.blk button{width:46px;height:38px;border:1px solid var(--rule-solid);border-radius:4px;color:var(--ink);font:500 14px var(--mono);padding:0;cursor:pointer}
+.blk button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink);font-weight:600}
+#frac{max-width:420px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../index.html#cat=Mathematics">← Back to Mathematics</a>
+
+<header>
+  <div class="eyebrow">Mathematics · Linear algebra</div>
+  <h1>Kronecker Product</h1>
+  <p class="lede">Take a matrix $A$ and replace each of its numbers with a full copy of $B$, scaled by that number. A small pattern of small patterns: the result is a large matrix, but one that remembers it was made from two little ones, and that memory saves an enormous amount of work.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../index.html#tag=kronecker%20product">#kronecker product</a><a href="../../../index.html#tag=block%20matrix">#block matrix</a><a href="../../../index.html#tag=linear%20algebra">#linear algebra</a><a href="../../../index.html#tag=vec%20trick">#vec trick</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>Every dashed box in the result is one copy of $B$. Click a cell to see which entry of $A$ picked the box and which entry of $B$ picked the place inside it. Then swap the two: the same numbers appear, in different places.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">A copy of B in every entry of A</span></div>
+    <div class="eq" data-no-i18n>
+      <div class="mat"><div class="nm">A</div><div class="mx" id="A" style="grid-template-columns:repeat(2,auto)"></div></div><div class="op">⊗</div>
+      <div class="mat"><div class="nm">B</div><div class="mx" id="B" style="grid-template-columns:repeat(2,auto)"></div></div><div class="op">=</div>
+      <div class="mat"><div class="nm">A ⊗ B</div><div class="blk" id="C" style="grid-template-columns:repeat(2,auto)"></div></div>
+    </div>
+    <div class="card-bottom"><span class="hint">edit A and B, click a cell of the result</span><span class="live" id="live" aria-live="polite"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel"><div class="btns" style="margin-top:0"><button type="button" class="btn" id="swap">Swap A and B</button><button type="button" class="btn" id="ia">Set A to the identity</button><button type="button" class="btn" id="ob">Set B to all ones</button></div></div>
+    <div class="panel"><pre class="readout" id="readout"></pre></div>
+  </div>
+  <p style="margin-top:20px">With $A = I$ you get copies of $B$ down the diagonal: the same operation applied to separate groups. With $B$ all ones, every entry of $A$ becomes a flat square, which is how an image is enlarged by repeating pixels.</p>
+</section>
+
+<section>
+  <h2>1. The definition</h2>
+  <p>For $A$ of size $m \times n$ and $B$ of size $p \times q$, the result has size $mp \times nq$. Any two sizes will do.</p>
+  <div class="formula">$$A \otimes B = \begin{bmatrix} a_{11}B & \cdots & a_{1n}B \\ \vdots & \ddots & \vdots \\ a_{m1}B & \cdots & a_{mn}B \end{bmatrix}$$</div>
+  <div class="formula">$$\begin{bmatrix} 1 & 2 \\ 3 & 0 \end{bmatrix} \otimes \begin{bmatrix} 1 & 1 \\ 0 & 2 \end{bmatrix} = \left[\begin{array}{cc|cc} 1 & 1 & 2 & 2 \\ 0 & 2 & 0 & 4 \\ \hline 3 & 3 & 0 & 0 \\ 0 & 6 & 0 & 0 \end{array}\right]$$</div>
+  <p>Counting from 0, the entry at row $pi + k$ and column $qj + l$ is $a_{ij}\,b_{kl}$. It works like a clock: $A$ is the hour hand, choosing the big block, and $B$ is the minute hand, choosing the place inside it.</p>
+  <p>The result holds every product of an entry of $A$ with an entry of $B$. The <a href="../outer-product/outer-product.html">outer product</a> does the same for vectors, and indeed $\mathbf u \otimes \mathbf v^T = \mathbf u \mathbf v^T$. The Kronecker product is an outer product whose four indices have been folded into two.</p>
+</section>
+
+<section>
+  <h2>2. Patterns inside patterns</h2>
+  <p>Multiply a matrix with itself again and again and each step puts the whole pattern inside every filled cell. After a few steps you are looking at a fractal.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Kronecker powers draw fractals</span></div>
+    <div class="scroll"><svg id="frac" viewBox="0 0 420 420" role="img" aria-labelledby="frac-t frac-d"><title id="frac-t">Kronecker power of a small pattern</title><desc id="frac-d">Filled cells are ones. Each extra power replaces every filled cell with a copy of the starting pattern.</desc></svg></div>
+    <div class="card-bottom"><span class="hint">filled = 1, empty = 0</span><span class="live" id="flive" aria-live="polite"></span></div>
+  </figure>
+  <div class="controls"><div class="panel"><div class="row"><label for="pw">power</label><input type="range" id="pw" min="1" max="6" value="3"><output id="pw-o"></output></div></div>
+    <div class="panel"><div class="seg" id="seed"><button type="button" data-s="0" aria-pressed="true">Triangle</button><button type="button" data-s="1" aria-pressed="false">Carpet</button><button type="button" data-s="2" aria-pressed="false">Cross</button></div></div></div>
+</section>
+
+<section>
+  <h2>3. The rule that makes it useful</h2>
+  <p>The <b>mixed-product rule</b> says that big matrices of this kind can be multiplied by multiplying the small ones:</p>
+  <div class="formula">$$(A \otimes B)(C \otimes D) = (AC) \otimes (BD)$$</div>
+  <p>It holds because $A$ and $C$ only ever touch the block index, while $B$ and $D$ only touch the index inside a block. The two never interfere. Almost everything else follows from it:</p>
+  <table class="ops">
+    <thead><tr><th>Property</th><th>Formula</th></tr></thead>
+    <tbody>
+      <tr><td>Transpose (the order stays)</td><td>$(A \otimes B)^T = A^T \otimes B^T$</td></tr>
+      <tr><td>Inverse (the order stays)</td><td>$(A \otimes B)^{-1} = A^{-1} \otimes B^{-1}$</td></tr>
+      <tr><td>Trace</td><td>$\operatorname{tr}(A \otimes B) = \operatorname{tr}(A)\operatorname{tr}(B)$</td></tr>
+      <tr><td>Determinant, $A$ is $n \times n$ and $B$ is $p \times p$</td><td>$\det(A \otimes B) = \det(A)^{p} \det(B)^{n}$</td></tr>
+      <tr><td>Rank</td><td>$\operatorname{rank}(A \otimes B) = \operatorname{rank}(A)\operatorname{rank}(B)$</td></tr>
+      <tr><td>Eigenvalues</td><td>Every product $\lambda_i \mu_j$, with eigenvector $\mathbf x_i \otimes \mathbf y_j$</td></tr>
+      <tr><td>Order</td><td>$A \otimes B \ne B \otimes A$ in general, but the two differ only by reordering rows and columns</td></tr>
+    </tbody>
+  </table>
+  <p>For the eigenvalues, one line is enough: $(A \otimes B)(\mathbf x \otimes \mathbf y) = A\mathbf x \otimes B\mathbf y = \lambda\mu\,(\mathbf x \otimes \mathbf y)$. See <a href="../eigenvalues-eigenvectors/eigenvalues-eigenvectors.html">eigenvalues and eigenvectors</a>.</p>
+</section>
+
+<section>
+  <h2>4. The vec trick</h2>
+  <p>Write $\operatorname{vec}(X)$ for the columns of $X$ stacked into one long vector. Then</p>
+  <div class="formula">$$(B^T \otimes A)\operatorname{vec}(X) = \operatorname{vec}(AXB)$$</div>
+  <p>Read from right to left, it turns a matrix equation such as $AXB = C$ into an ordinary linear system. Read from left to right, it is a huge saving. Suppose every matrix here is $100 \times 100$:</p>
+  <div class="cards">
+    <div class="stat"><p class="eyebrow">Build the large matrix</p><p class="big">800 MB</p><p>$10{,}000 \times 10{,}000$ entries of 8 bytes, and $10^8$ multiplications to apply it once</p></div>
+    <div class="stat focal"><p class="eyebrow">Compute AXB instead</p><p class="big">240 KB</p><p>Three small matrices, and $2 \cdot 10^6$ multiplications: 50 times fewer</p></div>
+    <div class="stat"><p class="eyebrow">The lesson</p><p>If a large matrix is a Kronecker product, almost never write it out. Keep the two factors.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>5. Where it shows up</h2>
+  <ul class="tight">
+    <li><b>Image and signal processing.</b> A 2D transform that handles rows and columns separately, such as the DCT in JPEG or the 2D <a href="../fourier-transform/fourier-transform.html">Fourier transform</a>, is $F \otimes F$ acting on the flattened image. The vec trick is why it runs as two cheap 1D passes.</li>
+    <li><b>Quantum computing.</b> Two qubits in states $\mathbf x$ and $\mathbf y$ have the joint state $\mathbf x \otimes \mathbf y$. A gate $H$ on the first qubit alone is $H \otimes I$. With $n$ qubits the vector has $2^n$ entries, which is why classical simulation gets hard so fast.</li>
+    <li><b>Grids and differential equations.</b> If $L$ is the second-difference matrix on a line, then $L \otimes I + I \otimes L$ is the Laplacian on a square grid.</li>
+    <li><b>Statistics and machine learning.</b> A covariance that splits into space times time, or the K-FAC optimizer, which approximates a layer's curvature by a Kronecker product so that it can be inverted.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. In code</h2>
+<pre class="code"><span class="k">import</span> numpy <span class="k">as</span> np
+
+A = np.array([[1, 2], [3, 0]])
+B = np.array([[1, 1], [0, 2]])
+np.kron(A, B)                          <span class="c"># shape (4, 4)</span>
+
+<span class="c"># the same entries, before the four axes are folded into two</span>
+np.einsum(<span class="t">"ij,kl-&gt;ikjl"</span>, A, B).reshape(4, 4)
+
+<span class="c"># the vec trick; order="F" stacks the columns</span>
+X = np.array([[1, 2], [3, 4]])
+vec = <span class="k">lambda</span> M: M.reshape(-1, order=<span class="t">"F"</span>)
+np.array_equal(np.kron(B.T, A) @ vec(X), vec(A @ X @ B))   <span class="c"># True</span></pre>
+  <p>NumPy flattens row by row by default. With that order the rule becomes $(A \otimes B^T)\operatorname{vec}_{\text{row}}(X) = \operatorname{vec}_{\text{row}}(AXB)$.</p>
+</section>
+
+<section>
+  <h2>7. Common mistakes</h2>
+  <ul class="tight">
+    <li><b>Reversing the order for the inverse or transpose.</b> The ordinary product reverses, $(AB)^{-1} = B^{-1}A^{-1}$. The Kronecker product does not.</li>
+    <li><b>Swapping the exponents of the determinant.</b> $\det A$ is raised to the size of $B$, because $A$ is repeated once for each row of $B$.</li>
+    <li><b>Mixing the two vec conventions.</b> A formula for stacked columns gives wrong answers on row-ordered memory, without any error.</li>
+    <li><b>Reading $\otimes$ the same way everywhere.</b> It can mean this block matrix, or the outer product, or an abstract tensor product. The entries agree; the layout may not.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>The five products side by side</h2>
+  <p>These operations are easy to confuse because all of them are called some kind of product. Look at what goes in and what comes out, and the right one is usually clear.</p>
+  <table class="ops">
+    <thead><tr><th>Operation</th><th>Symbol</th><th>Input</th><th>Output</th><th>Typical use</th></tr></thead>
+    <tbody>
+      <tr><td><a href="../cross-product/cross-product.html">Cross product</a></td><td>$\mathbf a \times \mathbf b$</td><td>2 vectors in $\mathbb{R}^3$</td><td>1 perpendicular vector</td><td>3D geometry, torque, graphics</td></tr>
+      <tr><td><a href="../outer-product/outer-product.html">Outer product</a></td><td>$\mathbf u \mathbf v^T$</td><td>2 vectors of any length</td><td>Matrix of rank one</td><td>Linear algebra, gradients, attention</td></tr>
+      <tr><td><a href="../hadamard-product/hadamard-product.html">Hadamard product</a></td><td>$A \odot B$</td><td>2 matrices of the same size</td><td>Matrix of the same size</td><td>Deep learning: gates, masks, dropout</td></tr>
+      <tr class="here"><td>Kronecker product</td><td>$A \otimes B$</td><td>2 matrices of any size</td><td>Large block matrix</td><td>Signal processing, quantum computing</td></tr>
+      <tr><td><a href="../cross-correlation/cross-correlation.html">Cross-correlation</a></td><td>$f \star g$</td><td>2 functions or signals</td><td>New function of the shift</td><td>Template matching, CNNs</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function wipe(svg) { Array.from(svg.childNodes).forEach(function (n) { if (!/^(title|desc|defs)$/.test(n.nodeName)) n.remove(); }); }
+  function fmt(x, d) { return String(+(+x).toFixed(d == null ? 2 : d)).replace('-', '\u2212').replace(/^\u22120$/, '0'); }
+  function heat(x, max) { var a = (max ? Math.min(1, Math.abs(x) / max) * 0.5 : 0).toFixed(3); return x >= 0 ? 'rgba(191,69,32,' + a + ')' : 'rgba(46,90,168,' + a + ')'; }
+  function pressed(group, btn) { group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b === btn); }); }
+
+  var A = [1, 2, 3, 0], B = [1, 1, 0, 2], sel = [0, 0, 0];
+  function inputs(id, arr) {
+    arr.forEach(function (x, i) {
+      var n = document.createElement('input');
+      n.type = 'number'; n.min = -9; n.max = 9; n.step = 1;
+      n.setAttribute('aria-label', id + ' row ' + (1 + (i >> 1)) + ', column ' + (1 + (i & 1)));
+      n.addEventListener('input', function () { (id === 'A' ? A : B)[i] = Math.max(-9, Math.min(9, +n.value || 0)); draw(); });
+      n.addEventListener('blur', sync);
+      $(id).appendChild(n);
+    });
+  }
+  function sync() { [['A', A], ['B', B]].forEach(function (p) { p[1].forEach(function (x, i) { $(p[0]).children[i].value = x; }); }); }
+  inputs('A', A); inputs('B', B); sync();
+  A.forEach(function (_, a) {
+    var d = document.createElement('div'); d.className = 'b'; d.style.gridTemplateColumns = 'repeat(2,auto)';
+    B.forEach(function (_, b) {
+      var t = document.createElement('button'); t.type = 'button';
+      t.addEventListener('click', function () { sel = [a, b]; draw(); });
+      d.appendChild(t);
+    });
+    $('C').appendChild(d);
+  });
+  sel = [1, 3];
+  function draw() {
+    var max = 0, det = function (M) { return M[0] * M[3] - M[1] * M[2]; }, p = function (x) { return x < 0 ? '(' + fmt(x) + ')' : fmt(x); };
+    A.forEach(function (x) { B.forEach(function (y) { max = Math.max(max, Math.abs(x * y)); }); });
+    Array.from($('C').children).forEach(function (d, a) {
+      d.classList.toggle('on', a === sel[0]);
+      Array.from(d.children).forEach(function (t, b) {
+        var x = A[a] * B[b], r = 2 * (a >> 1) + (b >> 1), c = 2 * (a & 1) + (b & 1);
+        t.textContent = fmt(x); t.style.backgroundColor = '#fff'; t.style.backgroundImage = 'linear-gradient(' + heat(x, max) + ',' + heat(x, max) + ')';
+        t.setAttribute('aria-pressed', a === sel[0] && b === sel[1]); t.setAttribute('aria-label', 'row ' + r + ', column ' + c + ': ' + fmt(x));
+      });
+    });
+    ['A', 'B'].forEach(function (id, k) { Array.from($(id).children).forEach(function (n, i) { n.classList.toggle('hot', i === sel[k]); }); });
+    var i = sel[0] >> 1, j = sel[0] & 1, k = sel[1] >> 1, l = sel[1] & 1, a = A[sel[0]], b = B[sel[1]];
+    $('live').textContent = p(a) + ' · ' + p(b) + ' = ' + fmt(a * b);
+    $('readout').textContent = 'counting from 0\nrow    = 2·' + i + ' + ' + k + ' = ' + (2 * i + k) + '\ncolumn = 2·' + j + ' + ' + l + ' = ' + (2 * j + l) +
+      '\n\ntr(A ⊗ B)  = ' + p(A[0] + A[3]) + ' · ' + p(B[0] + B[3]) + ' = ' + fmt((A[0] + A[3]) * (B[0] + B[3])) +
+      '\ndet(A ⊗ B) = ' + p(det(A)) + '² · ' + p(det(B)) + '² = ' + fmt(Math.pow(det(A) * det(B), 2));
+  }
+  $('swap').addEventListener('click', function () { var t = A; A = B; B = t; sync(); draw(); });
+  $('ia').addEventListener('click', function () { A = [1, 0, 0, 1]; sync(); draw(); });
+  $('ob').addEventListener('click', function () { B = [1, 1, 1, 1]; sync(); draw(); });
+  draw();
+
+  var SEEDS = [[[1, 0], [1, 1]], [[1, 1, 1], [1, 0, 1], [1, 1, 1]], [[0, 1, 0], [1, 1, 1], [0, 1, 0]]], seed = 0;
+  function fractal() {
+    var S = SEEDS[seed], n = S.length, top = n === 2 ? 6 : 4; // 64 or 81 cells a side
+    $('pw').max = top; var k = +$('pw').value, M = [[1]];
+    for (var t = 0; t < k; t++) {
+      var N = M.length * n, next = [];
+      for (var r = 0; r < N; r++) { next.push([]); for (var c = 0; c < N; c++) next[r].push(M[r / n | 0][c / n | 0] * S[r % n][c % n]); }
+      M = next;
+    }
+    var u = 400 / M.length, d = '', on = 0;
+    M.forEach(function (row, r) { row.forEach(function (x, c) { if (x) { on++; d += 'M' + (10 + c * u).toFixed(2) + ' ' + (10 + r * u).toFixed(2) + 'h' + u.toFixed(3) + 'v' + u.toFixed(3) + 'h-' + u.toFixed(3) + 'z'; } }); });
+    var svg = $('frac'); wipe(svg);
+    el('rect', { x: 10, y: 10, width: 400, height: 400, fill: '#fff', stroke: '#bfc0c0' }, svg);
+    el('path', { d: d, fill: '#2d3142', stroke: '#fff', 'stroke-width': Math.min(1, u / 12).toFixed(2) }, svg);
+    $('pw-o').textContent = k + ' / ' + top;
+    $('flive').textContent = M.length + ' × ' + M.length + ', ' + on + ' ones';
+  }
+  $('pw').addEventListener('input', fractal);
+  $('seed').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; seed = +b.dataset.s; pressed(this, b); fractal(); });
+  fractal();
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../lang.js" defer></script>
+<script src="../../../search-highlight.js" defer></script>
+</body>
+</html>
