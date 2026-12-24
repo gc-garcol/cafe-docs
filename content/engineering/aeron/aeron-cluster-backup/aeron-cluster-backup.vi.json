@@ -1,0 +1,1106 @@
+{
+ "@title": {
+  "en": "Aeron Cluster Backup: a visual guide",
+  "vi": "Aeron Cluster Backup: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "hv82mhn": {
+  "en": "Engineering · Messaging",
+  "vi": "Engineering · Messaging"
+ },
+ "hsu5huk": {
+  "en": "Aeron Cluster Backup",
+  "vi": "Aeron Cluster Backup"
+ },
+ "1tkt7vk64": {
+  "en": "A cluster survives a dead node. It does not survive a dead data centre. Cluster Backup keeps a second copy of the log and the snapshots on a machine far away, so that you can start the whole cluster again somewhere else.",
+  "vi": "Cluster chịu được một node chết, nhưng không chịu được cả data centre chết. Cluster Backup giữ thêm một bản sao của log và snapshot trên một máy ở xa, để bạn có thể dựng lại toàn bộ cluster ở nơi khác."
+ },
+ "1bmdk8lz": {
+  "en": "Destroy a cluster and bring it back",
+  "vi": "Phá hủy một cluster rồi dựng lại"
+ },
+ "yq2ca77z": {
+  "en": "Site A runs the cluster. Site B runs only a backup. Send commands and the log flows to both. Then try three things: take a snapshot and see that the backup does not have it yet, cut the link and watch the backup fall behind, and finally destroy site A and rebuild from what site B holds.",
+  "vi": "Site A chạy cluster. Site B chỉ chạy backup. Khi bạn gửi lệnh, log chảy về cả hai nơi. Sau đó thử ba việc: chụp một snapshot và thấy bản backup chưa có nó ngay, cắt đường truyền để xem backup tụt lại phía sau, rồi phá hủy site A và dựng lại từ những gì site B đang giữ."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1e0qa0lo": {
+  "en": "A cluster and its backup",
+  "vi": "Cluster và bản backup của nó"
+ },
+ "9r340kf": {
+  "en": "Send 3 commands",
+  "vi": "Gửi 3 lệnh"
+ },
+ "zxr72jf": {
+  "en": "Take a snapshot",
+  "vi": "Chụp snapshot"
+ },
+ "17jwug5k": {
+  "en": "Run the backup query",
+  "vi": "Chạy backup query"
+ },
+ "1f9lufsc": {
+  "en": "Cut the link",
+  "vi": "Cắt đường truyền"
+ },
+ "q42e9ze": {
+  "en": "Destroy site A",
+  "vi": "Phá hủy site A"
+ },
+ "11cobb7n": {
+  "en": "Rebuild from the backup",
+  "vi": "Dựng lại từ backup"
+ },
+ "a17t5za": {
+  "en": "Start over",
+  "vi": "Làm lại từ đầu"
+ },
+ "iod8aj2e": {
+  "en": "Each square is one command · S marks a snapshot · orange is what the backup is missing",
+  "vi": "Mỗi ô là một lệnh · S đánh dấu snapshot · màu cam là phần backup còn thiếu"
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "1tzkoybu": {
+  "en": "<a href=\"#what\">What it is, and what it is not</a>",
+  "vi": "<a href=\"#what\">Nó là gì, và không phải là gì</a>"
+ },
+ "fibo6og": {
+  "en": "<a href=\"#cycle\">The backup cycle</a>",
+  "vi": "<a href=\"#cycle\">Chu trình backup</a>"
+ },
+ "rxqzjqk": {
+  "en": "<a href=\"#disk\">What ends up on disk</a>",
+  "vi": "<a href=\"#disk\">Những gì nằm trên đĩa</a>"
+ },
+ "gpbxxe10": {
+  "en": "<a href=\"#rpo\">How much you lose, how long you wait</a>",
+  "vi": "<a href=\"#rpo\">Mất bao nhiêu, chờ bao lâu</a>"
+ },
+ "lboionn": {
+  "en": "<a href=\"#launch\">Launching a backup node</a>",
+  "vi": "<a href=\"#launch\">Khởi chạy một node backup</a>"
+ },
+ "ktdb8o8": {
+  "en": "<a href=\"#settings\">Settings</a>",
+  "vi": "<a href=\"#settings\">Cấu hình</a>"
+ },
+ "1qgll1ay": {
+  "en": "<a href=\"#source\">Choosing which member to copy from</a>",
+  "vi": "<a href=\"#source\">Chọn member để sao chép</a>"
+ },
+ "i0x1e7j": {
+  "en": "<a href=\"#restore\">Restoring a cluster</a>",
+  "vi": "<a href=\"#restore\">Khôi phục cluster</a>"
+ },
+ "1gf8571b": {
+  "en": "<a href=\"#watch\">Watching it</a>",
+  "vi": "<a href=\"#watch\">Theo dõi</a>"
+ },
+ "jb6fabl": {
+  "en": "<a href=\"#fail\">When something breaks</a>",
+  "vi": "<a href=\"#fail\">Khi có sự cố</a>"
+ },
+ "1qknwjpf": {
+  "en": "<a href=\"#mistakes\">Common mistakes</a>",
+  "vi": "<a href=\"#mistakes\">Lỗi thường gặp</a>"
+ },
+ "195ydw17": {
+  "en": "<a href=\"#sources\">Sources</a>",
+  "vi": "<a href=\"#sources\">Nguồn</a>"
+ },
+ "3j61skx": {
+  "en": "1. What it is, and what it is not",
+  "vi": "1. Nó là gì, và không phải là gì"
+ },
+ "1a3upo69q": {
+  "en": "A three-node cluster survives the loss of one node. It does not survive the loss of the whole data centre, or of a majority of its disks. <b>Cluster Backup</b> covers that case. It is a small component, <code>ClusterBackup</code>, that runs on another machine, usually far away, and keeps a copy of the two things a cluster needs to come back: its <b>snapshots</b> and its <b>log</b>.",
+  "vi": "Cluster ba node chịu được việc mất một node. Nó không chịu được việc mất cả data centre, hay mất đĩa của đa số node. <b>Cluster Backup</b> lo trường hợp đó. Đây là một thành phần nhỏ, <code>ClusterBackup</code>, chạy trên một máy khác, thường ở xa, và giữ bản sao của hai thứ mà cluster cần để sống lại: <b>snapshot</b> và <b>log</b>."
+ },
+ "li74s579": {
+  "en": "The backup is an outsider. It does not vote, it is not counted in the majority, and the cluster never waits for it. So a slow backup, or a dead one, does not slow down commits. The price is that the copy is asynchronous: at any moment it can be slightly behind.",
+  "vi": "Backup là người ngoài cuộc. Nó không bỏ phiếu, không được tính vào đa số, và cluster không bao giờ chờ nó. Vì vậy backup chậm hay chết cũng không làm commit chậm đi. Cái giá phải trả là bản sao mang tính bất đồng bộ: tại bất kỳ thời điểm nào nó cũng có thể chậm hơn một chút."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "12geuwh": {
+  "en": "Who talks to whom",
+  "vi": "Ai nói chuyện với ai"
+ },
+ "lbjbp91n": {
+  "en": "The backup starts every exchange. The cluster only answers.",
+  "vi": "Mọi trao đổi đều do backup khởi xướng. Cluster chỉ trả lời."
+ },
+ "6eqrjb8": {
+  "en": "Follower",
+  "vi": "Follower"
+ },
+ "wvlijxe": {
+  "en": "Cluster Backup",
+  "vi": "Cluster Backup"
+ },
+ "1b69uz1u": {
+  "en": "Votes, counts for the majority",
+  "vi": "Bỏ phiếu, tính vào đa số"
+ },
+ "1dudzcg3": {
+  "en": "Yes",
+  "vi": "Có"
+ },
+ "r5wqai2": {
+  "en": "No",
+  "vi": "Không"
+ },
+ "1j2fcsol": {
+  "en": "Can slow down commits",
+  "vi": "Có thể làm commit chậm lại"
+ },
+ "1fwwm5eq": {
+  "en": "Yes, if its vote is needed",
+  "vi": "Có, nếu cần phiếu của nó"
+ },
+ "1h5laxum": {
+  "en": "Runs your service code",
+  "vi": "Chạy code service của bạn"
+ },
+ "1lqjss8o": {
+  "en": "No, it only stores bytes",
+  "vi": "Không, nó chỉ lưu byte"
+ },
+ "11cu7hqv": {
+  "en": "Takes over when the leader dies",
+  "vi": "Tự thay thế khi leader chết"
+ },
+ "1nlnq5og": {
+  "en": "Yes, by election",
+  "vi": "Có, qua bầu cử"
+ },
+ "19rek3715": {
+  "en": "No, a person or a script restores from it",
+  "vi": "Không, phải có người hoặc script khôi phục từ nó"
+ },
+ "z5d7y29": {
+  "en": "Snapshots",
+  "vi": "Snapshot"
+ },
+ "1gylt91d": {
+  "en": "Takes its own",
+  "vi": "Tự chụp"
+ },
+ "4ciy8w": {
+  "en": "Copies the ones the cluster took",
+  "vi": "Sao chép những bản cluster đã chụp"
+ },
+ "cd1fm84t": {
+  "en": "Aeron also has <b>Cluster Standby</b>, a separate commercial component that runs your service at the second site so that it is warm. This page is only about the open source backup.",
+  "vi": "Aeron còn có <b>Cluster Standby</b>, một thành phần thương mại riêng, chạy luôn service của bạn ở site thứ hai để sẵn sàng tiếp quản. Trang này chỉ nói về bản backup mã nguồn mở."
+ },
+ "1p3skxej": {
+  "en": "2. The backup cycle",
+  "vi": "2. Chu trình backup"
+ },
+ "1ay0mkd6w": {
+  "en": "The backup is a state machine with eight states. It asks a member what exists, copies the snapshots it lacks, joins the live log, writes down what it has, and then stays connected until it is time to ask again. Pick a situation and step through it.",
+  "vi": "Backup là một máy trạng thái có tám trạng thái. Nó hỏi một member xem đang có gì, sao chép những snapshot còn thiếu, nối vào log trực tiếp, ghi lại những gì đã có, rồi giữ kết nối cho tới lúc hỏi lại. Hãy chọn một tình huống và đi từng bước."
+ },
+ "17o8ees5": {
+  "en": "Fig 3",
+  "vi": "Hình 3"
+ },
+ "1jytes8h": {
+  "en": "The state machine",
+  "vi": "Máy trạng thái"
+ },
+ "66iexg9": {
+  "en": "First run",
+  "vi": "Lần chạy đầu"
+ },
+ "19e3e94b": {
+  "en": "Nothing new",
+  "vi": "Không có gì mới"
+ },
+ "igwpk3c": {
+  "en": "New snapshot",
+  "vi": "Có snapshot mới"
+ },
+ "1323gbjb": {
+  "en": "Source dies",
+  "vi": "Nguồn bị chết"
+ },
+ "1gqatetk": {
+  "en": "Wrong kind of member",
+  "vi": "Sai loại member"
+ },
+ "1mot8sad": {
+  "en": "Previous step",
+  "vi": "Bước trước"
+ },
+ "1bhqoze9": {
+  "en": "Next step",
+  "vi": "Bước tiếp"
+ },
+ "3wz9991t": {
+  "en": "The eighth state, CLOSED, is where it ends when the process stops",
+  "vi": "Trạng thái thứ tám, CLOSED, là điểm kết thúc khi tiến trình dừng"
+ },
+ "1rzz3i6v": {
+  "en": "Two details matter in practice.",
+  "vi": "Trong thực tế có hai chi tiết đáng nhớ."
+ },
+ "35cxy250": {
+  "en": "<b>The log is continuous, snapshots are not.</b> Once the live log is joined, new entries arrive all the time. New snapshots are noticed only at the next query, by default one hour later.",
+  "vi": "<b>Log chảy liên tục, còn snapshot thì không.</b> Khi đã nối vào log trực tiếp, entry mới về liên tục. Còn snapshot mới chỉ được phát hiện ở lần query kế tiếp, mặc định là một giờ sau."
+ },
+ "bvwh3s4u": {
+  "en": "<b>Only committed entries are copied.</b> The log arrives as a replay bounded by the source's commit position, so the backup never holds an entry the cluster could still throw away.",
+  "vi": "<b>Chỉ sao chép entry đã commit.</b> Log được gửi về dưới dạng một lượt replay bị chặn trên bởi vị trí commit của member nguồn, nên backup không bao giờ giữ entry mà cluster còn có thể bỏ đi."
+ },
+ "68x0snn": {
+  "en": "3. What ends up on disk",
+  "vi": "3. Những gì nằm trên đĩa"
+ },
+ "yi4yqe4b": {
+  "en": "The backup writes to two directories. This is the listing from a real run, after one log and two snapshots had been copied from a cluster with one service.",
+  "vi": "Backup ghi vào hai thư mục. Dưới đây là danh sách file từ một lần chạy thật, sau khi đã sao chép một log và hai snapshot từ một cluster có một service."
+ },
+ "177g2am6z": {
+  "en": "One snapshot is always several recordings: one for the consensus module and one for each service. The bytes sit in the archive, but on their own they are anonymous. <code>recording.log</code> gives them meaning, and it is the file a restarting cluster reads first.",
+  "vi": "Một snapshot luôn gồm nhiều recording: một cho consensus module và một cho mỗi service. Dữ liệu nằm trong archive, nhưng tự nó không cho biết mình là gì. File <code>recording.log</code> mới cho biết ý nghĩa của từng recording, và đó cũng là file đầu tiên cluster đọc khi khởi động lại."
+ },
+ "n9wzepb": {
+  "en": "recordingId",
+  "vi": "recordingId"
+ },
+ "min7t94": {
+  "en": "type",
+  "vi": "type"
+ },
+ "166t1ah9": {
+  "en": "serviceId",
+  "vi": "serviceId"
+ },
+ "10nyg9ib": {
+  "en": "logPosition",
+  "vi": "logPosition"
+ },
+ "1az3v8k7": {
+  "en": "Meaning",
+  "vi": "Ý nghĩa"
+ },
+ "1h66r2r1o": {
+  "en": "The log of term 0. Position -1 means the term is still open.",
+  "vi": "Log của term 0. Vị trí -1 nghĩa là term này chưa kết thúc."
+ },
+ "5eazu01f": {
+  "en": "State of the consensus module at log position 96352",
+  "vi": "Trạng thái của consensus module tại vị trí log 96352"
+ },
+ "fiv2c416": {
+  "en": "State of your service at the same position",
+  "vi": "Trạng thái service của bạn tại cùng vị trí đó"
+ },
+ "affhoe58": {
+  "en": "Recording ids are local. The same log can be recording 0 on a cluster member and recording 2 here, which is why you cannot mix the archive of one machine with the <code>recording.log</code> of another.",
+  "vi": "Recording id chỉ có nghĩa trên từng máy. Cùng một log có thể là recording 0 trên member của cluster nhưng là recording 2 ở đây. Vì thế không được ghép archive của máy này với <code>recording.log</code> của máy khác."
+ },
+ "1sy6j5e13": {
+  "en": "4. How much you lose, how long you wait",
+  "vi": "4. Mất bao nhiêu, chờ bao lâu"
+ },
+ "1mjnvo24m": {
+  "en": "Two numbers describe any backup. The <b>recovery point</b> is how much data is gone. The <b>recovery time</b> is how long the restore takes. Here they come from different settings.",
+  "vi": "Mọi giải pháp backup đều được đo bằng hai con số. <b>Recovery point</b> là lượng dữ liệu bị mất. <b>Recovery time</b> là thời gian khôi phục. Ở đây, mỗi con số do những cấu hình khác nhau quyết định."
+ },
+ "157hwy439": {
+  "en": "What is lost is what was committed but had not yet reached the backup. With message rate $r$ and replication lag $L$:",
+  "vi": "Phần bị mất là phần đã commit nhưng chưa tới backup. Với tốc độ message $r$ và độ trễ sao chép $L$:"
+ },
+ "1xuj9bt6v": {
+  "en": "The restore loads the newest copied snapshot, then replays the log after it. The worst case is a disaster just before a query. The newest copied snapshot is then as old as one snapshot interval $S$ plus one query interval $Q$. At replay speed $v$:",
+  "vi": "Khi khôi phục, cluster nạp snapshot mới nhất đã sao chép rồi replay phần log phía sau. Trường hợp xấu nhất là thảm họa xảy ra ngay trước một lần query. Khi đó snapshot mới nhất đã sao chép có tuổi bằng một chu kỳ snapshot $S$ cộng một chu kỳ query $Q$. Với tốc độ replay $v$:"
+ },
+ "17e8spt5": {
+  "en": "Fig 4",
+  "vi": "Hình 4"
+ },
+ "1i8d7rkl": {
+  "en": "Worst case calculator",
+  "vi": "Tính trường hợp xấu nhất"
+ },
+ "3vi2n6o": {
+  "en": "Snapshot every (minutes)",
+  "vi": "Chụp snapshot mỗi (phút)"
+ },
+ "1fso9wws": {
+  "en": "Backup query every (minutes)",
+  "vi": "Backup query mỗi (phút)"
+ },
+ "4so7vqj": {
+  "en": "Messages per second",
+  "vi": "Số message mỗi giây"
+ },
+ "5bjseis": {
+  "en": "Messages replayed per second",
+  "vi": "Số message replay được mỗi giây"
+ },
+ "o659equ": {
+  "en": "Replication lag (milliseconds)",
+  "vi": "Độ trễ sao chép (mili giây)"
+ },
+ "114frwg1k": {
+  "en": "The numbers are examples. Measure your own replay speed.",
+  "vi": "Các con số chỉ là ví dụ. Hãy tự đo tốc độ replay của bạn."
+ },
+ "c3fei268": {
+  "en": "Shortening the query interval costs almost nothing when there is no new snapshot, since a query is one small message. It only helps if snapshots are frequent too. And neither interval changes what is lost: only the lag does.",
+  "vi": "Rút ngắn chu kỳ query gần như không tốn gì khi không có snapshot mới, vì mỗi lần query chỉ là một message nhỏ. Nhưng nó chỉ có ích khi snapshot cũng được chụp thường xuyên. Và cả hai chu kỳ này đều không ảnh hưởng tới lượng dữ liệu bị mất: chỉ độ trễ mới ảnh hưởng."
+ },
+ "1sw6t6yq": {
+  "en": "5. Launching a backup node",
+  "vi": "5. Khởi chạy một node backup"
+ },
+ "1vmn9gh4o": {
+  "en": "<code>ClusterBackupMediaDriver</code> starts the three parts together: a Media Driver, an Archive and the backup itself. There is no service container, because no service runs here.",
+  "vi": "<code>ClusterBackupMediaDriver</code> khởi động cả ba phần cùng lúc: Media Driver, Archive và chính backup. Không có service container, vì ở đây không chạy service nào."
+ },
+ "1j33h0d34": {
+  "en": "<code>catchupEndpoint</code> is required. Without it the launch fails with <code>ClusterBackup.Context.catchupEndpoint must be set</code>.",
+  "vi": "<code>catchupEndpoint</code> là bắt buộc. Thiếu nó, chương trình báo lỗi <code>ClusterBackup.Context.catchupEndpoint must be set</code> ngay khi khởi động."
+ },
+ "beunru40": {
+  "en": "<code>clusterConsensusEndpoints</code> lists the <b>consensus</b> endpoints, the third field of each entry in <code>clusterMembers</code>. The ingress endpoints will not answer.",
+  "vi": "<code>clusterConsensusEndpoints</code> là danh sách endpoint <b>consensus</b>, tức trường thứ ba trong mỗi phần tử của <code>clusterMembers</code>. Endpoint ingress sẽ không trả lời."
+ },
+ "17lenme2p": {
+  "en": "The backup talks to its own archive over IPC only. Its archive must run on the same Media Driver.",
+  "vi": "Backup chỉ nói chuyện với archive của chính nó qua IPC. Archive đó phải chạy chung Media Driver."
+ },
+ "1w06n8b78": {
+  "en": "Firewalls: the cluster must reach the consensus, catchup and archive response ports of the backup, and the backup must reach the consensus and archive ports of every member. Port 0 in the sample means any free port, so give it a fixed number behind a firewall.",
+  "vi": "Firewall: cluster phải tới được các port consensus, catchup và archive response của backup, còn backup phải tới được port consensus và archive của mọi member. Port 0 trong ví dụ nghĩa là chọn port trống bất kỳ, nên nếu có firewall thì hãy đặt một số cố định."
+ },
+ "oe0u6my": {
+  "en": "Who is allowed to copy the cluster",
+  "vi": "Ai được phép sao chép cluster"
+ },
+ "n4b31hd4": {
+  "en": "A backup receives everything the cluster knows, so treat access to it as access to the data. By default the consensus module accepts any credentials and authorises backup queries. That means whoever reaches the consensus and archive ports can take a full copy. On a shared network, set an <code>authenticatorSupplier</code> and an <code>authorisationServiceSupplier</code> on the members and a <code>credentialsSupplier</code> on the backup. The archive has its own authentication, so protect that port as well.",
+  "vi": "Backup nhận được mọi thứ cluster biết, nên hãy coi quyền truy cập nó như quyền truy cập dữ liệu. Mặc định, consensus module chấp nhận mọi credentials và cho phép backup query. Nghĩa là bất kỳ ai tới được port consensus và port archive đều lấy được một bản sao đầy đủ. Trong mạng dùng chung, hãy đặt <code>authenticatorSupplier</code> và <code>authorisationServiceSupplier</code> trên các member, cùng <code>credentialsSupplier</code> trên backup. Archive có cơ chế xác thực riêng, nên nhớ bảo vệ cả port đó."
+ },
+ "1fd2j6b": {
+  "en": "6. Settings",
+  "vi": "6. Cấu hình"
+ },
+ "1psw8d733": {
+  "en": "Each one is a system property and also a method on <code>ClusterBackup.Context</code>. Defaults are those of version 1.54.4.",
+  "vi": "Mỗi mục vừa là system property, vừa có method tương ứng trên <code>ClusterBackup.Context</code>. Giá trị mặc định lấy theo phiên bản 1.54.4."
+ },
+ "msefhk8": {
+  "en": "Property",
+  "vi": "Property"
+ },
+ "76b5327": {
+  "en": "Default",
+  "vi": "Mặc định"
+ },
+ "1q6oy2yg": {
+  "en": "What it controls",
+  "vi": "Ý nghĩa"
+ },
+ "mqlrpt": {
+  "en": "aeron.cluster.backup.interval",
+  "vi": "aeron.cluster.backup.interval"
+ },
+ "hktqtw3": {
+  "en": "1 h",
+  "vi": "1 h"
+ },
+ "1w08d551q": {
+  "en": "Time between queries, so how quickly a new snapshot is noticed",
+  "vi": "Khoảng cách giữa hai lần query, tức là snapshot mới được phát hiện nhanh hay chậm"
+ },
+ "1goz7e11": {
+  "en": "aeron.cluster.backup.response.timeout",
+  "vi": "aeron.cluster.backup.response.timeout"
+ },
+ "uq96l53": {
+  "en": "5 s",
+  "vi": "5 s"
+ },
+ "lwwj531o": {
+  "en": "How long to wait for an answer before trying the next member",
+  "vi": "Chờ câu trả lời bao lâu trước khi thử member kế tiếp"
+ },
+ "1k4ruum11": {
+  "en": "aeron.cluster.backup.progress.timeout",
+  "vi": "aeron.cluster.backup.progress.timeout"
+ },
+ "s57php4": {
+  "en": "10 s",
+  "vi": "10 s"
+ },
+ "9ane7e22": {
+  "en": "Start over if nothing advances for this long before the live log is joined",
+  "vi": "Làm lại từ đầu nếu không có tiến triển trong khoảng này, tính tới khi nối được log trực tiếp"
+ },
+ "1plj0mw13": {
+  "en": "aeron.cluster.backup.cool.down.interval",
+  "vi": "aeron.cluster.backup.cool.down.interval"
+ },
+ "q2xm834": {
+  "en": "30 s",
+  "vi": "30 s"
+ },
+ "1apdlk31b": {
+  "en": "Pause after any failure before the next attempt",
+  "vi": "Thời gian nghỉ sau mỗi lần lỗi trước khi thử lại"
+ },
+ "h7kaedw": {
+  "en": "aeron.cluster.backup.source.type",
+  "vi": "aeron.cluster.backup.source.type"
+ },
+ "1ce1h7x3": {
+  "en": "ANY",
+  "vi": "ANY"
+ },
+ "1315g1x1k": {
+  "en": "Which members may be the source: ANY, LEADER or FOLLOWER",
+  "vi": "Member nào được làm nguồn: ANY, LEADER hoặc FOLLOWER"
+ },
+ "8knqb8z": {
+  "en": "cluster.backup.initial.replay.start",
+  "vi": "cluster.backup.initial.replay.start"
+ },
+ "1g52q609": {
+  "en": "BEGINNING",
+  "vi": "BEGINNING"
+ },
+ "strkff2s": {
+  "en": "First run only: copy the log from its start, or from LATEST_SNAPSHOT. The name has no <code>aeron.</code> prefix.",
+  "vi": "Chỉ dùng ở lần chạy đầu: sao chép log từ đầu, hoặc từ LATEST_SNAPSHOT. Tên property này không có tiền tố <code>aeron.</code>."
+ },
+ "cayiox11": {
+  "en": "aeron.cluster.backup.catchup.endpoint",
+  "vi": "aeron.cluster.backup.catchup.endpoint"
+ },
+ "7dyoiy1w": {
+  "en": "Address on the backup that receives the log and snapshots. Required.",
+  "vi": "Địa chỉ trên máy backup để nhận log và snapshot. Bắt buộc."
+ },
+ "1i5oz9710": {
+  "en": "aeron.cluster.backup.catchup.channel",
+  "vi": "aeron.cluster.backup.catchup.channel"
+ },
+ "8zfl1922": {
+  "en": "aeron:udp?alias=backup|cc=cubic|so-sndbuf=512k|so-rcvbuf=512k|rcv-wnd=512k",
+  "vi": "aeron:udp?alias=backup|cc=cubic|so-sndbuf=512k|so-rcvbuf=512k|rcv-wnd=512k"
+ },
+ "19x08zl4d": {
+  "en": "Channel template for that traffic. It uses CUBIC congestion control, since the path is often a long distance link. Raise the window for a fast, distant site.",
+  "vi": "Channel mẫu cho luồng dữ liệu đó. Nó dùng congestion control CUBIC vì đường truyền thường là liên kết xa. Hãy tăng window nếu site ở xa mà băng thông lớn."
+ },
+ "reicjq5a": {
+  "en": "<code>LATEST_SNAPSHOT</code> saves disk and time on a cluster with a long history. The cost is that this backup can never replay from before that snapshot, so an audit of older events needs another copy.",
+  "vi": "<code>LATEST_SNAPSHOT</code> tiết kiệm đĩa và thời gian với cluster có lịch sử dài. Đổi lại, bản backup này không bao giờ replay được phần trước snapshot đó, nên muốn kiểm tra các sự kiện cũ hơn thì phải có bản sao khác."
+ },
+ "1xvnixz11": {
+  "en": "7. Choosing which member to copy from",
+  "vi": "7. Chọn member để sao chép"
+ },
+ "r5qyuw6": {
+  "en": "Source",
+  "vi": "Nguồn"
+ },
+ "y03t2w4": {
+  "en": "Good",
+  "vi": "Ưu điểm"
+ },
+ "1iv4l5k3": {
+  "en": "Bad",
+  "vi": "Nhược điểm"
+ },
+ "1l1anld1r": {
+  "en": "The first member that answers is accepted, so it starts fastest",
+  "vi": "Member nào trả lời trước cũng được chấp nhận, nên khởi động nhanh nhất"
+ },
+ "aqefwaj": {
+  "en": "May load the leader",
+  "vi": "Có thể làm leader thêm tải"
+ },
+ "1n2w5vr8": {
+  "en": "FOLLOWER",
+  "vi": "FOLLOWER"
+ },
+ "1k1g3mh1f": {
+  "en": "Keeps snapshot copies and log replay off the leader",
+  "vi": "Leader không phải gánh việc sao chép snapshot và replay log"
+ },
+ "d32ybk1g": {
+  "en": "A follower learns the commit position slightly later",
+  "vi": "Follower biết vị trí commit muộn hơn một chút"
+ },
+ "s6t5wk6": {
+  "en": "LEADER",
+  "vi": "LEADER"
+ },
+ "1azodu5s": {
+  "en": "Closest to the newest commit",
+  "vi": "Gần với commit mới nhất"
+ },
+ "18r3qbi2f": {
+  "en": "Adds disk and network work to the busiest node, and starts over when the leader changes",
+  "vi": "Thêm việc đĩa và mạng cho node bận nhất, và phải làm lại khi đổi leader"
+ },
+ "cwzhzobn": {
+  "en": "The backup does not know who the leader is. It picks a member from a shuffled list, asks, and checks the answer. If the member is of the wrong kind, it goes through <code>RESET_BACKUP</code> and waits the whole cool-down before asking the next one. In a test with <code>LEADER</code> and the default 30 s, two followers happened to be asked first, and after one minute the backup had still copied nothing. If you use <code>LEADER</code>, lower the cool-down.",
+  "vi": "Backup không biết ai là leader. Nó lấy một member từ danh sách đã xáo trộn, hỏi, rồi kiểm tra câu trả lời. Nếu member đó không đúng loại, nó chuyển sang <code>RESET_BACKUP</code> và chờ hết thời gian cool-down rồi mới hỏi member kế tiếp. Trong một lần thử với <code>LEADER</code> và mặc định 30 giây, hai follower tình cờ bị hỏi trước, và sau một phút backup vẫn chưa sao chép được gì. Nếu dùng <code>LEADER</code>, hãy giảm cool-down."
+ },
+ "913v3fm": {
+  "en": "8. Restoring a cluster",
+  "vi": "8. Khôi phục cluster"
+ },
+ "1psgwai7g": {
+  "en": "The backup's two directories have the same layout as those of a cluster member. That makes the restore simple: give every new member a copy and start a normal cluster on top. The consensus module even accepts a mark file of type BACKUP, a case Aeron allows on purpose.",
+  "vi": "Hai thư mục của backup có cấu trúc giống hệt của một member trong cluster. Nhờ vậy việc khôi phục khá đơn giản: chép cho mỗi member mới một bản rồi khởi động cluster như bình thường. Consensus module còn chấp nhận cả mark file loại BACKUP, một trường hợp mà Aeron chủ ý cho phép."
+ },
+ "7xjsxi6b": {
+  "en": "<b>Make sure the old cluster is dead, and stays dead.</b> Cut its network or power off its machines. If it comes back while the new one runs, two clusters accept orders and their histories split. Nothing in Aeron detects this for you.",
+  "vi": "<b>Chắc chắn cluster cũ đã chết và không sống lại.</b> Ngắt mạng hoặc tắt hẳn máy. Nếu nó sống lại trong khi cluster mới đang chạy, hai cluster cùng nhận lệnh và lịch sử tách làm đôi. Aeron không phát hiện việc này giúp bạn."
+ },
+ "1h1rdgf2o": {
+  "en": "<b>Note the live log position</b> from the counter in section 9. It tells you how far the copy reaches.",
+  "vi": "<b>Ghi lại vị trí live log</b> từ counter ở phần 9. Nó cho biết bản sao đi tới đâu."
+ },
+ "9g6lcm1k": {
+  "en": "<b>Stop the backup process</b> so that its files stop changing.",
+  "vi": "<b>Dừng tiến trình backup</b> để các file không thay đổi nữa."
+ },
+ "huuia01o": {
+  "en": "<b>Copy both directories to every new member</b>, always as a pair.",
+  "vi": "<b>Chép cả hai thư mục sang từng member mới</b>, luôn đi theo cặp."
+ },
+ "1rjlf0q5c": {
+  "en": "<b>Start the members</b> with the same service code, the same number of services and the new <code>clusterMembers</code> addresses. <code>deleteDirOnStart</code> and <code>deleteArchiveOnStart</code> must be false, or they erase the copy.",
+  "vi": "<b>Khởi động các member</b> với cùng code service, cùng số lượng service và địa chỉ <code>clusterMembers</code> mới. <code>deleteDirOnStart</code> và <code>deleteArchiveOnStart</code> phải là false, nếu không chúng sẽ xóa mất bản vừa chép."
+ },
+ "1csoxp21x": {
+  "en": "<b>Check the state, then point the clients</b> to the new ingress endpoints.",
+  "vi": "<b>Kiểm tra trạng thái, rồi trỏ client</b> sang các endpoint ingress mới."
+ },
+ "1e33xyw1r": {
+  "en": "<b>Start a new backup</b> for the new cluster, with empty directories.",
+  "vi": "<b>Chạy một backup mới</b> cho cluster mới, với thư mục trống."
+ },
+ "1ngabu1w": {
+  "en": "The same steps on a real cluster",
+  "vi": "Chạy thử các bước này trên cluster thật"
+ },
+ "o2cetr7p": {
+  "en": "For this page, these steps were run with Aeron 1.54.4: three members, a service that adds up the numbers it receives, and a backup. Everything ran on one machine, with a cool-down of 3 s. The cluster was shut down after 2,100 messages, 100 of them sent after the last snapshot.",
+  "vi": "Để viết trang này, các bước trên đã được chạy với Aeron 1.54.4: ba member, một service cộng dồn các số nhận được, và một backup. Tất cả chạy trên một máy, với cool-down 3 giây. Cluster bị tắt sau 2.100 message, trong đó 100 message được gửi sau snapshot cuối cùng."
+ },
+ "6atuxi2d": {
+  "en": "A backup you have never restored is a hope, not a backup. Rehearse this, and time it.",
+  "vi": "Bản backup chưa từng khôi phục thử thì mới chỉ là hy vọng. Hãy tập dượt, và bấm giờ."
+ },
+ "1bb0yrce": {
+  "en": "9. Watching it",
+  "vi": "9. Theo dõi"
+ },
+ "optw1r36": {
+  "en": "The backup publishes its status as Aeron counters, which <code>AeronStat</code> prints and your monitoring can read by type id.",
+  "vi": "Backup công bố trạng thái qua các counter của Aeron. <code>AeronStat</code> in chúng ra, còn hệ thống giám sát của bạn có thể đọc theo type id."
+ },
+ "1xxr16r7": {
+  "en": "Counter",
+  "vi": "Counter"
+ },
+ "13htvp67": {
+  "en": "Type id",
+  "vi": "Type id"
+ },
+ "11vjv9ya": {
+  "en": "Use it for",
+  "vi": "Dùng để"
+ },
+ "3iyy2uj": {
+  "en": "ClusterBackup State",
+  "vi": "ClusterBackup State"
+ },
+ "10ub3q124": {
+  "en": "5 is BACKING_UP. Alert when it is another value for more than a few minutes.",
+  "vi": "5 là BACKING_UP. Hãy cảnh báo khi nó mang giá trị khác quá vài phút."
+ },
+ "1hex9wov": {
+  "en": "ClusterBackup live log position",
+  "vi": "ClusterBackup live log position"
+ },
+ "gs6fj42p": {
+  "en": "Compare with the cluster's commit position. The difference, in bytes, is what you would lose now.",
+  "vi": "So với vị trí commit của cluster. Phần chênh lệch, tính bằng byte, là phần bạn sẽ mất nếu sự cố xảy ra lúc này."
+ },
+ "xuzk2913": {
+  "en": "ClusterBackup next query deadline in ms",
+  "vi": "ClusterBackup next query deadline in ms"
+ },
+ "w6sorgs": {
+  "en": "Epoch time of the next query",
+  "vi": "Thời điểm query kế tiếp, tính theo epoch"
+ },
+ "14f7m3ak": {
+  "en": "ClusterBackup Errors",
+  "vi": "ClusterBackup Errors"
+ },
+ "150ii9m1f": {
+  "en": "Should stay flat. The details are in the mark file.",
+  "vi": "Nên đứng yên. Chi tiết lỗi nằm trong mark file."
+ },
+ "5om60ex": {
+  "en": "ClusterBackup snapshots retrieved",
+  "vi": "ClusterBackup snapshots retrieved"
+ },
+ "1p9zrdq36": {
+  "en": "Should rise after each cluster snapshot, within one query interval. If it does not, restores get slower every day.",
+  "vi": "Phải tăng sau mỗi snapshot của cluster, trong vòng một chu kỳ query. Nếu không tăng, thời gian khôi phục sẽ dài thêm mỗi ngày."
+ },
+ "13u9t4h6a": {
+  "en": "In code, a <code>ClusterBackupEventsListener</code> reports the same story: <code>onBackupQuery</code>, <code>onBackupResponse</code>, <code>onUpdatedRecordingLog</code>, <code>onLiveLogProgress</code> and <code>onPossibleFailure</code>. From a shell, use <code>ClusterTool</code> with the backup's cluster directory:",
+  "vi": "Trong code, <code>ClusterBackupEventsListener</code> báo lại cùng những diễn biến đó: <code>onBackupQuery</code>, <code>onBackupResponse</code>, <code>onUpdatedRecordingLog</code>, <code>onLiveLogProgress</code> và <code>onPossibleFailure</code>. Từ shell, dùng <code>ClusterTool</code> với thư mục cluster của backup:"
+ },
+ "1izhg845r": {
+  "en": "The last command is useful right after a planned snapshot. In 1.54.4 it does set the time, but then fails with <code>CnC file not created</code> while printing the result. In our test the query still ran 5 seconds later.",
+  "vi": "Lệnh cuối rất tiện ngay sau một lần chụp snapshot có kế hoạch. Ở bản 1.54.4, nó vẫn đặt được thời gian, nhưng sau đó báo lỗi <code>CnC file not created</code> khi in kết quả. Trong lần thử của chúng tôi, query vẫn chạy đúng 5 giây sau."
+ },
+ "utjtm6p": {
+  "en": "10. When something breaks",
+  "vi": "10. Khi có sự cố"
+ },
+ "ufo2mc": {
+  "en": "What happens",
+  "vi": "Chuyện gì xảy ra"
+ },
+ "1cy6zzvk": {
+  "en": "What the backup does",
+  "vi": "Backup làm gì"
+ },
+ "1ec27klb": {
+  "en": "What you do",
+  "vi": "Bạn cần làm gì"
+ },
+ "x98zg0m": {
+  "en": "The source member dies",
+  "vi": "Member nguồn chết"
+ },
+ "4pgzwp5e": {
+  "en": "Resets, cools down, asks another member, and continues the same log recording from where it stopped. In our test, with a 3 s cool-down, this took 15 s, of which about 12 s was noticing the loss.",
+  "vi": "Reset, nghỉ, hỏi member khác, rồi ghi tiếp vào đúng recording cũ từ chỗ đã dừng. Trong lần thử của chúng tôi với cool-down 3 giây, việc này mất 15 giây, trong đó khoảng 12 giây là để nhận ra member đã mất."
+ },
+ "cgn86i7": {
+  "en": "Nothing",
+  "vi": "Không cần làm gì"
+ },
+ "bhdgvfy": {
+  "en": "The cluster is holding an election",
+  "vi": "Cluster đang bầu cử"
+ },
+ "1citjfd2g": {
+  "en": "Gets no answer, since members ignore backup queries during an election, and keeps asking",
+  "vi": "Không nhận được trả lời, vì member bỏ qua backup query trong lúc bầu cử, và tiếp tục hỏi"
+ },
+ "88dapez": {
+  "en": "Look at the cluster, not the backup",
+  "vi": "Kiểm tra cluster, không phải backup"
+ },
+ "16acm7qj": {
+  "en": "The backup restarts",
+  "vi": "Backup khởi động lại"
+ },
+ "1x24u3521": {
+  "en": "Reads its <code>recording.log</code> and extends the log from the last stored position",
+  "vi": "Đọc <code>recording.log</code> rồi ghi tiếp log từ vị trí đã lưu cuối cùng"
+ },
+ "bec361x": {
+  "en": "Keep its directories between runs",
+  "vi": "Giữ nguyên các thư mục giữa các lần chạy"
+ },
+ "ig6hgtk": {
+  "en": "It is not authorised",
+  "vi": "Không được cấp quyền"
+ },
+ "o2vhm11g": {
+  "en": "Logs <code>AUTHENTICATION_REJECTED</code>, resets and tries again",
+  "vi": "Ghi lỗi <code>AUTHENTICATION_REJECTED</code>, reset rồi thử lại"
+ },
+ "tw2cla1c": {
+  "en": "Fix the credentials or the authorisation service",
+  "vi": "Sửa credentials hoặc authorisation service"
+ },
+ "xbz113g": {
+  "en": "Its disk is full",
+  "vi": "Đĩa của nó đầy"
+ },
+ "1tqdypu1j": {
+  "en": "Runs the termination hook and stops. It does not retry.",
+  "vi": "Gọi termination hook rồi dừng. Nó không thử lại."
+ },
+ "ilffg91v": {
+  "en": "Free space and restart it. A supervisor should restart the process.",
+  "vi": "Giải phóng đĩa rồi chạy lại. Nên có supervisor tự khởi động lại tiến trình."
+ },
+ "139s94m1q": {
+  "en": "Its own archive disappears, or <code>recording.log</code> cannot be written",
+  "vi": "Archive của chính nó biến mất, hoặc không ghi được <code>recording.log</code>"
+ },
+ "mzuksi13": {
+  "en": "Also stops through the termination hook",
+  "vi": "Cũng dừng qua termination hook"
+ },
+ "8fag2bz": {
+  "en": "Read the errors first, then restart",
+  "vi": "Đọc lỗi trước, rồi mới khởi động lại"
+ },
+ "e6xhar4h": {
+  "en": "One trap: without a <code>terminationHook</code> that ends the process, the agent stops while the JVM keeps running. The machine looks healthy and nothing is being backed up.",
+  "vi": "Có một điểm cần lưu ý: nếu không có <code>terminationHook</code> để kết thúc tiến trình, agent dừng nhưng JVM vẫn chạy. Nhìn từ ngoài, máy vẫn khỏe mạnh trong khi không còn gì được backup."
+ },
+ "1d8ldjtj": {
+  "en": "11. Common mistakes",
+  "vi": "11. Lỗi thường gặp"
+ },
+ "1yge50f4e": {
+  "en": "<b>The cluster never takes snapshots.</b> The backup copies snapshots, it does not make them. With none, a restore replays the whole log. Trigger them on a schedule.",
+  "vi": "<b>Cluster không bao giờ chụp snapshot.</b> Backup chỉ sao chép snapshot chứ không tạo ra chúng. Không có snapshot thì khi khôi phục phải replay toàn bộ log. Hãy lên lịch chụp định kỳ."
+ },
+ "18rcyns48": {
+  "en": "<b>The disk fills up.</b> The backup never deletes old snapshots or old log segments. Plan the space, and prune old recordings yourself with the archive tools.",
+  "vi": "<b>Đĩa đầy dần.</b> Backup không bao giờ xóa snapshot cũ hay segment log cũ. Hãy tính trước dung lượng và tự dọn các recording cũ bằng công cụ của archive."
+ },
+ "dn42gy2j": {
+  "en": "<b>The backup sits in the same rack, or on a member's disk.</b> Then the same accident takes both.",
+  "vi": "<b>Đặt backup cùng rack, hoặc trên chính đĩa của một member.</b> Khi đó một sự cố sẽ lấy đi cả hai."
+ },
+ "1af75j742": {
+  "en": "<b>Treating it as protection from bad data.</b> A wrong command, once committed, is copied like any other. Older snapshots help, the log does not forget.",
+  "vi": "<b>Coi nó là lá chắn trước dữ liệu sai.</b> Một lệnh sai khi đã commit thì cũng được sao chép như mọi lệnh khác. Snapshot cũ có thể giúp quay lại, còn log thì không quên gì cả."
+ },
+ "1mwahzt3z": {
+  "en": "<b>Restoring with different service code.</b> The replay must give the same result as before. Restore with the version that was running, then upgrade.",
+  "vi": "<b>Khôi phục bằng code service khác.</b> Replay phải cho ra đúng kết quả như trước. Hãy khôi phục bằng phiên bản đang chạy lúc đó, rồi mới nâng cấp."
+ },
+ "uoayuj47": {
+  "en": "<b>Setting <code>deleteDirOnStart(true)</code> on the backup.</b> It is handy in tests. In production, every restart throws away <code>recording.log</code> and copies everything again.",
+  "vi": "<b>Đặt <code>deleteDirOnStart(true)</code> cho backup.</b> Khi test thì tiện. Trong production, mỗi lần khởi động lại sẽ vứt bỏ <code>recording.log</code> và phải sao chép lại từ đầu."
+ },
+ "d38zm97p": {
+  "en": "Written from the source code of Aeron 1.54.4: <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterBackup.java\">ClusterBackup</a>, <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterBackupAgent.java\">ClusterBackupAgent</a> and <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterTool.java\">ClusterTool</a>. The outputs and timings come from test runs of that version on one machine, so expect other numbers on a real network. Aeron is open source, and its trademark belongs to its owner.",
+  "vi": "Viết dựa trên mã nguồn Aeron 1.54.4: <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterBackup.java\">ClusterBackup</a>, <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterBackupAgent.java\">ClusterBackupAgent</a> và <a href=\"https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterTool.java\">ClusterTool</a>. Các kết quả và thời gian đo được lấy từ những lần chạy thử phiên bản này trên một máy, nên trên mạng thật con số sẽ khác. Aeron là mã nguồn mở, nhãn hiệu thuộc về chủ sở hữu."
+ },
+ "6kd36jf": {
+  "en": "Site A: cluster",
+  "vi": "Site A: cluster"
+ },
+ "11mcjg4e": {
+  "en": "Site B: backup",
+  "vi": "Site B: backup"
+ },
+ "91ho0ej": {
+  "en": "Site B: new cluster",
+  "vi": "Site B: cluster mới"
+ },
+ "krzdqk9": {
+  "en": "destroyed",
+  "vi": "đã bị phá hủy"
+ },
+ "1hetf76c": {
+  "en": "{a} commands",
+  "vi": "{a} lệnh"
+ },
+ "jgjisyb": {
+  "en": "no snapshot",
+  "vi": "chưa có snapshot"
+ },
+ "bhk9ha7": {
+  "en": "link up",
+  "vi": "đường truyền thông"
+ },
+ "lpl1ll8": {
+  "en": "link cut",
+  "vi": "đường truyền bị cắt"
+ },
+ "124umaj2q": {
+  "en": "The backup has the snapshot at command 6 and the whole log up to command 9. Nothing would be lost.",
+  "vi": "Backup có snapshot tại lệnh 6 và toàn bộ log tới lệnh 9. Lúc này chưa mất gì cả."
+ },
+ "efhxw81w": {
+  "en": "3 commands committed. The backup received them through the live log.",
+  "vi": "3 lệnh đã commit. Backup nhận được chúng qua log trực tiếp."
+ },
+ "qjj9hq2f": {
+  "en": "3 commands committed. The cluster did not wait for the backup, which is now {a} behind.",
+  "vi": "3 lệnh đã commit. Cluster không chờ backup, và backup đang chậm {a} lệnh."
+ },
+ "1nkji7j19": {
+  "en": "The drawing is full. Start over to send more.",
+  "vi": "Hình đã đầy. Hãy làm lại từ đầu để gửi thêm."
+ },
+ "rwgam92q": {
+  "en": "The cluster has a snapshot at command {a}. The backup does not know about it until its next query.",
+  "vi": "Cluster có snapshot tại lệnh {a}. Backup chưa biết cho tới lần query kế tiếp."
+ },
+ "1mvhy5717": {
+  "en": "There is already a snapshot at command {a}.",
+  "vi": "Đã có snapshot tại lệnh {a} rồi."
+ },
+ "ogk7a328": {
+  "en": "The query found a newer snapshot. The backup copied it: snapshot at command {a}.",
+  "vi": "Query phát hiện snapshot mới hơn. Backup đã sao chép: snapshot tại lệnh {a}."
+ },
+ "1qfv7gb2k": {
+  "en": "The query found nothing new. The latest snapshot is already here, and the log keeps flowing.",
+  "vi": "Query không thấy gì mới. Snapshot mới nhất đã có ở đây, và log vẫn chảy."
+ },
+ "1ijjyu1k": {
+  "en": "No answer: the link is cut. The backup will keep asking.",
+  "vi": "Không có trả lời: đường truyền bị cắt. Backup sẽ tiếp tục hỏi."
+ },
+ "1p0z28y1y": {
+  "en": "The link is cut. The cluster keeps committing. Send some commands now.",
+  "vi": "Đường truyền bị cắt. Cluster vẫn commit bình thường. Hãy thử gửi vài lệnh."
+ },
+ "t57sfo3z": {
+  "en": "The link is back. The backup queried again and replayed the {a} commands it had missed, from where it stopped. It also copied any new snapshot.",
+  "vi": "Đường truyền đã có lại. Backup query lại và nhận bù {a} lệnh đã lỡ, từ đúng chỗ đã dừng. Nếu có snapshot mới thì nó cũng sao chép luôn."
+ },
+ "9crskw1y": {
+  "en": "Site A is gone. The backup holds every committed command. Now rebuild.",
+  "vi": "Site A đã mất. Backup giữ đủ mọi lệnh đã commit. Giờ hãy dựng lại."
+ },
+ "pwsbzc2o": {
+  "en": "Site A is gone, and {a} committed commands with it. The backup never received them. Now rebuild.",
+  "vi": "Site A đã mất, kéo theo {a} lệnh đã commit. Backup chưa từng nhận được chúng. Giờ hãy dựng lại."
+ },
+ "w7c1pc3c": {
+  "en": "The new cluster loaded the snapshot at command {a} and replayed {b} commands from the log. It is running at command {c}.",
+  "vi": "Cluster mới đã nạp snapshot tại lệnh {a} và replay {b} lệnh từ log. Nó đang chạy ở lệnh {c}."
+ },
+ "1ub1w2s2b": {
+  "en": "Site A is still alive. Destroy it first: two live clusters would split the history.",
+  "vi": "Site A vẫn còn sống. Hãy phá hủy nó trước: hai cluster cùng sống sẽ làm lịch sử tách đôi."
+ },
+ "1ijdck51j": {
+  "en": "Site A is gone. Rebuild from the backup, or start over.",
+  "vi": "Site A đã mất. Hãy dựng lại từ backup, hoặc làm lại từ đầu."
+ },
+ "80cc0t1r": {
+  "en": "The new cluster is running. Start over to try another disaster.",
+  "vi": "Cluster mới đang chạy. Làm lại từ đầu để thử một thảm họa khác."
+ },
+ "17akg342p": {
+  "en": "Site A has {a} commands. The backup at site B has {b}, and its latest snapshot is at command {c}.",
+  "vi": "Site A có {a} lệnh. Backup ở site B có {b} lệnh, snapshot mới nhất của nó ở lệnh {c}."
+ },
+ "sopp99u": {
+  "en": "Architecture of Cluster Backup",
+  "vi": "Kiến trúc của Cluster Backup"
+ },
+ "a8385z3p": {
+  "en": "The backup queries the consensus module of one member, then its archive copies snapshots and the live log from that member's archive.",
+  "vi": "Backup query consensus module của một member, sau đó archive của nó sao chép snapshot và log trực tiếp từ archive của member đó."
+ },
+ "tk70ili": {
+  "en": "One cluster member",
+  "vi": "Một member của cluster"
+ },
+ "93afvhh": {
+  "en": "the other members",
+  "vi": "các member khác"
+ },
+ "ol02mtb": {
+  "en": "Backup node",
+  "vi": "Node backup"
+ },
+ "11qvxccg": {
+  "en": "Consensus Module",
+  "vi": "Consensus Module"
+ },
+ "w0suw57": {
+  "en": "Archive",
+  "vi": "Archive"
+ },
+ "er9m2dc": {
+  "en": "Your service",
+  "vi": "Service của bạn"
+ },
+ "gm9cc9f": {
+  "en": "no service here",
+  "vi": "không có service ở đây"
+ },
+ "1etatmnj": {
+  "en": "1 what do you have?",
+  "vi": "1 bạn đang có gì?"
+ },
+ "2cfkrxq": {
+  "en": "2 members, term, snapshots",
+  "vi": "2 member, term, snapshot"
+ },
+ "rqykk3j": {
+  "en": "3 missing snapshots",
+  "vi": "3 snapshot còn thiếu"
+ },
+ "1xsq4ndq": {
+  "en": "4 live log, committed only",
+  "vi": "4 log trực tiếp, đã commit"
+ },
+ "daayzil": {
+  "en": "updates recording.log",
+  "vi": "cập nhật recording.log"
+ },
+ "4wfqb4o": {
+  "en": "States of Cluster Backup",
+  "vi": "Các trạng thái của Cluster Backup"
+ },
+ "7e03kcf": {
+  "en": "no new snapshot",
+  "vi": "không có snapshot mới"
+ },
+ "aahuzxe": {
+  "en": "interval is up",
+  "vi": "hết chu kỳ"
+ },
+ "1i3v4kf9": {
+  "en": "cool-down",
+  "vi": "cool-down"
+ },
+ "5ohxcxi": {
+  "en": "error, no progress",
+  "vi": "lỗi, không tiến triển"
+ },
+ "i0hdv0l": {
+  "en": "Step {a} of {b}, {c}:",
+  "vi": "Bước {a}/{b}, {c}:"
+ },
+ "f2rxxw2y": {
+  "en": "Sends a backup query to one member from the shuffled list. No answer within 5 s: it tries the next member.",
+  "vi": "Gửi backup query tới một member trong danh sách đã xáo trộn. Không có trả lời trong 5 giây thì thử member kế tiếp."
+ },
+ "1v9d2wy3a": {
+  "en": "The answer lists the latest snapshot. The backup has none, so its archive copies every part from the member's archive.",
+  "vi": "Câu trả lời cho biết snapshot mới nhất. Backup chưa có bản nào, nên archive của nó sao chép từng phần từ archive của member."
+ },
+ "l0axbx20": {
+  "en": "Asks its own archive to record the channel on which the log will arrive.",
+  "vi": "Yêu cầu archive của chính nó ghi lại channel mà log sẽ được gửi tới."
+ },
+ "1bxj5841": {
+  "en": "Asks the member's archive to replay the log to that channel, bounded by the commit position. The replay catches up and then follows the live log.",
+  "vi": "Yêu cầu archive của member replay log vào channel đó, chặn trên bởi vị trí commit. Lượt replay đuổi kịp rồi bám theo log trực tiếp."
+ },
+ "c3vcc30": {
+  "en": "Adds the term and the snapshots to recording.log and forces it to disk. From here on, a restore is possible.",
+  "vi": "Thêm term và snapshot vào recording.log rồi ghi hẳn xuống đĩa. Từ lúc này đã có thể khôi phục."
+ },
+ "555lvo2l": {
+  "en": "Follows the live log and counts its position until the next query, one hour later by default.",
+  "vi": "Bám theo log trực tiếp và cập nhật vị trí cho tới lần query kế tiếp, mặc định sau một giờ."
+ },
+ "1efi9f21l": {
+  "en": "The interval is up. The live log is still being recorded.",
+  "vi": "Đã hết chu kỳ. Log trực tiếp vẫn đang được ghi."
+ },
+ "eoqwr224": {
+  "en": "Sends the query again. Recording does not stop during the rest of the cycle.",
+  "vi": "Gửi query lần nữa. Việc ghi log không dừng trong suốt phần còn lại của chu trình."
+ },
+ "1un8sp223": {
+  "en": "The member has a snapshot at a newer log position. Only that one is copied.",
+  "vi": "Member có snapshot ở vị trí log mới hơn. Chỉ bản đó được sao chép."
+ },
+ "14ouo751o": {
+  "en": "The recording is already running, so there is nothing to do.",
+  "vi": "Việc ghi đã chạy sẵn nên không phải làm gì."
+ },
+ "sa3bl6y": {
+  "en": "The replay is already running too.",
+  "vi": "Lượt replay cũng đang chạy sẵn."
+ },
+ "c2tjo42i": {
+  "en": "If the lost member was the leader, a new term has begun, and it is added to recording.log.",
+  "vi": "Nếu member đã mất là leader thì một term mới đã bắt đầu, và term đó được thêm vào recording.log."
+ },
+ "9jypjy20": {
+  "en": "Adds the new snapshot to recording.log. Restores will now start from it.",
+  "vi": "Thêm snapshot mới vào recording.log. Từ giờ việc khôi phục sẽ bắt đầu từ đây."
+ },
+ "1994jg71d": {
+  "en": "Nothing new to write. The next query time is set.",
+  "vi": "Không có gì mới để ghi. Thời điểm query kế tiếp được đặt lại."
+ },
+ "yqcb2f13": {
+  "en": "The live log stops: the member is gone.",
+  "vi": "Log trực tiếp ngừng chảy: member đã mất."
+ },
+ "dkao171y": {
+  "en": "Drops every connection, then waits for the cool-down, 30 s by default.",
+  "vi": "Đóng mọi kết nối rồi chờ hết cool-down, mặc định 30 giây."
+ },
+ "1yantbf25": {
+  "en": "Asks another member. The snapshots are already here, so that step is skipped.",
+  "vi": "Hỏi một member khác. Snapshot đã có sẵn nên bỏ qua bước đó."
+ },
+ "13ig0yj1t": {
+  "en": "Extends the existing log recording instead of starting a new one.",
+  "vi": "Ghi tiếp vào recording cũ của log thay vì tạo recording mới."
+ },
+ "1xdzkdj2h": {
+  "en": "Asks for the log from the position where the old recording stopped. No gap, no duplicate.",
+  "vi": "Xin log từ đúng vị trí mà recording cũ đã dừng. Không hở, không trùng."
+ },
+ "2pxpmq2k": {
+  "en": "The source type is LEADER, but the member that answers is a follower. The answer is refused.",
+  "vi": "Loại nguồn là LEADER, nhưng member trả lời lại là follower. Câu trả lời bị từ chối."
+ },
+ "ruelio26": {
+  "en": "Excludes that member and waits the whole cool-down before asking the next one.",
+  "vi": "Loại member đó ra và chờ hết cool-down rồi mới hỏi member kế tiếp."
+ },
+ "1ecqr2w1p": {
+  "en": "This time the leader answers, and the cycle goes on as usual.",
+  "vi": "Lần này leader trả lời, và chu trình tiếp tục như bình thường."
+ },
+ "1l5plkx1s": {
+  "en": "Replay at most {a} messages, about {b}. Lose about {c} messages.",
+  "vi": "Phải replay tối đa {a} message, tốn khoảng {b}. Dữ liệu bị mất: khoảng {c} message."
+ },
+ "15b2y1sn": {
+  "en": "Enter positive numbers.",
+  "vi": "Hãy nhập số dương."
+ },
+ "6b4dod5": {
+  "en": "{a} s",
+  "vi": "{a} giây"
+ },
+ "zku2k07": {
+  "en": "{a} min",
+  "vi": "{a} phút"
+ },
+ "7p2e585": {
+  "en": "{a} h",
+  "vi": "{a} giờ"
+ }
+}

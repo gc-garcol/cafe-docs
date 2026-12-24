@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aeron Cluster Backup: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Messaging</div>
+  <h1>Aeron Cluster Backup</h1>
+  <p class="lede">A cluster survives a dead node. It does not survive a dead data centre. Cluster Backup keeps a second copy of the log and the snapshots on a machine far away, so that you can start the whole cluster again somewhere else.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=cluster%20backup">#cluster backup</a><a href="../../../../index.html#tag=disaster%20recovery">#disaster recovery</a><a href="../../../../index.html#tag=snapshot">#snapshot</a></nav>
+</header>
+
+<section>
+  <h2>Destroy a cluster and bring it back</h2>
+  <p>Site A runs the cluster. Site B runs only a backup. Send commands and the log flows to both. Then try three things: take a snapshot and see that the backup does not have it yet, cut the link and watch the backup fall behind, and finally destroy site A and rebuild from what site B holds.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">A cluster and its backup</span></div>
+    <div class="scroll"><div id="sim" class="fig"></div></div>
+    <div class="pad">
+      <div class="btns">
+        <button type="button" class="btn" data-a="send">Send 3 commands</button>
+        <button type="button" class="btn" data-a="snap">Take a snapshot</button>
+        <button type="button" class="btn" data-a="query">Run the backup query</button>
+        <button type="button" class="btn" data-a="link" aria-pressed="false">Cut the link</button>
+        <button type="button" class="btn" data-a="kill">Destroy site A</button>
+        <button type="button" class="btn" data-a="build">Rebuild from the backup</button>
+        <button type="button" class="btn" data-a="reset">Start over</button>
+      </div>
+      <div id="simlive" class="live2" aria-live="polite" data-no-i18n></div>
+    </div>
+    <div class="card-bottom"><span class="hint">Each square is one command · S marks a snapshot · orange is what the backup is missing</span></div>
+  </figure>
+</section>
+
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#what">What it is, and what it is not</a></li>
+    <li><a href="#cycle">The backup cycle</a></li>
+    <li><a href="#disk">What ends up on disk</a></li>
+    <li><a href="#rpo">How much you lose, how long you wait</a></li>
+    <li><a href="#launch">Launching a backup node</a></li>
+    <li><a href="#settings">Settings</a></li>
+    <li><a href="#source">Choosing which member to copy from</a></li>
+    <li><a href="#restore">Restoring a cluster</a></li>
+    <li><a href="#watch">Watching it</a></li>
+    <li><a href="#fail">When something breaks</a></li>
+    <li><a href="#mistakes">Common mistakes</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</section>
+
+<section id="what">
+  <h2>1. What it is, and what it is not</h2>
+  <p>A three-node cluster survives the loss of one node. It does not survive the loss of the whole data centre, or of a majority of its disks. <b>Cluster Backup</b> covers that case. It is a small component, <code>ClusterBackup</code>, that runs on another machine, usually far away, and keeps a copy of the two things a cluster needs to come back: its <b>snapshots</b> and its <b>log</b>.</p>
+  <p>The backup is an outsider. It does not vote, it is not counted in the majority, and the cluster never waits for it. So a slow backup, or a dead one, does not slow down commits. The price is that the copy is asynchronous: at any moment it can be slightly behind.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Who talks to whom</span></div>
+    <div class="scroll"><div id="arch" class="fig"></div></div>
+    <div class="card-bottom"><span class="hint">The backup starts every exchange. The cluster only answers.</span></div>
+  </figure>
+  <table class="ops stack3">
+    <thead><tr><th></th><th>Follower</th><th>Cluster Backup</th></tr></thead>
+    <tbody>
+      <tr><td>Votes, counts for the majority</td><td>Yes</td><td>No</td></tr>
+      <tr><td>Can slow down commits</td><td>Yes, if its vote is needed</td><td>No</td></tr>
+      <tr><td>Runs your service code</td><td>Yes</td><td>No, it only stores bytes</td></tr>
+      <tr><td>Takes over when the leader dies</td><td>Yes, by election</td><td>No, a person or a script restores from it</td></tr>
+      <tr><td>Snapshots</td><td>Takes its own</td><td>Copies the ones the cluster took</td></tr>
+    </tbody>
+  </table>
+  <p>Aeron also has <b>Cluster Standby</b>, a separate commercial component that runs your service at the second site so that it is warm. This page is only about the open source backup.</p>
+</section>
+
+<section id="cycle">
+  <h2>2. The backup cycle</h2>
+  <p>The backup is a state machine with eight states. It asks a member what exists, copies the snapshots it lacks, joins the live log, writes down what it has, and then stays connected until it is time to ask again. Pick a situation and step through it.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">The state machine</span></div>
+    <div class="pad"><div class="seg" id="cases">
+      <button type="button" data-c="first">First run</button><button type="button" data-c="same">Nothing new</button><button type="button" data-c="fresh">New snapshot</button><button type="button" data-c="lost">Source dies</button><button type="button" data-c="wrong">Wrong kind of member</button>
+    </div></div>
+    <div class="scroll"><div id="fsm" class="fig"></div></div>
+    <div class="pad">
+      <div class="btns"><button type="button" class="btn" id="prev">Previous step</button><button type="button" class="btn" id="next">Next step</button></div>
+      <div id="fsmlive" class="live2" aria-live="polite" data-no-i18n></div>
+    </div>
+    <div class="card-bottom"><span class="hint">The eighth state, CLOSED, is where it ends when the process stops</span></div>
+  </figure>
+  <p>Two details matter in practice.</p>
+  <ul class="tight">
+    <li><b>The log is continuous, snapshots are not.</b> Once the live log is joined, new entries arrive all the time. New snapshots are noticed only at the next query, by default one hour later.</li>
+    <li><b>Only committed entries are copied.</b> The log arrives as a replay bounded by the source's commit position, so the backup never holds an entry the cluster could still throw away.</li>
+  </ul>
+</section>
+
+<section id="disk">
+  <h2>3. What ends up on disk</h2>
+  <p>The backup writes to two directories. This is the listing from a real run, after one log and two snapshots had been copied from a cluster with one service.</p>
+  <pre>cluster/
+  recording.log       <span class="c2"># the index: which recording is what</span>
+  cluster-mark.dat    <span class="c2"># heartbeat, error log, component type BACKUP</span>
+archive/
+  archive.catalog
+  archive-mark.dat
+  0-0.rec  1-0.rec    <span class="c2"># first snapshot: service 0, consensus module</span>
+  2-0.rec             <span class="c2"># the log</span>
+  3-0.rec  4-0.rec    <span class="c2"># second snapshot</span></pre>
+  <p>One snapshot is always several recordings: one for the consensus module and one for each service. The bytes sit in the archive, but on their own they are anonymous. <code>recording.log</code> gives them meaning, and it is the file a restarting cluster reads first.</p>
+  <table class="ops">
+    <thead><tr><th>recordingId</th><th>type</th><th>serviceId</th><th>logPosition</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="n">2</td><td data-no-i18n>TERM</td><td class="n">-1</td><td class="n">-1</td><td>The log of term 0. Position -1 means the term is still open.</td></tr>
+      <tr><td class="n">1</td><td data-no-i18n>SNAPSHOT</td><td class="n">-1</td><td class="n">96352</td><td>State of the consensus module at log position 96352</td></tr>
+      <tr><td class="n">0</td><td data-no-i18n>SNAPSHOT</td><td class="n">0</td><td class="n">96352</td><td>State of your service at the same position</td></tr>
+    </tbody>
+  </table>
+  <p>Recording ids are local. The same log can be recording 0 on a cluster member and recording 2 here, which is why you cannot mix the archive of one machine with the <code>recording.log</code> of another.</p>
+</section>
+
+<section id="rpo">
+  <h2>4. How much you lose, how long you wait</h2>
+  <p>Two numbers describe any backup. The <b>recovery point</b> is how much data is gone. The <b>recovery time</b> is how long the restore takes. Here they come from different settings.</p>
+  <p>What is lost is what was committed but had not yet reached the backup. With message rate $r$ and replication lag $L$:</p>
+  <p data-no-i18n>$$N_{\text{lost}} \approx r \cdot L$$</p>
+  <p>The restore loads the newest copied snapshot, then replays the log after it. The worst case is a disaster just before a query. The newest copied snapshot is then as old as one snapshot interval $S$ plus one query interval $Q$. At replay speed $v$:</p>
+  <p data-no-i18n>$$T_{\text{replay}} \le \frac{r\,(S + Q)}{v}$$</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 4</span><span class="card-title">Worst case calculator</span></div>
+    <div class="pad calc">
+      <label for="cS">Snapshot every (minutes)</label><input type="number" id="cS" value="60" min="1">
+      <label for="cQ">Backup query every (minutes)</label><input type="number" id="cQ" value="60" min="0">
+      <label for="cR">Messages per second</label><input type="number" id="cR" value="10000" min="1">
+      <label for="cV">Messages replayed per second</label><input type="number" id="cV" value="200000" min="1">
+      <label for="cL">Replication lag (milliseconds)</label><input type="number" id="cL" value="50" min="0">
+    </div>
+    <div class="pad"><div id="calclive" class="live2" aria-live="polite" data-no-i18n></div></div>
+    <div class="card-bottom"><span class="hint">The numbers are examples. Measure your own replay speed.</span></div>
+  </figure>
+  <p>Shortening the query interval costs almost nothing when there is no new snapshot, since a query is one small message. It only helps if snapshots are frequent too. And neither interval changes what is lost: only the lag does.</p>
+</section>
+
+<section id="launch">
+  <h2>5. Launching a backup node</h2>
+  <p><code>ClusterBackupMediaDriver</code> starts the three parts together: a Media Driver, an Archive and the backup itself. There is no service container, because no service runs here.</p>
+  <pre><span class="k">import</span> io.aeron.archive.Archive;
+<span class="k">import</span> io.aeron.archive.client.AeronArchive;
+<span class="k">import</span> io.aeron.cluster.ClusterBackup;
+<span class="k">import</span> io.aeron.cluster.ClusterBackupMediaDriver;
+<span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> org.agrona.concurrent.ShutdownSignalBarrier;
+<span class="k">import</span> java.io.File;
+<span class="k">import</span> java.util.concurrent.TimeUnit;
+
+<span class="k">public</span> <span class="k">class</span> BackupNode {
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    ShutdownSignalBarrier barrier = <span class="k">new</span> ShutdownSignalBarrier();
+    File base = <span class="k">new</span> File("/data/backup");
+
+    MediaDriver.Context driver = <span class="k">new</span> MediaDriver.Context()
+        .aeronDirectoryName("/dev/shm/aeron-backup")
+        .dirDeleteOnStart(true)
+        .terminationHook(barrier::signalAll);
+
+    Archive.Context archive = <span class="k">new</span> Archive.Context()
+        .archiveDir(<span class="k">new</span> File(base, "archive"))
+        .controlChannel("aeron:udp?endpoint=backup1:9004")
+        .replicationChannel("aeron:udp?endpoint=backup1:0");
+
+    ClusterBackup.Context backup = <span class="k">new</span> ClusterBackup.Context()
+        .clusterDir(<span class="k">new</span> File(base, "cluster"))
+        <span class="c2">// consensus endpoints of the cluster members</span>
+        .clusterConsensusEndpoints("node0:9001,node1:9001,node2:9001")
+        <span class="c2">// where this node listens for answers, and for the log</span>
+        .consensusChannel("aeron:udp?endpoint=backup1:9001")
+        .catchupEndpoint("backup1:9002")
+        <span class="c2">// the endpoint is filled in from the member that answers</span>
+        .clusterArchiveContext(<span class="k">new</span> AeronArchive.Context()
+            .controlRequestChannel("aeron:udp")
+            .controlResponseChannel("aeron:udp?endpoint=backup1:0"))
+        .sourceType(ClusterBackup.SourceType.FOLLOWER)
+        .clusterBackupIntervalNs(TimeUnit.MINUTES.toNanos(10))
+        .terminationHook(barrier::signalAll);
+
+    <span class="k">try</span> (barrier;
+        ClusterBackupMediaDriver node =
+            ClusterBackupMediaDriver.launch(driver, archive, backup)) {
+      barrier.await();
+    }
+  }
+}</pre>
+  <ul class="tight">
+    <li><code>catchupEndpoint</code> is required. Without it the launch fails with <code>ClusterBackup.Context.catchupEndpoint must be set</code>.</li>
+    <li><code>clusterConsensusEndpoints</code> lists the <b>consensus</b> endpoints, the third field of each entry in <code>clusterMembers</code>. The ingress endpoints will not answer.</li>
+    <li>The backup talks to its own archive over IPC only. Its archive must run on the same Media Driver.</li>
+    <li>Firewalls: the cluster must reach the consensus, catchup and archive response ports of the backup, and the backup must reach the consensus and archive ports of every member. Port 0 in the sample means any free port, so give it a fixed number behind a firewall.</li>
+  </ul>
+  <h3>Who is allowed to copy the cluster</h3>
+  <p>A backup receives everything the cluster knows, so treat access to it as access to the data. By default the consensus module accepts any credentials and authorises backup queries. That means whoever reaches the consensus and archive ports can take a full copy. On a shared network, set an <code>authenticatorSupplier</code> and an <code>authorisationServiceSupplier</code> on the members and a <code>credentialsSupplier</code> on the backup. The archive has its own authentication, so protect that port as well.</p>
+</section>
+
+<section id="settings">
+  <h2>6. Settings</h2>
+  <p>Each one is a system property and also a method on <code>ClusterBackup.Context</code>. Defaults are those of version 1.54.4.</p>
+  <table class="ops stack">
+    <thead><tr><th>Property</th><th>Default</th><th>What it controls</th></tr></thead>
+    <tbody>
+      <tr><td class="p">aeron.cluster.backup.interval</td><td class="n">1 h</td><td>Time between queries, so how quickly a new snapshot is noticed</td></tr>
+      <tr><td class="p">aeron.cluster.backup.response.timeout</td><td class="n">5 s</td><td>How long to wait for an answer before trying the next member</td></tr>
+      <tr><td class="p">aeron.cluster.backup.progress.timeout</td><td class="n">10 s</td><td>Start over if nothing advances for this long before the live log is joined</td></tr>
+      <tr><td class="p">aeron.cluster.backup.cool.down.interval</td><td class="n">30 s</td><td>Pause after any failure before the next attempt</td></tr>
+      <tr><td class="p">aeron.cluster.backup.source.type</td><td class="n">ANY</td><td>Which members may be the source: ANY, LEADER or FOLLOWER</td></tr>
+      <tr><td class="p">cluster.backup.initial.replay.start</td><td class="n">BEGINNING</td><td>First run only: copy the log from its start, or from LATEST_SNAPSHOT. The name has no <code>aeron.</code> prefix.</td></tr>
+      <tr><td class="p">aeron.cluster.backup.catchup.endpoint</td><td class="n">-</td><td>Address on the backup that receives the log and snapshots. Required.</td></tr>
+      <tr><td class="p">aeron.cluster.backup.catchup.channel</td><td class="n long">aeron:udp?alias=backup|cc=cubic|so-sndbuf=512k|so-rcvbuf=512k|rcv-wnd=512k</td><td>Channel template for that traffic. It uses CUBIC congestion control, since the path is often a long distance link. Raise the window for a fast, distant site.</td></tr>
+    </tbody>
+  </table>
+  <p><code>LATEST_SNAPSHOT</code> saves disk and time on a cluster with a long history. The cost is that this backup can never replay from before that snapshot, so an audit of older events needs another copy.</p>
+</section>
+
+<section id="source">
+  <h2>7. Choosing which member to copy from</h2>
+  <table class="ops">
+    <thead><tr><th>Source</th><th>Good</th><th>Bad</th></tr></thead>
+    <tbody>
+      <tr><td class="n">ANY</td><td>The first member that answers is accepted, so it starts fastest</td><td>May load the leader</td></tr>
+      <tr><td class="n">FOLLOWER</td><td>Keeps snapshot copies and log replay off the leader</td><td>A follower learns the commit position slightly later</td></tr>
+      <tr><td class="n">LEADER</td><td>Closest to the newest commit</td><td>Adds disk and network work to the busiest node, and starts over when the leader changes</td></tr>
+    </tbody>
+  </table>
+  <p>The backup does not know who the leader is. It picks a member from a shuffled list, asks, and checks the answer. If the member is of the wrong kind, it goes through <code>RESET_BACKUP</code> and waits the whole cool-down before asking the next one. In a test with <code>LEADER</code> and the default 30 s, two followers happened to be asked first, and after one minute the backup had still copied nothing. If you use <code>LEADER</code>, lower the cool-down.</p>
+</section>
+
+<section id="restore">
+  <h2>8. Restoring a cluster</h2>
+  <p>The backup's two directories have the same layout as those of a cluster member. That makes the restore simple: give every new member a copy and start a normal cluster on top. The consensus module even accepts a mark file of type BACKUP, a case Aeron allows on purpose.</p>
+  <ol class="steps">
+    <li><b>Make sure the old cluster is dead, and stays dead.</b> Cut its network or power off its machines. If it comes back while the new one runs, two clusters accept orders and their histories split. Nothing in Aeron detects this for you.</li>
+    <li><b>Note the live log position</b> from the counter in section 9. It tells you how far the copy reaches.</li>
+    <li><b>Stop the backup process</b> so that its files stop changing.</li>
+    <li><b>Copy both directories to every new member</b>, always as a pair.</li>
+    <li><b>Start the members</b> with the same service code, the same number of services and the new <code>clusterMembers</code> addresses. <code>deleteDirOnStart</code> and <code>deleteArchiveOnStart</code> must be false, or they erase the copy.</li>
+    <li><b>Check the state, then point the clients</b> to the new ingress endpoints.</li>
+    <li><b>Start a new backup</b> for the new cluster, with empty directories.</li>
+  </ol>
+  <pre><span class="c2"># on the backup machine, with the backup stopped</span>
+for n in new0 new1 new2; do
+  rsync -a /data/backup/cluster/ $n:/data/node/cluster/
+  rsync -a /data/backup/archive/ $n:/data/node/archive/
+done</pre>
+  <h3>The same steps on a real cluster</h3>
+  <p>For this page, these steps were run with Aeron 1.54.4: three members, a service that adds up the numbers it receives, and a backup. Everything ran on one machine, with a cool-down of 3 s. The cluster was shut down after 2,100 messages, 100 of them sent after the last snapshot.</p>
+  <pre>site A gone, expected sum 2206050
+live log position 202144
+backup stopped, directories copied to 3 members
+  node 0 loaded snapshot sum=2001000 count=2000
+  node 1 loaded snapshot sum=2001000 count=2000
+  node 2 loaded snapshot sum=2001000 count=2000
+site B up, leader 0
+site B state sum 2206050 count 2100        <span class="c2"># snapshot + 100 replayed</span>
+site B accepts new messages</pre>
+  <p class="callout">A backup you have never restored is a hope, not a backup. Rehearse this, and time it.</p>
+</section>
+
+<section id="watch">
+  <h2>9. Watching it</h2>
+  <p>The backup publishes its status as Aeron counters, which <code>AeronStat</code> prints and your monitoring can read by type id.</p>
+  <table class="ops stack">
+    <thead><tr><th>Counter</th><th>Type id</th><th>Use it for</th></tr></thead>
+    <tbody>
+      <tr><td class="p">ClusterBackup State</td><td class="n">208</td><td>5 is BACKING_UP. Alert when it is another value for more than a few minutes.</td></tr>
+      <tr><td class="p">ClusterBackup live log position</td><td class="n">209</td><td>Compare with the cluster's commit position. The difference, in bytes, is what you would lose now.</td></tr>
+      <tr><td class="p">ClusterBackup next query deadline in ms</td><td class="n">210</td><td>Epoch time of the next query</td></tr>
+      <tr><td class="p">ClusterBackup Errors</td><td class="n">211</td><td>Should stay flat. The details are in the mark file.</td></tr>
+      <tr><td class="p">ClusterBackup snapshots retrieved</td><td class="n">240</td><td>Should rise after each cluster snapshot, within one query interval. If it does not, restores get slower every day.</td></tr>
+    </tbody>
+  </table>
+  <p>In code, a <code>ClusterBackupEventsListener</code> reports the same story: <code>onBackupQuery</code>, <code>onBackupResponse</code>, <code>onUpdatedRecordingLog</code>, <code>onLiveLogProgress</code> and <code>onPossibleFailure</code>. From a shell, use <code>ClusterTool</code> with the backup's cluster directory:</p>
+  <pre>java --add-opens java.base/jdk.internal.misc=ALL-UNNAMED \
+     -cp aeron-all-1.54.4.jar io.aeron.cluster.ClusterTool /data/backup/cluster &lt;command&gt;
+
+describe          <span class="c2"># type BACKUP and the last activity time</span>
+recording-log     <span class="c2"># the terms and snapshots held</span>
+errors            <span class="c2"># the error log</span>
+backup-query      <span class="c2"># when the next query runs</span>
+backup-query 5s   <span class="c2"># run the next query 5 seconds from now</span></pre>
+  <p>The last command is useful right after a planned snapshot. In 1.54.4 it does set the time, but then fails with <code>CnC file not created</code> while printing the result. In our test the query still ran 5 seconds later.</p>
+</section>
+
+<section id="fail">
+  <h2>10. When something breaks</h2>
+  <table class="ops stack3">
+    <thead><tr><th>What happens</th><th>What the backup does</th><th>What you do</th></tr></thead>
+    <tbody>
+      <tr><td>The source member dies</td><td>Resets, cools down, asks another member, and continues the same log recording from where it stopped. In our test, with a 3 s cool-down, this took 15 s, of which about 12 s was noticing the loss.</td><td>Nothing</td></tr>
+      <tr><td>The cluster is holding an election</td><td>Gets no answer, since members ignore backup queries during an election, and keeps asking</td><td>Look at the cluster, not the backup</td></tr>
+      <tr><td>The backup restarts</td><td>Reads its <code>recording.log</code> and extends the log from the last stored position</td><td>Keep its directories between runs</td></tr>
+      <tr><td>It is not authorised</td><td>Logs <code>AUTHENTICATION_REJECTED</code>, resets and tries again</td><td>Fix the credentials or the authorisation service</td></tr>
+      <tr><td>Its disk is full</td><td>Runs the termination hook and stops. It does not retry.</td><td>Free space and restart it. A supervisor should restart the process.</td></tr>
+      <tr><td>Its own archive disappears, or <code>recording.log</code> cannot be written</td><td>Also stops through the termination hook</td><td>Read the errors first, then restart</td></tr>
+    </tbody>
+  </table>
+  <p>One trap: without a <code>terminationHook</code> that ends the process, the agent stops while the JVM keeps running. The machine looks healthy and nothing is being backed up.</p>
+</section>
+
+<section id="mistakes">
+  <h2>11. Common mistakes</h2>
+  <ul class="tight">
+    <li><b>The cluster never takes snapshots.</b> The backup copies snapshots, it does not make them. With none, a restore replays the whole log. Trigger them on a schedule.</li>
+    <li><b>The disk fills up.</b> The backup never deletes old snapshots or old log segments. Plan the space, and prune old recordings yourself with the archive tools.</li>
+    <li><b>The backup sits in the same rack, or on a member's disk.</b> Then the same accident takes both.</li>
+    <li><b>Treating it as protection from bad data.</b> A wrong command, once committed, is copied like any other. Older snapshots help, the log does not forget.</li>
+    <li><b>Restoring with different service code.</b> The replay must give the same result as before. Restore with the version that was running, then upgrade.</li>
+    <li><b>Setting <code>deleteDirOnStart(true)</code> on the backup.</b> It is handy in tests. In production, every restart throws away <code>recording.log</code> and copies everything again.</li>
+  </ul>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <p class="src">Written from the source code of Aeron 1.54.4: <a href="https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterBackup.java">ClusterBackup</a>, <a href="https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterBackupAgent.java">ClusterBackupAgent</a> and <a href="https://github.com/aeron-io/aeron/blob/master/aeron-cluster/src/main/java/io/aeron/cluster/ClusterTool.java">ClusterTool</a>. The outputs and timings come from test runs of that version on one machine, so expect other numbers on a real network. Aeron is open source, and its trademark belongs to its owner.</p>
+</section>
+
+<ul class="strings" hidden>
+  <li data-s="siteA">Site A: cluster</li>
+  <li data-s="siteB">Site B: backup</li>
+  <li data-s="siteB2">Site B: new cluster</li>
+  <li data-s="gone">destroyed</li>
+  <li data-s="upto">{a} commands</li>
+  <li data-s="nosnap">no snapshot</li>
+  <li data-s="linkup">link up</li>
+  <li data-s="linkdown">link cut</li>
+  <li data-s="i-start">The backup has the snapshot at command 6 and the whole log up to command 9. Nothing would be lost.</li>
+  <li data-s="i-send">3 commands committed. The backup received them through the live log.</li>
+  <li data-s="i-sendcut">3 commands committed. The cluster did not wait for the backup, which is now {a} behind.</li>
+  <li data-s="i-full">The drawing is full. Start over to send more.</li>
+  <li data-s="i-snap">The cluster has a snapshot at command {a}. The backup does not know about it until its next query.</li>
+  <li data-s="i-snapdup">There is already a snapshot at command {a}.</li>
+  <li data-s="i-query">The query found a newer snapshot. The backup copied it: snapshot at command {a}.</li>
+  <li data-s="i-same">The query found nothing new. The latest snapshot is already here, and the log keeps flowing.</li>
+  <li data-s="i-noans">No answer: the link is cut. The backup will keep asking.</li>
+  <li data-s="i-cut">The link is cut. The cluster keeps committing. Send some commands now.</li>
+  <li data-s="i-join">The link is back. The backup queried again and replayed the {a} commands it had missed, from where it stopped. It also copied any new snapshot.</li>
+  <li data-s="i-kill0">Site A is gone. The backup holds every committed command. Now rebuild.</li>
+  <li data-s="i-kill">Site A is gone, and {a} committed commands with it. The backup never received them. Now rebuild.</li>
+  <li data-s="i-build">The new cluster loaded the snapshot at command {a} and replayed {b} commands from the log. It is running at command {c}.</li>
+  <li data-s="i-alive">Site A is still alive. Destroy it first: two live clusters would split the history.</li>
+  <li data-s="i-dead">Site A is gone. Rebuild from the backup, or start over.</li>
+  <li data-s="i-done">The new cluster is running. Start over to try another disaster.</li>
+  <li data-s="simdesc">Site A has {a} commands. The backup at site B has {b}, and its latest snapshot is at command {c}.</li>
+  <li data-s="a-title">Architecture of Cluster Backup</li>
+  <li data-s="a-desc">The backup queries the consensus module of one member, then its archive copies snapshots and the live log from that member's archive.</li>
+  <li data-s="a-member">One cluster member</li>
+  <li data-s="a-others">the other members</li>
+  <li data-s="a-node">Backup node</li>
+  <li data-s="a-cm">Consensus Module</li>
+  <li data-s="a-ar">Archive</li>
+  <li data-s="a-sv">Your service</li>
+  <li data-s="a-nosv">no service here</li>
+  <li data-s="a-1">1 what do you have?</li>
+  <li data-s="a-2">2 members, term, snapshots</li>
+  <li data-s="a-3">3 missing snapshots</li>
+  <li data-s="a-4">4 live log, committed only</li>
+  <li data-s="a-log">updates recording.log</li>
+  <li data-s="f-title">States of Cluster Backup</li>
+  <li data-s="f-none">no new snapshot</li>
+  <li data-s="f-int">interval is up</li>
+  <li data-s="f-cool">cool-down</li>
+  <li data-s="f-err">error, no progress</li>
+  <li data-s="f-live">Step {a} of {b}, {c}:</li>
+  <li data-s="q">Sends a backup query to one member from the shuffled list. No answer within 5 s: it tries the next member.</li>
+  <li data-s="sn">The answer lists the latest snapshot. The backup has none, so its archive copies every part from the member's archive.</li>
+  <li data-s="rec">Asks its own archive to record the channel on which the log will arrive.</li>
+  <li data-s="rep">Asks the member's archive to replay the log to that channel, bounded by the commit position. The replay catches up and then follows the live log.</li>
+  <li data-s="up">Adds the term and the snapshots to recording.log and forces it to disk. From here on, a restore is possible.</li>
+  <li data-s="bk">Follows the live log and counts its position until the next query, one hour later by default.</li>
+  <li data-s="bk0">The interval is up. The live log is still being recorded.</li>
+  <li data-s="q2">Sends the query again. Recording does not stop during the rest of the cycle.</li>
+  <li data-s="sn2">The member has a snapshot at a newer log position. Only that one is copied.</li>
+  <li data-s="rec2">The recording is already running, so there is nothing to do.</li>
+  <li data-s="rep2">The replay is already running too.</li>
+  <li data-s="up4">If the lost member was the leader, a new term has begun, and it is added to recording.log.</li>
+  <li data-s="up2">Adds the new snapshot to recording.log. Restores will now start from it.</li>
+  <li data-s="up3">Nothing new to write. The next query time is set.</li>
+  <li data-s="bk1">The live log stops: the member is gone.</li>
+  <li data-s="rs">Drops every connection, then waits for the cool-down, 30 s by default.</li>
+  <li data-s="q3">Asks another member. The snapshots are already here, so that step is skipped.</li>
+  <li data-s="rec3">Extends the existing log recording instead of starting a new one.</li>
+  <li data-s="rep3">Asks for the log from the position where the old recording stopped. No gap, no duplicate.</li>
+  <li data-s="q4">The source type is LEADER, but the member that answers is a follower. The answer is refused.</li>
+  <li data-s="rs4">Excludes that member and waits the whole cool-down before asking the next one.</li>
+  <li data-s="q5">This time the leader answers, and the cycle goes on as usual.</li>
+  <li data-s="c-out">Replay at most {a} messages, about {b}. Lose about {c} messages.</li>
+  <li data-s="c-bad">Enter positive numbers.</li>
+  <li data-s="u-s">{a} s</li>
+  <li data-s="u-m">{a} min</li>
+  <li data-s="u-h">{a} h</li>
+</ul>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function pressed(group, btn) { group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b === btn); }); }
+  var NS = 'http://www.w3.org/2000/svg', INK = '#2d3142', MUTED = '#4f5d75', HOT = '#bf4520', TINT = '#fbece7', SOFT = '#bfc0c0';
+  function say(key, a, b, c) {
+    var v = { a: a, b: b, c: c };
+    return document.querySelector('.strings [data-s="' + key + '"]').textContent.replace(/\{([abc])\}/g, function (_, k) { return v[k]; });
+  }
+  function draw(host, w, h, title, desc) {
+    host.textContent = '';
+    var s = document.createElementNS(NS, 'svg'), id = host.id;
+    s.setAttribute('viewBox', '0 0 ' + w + ' ' + h); s.setAttribute('role', 'img'); s.setAttribute('aria-labelledby', id + '-t ' + id + '-d');
+    s.innerHTML = '<title id="' + id + '-t"></title><desc id="' + id + '-d"></desc><defs>' + [['m', MUTED], ['h', HOT]].map(function (m) {
+      return '<marker id="' + id + '-' + m[0] + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="' + m[1] + '"/></marker>'; }).join('') + '</defs>';
+    s.firstChild.textContent = title; s.childNodes[1].textContent = desc; host.appendChild(s); return s;
+  }
+  function shape(s, tag, at) { var e = document.createElementNS(NS, tag); Object.keys(at).forEach(function (k) { e.setAttribute(k, at[k]); }); s.appendChild(e); return e; }
+  function label(s, x, y, str, o) {
+    o = o || {}; var e = shape(s, 'text', { x: x, y: y, 'text-anchor': o.anchor || 'middle', 'font-size': o.size || 13, 'font-weight': o.bold ? 600 : 400, fill: o.fill || INK, 'font-family': o.mono ? 'Geist Mono,monospace' : 'Geist,sans-serif' });
+    e.textContent = str; return e;
+  }
+  function arrow(s, d, hot, dash) { shape(s, 'path', { d: d, fill: 'none', stroke: hot ? HOT : MUTED, 'stroke-width': 1.4, 'marker-end': 'url(#' + s.parentNode.id + (hot ? '-h)' : '-m)'), 'stroke-dasharray': dash ? '5 4' : 'none' }); }
+  function box(s, x, y, w, h, o) { o = o || {}; return shape(s, 'rect', { x: x, y: y, width: w, height: h, rx: o.r == null ? 6 : o.r, fill: o.fill || '#fff', stroke: o.stroke || INK, 'stroke-width': o.sw || 1.2, 'stroke-dasharray': o.dash ? '5 4' : 'none' }); }
+
+  // Fig 1: numbers of commands; snapshots are positions in the log
+  var MAX = 30, st, msg;
+  function start() { st = { a: 9, sa: [6], b: 9, sb: [6], link: true, dead: false, built: false, lost: 0 }; msg = ['i-start']; }
+  function last(l) { return l[l.length - 1]; }
+  function act(k) {
+    if (k === 'reset') { start(); return; }
+    if (st.built) { msg = ['i-done']; return; }
+    if (st.dead && k !== 'build') { msg = ['i-dead']; return; }
+    if (k === 'send') {
+      if (st.a >= MAX) { msg = ['i-full']; return; }
+      st.a += 3; if (st.link) st.b = st.a;
+      msg = st.link ? ['i-send'] : ['i-sendcut', st.a - st.b];
+    } else if (k === 'snap') {
+      if (last(st.sa) === st.a) msg = ['i-snapdup', st.a]; else { st.sa.push(st.a); msg = ['i-snap', st.a]; }
+    } else if (k === 'query') {
+      if (!st.link) msg = ['i-noans'];
+      else if (last(st.sb) === last(st.sa)) msg = ['i-same'];
+      else { st.sb.push(last(st.sa)); msg = ['i-query', last(st.sa)]; }
+    } else if (k === 'link') {
+      st.link = !st.link;
+      if (!st.link) msg = ['i-cut'];
+      else { var d = st.a - st.b; st.b = st.a; if (last(st.sb) !== last(st.sa)) st.sb.push(last(st.sa)); msg = ['i-join', d]; }
+    } else if (k === 'kill') {
+      st.dead = true; st.lost = st.a - st.b; msg = st.lost ? ['i-kill', st.lost] : ['i-kill0'];
+    } else if (k === 'build') {
+      if (!st.dead) { msg = ['i-alive']; return; }
+      st.built = true; msg = ['i-build', last(st.sb), st.b - last(st.sb), st.b];
+    }
+  }
+  function sim() {
+    var s = draw($('sim'), 820, 300, say('siteA') + ', ' + say('siteB'), say('simdesc', st.a, st.b, last(st.sb)));
+    var row = function (y, name, n, snaps, dead, hot) {
+      box(s, 12, y, 796, 112, { fill: dead ? '#f3f3f1' : hot ? TINT : '#fff', stroke: dead ? SOFT : hot ? HOT : INK, dash: dead });
+      label(s, 28, y + 24, name, { anchor: 'start', bold: 1, size: 15, fill: dead ? MUTED : INK });
+      label(s, 792, y + 24, dead ? say('gone') : say('upto', n), { anchor: 'end', mono: 1, size: 12.5, fill: dead ? HOT : MUTED });
+      for (var i = 1; i <= Math.max(n, st.a); i++) {
+        var x = 28 + (i - 1) * 25.4, miss = i > n;
+        box(s, x, y + 40, 21, 24, { r: 3, fill: miss ? 'none' : dead ? '#e6e6e3' : i <= last(snaps) ? '#e9ecf1' : '#fff', stroke: miss ? HOT : dead ? SOFT : INK, dash: miss, sw: 1 });
+        label(s, x + 10.5, y + 56, String(i), { mono: 1, size: 10.5, fill: miss ? HOT : dead ? MUTED : INK });
+      }
+      snaps.forEach(function (p) {
+        var x = 28 + (p - 1) * 25.4 + 21;
+        shape(s, 'path', { d: 'M' + x + ' ' + (y + 66) + ' V' + (y + 80), stroke: dead ? SOFT : INK, 'stroke-width': 1.2 });
+        shape(s, 'circle', { cx: x, cy: y + 90, r: 10, fill: dead ? '#e6e6e3' : INK, stroke: 'none' });
+        label(s, x, y + 94, 'S', { bold: 1, size: 11.5, fill: dead ? MUTED : '#fff' });
+      });
+    };
+    row(12, say('siteA'), st.a, st.sa, st.dead);
+    row(176, say(st.built ? 'siteB2' : 'siteB'), st.b, st.sb, false, st.built);
+    if (!st.dead) {
+      if (st.link) arrow(s, 'M410 126 V174'); else { shape(s, 'path', { d: 'M410 126 V140 M410 160 V174', stroke: HOT, 'stroke-width': 1.6 }); shape(s, 'path', { d: 'M404 144 L416 156 M416 144 L404 156', stroke: HOT, 'stroke-width': 2 }); }
+      label(s, 428, 154, say(st.link ? 'linkup' : 'linkdown'), { anchor: 'start', size: 12.5, fill: st.link ? MUTED : HOT });
+    }
+    $('simlive').textContent = say.apply(null, msg);
+    document.querySelector('[data-a=link]').setAttribute('aria-pressed', !st.link);
+  }
+  document.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { act(b.dataset.a); sim(); }); });
+
+  // Fig 2
+  function arch() {
+    var s = draw($('arch'), 820, 330, say('a-title'), say('a-desc'));
+    box(s, 30, 30, 262, 262, { stroke: SOFT, dash: 1 }); box(s, 21, 21, 262, 262, { stroke: SOFT, dash: 1 }); box(s, 12, 12, 262, 262);
+    label(s, 28, 36, say('a-member'), { anchor: 'start', bold: 1, size: 14.5 }); label(s, 30, 312, say('a-others'), { anchor: 'start', size: 12.5, fill: MUTED });
+    box(s, 546, 12, 262, 262, { stroke: HOT, fill: TINT }); label(s, 562, 36, say('a-node'), { anchor: 'start', bold: 1, size: 14.5 });
+    [[54, 'a-cm'], [126, 'a-ar'], [208, 'a-sv']].forEach(function (r) { box(s, 28, r[0], 230, r[1] === 'a-ar' ? 66 : 50); label(s, 143, r[0] + (r[1] === 'a-ar' ? 38 : 30), say(r[1]), { bold: 1 }); });
+    box(s, 562, 54, 230, 50, { stroke: HOT, sw: 1.8 }); label(s, 677, 76, 'ClusterBackup', { bold: 1 }); label(s, 677, 94, say('a-log'), { size: 11.5, fill: MUTED });
+    box(s, 562, 126, 230, 66); label(s, 677, 164, say('a-ar'), { bold: 1 });
+    box(s, 562, 208, 230, 50, { stroke: SOFT, dash: 1, fill: 'none' }); label(s, 677, 238, say('a-nosv'), { fill: MUTED });
+    [[66, 0, 'a-1'], [92, 1, 'a-2'], [146, 1, 'a-3'], [176, 1, 'a-4']].forEach(function (r) {
+      arrow(s, r[1] ? 'M258 ' + r[0] + ' H560' : 'M562 ' + r[0] + ' H260', r[0] > 100);
+      var t = label(s, 410, r[0] - 5, say(r[2]), { size: 12.5, fill: r[0] > 100 ? HOT : MUTED });
+    });
+  }
+
+  // Fig 3
+  var AT = { BACKUP_QUERY: [20, 50], SNAPSHOT_RETRIEVE: [315, 50], LIVE_LOG_RECORD: [610, 50], LIVE_LOG_REPLAY: [610, 250], UPDATE_RECORDING_LOG: [315, 250], BACKING_UP: [20, 250], RESET_BACKUP: [315, 150] };
+  var Q = 'BACKUP_QUERY', N = 'SNAPSHOT_RETRIEVE', R = 'LIVE_LOG_RECORD', P = 'LIVE_LOG_REPLAY', U = 'UPDATE_RECORDING_LOG', K = 'BACKING_UP', X = 'RESET_BACKUP';
+  var CASES = {
+    first: [[Q, 'q'], [N, 'sn'], [R, 'rec'], [P, 'rep'], [U, 'up'], [K, 'bk']],
+    same: [[K, 'bk0'], [Q, 'q2'], [R, 'rec2'], [P, 'rep2'], [U, 'up3'], [K, 'bk']],
+    fresh: [[K, 'bk0'], [Q, 'q2'], [N, 'sn2'], [R, 'rec2'], [P, 'rep2'], [U, 'up2'], [K, 'bk']],
+    lost: [[K, 'bk1'], [X, 'rs'], [Q, 'q3'], [R, 'rec3'], [P, 'rep3'], [U, 'up4'], [K, 'bk']],
+    wrong: [[Q, 'q4'], [X, 'rs4'], [Q, 'q5'], [N, 'sn']]
+  }, which = 'first', at = 0;
+  function fsm() {
+    var path = CASES[which], s = draw($('fsm'), 820, 312, say('f-title'), path.map(function (p) { return p[0] + ': ' + say(p[1]); }).join(' '));
+    var on = function (a, b) { for (var i = 0; i < at; i++) if (path[i][0] === a && path[i + 1][0] === b) return true; return false; };
+    arrow(s, 'M210 73 H313', on(Q, N)); arrow(s, 'M505 73 H608', on(N, R));
+    arrow(s, 'M115 50 V24 H705 V48', on(Q, R)); arrow(s, 'M705 96 V248', on(R, P));
+    arrow(s, 'M610 273 H507', on(P, U)); arrow(s, 'M315 273 H212', on(U, K));
+    arrow(s, 'M56 250 V98', on(K, Q)); arrow(s, 'M315 173 H150 V98', on(X, Q));
+    arrow(s, 'M690 173 H507', on(K, X) || on(Q, X), true);
+    label(s, 410, 17, say('f-none'), { size: 12, fill: MUTED }); label(s, 66, 222, say('f-int'), { anchor: 'start', size: 12, fill: MUTED });
+    label(s, 232, 165, say('f-cool'), { size: 12, fill: MUTED }); label(s, 600, 165, say('f-err'), { size: 12, fill: MUTED });
+    Object.keys(AT).forEach(function (k) {
+      var p = AT[k], cur = path[at][0] === k, seen = path.slice(0, at).some(function (x) { return x[0] === k; });
+      box(s, p[0], p[1], 190, 46, { fill: cur ? HOT : seen ? TINT : '#fff', stroke: cur || seen ? HOT : INK });
+      label(s, p[0] + 95, p[1] + 28, k, { mono: 1, size: 12.5, bold: cur, fill: cur ? '#fff' : INK });
+    });
+    $('fsmlive').textContent = say('f-live', at + 1, path.length, path[at][0]) + ' ' + say(path[at][1]);
+    $('prev').disabled = at === 0; $('next').disabled = at === path.length - 1;
+    pressed($('cases'), document.querySelector('[data-c=' + which + ']'));
+  }
+  $('cases').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { which = b.dataset.c; at = 0; fsm(); } });
+  $('prev').addEventListener('click', function () { if (at) at--; fsm(); });
+  $('next').addEventListener('click', function () { if (at < CASES[which].length - 1) at++; fsm(); });
+
+  // Fig 4
+  function calc() {
+    var v = ['cS', 'cQ', 'cR', 'cV', 'cL'].map(function (i) { return $(i).value === '' ? NaN : +$(i).value; }), vi = document.documentElement.lang === 'vi';
+    var num = function (x) { return x.toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: x < 10 ? 1 : 0 }); };
+    if (!v.every(function (x) { return x >= 0; }) || !v[0] || !v[2] || !v[3]) { $('calclive').textContent = say('c-bad'); return; }
+    var n = v[2] * (v[0] + v[1]) * 60, t = n / v[3];
+    $('calclive').textContent = say('c-out', num(n), t < 120 ? say('u-s', num(t)) : t < 7200 ? say('u-m', num(t / 60)) : say('u-h', num(t / 3600)), num(v[2] * v[4] / 1000));
+  }
+  document.querySelector('.calc').addEventListener('input', calc);
+
+  function all() { sim(); arch(); fsm(); calc(); }
+  start(); all();
+  // text written by this script follows the EN | VI switch
+  new MutationObserver(all).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
