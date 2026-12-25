@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance Limits of Aeron Cluster: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (window.renderMathInElement) renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed;background:transparent;color:var(--ink)}
+#readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+
+.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:16px}
+.node{border:1px solid var(--rule-solid);border-radius:8px;padding:14px;background:#fff}
+.node.leader{border-color:var(--accent);background:var(--accent-tint)}
+.node.down{opacity:.45;border-style:dashed}
+.node h3{margin:0 0 2px;font-family:var(--serif);font-weight:400;font-size:22px}
+.role{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.log{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0;min-height:30px}
+.ent{font-family:var(--mono);font-size:11px;min-width:34px;padding:3px 5px;border:1px solid var(--ink);border-radius:4px;text-align:center;background:#fff}
+.ent.c{background:var(--ink);color:var(--paper)}
+.ent.u{border-style:dashed;color:var(--muted)}
+.state{font-family:var(--mono);font-size:12px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat p{font-size:14px;color:var(--muted);margin:6px 0 0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:860px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{white-space:nowrap}
+ul.tight,ol.toc{padding-left:22px;max-width:68ch}ul.tight li,ol.toc li{margin:6px 0}
+.src{font-size:14px;color:var(--muted)}
+
+@media (max-width:860px){.controls,.cards,.nodes{grid-template-columns:1fr}.page{padding:32px 16px 72px}table.ops td:first-child{white-space:normal}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+figure.card + p, figure.card + [hidden] + p{margin-top:20px}
+.cell{display:inline-block;width:26px;height:26px;margin:2px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;font:600 10px var(--mono);text-align:center;line-height:24px}
+.cell.w{background:var(--paper-2);border-color:var(--ink)}
+.cell.s{background:rgba(46,90,168,.18);border-color:var(--link)}
+.cell.r{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cell.lost{background:#fff;border:1px dashed var(--accent);color:var(--accent)}
+.cell.pad{background:var(--paper-2);border:1px dotted var(--soft);color:var(--soft)}
+.cell.nak{background:var(--accent-tint);border-color:var(--accent)}
+.cell.cur{outline:2px solid var(--accent)}
+button.cell{cursor:pointer;padding:0}
+.term{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.term .lbl{font-family:var(--mono);font-size:11px;color:var(--soft);width:96px}
+.bar{position:relative;height:30px;margin:14px 16px;background:var(--paper-2);border-radius:4px}
+.bar i{position:absolute;top:0;bottom:0;left:0;border-radius:4px}
+.lane{margin:6px 16px 0;font-family:var(--mono);font-size:11px;color:var(--muted)}
+label.f{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12px;font-weight:600;margin:0 0 12px}
+select,input[type=text]{min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff;max-width:100%}
+select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.uri{font-family:var(--mono);font-size:14px;word-break:break-all;padding:14px 16px;background:var(--ink);color:var(--paper);border-radius:6px;margin:0 0 12px}
+
+
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.steps{list-style:none;margin:16px 0 0;padding:0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden;counter-reset:s}
+.steps li{counter-increment:s;padding:12px 16px 12px 52px;position:relative;border-bottom:1px solid var(--rule);cursor:pointer;color:var(--muted)}
+.steps li:last-child{border-bottom:0}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:13px;font:600 12px/20px var(--mono);width:24px;text-align:center;color:var(--soft)}
+.steps li.cur{background:var(--accent-tint);color:var(--ink)}
+.steps li.cur::before{color:var(--accent)}
+.stepbar{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+svg .hot rect{stroke:#bf4520;stroke-width:2;fill:#fbf1ed}
+svg path.hot{stroke:#bf4520;stroke-width:2}
+.table-scroll{overflow-x:auto}
+.num{font-family:var(--mono)}
+.panel label.f input[type=range]{accent-color:var(--accent);min-height:28px}
+.panel .msg{margin:0 0 10px;min-height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.chip{font:600 11px var(--mono);padding:6px 8px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;color:var(--muted)}
+.chip.seen{border-color:var(--ink);color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+table.ops td.v{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+p code,li code,td code,.live{overflow-wrap:anywhere}
+.stepbar + p, .stepbar + [hidden] + p{margin-top:20px}
+ol.steps + p{margin-top:20px}
+tr.off td{opacity:.4}tr.pick td{background:var(--accent-tint)}
+.ops caption{text-align:left;padding:10px 14px;font-size:13px;color:var(--muted)}
+
+.f{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12px;font-weight:600;margin:0 0 12px}
+input[type=number]{min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff;max-width:100%;width:100%}
+input[type=range]{accent-color:var(--accent);min-height:28px;width:100%}
+.widget{margin:20px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.widget .q{font-weight:600;margin:0 0 12px}.widget .row{margin:0}
+.widget .ans{margin:14px 0 0;padding:12px 14px;border-left:2px solid var(--accent);background:var(--accent-tint);max-width:none}
+.widget .btn{text-align:left;padding:8px 14px}
+.btn.on{background:var(--ink);color:var(--paper)}.btn.ok{border-color:#2f7d4f;background:#eaf5ee;color:var(--ink)}.btn.no{border-color:var(--accent);background:var(--accent-tint);color:var(--ink)}
+.live.block{display:block;margin:12px 0 0;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.controls{margin-bottom:24px}.controls>div{min-width:0}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Main Aeron Docs · 32 of 39 · Aeron 1.54.4</div>
+  <h1>Performance Limits of Aeron Cluster</h1>
+  <p class="lede">Before you tune anything, compute what is possible. The time per message sets the highest throughput. The network sets the lowest latency.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=cluster">#cluster</a><a href="../../../../index.html#tag=performance">#performance</a><a href="../../../../index.html#tag=little%27s%20law">#little's law</a></nav>
+</header>
+
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#little">Throughput: one at a time</a></li>
+    <li><a href="#queue">The queue comes before the limit</a></li>
+    <li><a href="#net">Latency: count the trips</a></li>
+    <li><a href="#first">What to improve first</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</section>
+
+<section id="little">
+  <h2>1. Throughput: one at a time</h2>
+  <p>Little's law connects three averages of any stable system: the number of items inside, the arrival rate, and the time each one stays.</p>
+  <p>$$L = \lambda W$$</p>
+  <p>Your service handles one message at a time, so $L$ is at most 1. With $W$ as the time per message, the highest rate is:</p>
+  <p>$$\lambda_{\max} = \frac{1}{W}$$</p>
+  <p>At 50 µs per message that is 20,000 messages per second. More cores do not help. Only less work per message does.</p>
+</section>
+
+<section id="queue">
+  <h2>2. The queue comes before the limit</h2>
+  <p>Requests do not arrive evenly. If they come at random and each takes the same time $W$, then at a load of $\rho = \lambda W$ the average wait in the queue is:</p>
+  <p>$$W_q = \frac{\rho}{2(1-\rho)}\,W$$</p>
+  <div class="controls">
+    <div class="panel">
+      <div class="f"><label for="pw">Time per message</label><select id="pw"><option value="0.5">0.5 µs</option><option value="5">5 µs</option><option value="50" selected>50 µs</option><option value="600">600 µs</option></select></div>
+      <div class="f"><label for="pl">Load, percent of the limit</label><input id="pl" type="range" min="10" max="99" value="50"></div>
+    </div>
+    <div class="panel"><span class="live block" id="po" aria-live="polite"></span></div>
+  </div>
+  <div id="pm" hidden>
+    <p data-m="m">Limit: {m} messages per second</p>
+    <p data-m="l">At {p}% load: {l} per second</p>
+    <p data-m="w">Average wait in the queue: {w} µs</p>
+  </div>
+  <p>At 50% load the wait is half a message. At 95% it is almost ten. So plan for about half of the limit and keep the rest for bursts.</p>
+</section>
+
+<section id="net">
+  <h2>3. Latency: count the trips</h2>
+  <p>Let one RTT be the network round trip between two machines, assumed equal everywhere.</p>
+  <div class="table-scroll" tabindex="0" role="group" aria-label="Table"><table class="ops">
+    <thead><tr><th>Step</th><th>Trips so far</th></tr></thead>
+    <tbody>
+      <tr><td>Request reaches the leader</td><td>0.5 RTT</td></tr>
+      <tr><td>Log entry reaches a follower</td><td>1 RTT</td></tr>
+      <tr><td>Confirmation is back, message is committed</td><td>1.5 RTT</td></tr>
+      <tr><td>Answer reaches the client</td><td>2 RTT</td></tr>
+    </tbody>
+  </table></div>
+  <p>$$T_{\min} = 2 \cdot \text{RTT} + W$$</p>
+  <div class="controls">
+    <div class="panel">
+      <div class="f"><label for="rt">Where are the nodes?</label><select id="rt"><option value="20">Same rack, 20 µs</option><option value="500" selected>Same region, 500 µs</option><option value="2000">Nearby cities, 2 ms</option><option value="60000">Across a continent, 60 ms</option></select></div>
+      <div class="f"><label for="rl">Time per message</label><select id="rl"><option value="1">1 µs</option><option value="50" selected>50 µs</option><option value="1000">1 ms</option></select></div>
+    </div>
+    <div class="panel"><span class="live block" id="ro" aria-live="polite"></span></div>
+  </div>
+  <div id="rm" hidden>
+    <p data-m="t">Best case: {t} ms</p>
+    <p data-m="n">Of that, network: {p}%</p>
+  </div>
+  <p>The round trip times in the list are typical sizes, not measurements. Measure your own with a tool such as <code>sockperf</code>.</p>
+  <p>Note that latency does not limit throughput: many messages travel at the same time, and one confirmation covers a whole batch.</p>
+</section>
+
+<section id="first">
+  <h2>4. What to improve first</h2>
+  <div class="widget pick">
+    <p class="q">What is your problem?</p>
+    <div class="row"><button class="btn" type="button">Not enough throughput</button><button class="btn" type="button">The average is too slow</button><button class="btn" type="button">The average is fine, the 99th percentile is bad</button></div>
+    <p class="ans">Cut the time per message: cheaper decoding, better data structures, no garbage. If that is not enough, think about sharding.</p><p class="ans">Bring the nodes closer together, and use a busy-spin idle strategy on its own core.</p><p class="ans">Look for pauses: garbage collection, long commands, slow disks, or other programs on the same cores. In our shared lab the median was 221 µs and p99 4.2 ms, a typical picture of this kind.</p>
+  </div>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <p class="src">Topic list follows <a href="https://aeron.io/docs/aeron-cluster/performance-limits/">Performance Limits</a> on aeron.io. The explanations, code and numbers here are our own, checked against the Aeron 1.54.4 source and lab runs.</p>
+</section>
+
+</main>
+<script>
+// step-by-step figures: the current step lights up the parts named in its data-on
+(function () {
+  document.querySelectorAll('ol.steps').forEach(function (ol) {
+    var li = ol.children, cur = 0, box = ol.previousElementSibling.previousElementSibling;
+    function go(i) {
+      cur = Math.max(0, Math.min(li.length - 1, i));
+      var on = li[cur].dataset.on.split(' ');
+      for (var k = 0; k < li.length; k++) { li[k].classList.toggle('cur', k === cur); }
+      box.querySelectorAll('[data-n]').forEach(function (e) { e.classList.toggle('hot', on.indexOf(e.getAttribute('data-n')) >= 0); });
+      document.getElementById(ol.id + '-n').textContent = (cur + 1) + ' / ' + li.length;
+      document.querySelectorAll('[data-step="' + ol.id + '"]').forEach(function (b) { b.disabled = +b.dataset.d < 0 ? cur === 0 : cur === li.length - 1; });
+    }
+    Array.prototype.forEach.call(li, function (e, i) { e.addEventListener('click', function () { go(i); }); });
+    document.querySelectorAll('[data-step="' + ol.id + '"]').forEach(function (b) { b.addEventListener('click', function () { go(cur + +b.dataset.d); }); });
+    go(0);
+  });
+})();
+
+// text for the labs lives in hidden, translatable blocks; {name} is filled in here
+function say(box, key, vars) {
+  return document.querySelector('#' + box + ' [data-m="' + key + '"]').textContent.replace(/\{(\w+)\}/g, function (_, k) { return vars[k]; });
+}
+function onLang(box, fn) { new MutationObserver(fn).observe(document.getElementById(box), { childList: true, subtree: true, characterData: true }); }
+function $(id) { return document.getElementById(id); }
+function n(x) { return Number(x).toLocaleString('en-US'); }
+
+
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var a = q.querySelector('.ans');
+  q.querySelectorAll('.btn').forEach(function (b) { b.addEventListener('click', function () {
+    q.querySelectorAll('.btn').forEach(function (x) { x.classList.remove('ok', 'no'); });
+    b.classList.add(b.hasAttribute('data-ok') ? 'ok' : 'no'); a.hidden = false; }); });
+});
+document.querySelectorAll('.pick').forEach(function (q) {
+  var b = q.querySelectorAll('.btn'), p = q.querySelectorAll('.ans');
+  function go(i) { b.forEach(function (x, k) { x.classList.toggle('on', k === i); x.setAttribute('aria-pressed', k === i); p[k].hidden = k !== i; }); }
+  b.forEach(function (x, i) { x.addEventListener('click', function () { go(i); }); }); go(0);
+});
+(function () {
+  function go() {
+    var w = +$('pw').value, p = +$('pl').value, m = 1e6 / w, r = p / 100;
+    $('po').textContent = [say('pm', 'm', { m: n(Math.round(m)) }), say('pm', 'l', { p: p, l: n(Math.round(m * r)) }), say('pm', 'w', { w: n(Math.round(r / (2 * (1 - r)) * w * 10) / 10) })].join('\n');
+  }
+  ['pw', 'pl'].forEach(function (i) { $(i).addEventListener('input', go); }); onLang('pm', go); go();
+})();
+(function () {
+  function go() { var r = +$('rt').value, w = +$('rl').value, t = 2 * r + w; $('ro').textContent = say('rm', 't', { t: n(t / 1000) }) + '\n' + say('rm', 'n', { p: Math.round(200 * r / t) }); }
+  ['rt', 'rl'].forEach(function (i) { $(i).addEventListener('change', go); }); onLang('rm', go); go();
+})();
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
