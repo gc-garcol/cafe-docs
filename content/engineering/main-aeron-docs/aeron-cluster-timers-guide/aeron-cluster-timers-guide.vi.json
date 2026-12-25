@@ -1,0 +1,194 @@
+{
+ "@title": {
+  "en": "Aeron Cluster Timers: a visual guide",
+  "vi": "Timer trong Aeron Cluster"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1ijk6im15": {
+  "en": "Main Aeron Docs · 28 of 39 · Aeron 1.54.4",
+  "vi": "Main Aeron Docs · 28 / 39 · Aeron 1.54.4"
+ },
+ "1hzrrbuk": {
+  "en": "Aeron Cluster Timers",
+  "vi": "Timer trong Aeron Cluster"
+ },
+ "vgteff50": {
+  "en": "\"Release the seat after five minutes\" sounds simple. But three nodes have three clocks. In a cluster, only the leader's clock counts, and the timer arrives as a message in the log.",
+  "vi": "\"Nhả ghế sau năm phút\" nghe thì đơn giản. Nhưng ba node có ba đồng hồ. Trong cluster, chỉ đồng hồ của leader được tính, và timer đến dưới dạng một message trong log."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "1qnj50qb": {
+  "en": "<a href=\"#api\">Three calls</a>",
+  "vi": "<a href=\"#api\">Ba lời gọi</a>"
+ },
+ "n1vkozc": {
+  "en": "<a href=\"#how\">How it fires</a>",
+  "vi": "<a href=\"#how\">Timer kích hoạt thế nào</a>"
+ },
+ "1act067f": {
+  "en": "<a href=\"#race\">The cancel race</a>",
+  "vi": "<a href=\"#race\">Cuộc đua khi huỷ</a>"
+ },
+ "o2lg4fg": {
+  "en": "<a href=\"#id\">Do not reuse ids</a>",
+  "vi": "<a href=\"#id\">Đừng dùng lại id</a>"
+ },
+ "9t1avfk": {
+  "en": "<a href=\"#snap\">Timers and snapshots</a>",
+  "vi": "<a href=\"#snap\">Timer và snapshot</a>"
+ },
+ "6y39b610": {
+  "en": "<a href=\"#self\">\"As soon as possible\" is not a timer</a>",
+  "vi": "<a href=\"#self\">\"Càng sớm càng tốt\" thì không phải timer</a>"
+ },
+ "195ydw17": {
+  "en": "<a href=\"#sources\">Sources</a>",
+  "vi": "<a href=\"#sources\">Nguồn tham khảo</a>"
+ },
+ "116x3yze": {
+  "en": "1. Three calls",
+  "vi": "1. Ba lời gọi"
+ },
+ "1a7g2ky87": {
+  "en": "The deadline is a cluster time, in milliseconds by default. Build it from the <code>timestamp</code> you were given. Timers may only be set in <code>onSessionOpen</code>, <code>onSessionMessage</code>, <code>onSessionClose</code> and <code>onTimerEvent</code>. In <code>onStart</code> you get an exception: <code>sending messages or scheduling timers is not allowed from onStart</code>.",
+  "vi": "Deadline là thời gian của cluster, mặc định tính bằng mili giây. Hãy tính từ <code>timestamp</code> bạn được truyền vào. Chỉ được đặt timer trong <code>onSessionOpen</code>, <code>onSessionMessage</code>, <code>onSessionClose</code> và <code>onTimerEvent</code>. Trong <code>onStart</code> bạn sẽ gặp exception: <code>sending messages or scheduling timers is not allowed from onStart</code>."
+ },
+ "1az6cmdf": {
+  "en": "2. How it fires",
+  "vi": "2. Timer kích hoạt thế nào"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1c742irp": {
+  "en": "From deadline to callback",
+  "vi": "Từ deadline tới callback"
+ },
+ "16yrlrqy": {
+  "en": "only the leader looks at its clock",
+  "vi": "chỉ leader xem đồng hồ"
+ },
+ "1t5jxvs8": {
+  "en": "Previous",
+  "vi": "Bước trước"
+ },
+ "1padbm04": {
+  "en": "Next",
+  "vi": "Bước tiếp"
+ },
+ "1h633t71p": {
+  "en": "The request goes to the consensus module on the same machine.",
+  "vi": "Yêu cầu đi tới consensus module trên cùng máy."
+ },
+ "1kxsllq1w": {
+  "en": "The leader checks its wheel in every cycle. The deadline has passed.",
+  "vi": "Leader kiểm tra bánh xe timer trong mỗi chu kỳ. Deadline đã qua."
+ },
+ "14jlbpz28": {
+  "en": "It appends a timer event to the log, behind the messages that are already there.",
+  "vi": "Leader ghi thêm một timer event vào log, sau các message đã có sẵn."
+ },
+ "q8tgs53c": {
+  "en": "After the commit, each node gets the event at the same place in the order. During a replay it comes at that place again.",
+  "vi": "Sau khi commit, mỗi node nhận event ở cùng một chỗ trong thứ tự. Khi phát lại, event cũng xuất hiện đúng chỗ đó."
+ },
+ "vx3nqe6a": {
+  "en": "So a timer is never early, but it can be late: by the work ahead of it in the log, or by an election. Do not use one to close a sale at exactly 20:00:00.000. Compare the <code>timestamp</code> of each request with the closing time instead.",
+  "vi": "Vì vậy timer không bao giờ sớm nhưng có thể trễ: do các việc xếp trước trong log, hoặc do bầu cử. Đừng dùng timer để đóng bán vé đúng 20:00:00.000. Hãy so <code>timestamp</code> của từng yêu cầu với giờ đóng bán."
+ },
+ "1qe6lr8i": {
+  "en": "3. The cancel race",
+  "vi": "3. Cuộc đua khi huỷ"
+ },
+ "16kgukz67": {
+  "en": "Ann pays at the last moment and you cancel the timer. But the timer event may already be in the log, right behind the payment. <code>cancelTimer</code> returned <code>true</code>, which only means that the request was sent. The callback still comes.",
+  "vi": "Ann thanh toán vào phút chót và bạn huỷ timer. Nhưng timer event có thể đã nằm trong log, ngay sau lệnh thanh toán. <code>cancelTimer</code> trả về <code>true</code> chỉ có nghĩa là yêu cầu đã được gửi. Callback vẫn tới."
+ },
+ "1vl06cvj": {
+  "en": "4. Do not reuse ids",
+  "vi": "4. Đừng dùng lại id"
+ },
+ "1e2klv4n": {
+  "en": "Suppose the id is the seat number. Ann's hold on seat 12 ends when she cancels, and Bob takes the seat at once. If Ann's old timer still fires, whose hold does it end?",
+  "vi": "Giả sử id là số ghế. Ann huỷ giữ ghế 12, và Bob lấy ghế ngay. Nếu timer cũ của Ann vẫn kích hoạt thì nó kết thúc lượt giữ của ai?"
+ },
+ "187ml5n7": {
+  "en": "Seat 12",
+  "vi": "Ghế 12"
+ },
+ "s40s4b8": {
+  "en": "Timer id",
+  "vi": "Id của timer"
+ },
+ "1celarka": {
+  "en": "Next event",
+  "vi": "Sự kiện tiếp"
+ },
+ "ootbe75": {
+  "en": "Again",
+  "vi": "Lại từ đầu"
+ },
+ "1m6ajl1g": {
+  "en": "Seat 12 is free.",
+  "vi": "Ghế 12 đang trống."
+ },
+ "1jy8x8w10": {
+  "en": "Ann holds seat 12. Timer {a} is set.",
+  "vi": "Ann giữ ghế 12. Đặt timer {a}."
+ },
+ "1a7zg5d28": {
+  "en": "Ann cancels. Timer {a} should be cancelled, but its event is already in the log.",
+  "vi": "Ann huỷ. Timer {a} đáng lẽ bị huỷ, nhưng event của nó đã nằm trong log."
+ },
+ "1omisb710": {
+  "en": "Bob holds seat 12. Timer {b} is set.",
+  "vi": "Bob giữ ghế 12. Đặt timer {b}."
+ },
+ "4hb9xq3k": {
+  "en": "The old event for id 12 arrives. The service finds a hold with id 12, Bob's, and releases it. Bob loses his seat after a second.",
+  "vi": "Event cũ của id 12 tới. Service tìm thấy lượt giữ có id 12, là của Bob, và nhả ghế. Bob mất ghế chỉ sau một giây."
+ },
+ "12v4s6p2u": {
+  "en": "The old event for id 501 arrives. There is no hold 501 any more, so it is ignored. Bob keeps his seat.",
+  "vi": "Event cũ của id 501 tới. Không còn lượt giữ 501 nên bị bỏ qua. Bob vẫn giữ được ghế."
+ },
+ "2bvqd66g": {
+  "en": "Take ids from a counter that is part of your state and of your snapshot. If several services share the cluster, reserve the top bits of the <code>long</code> for the kind of timer. <code>Long.MAX_VALUE</code> is not allowed, either as an id or as a deadline.",
+  "vi": "Lấy id từ một bộ đếm nằm trong trạng thái và trong snapshot. Nếu nhiều service dùng chung cluster, hãy dành các bit cao của <code>long</code> cho loại timer. Không được dùng <code>Long.MAX_VALUE</code> làm id hay deadline."
+ },
+ "16ajhqcn": {
+  "en": "5. Timers and snapshots",
+  "vi": "5. Timer và snapshot"
+ },
+ "jv51so57": {
+  "en": "Active timers are saved in the cluster's own snapshot, always. If you leave holds out of <b>your</b> snapshot, their timers will still fire after a restart. The null check above covers that too.",
+  "vi": "Timer đang hoạt động luôn được lưu trong snapshot của chính cluster. Nếu bạn không đưa các lượt giữ vào snapshot <b>của mình</b>, timer của chúng vẫn kích hoạt sau khi khởi động lại. Phép kiểm tra null ở trên cũng xử lý được trường hợp này."
+ },
+ "wxyb2413": {
+  "en": "6. \"As soon as possible\" is not a timer",
+  "vi": "6. \"Càng sớm càng tốt\" thì không phải timer"
+ },
+ "1mo2k0y5y": {
+  "en": "To continue a job right after the messages that are already waiting, send a message to yourself with <code>cluster.offer(buffer, 0, length)</code>. It goes through the log and comes back in <code>onSessionMessage</code> with a <code>null</code> session.",
+  "vi": "Để tiếp tục một việc ngay sau các message đang chờ, hãy gửi message cho chính mình bằng <code>cluster.offer(buffer, 0, length)</code>. Message đi qua log rồi quay lại <code>onSessionMessage</code> với session là <code>null</code>."
+ },
+ "ov0kxo43": {
+  "en": "Check the result of <code>scheduleTimer</code> and of <code>offer</code>. Both can fail under back pressure, and a timer that was never set is a seat that is never released.",
+  "vi": "Hãy kiểm tra kết quả của <code>scheduleTimer</code> và <code>offer</code>. Cả hai có thể thất bại khi gặp back pressure, và một timer không được đặt đồng nghĩa với một ghế không bao giờ được nhả."
+ },
+ "1nco0jw49": {
+  "en": "Topic list follows <a href=\"https://aeron.io/docs/aeron-cluster/cluster-timers/\">Cluster Timers</a> on aeron.io. The explanations, code and numbers here are our own, checked against the Aeron 1.54.4 source and lab runs.",
+  "vi": "Danh mục chủ đề theo <a href=\"https://aeron.io/docs/aeron-cluster/cluster-timers/\">Cluster Timers</a> trên aeron.io. Phần giải thích, code và số liệu ở đây là của chúng tôi, đã đối chiếu với mã nguồn Aeron 1.54.4 và kết quả chạy lab."
+ }
+}
