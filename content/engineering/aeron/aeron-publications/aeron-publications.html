@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aeron Publications: offer and tryClaim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+.codebox{position:relative;margin:16px 0}.codebox pre{margin:0;max-height:620px;overflow:auto}
+.copy{position:absolute;top:8px;right:8px;z-index:1;min-width:36px;min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);font:500 15px var(--mono);cursor:pointer}
+.copy:hover{border-color:var(--ink);color:var(--ink)}
+pre code{font-size:inherit;background:none;padding:0}.s2{color:var(--link)}
+pre.out{background:var(--ink);color:var(--paper);border-color:var(--ink);max-height:520px}
+pre:focus-visible,.scroll:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fname{font:500 13px var(--mono);color:var(--accent);margin:22px 0 -8px}
+details.fold{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;margin:16px 0;padding:0 16px}
+details.fold summary{cursor:pointer;padding:12px 0;min-height:44px;font-size:15px}details.fold .fname{margin:0 8px 0 0}
+details.src{padding:0 16px 12px}details.src summary{cursor:pointer;font:500 12px var(--mono);color:var(--soft);padding:8px 0}details.src pre{margin:4px 0 0}
+.mm{padding:8px 16px 4px}.mm svg{background:none}
+.note{background:#fff;border-left:3px solid var(--link);border-radius:0 6px 6px 0;padding:12px 16px;max-width:72ch}.note.warn{border-left-color:var(--accent);background:var(--accent-tint)}
+.note.unsure{border-left-color:var(--soft);background:var(--paper-2)}
+table.grid td{min-width:120px}table.grid td:first-child{min-width:110px}table.ops.grid{max-width:min(900px,100%)}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series .next{text-align:right}
+.toc{padding-left:24px}.toc li{margin:5px 0}
+.fig svg{min-width:640px;max-width:900px}
+@media (max-width:700px){pre{font-size:12px;padding:14px}.codebox pre{padding-top:48px}}
+p code,li code,td code,summary code{overflow-wrap:anywhere}h1{overflow-wrap:break-word}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series p{margin:0;max-width:46%}.series .next{text-align:right}
+.katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:4px 0}
+.mm svg text[class*=essage]{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+section .card{margin-bottom:20px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Advanced Aeron · part 2 of 9 · Aeron 1.54.4</div>
+  <h1>Aeron Publications: offer and tryClaim</h1>
+  <p class="lede">Four choices decide how a message enters the log: shared or exclusive, copy or claim, small or fragmented, one stream or many.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=publication">#publication</a><a href="../../../../index.html#tag=tryclaim">#tryclaim</a><a href="../../../../index.html#tag=fragmentation">#fragmentation</a></nav>
+</header>
+
+<section>
+  <h2>A real problem</h2>
+  <p>An order service encodes SBE into its own buffer and calls <code>offer</code>. A colleague reads that <code>tryClaim</code> avoids a copy and replaces every call. In production, the first order book snapshot of 5,000 bytes fails with <code>IllegalArgumentException</code>. The rewrite also forgot <code>commit</code> on one error path, and all subscribers stopped for many seconds.</p>
+  <p>Both methods are right in the right place. This part shows where.</p>
+</section>
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#types">Publication or ExclusivePublication</a></li>
+    <li><a href="#claim">offer or tryClaim</a></li>
+    <li><a href="#frag">Fragmentation</a></li>
+    <li><a href="#code">Code</a></li>
+    <li><a href="#tradeoffs">Trade-offs and common mistakes</a></li>
+    <li><a href="#measure">How to measure</a></li>
+    <li><a href="#setup">Versions and how to run</a></li>
+  </ol>
+</section>
+<section id="types">
+  <h2>1. Publication or ExclusivePublication</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Who shares a session</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-publications-types" class="mermaid mermaid-flowchart" viewBox="0 0 649 364" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="publications-types-t publications-types-d" style="width:649px;max-width:100%;min-width:560px;--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px);--_mb:var(--mermaid-mainBkg,var(--_p));--_p:var(--mermaid-primaryColor,#ffffff);--_nb:var(--mermaid-nodeBorder,var(--_pb));--_pb:var(--mermaid-primaryBorderColor,#4a4a48);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.193662)*1e9,1) 0 0 / 1) srgb calc(0.956863 + -0.843137*r) calc(0.956863 + -0.843137*r) calc(0.956863 + -0.85098*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#4a4a48);--_ah:var(--mermaid-arrowheadColor,var(--_l))"><title id="publications-types-t">Who shares a session</title><desc id="publications-types-d">Two threads that call addPublication get the same session and the same log buffer. Two calls of addExclusivePublication get two sessions with two log buffers.</desc><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T1_P_0" data-ast="e:T1&gt;P"><path d="M188,31.5C203.5,31.5 203.5,64 219,64L225,64" fill="none"/><path class="marker" d="M232,64L224,68L224,60Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T2_P_0" data-ast="e:T2&gt;P"><path d="M188,112.5C203.5,112.5 203.5,80 219,80L225,80" fill="none"/><path class="marker" d="M232,80L224,84L224,76Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_P_L_0" data-ast="e:P&gt;L"><path d="M461.86,72L498.86,72" fill="none"/><path class="marker" d="M505.86,72L497.86,76L497.86,68Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T3_E1_0" data-ast="e:T3&gt;E1"><path d="M188,204.96L229.85,204.96" fill="none"/><path class="marker" d="M236.85,204.96L228.85,208.96L228.85,200.96Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E1_L1_0" data-ast="e:E1&gt;L1"><path d="M457.01,204.96L498.86,204.96" fill="none"/><path class="marker" d="M505.86,204.96L497.86,208.96L497.86,200.96Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T4_E2_0" data-ast="e:T4&gt;E2"><path d="M188,316.89L229.85,316.89" fill="none"/><path class="marker" d="M236.85,316.89L228.85,320.89L228.85,312.89Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E2_L2_0" data-ast="e:E2&gt;L2"><path d="M457.01,316.89L498.86,316.89" fill="none"/><path class="marker" d="M505.86,316.89L497.86,320.89L497.86,312.89Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="T1" data-ast="n:T1" transform="translate(98,31.5)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Thread 1</text></g><g class="node default" data-id="P" data-ast="n:P" transform="translate(346.93,72)"><rect x="-114.93" y="-32" width="229.86" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">addPublication</tspan><tspan x="0" y="14">same channel and stream</tspan></text></g><g class="node default" data-id="T2" data-ast="n:T2" transform="translate(98,112.5)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Thread 2</text></g><g class="node default" data-id="L" data-ast="n:L" transform="translate(573.36,72)"><path d="M-67.5,-29.32A67.5,9.64 0 0,1 67.5,-29.32L67.5,29.32A67.5,9.64 0 0,1 -67.5,29.32Z" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-29.32A67.5,9.64 0 0,0 67.5,-29.32" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="1.82">one log buffer</tspan><tspan x="0" y="18.82">session 11</tspan></text></g><g class="node default" data-id="T3" data-ast="n:T3" transform="translate(98,204.96)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Thread 3</text></g><g class="node default" data-id="E1" data-ast="n:E1" transform="translate(346.93,204.96)"><rect x="-110.08" y="-23.5" width="220.16" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">addExclusivePublication</text></g><g class="node default" data-id="L1" data-ast="n:L1" transform="translate(573.36,204.96)"><path d="M-67.5,-29.32A67.5,9.64 0 0,1 67.5,-29.32L67.5,29.32A67.5,9.64 0 0,1 -67.5,29.32Z" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-29.32A67.5,9.64 0 0,0 67.5,-29.32" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="1.82">log buffer</tspan><tspan x="0" y="18.82">session 12</tspan></text></g><g class="node default" data-id="T4" data-ast="n:T4" transform="translate(98,316.89)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Thread 4</text></g><g class="node default" data-id="E2" data-ast="n:E2" transform="translate(346.93,316.89)"><rect x="-110.08" y="-23.5" width="220.16" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">addExclusivePublication</text></g><g class="node default" data-id="L2" data-ast="n:L2" transform="translate(573.36,316.89)"><path d="M-67.5,-29.32A67.5,9.64 0 0,1 67.5,-29.32L67.5,29.32A67.5,9.64 0 0,1 -67.5,29.32Z" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-29.32A67.5,9.64 0 0,0 67.5,-29.32" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="1.82">log buffer</tspan><tspan x="0" y="18.82">session 13</tspan></text></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">flowchart LR
+  T1[Thread 1] --&gt; P[addPublication&lt;br/&gt;same channel and stream]
+  T2[Thread 2] --&gt; P
+  P --&gt; L[(one log buffer&lt;br/&gt;session 11)]
+  T3[Thread 3] --&gt; E1[addExclusivePublication] --&gt; L1[(log buffer&lt;br/&gt;session 12)]
+  T4[Thread 4] --&gt; E2[addExclusivePublication] --&gt; L2[(log buffer&lt;br/&gt;session 13)]</pre></details>
+  </figure>
+  <table class="ops grid"><thead><tr><th></th><th><code>Publication</code></th><th><code>ExclusivePublication</code></th></tr></thead><tbody>
+    <tr><td>Threads</td><td>many may call <code>offer</code> at the same time</td><td>one at a time only</td></tr>
+    <tr><td>How it reserves space</td><td>an atomic add on a shared tail</td><td>keeps its own offset, no atomic add</td></tr>
+    <tr><td>Order</td><td>one order over all threads</td><td>an order per session only</td></tr>
+    <tr><td>Start at a chosen position</td><td>not useful, others may share it</td><td>yes, needed to extend a recording</td></tr>
+  </tbody></table>
+  <p>Default to one <code>ExclusivePublication</code> per publishing thread. Use <code>Publication</code> when several threads need one common order, and accept that they compete for the tail.</p>
+</section>
+<section id="claim">
+  <h2>2. offer or tryClaim</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Two ways into the log</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-publications-claim" class="mermaid mermaid-sequence" viewBox="-50 -10 783 421" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="publications-claim-t publications-claim-d" style="width:783px;max-width:100%;min-width:626px;--_ab:var(--mermaid-actorBkg,#ffffff);--_ar:var(--mermaid-actorBorder,#4a4a48);--_sw:var(--mermaid-strokeWidth,1px);--_at:var(--mermaid-actorTextColor,var(--_pt));--_pt:var(--mermaid-primaryTextColor,#1d1d1b);--_alc:var(--mermaid-actorLineColor,var(--_ar));--_sc:var(--mermaid-signalColor,var(--_tx));--_tx:var(--mermaid-textColor,var(--_pt));--_stc:var(--mermaid-signalTextColor,var(--_tx));--_nk:var(--mermaid-noteBkgColor,#fdf1ea);--_no:var(--mermaid-noteBorderColor,#d9a78f);--_nx:var(--mermaid-noteTextColor,#1d1d1b);--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px)"><title id="publications-claim-t">Two ways into the log</title><desc id="publications-claim-d">With offer you encode into your own buffer and Aeron copies it. With tryClaim Aeron reserves space first, you encode directly into the log, and then you must commit or abort.</desc><g class="rects"><rect class="rect" data-id="st:1" data-ast="st:1" x="64" y="75" width="503.79" height="108" fill="rgb(250,248,243)"/><rect class="rect" data-id="st:2" data-ast="st:2" x="264" y="193" width="418.36" height="198" fill="rgb(253,241,234)"/></g><g class="participants"><g class="participant participant-participant" data-id="B" data-ast="p:B"><line class="actor-line" data-id="B" x1="75" y1="65" x2="75" y2="411" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="B"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="B" fill="var(--_at)" x="75" y="38" text-anchor="middle">Your buffer</text></g></g><g class="participant participant-participant" data-id="A" data-ast="p:A"><line class="actor-line" data-id="A" x1="275" y1="65" x2="275" y2="411" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="A"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="200" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="A" fill="var(--_at)" x="275" y="38" text-anchor="middle">Your thread</text></g></g><g class="participant participant-participant" data-id="L" data-ast="p:L"><line class="actor-line" data-id="L" x1="556.79" y1="65" x2="556.79" y2="411" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="L"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="481.79" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="L" fill="var(--_at)" x="556.79" y="38" text-anchor="middle">Log buffer</text></g></g></g><g class="notes" font-size="13"><g class="note-over" data-id="note:1" data-ast="note:1"><rect class="note" x="441.22" y="345" width="231.14" height="36" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:1" fill="var(--_nx)" x="556.79" y="368" text-anchor="middle">subscribers wait here until commit</text></g></g><g class="messages"><g class="message" data-id="m:A&gt;B" data-ast="m:A&gt;B"><text class="messageText" data-id="m:A&gt;B" fill="var(--_stc)" x="176.5" y="120" text-anchor="middle">encode</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="274" y1="129" x2="79" y2="129"/><polygon class="arrowhead" points="86.9,134 76.9,129 86.9,124" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;L" data-ast="m:A&gt;L"><text class="messageText" data-id="m:A&gt;L" fill="var(--_stc)" x="414.4" y="164" text-anchor="middle">offer copies it, splits it if needed</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="276" y1="173" x2="552.79" y2="173"/><polygon class="arrowhead" points="544.89,168 554.89,173 544.89,178" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;L#2" data-ast="m:A&gt;L#2"><text class="messageText" data-id="m:A&gt;L#2" fill="var(--_stc)" x="414.4" y="238" text-anchor="middle">tryClaim reserves space</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="276" y1="247" x2="552.79" y2="247"/><polygon class="arrowhead" points="544.89,242 554.89,247 544.89,252" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;L#3" data-ast="m:A&gt;L#3"><text class="messageText" data-id="m:A&gt;L#3" fill="var(--_stc)" x="414.4" y="282" text-anchor="middle">encode directly</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="276" y1="291" x2="552.79" y2="291"/><polygon class="arrowhead" points="544.89,286 554.89,291 544.89,296" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;L#4" data-ast="m:A&gt;L#4"><text class="messageText" data-id="m:A&gt;L#4" fill="var(--_stc)" x="414.4" y="326" text-anchor="middle">commit (or abort)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="276" y1="335" x2="552.79" y2="335"/><polygon class="arrowhead" points="544.89,330 554.89,335 544.89,340" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">sequenceDiagram
+  participant B as Your buffer
+  participant A as Your thread
+  participant L as Log buffer
+  rect rgb(250,248,243)
+  A-&gt;&gt;B: encode
+  A-&gt;&gt;L: offer copies it, splits it if needed
+  end
+  rect rgb(253,241,234)
+  A-&gt;&gt;L: tryClaim reserves space
+  A-&gt;&gt;L: encode directly
+  A-&gt;&gt;L: commit (or abort)
+  Note over L: subscribers wait here until commit
+  end</pre></details>
+  </figure>
+  <table class="ops grid"><thead><tr><th>Question</th><th><code>offer</code></th><th><code>tryClaim</code></th></tr></thead><tbody>
+    <tr><td>Extra copy</td><td>one</td><td>none</td></tr>
+    <tr><td>Largest message</td><td><code>maxMessageLength()</code></td><td><code>maxPayloadLength()</code>, one packet</td></tr>
+    <tr><td>If you crash in the middle</td><td>the window is very short</td><td>the stream is blocked until the driver unblocks it, 15 s by default</td></tr>
+    <tr><td>Good for</td><td>large messages, or a length you do not know in advance</td><td>small messages of fixed length, such as most SBE events</td></tr>
+  </tbody></table>
+  <p><code>maxMessageLength()</code> is an eighth of the term length, with an upper limit of 16 MiB. With a 1 MiB term it is 128 KiB.</p>
+  <p class="note warn">Between <code>tryClaim</code> and <code>commit</code>, do nothing except encoding. No logging, no lookup, no lock. Every subscriber waits at that point of the log.</p>
+</section>
+<section id="frag">
+  <h2>3. Fragmentation</h2>
+  <p>The default MTU is 1,408 bytes. Without the 32-byte header, 1,376 bytes remain for your data. <code>offer</code> splits a longer message into several frames, and <code>FragmentAssembler</code> puts them together again on the other side.</p>
+  <p>$$\text{fragments} = \left\lceil \frac{\text{message length}}{\text{MTU} - 32} \right\rceil \qquad \left\lceil \frac{5000}{1376} \right\rceil = 4$$</p>
+  <ul class="tight">
+    <li>Without an assembler your handler gets four pieces, and only the first one starts with your SBE header.</li>
+    <li><code>FragmentAssembler</code> keeps a buffer per session and copies only when a message is really split.</li>
+    <li>The limit in <code>poll(handler, 10)</code> counts <b>fragments</b>, not messages.</li>
+  </ul>
+</section>
+<section id="code">
+  <h2>4. Code</h2>
+  <div class="fname" data-no-i18n>PublicationLab.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.Aeron;
+<span class="k">import</span> io.aeron.ExclusivePublication;
+<span class="k">import</span> io.aeron.FragmentAssembler;
+<span class="k">import</span> io.aeron.Publication;
+<span class="k">import</span> io.aeron.Subscription;
+<span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> io.aeron.logbuffer.BufferClaim;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+
+<span class="c2">/** offer against tryClaim, and what happens to a message larger than one MTU. */</span>
+<span class="k">public</span> <span class="k">class</span> PublicationLab {
+  <span class="k">static</span> <span class="k">int</span> fragments, messages, lastLength;
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    MediaDriver.Context ctx = <span class="k">new</span> MediaDriver.Context()
+        .aeronDirectoryName(<span class="s2">"/dev/shm/aeron-pub-lab"</span>).dirDeleteOnStart(<span class="k">true</span>).dirDeleteOnShutdown(<span class="k">true</span>);
+    <span class="k">try</span> (MediaDriver driver = MediaDriver.launch(ctx);
+         Aeron aeron = Aeron.connect(<span class="k">new</span> Aeron.Context().aeronDirectoryName(ctx.aeronDirectoryName()));
+         Subscription sub = aeron.addSubscription(<span class="s2">"aeron:ipc"</span>, 1);
+         ExclusivePublication pub = aeron.addExclusivePublication(<span class="s2">"aeron:ipc?term-length=1m"</span>, 1)) {
+      <span class="k">while</span> (!pub.isConnected()) Thread.yield();
+      System.out.println(<span class="s2">"maxPayloadLength = "</span> + pub.maxPayloadLength() + <span class="s2">"  maxMessageLength = "</span> + pub.maxMessageLength());
+
+      <span class="c2">// 1. tryClaim: write straight into the log buffer, no copy</span>
+      BufferClaim claim = <span class="k">new</span> BufferClaim();
+      <span class="k">long</span> result;
+      <span class="k">while</span> ((result = pub.tryClaim(Long.BYTES * 2, claim)) &lt; 0) retryOrFail(result);
+      <span class="k">try</span> {
+        claim.buffer().putLong(claim.offset(), 1001L);
+        claim.buffer().putLong(claim.offset() + Long.BYTES, 25_500L);
+        claim.commit();
+      } <span class="k">catch</span> (RuntimeException e) {
+        claim.abort();      <span class="c2">// the claimed space becomes padding, subscribers skip it</span>
+        <span class="k">throw</span> e;
+      }
+      receive(sub, <span class="s2">"tryClaim 16 bytes"</span>);
+
+      <span class="c2">// 2. offer: copies from your buffer, splits a large message into fragments</span>
+      UnsafeBuffer large = <span class="k">new</span> UnsafeBuffer(<span class="k">new</span> <span class="k">byte</span>[5_000]);
+      <span class="k">while</span> ((result = pub.offer(large)) &lt; 0) retryOrFail(result);
+      receive(sub, <span class="s2">"offer 5,000 bytes"</span>);
+
+      <span class="c2">// 3. tryClaim never fragments</span>
+      <span class="k">try</span> {
+        pub.tryClaim(pub.maxPayloadLength() + 1, claim);
+      } <span class="k">catch</span> (IllegalArgumentException e) {
+        System.out.println(<span class="s2">"tryClaim too large: "</span> + e.getMessage());
+      }
+
+      <span class="c2">// 4. a Publication is shared, an ExclusivePublication is not</span>
+      <span class="k">try</span> (Publication a = aeron.addPublication(<span class="s2">"aeron:ipc"</span>, 2);
+           Publication b = aeron.addPublication(<span class="s2">"aeron:ipc"</span>, 2);
+           ExclusivePublication c = aeron.addExclusivePublication(<span class="s2">"aeron:ipc"</span>, 2);
+           ExclusivePublication d = aeron.addExclusivePublication(<span class="s2">"aeron:ipc"</span>, 2)) {
+        System.out.println(<span class="s2">"addPublication twice:          same session = "</span> + (a.sessionId() == b.sessionId()));
+        System.out.println(<span class="s2">"addExclusivePublication twice: same session = "</span> + (c.sessionId() == d.sessionId()));
+      }
+    }
+  }
+
+  <span class="k">static</span> <span class="k">void</span> retryOrFail(<span class="k">long</span> result) {
+    <span class="k">if</span> (result == Publication.CLOSED || result == Publication.MAX_POSITION_EXCEEDED)
+      <span class="k">throw</span> <span class="k">new</span> IllegalStateException(Publication.errorString(result));
+    Thread.onSpinWait();
+  }
+
+  <span class="k">static</span> <span class="k">void</span> receive(Subscription sub, String what) {
+    fragments = messages = 0;
+    FragmentAssembler assembler = <span class="k">new</span> FragmentAssembler((buffer, offset, length, header) -&gt; {
+      messages++; lastLength = length;
+    });
+    <span class="k">while</span> (messages == 0) {
+      fragments += sub.poll(assembler, 10);
+    }
+    System.out.printf(<span class="s2">"%-18s -&gt; %d fragment(s), %d message of %,d bytes%n"</span>, what, fragments, messages, lastLength);
+  }
+}</code></pre></div>
+  <p>What it printed for us:</p>
+  <pre class="out" tabindex="0">maxPayloadLength = 1376  maxMessageLength = 131072
+tryClaim 16 bytes  -&gt; 1 fragment(s), 1 message of 16 bytes
+offer 5,000 bytes  -&gt; 4 fragment(s), 1 message of 5,000 bytes
+tryClaim too large: claim exceeds maxPayloadLength of 1376, length=1377
+addPublication twice:          same session = true
+addExclusivePublication twice: same session = false</pre>
+  <h3>SBE straight into the claim</h3>
+  <p>SBE encoders write into any <code>MutableDirectBuffer</code>, so the claimed part of the log is a normal target. This method is from the case study in <a href="../aeron-kafka-bridge/aeron-kafka-bridge.html">part 9</a>, where it was run under load:</p>
+  <div class="fname" data-no-i18n>OrderService.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2">/** @return the position after this event. The event is NOT durable yet. */</span>
+<span class="k">long</span> publishTrade(<span class="k">int</span> instrumentId, <span class="k">long</span> price, <span class="k">long</span> quantity, Side side) {
+  <span class="k">final</span> <span class="k">int</span> length = MessageHeaderEncoder.ENCODED_LENGTH + TradeExecutedEncoder.BLOCK_LENGTH;
+  <span class="k">long</span> position;
+  <span class="k">while</span> ((position = publication.tryClaim(length, claim)) &lt; 0) {
+    <span class="k">if</span> (position == Publication.CLOSED || position == Publication.MAX_POSITION_EXCEEDED
+        || position == Publication.NOT_CONNECTED) {
+      <span class="c2">// NOT_CONNECTED means that the Archive has gone. Going on would lose events.</span>
+      <span class="k">throw</span> <span class="k">new</span> IllegalStateException(<span class="s2">"cannot publish: "</span> + Publication.errorString(position));
+    }
+    Thread.onSpinWait();                <span class="c2">// BACK_PRESSURED: the disk is slower than we are</span>
+  }
+  <span class="k">try</span> {
+    trade.wrapAndApplyHeader(claim.buffer(), claim.offset(), header)
+        .eventId(nextEventId).timestampNs(System.nanoTime())
+        .price(price).quantity(quantity).instrumentId(instrumentId).side(side);
+    claim.commit();
+  } <span class="k">catch</span> (RuntimeException e) {
+    claim.abort();
+    <span class="k">throw</span> e;
+  }
+  nextEventId++;
+  <span class="k">return</span> position;
+}</code></pre></div>
+</section>
+<section id="tradeoffs">
+  <h2>5. Trade-offs and common mistakes</h2>
+  <ul class="tight">
+    <li><b>Calling one <code>ExclusivePublication</code> from two threads.</b> Nothing checks this. The log gets corrupted silently.</li>
+    <li><b>Forgetting <code>abort</code> when encoding fails.</b> Subscribers stop at the claimed space. Always use <code>try / catch</code>.</li>
+    <li><b>Keeping a reference to the buffer after <code>commit</code> or after the handler returns.</b> The memory is reused later. Copy the data if you need it longer.</li>
+    <li><b>Sending large snapshots on the same stream as small urgent events.</b> The small ones wait behind all fragments. Use a second stream.</li>
+    <li><b>Expecting a big gain from <code>tryClaim</code>.</b> It saves one copy of a small message. Measure it before you give up the simpler API.</li>
+  </ul>
+</section>
+<section id="measure">
+  <h2>6. How to measure</h2>
+  <p>Aeron ships benchmarks for exactly this question. Run them on your machine, one after the other, and compare the rates. We give no numbers because they depend on your CPU.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>S=io.aeron.samples
+java $AERON -cp aeron-all-1.54.4.jar $S.EmbeddedIpcThroughput                      # Publication.offer
+java $AERON -cp aeron-all-1.54.4.jar $S.EmbeddedExclusiveIpcThroughput             # ExclusivePublication.offer
+java $AERON -cp aeron-all-1.54.4.jar $S.EmbeddedBufferClaimIpcThroughput           # Publication.tryClaim
+java $AERON -cp aeron-all-1.54.4.jar $S.EmbeddedExclusiveBufferClaimIpcThroughput  # ExclusivePublication.tryClaim</code></pre></div>
+  <p>Then ask whether the difference matters next to the rest of your handler. A JFR recording answers that better than any table.</p>
+</section>
+<section id="setup">
+  <h2>7. Versions and how to run</h2>
+  <p>Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href="https://github.com/aeron-io/aeron/tree/1.54.4">Aeron 1.54.4 on GitHub</a>.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># Gradle: implementation 'io.aeron:aeron-all:1.54.4'   (contains agrona, driver, archive, cluster and the samples)</span>
+AERON="--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED"
+javac -cp aeron-all-1.54.4.jar *.java
+java $AERON -cp aeron-all-1.54.4.jar:. ClassName</code></pre></div>
+</section>
+<nav class="series" aria-label="Series"><p class="prev"><a class="prev" href="../aeron-internals/aeron-internals.html">← 1. Inside Aeron: Log Buffers and Loss Recovery</a></p><p class="next"><a class="next" href="../aeron-back-pressure/aeron-back-pressure.html">3. Aeron Back Pressure →</a></p></nav>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.nextElementSibling.textContent;
+      function done() { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1200); }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
+      else { var t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+    });
+  });
+  var $ = function (id) { return document.getElementById(id); };
+  function say(key) {
+    var li = document.querySelector('.strings [data-s="' + key + '"]'), a = arguments;
+    return li ? li.textContent.replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }) : key;
+  }
+  function onLang(f) { new MutationObserver(f).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); f(); }
+  function num(x) { return Math.round(x).toLocaleString(document.documentElement.lang === 'vi' ? 'de-DE' : 'en-US'); }
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code', 'svg'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aeron Cluster: Failover in Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+.codebox{position:relative;margin:16px 0}.codebox pre{margin:0;max-height:620px;overflow:auto}
+.copy{position:absolute;top:8px;right:8px;z-index:1;min-width:36px;min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);font:500 15px var(--mono);cursor:pointer}
+.copy:hover{border-color:var(--ink);color:var(--ink)}
+pre code{font-size:inherit;background:none;padding:0}.s2{color:var(--link)}
+pre.out{background:var(--ink);color:var(--paper);border-color:var(--ink);max-height:520px}
+pre:focus-visible,.scroll:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fname{font:500 13px var(--mono);color:var(--accent);margin:22px 0 -8px}
+details.fold{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;margin:16px 0;padding:0 16px}
+details.fold summary{cursor:pointer;padding:12px 0;min-height:44px;font-size:15px}details.fold .fname{margin:0 8px 0 0}
+details.src{padding:0 16px 12px}details.src summary{cursor:pointer;font:500 12px var(--mono);color:var(--soft);padding:8px 0}details.src pre{margin:4px 0 0}
+.mm{padding:8px 16px 4px}.mm svg{background:none}
+.note{background:#fff;border-left:3px solid var(--link);border-radius:0 6px 6px 0;padding:12px 16px;max-width:72ch}.note.warn{border-left-color:var(--accent);background:var(--accent-tint)}
+.note.unsure{border-left-color:var(--soft);background:var(--paper-2)}
+table.grid td{min-width:120px}table.grid td:first-child{min-width:110px}table.ops.grid{max-width:min(900px,100%)}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series .next{text-align:right}
+.toc{padding-left:24px}.toc li{margin:5px 0}
+.fig svg{min-width:640px;max-width:900px}
+@media (max-width:700px){pre{font-size:12px;padding:14px}.codebox pre{padding-top:48px}}
+p code,li code,td code,summary code{overflow-wrap:anywhere}h1{overflow-wrap:break-word}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series p{margin:0;max-width:46%}.series .next{text-align:right}
+.katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:4px 0}
+.mm svg text[class*=essage]{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+section .card{margin-bottom:20px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Advanced Aeron · part 7 of 9 · Aeron 1.54.4</div>
+  <h1>Aeron Cluster: Failover in Practice</h1>
+  <p class="lede">Kill the leader while a client is sending. See what the client notices, how long it takes, and which part of the safety is your job.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=cluster">#cluster</a><a href="../../../../index.html#tag=raft">#raft</a><a href="../../../../index.html#tag=failover">#failover</a></nav>
+</header>
+
+<section>
+  <h2>A real problem</h2>
+  <p>The matching engine runs on three Aeron Cluster nodes. The leader dies, a new one takes over, exactly as promised. Afterwards one customer has bought twice. The cluster lost nothing and repeated nothing. The <b>client</b> did: it got no answer, so it sent the order again, with a new id.</p>
+  <p><a href="../aeron/aeron.html">Aeron Cluster</a> explains Raft with an interactive figure. Here we look at the failover from the outside, with a program that you can run.</p>
+</section>
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#raft">Raft in one figure</a></li>
+    <li><a href="#failover">What happens when the leader dies</a></li>
+    <li><a href="#snapshot">Snapshots shorten the replay</a></li>
+    <li><a href="#code">Code: three nodes in one JVM</a></li>
+    <li><a href="#tradeoffs">Trade-offs and common mistakes</a></li>
+    <li><a href="#measure">How to verify</a></li>
+    <li><a href="#setup">Versions and how to run</a></li>
+  </ol>
+</section>
+<section id="raft">
+  <h2>1. Raft in one figure</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">From request to answer</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-cluster-failover-commit" class="mermaid mermaid-sequence" viewBox="-50 -10 864 727" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="cluster-failover-commit-t cluster-failover-commit-d" style="width:864px;max-width:100%;min-width:691px;--_ab:var(--mermaid-actorBkg,#ffffff);--_ar:var(--mermaid-actorBorder,#4a4a48);--_sw:var(--mermaid-strokeWidth,1px);--_at:var(--mermaid-actorTextColor,var(--_pt));--_pt:var(--mermaid-primaryTextColor,#1d1d1b);--_alc:var(--mermaid-actorLineColor,var(--_ar));--_sc:var(--mermaid-signalColor,var(--_tx));--_tx:var(--mermaid-textColor,var(--_pt));--_stc:var(--mermaid-signalTextColor,var(--_tx));--_nk:var(--mermaid-noteBkgColor,#fdf1ea);--_no:var(--mermaid-noteBorderColor,#d9a78f);--_nx:var(--mermaid-noteTextColor,#1d1d1b);--_lbr:var(--mermaid-labelBoxBorderColor,#4a4a48);--_lbb:var(--mermaid-labelBoxBkgColor,#f4f1ea);--_ltc:var(--mermaid-labelTextColor,var(--_at));--_lpt:var(--mermaid-loopTextColor,var(--_at));--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px)"><title id="cluster-failover-commit-t">From request to answer</title><desc id="cluster-failover-commit-d">The client sends a request to the leader. The leader appends it to its log and the followers copy it. When two of three have it recorded, the entry is committed and every service instance processes it. Only the leader answers the client.</desc><g class="participants"><g class="participant participant-participant" data-id="C" data-ast="p:C"><line class="actor-line" data-id="C" x1="75" y1="65" x2="75" y2="697" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="C"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="C" fill="var(--_at)" x="75" y="38" text-anchor="middle">Client</text></g></g><g class="participant participant-participant" data-id="L" data-ast="p:L"><line class="actor-line" data-id="L" x1="275" y1="65" x2="275" y2="697" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="L"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="200" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="L" fill="var(--_at)" x="275" y="38" text-anchor="middle">Leader</text></g></g><g class="participant participant-participant" data-id="F1" data-ast="p:F1"><line class="actor-line" data-id="F1" x1="475" y1="65" x2="475" y2="697" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="F1"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="400" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="F1" fill="var(--_at)" x="475" y="38" text-anchor="middle">Follower 1</text></g></g><g class="participant participant-participant" data-id="F2" data-ast="p:F2"><line class="actor-line" data-id="F2" x1="688.23" y1="65" x2="688.23" y2="697" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="F2"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="613.23" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="F2" fill="var(--_at)" x="688.23" y="38" text-anchor="middle">Follower 2</text></g></g></g><g class="fragments"><g class="fragment fragment-par" data-id="f:par#1" data-ast="f:par#1"><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="264" y1="193" x2="699.23" y2="193"/><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="699.23" y1="193" x2="699.23" y2="351"/><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="264" y1="351" x2="699.23" y2="351"/><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="2, 2" x1="264" y1="193" x2="264" y2="351"/><polygon class="labelBox" points="264,193 314,193 314,206 305.6,213 264,213" fill="var(--_lbb)" stroke="var(--_lbr)"/><text class="labelText" data-id="f:par#1" fill="var(--_ltc)" x="289" y="208.5" text-anchor="middle">par</text><text class="loopText" data-id="f:par#1" fill="var(--_lpt)" x="506.62" y="210.5" text-anchor="middle">[log replication]</text><g class="loopSection" data-id="st:1" data-ast="st:1"><line class="loopLine" stroke="var(--_lbr)" stroke-width="2" stroke-dasharray="3, 3" x1="264" y1="287" x2="699.23" y2="287"/></g></g></g><g class="notes" font-size="13"><g class="note-over" data-id="note:1" data-ast="note:1"><rect class="note" x="188.92" y="405" width="172.17" height="36" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:1" fill="var(--_nx)" x="275" y="428" text-anchor="middle">2 of 3 have it: committed</text></g></g><g class="messages"><g class="message" data-id="m:C&gt;L" data-ast="m:C&gt;L"><text class="messageText" data-id="m:C&gt;L" fill="var(--_stc)" x="173.5" y="100" text-anchor="middle">ingress: request 42</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="76" y1="109" x2="271" y2="109"/><polygon class="arrowhead" points="263.1,104 273.1,109 263.1,114" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:L&gt;L" data-ast="m:L&gt;L"><text class="messageText" data-id="m:L&gt;L" fill="var(--_stc)" x="276" y="144" text-anchor="middle">append to log, record</text><path class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" d="M276,153C336,143 336,183 276,173"/><polygon class="arrowhead" points="282.97,179.23 273.93,172.65 284.61,169.37" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:L&gt;F1" data-ast="m:L&gt;F1"><text class="messageText" data-id="m:L&gt;F1" fill="var(--_stc)" x="373.5" y="263" text-anchor="middle">log</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="276" y1="272" x2="471" y2="272"/><polygon class="arrowhead" points="463.1,267 473.1,272 463.1,277" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:L&gt;F2" data-ast="m:L&gt;F2"><text class="messageText" data-id="m:L&gt;F2" fill="var(--_stc)" x="480.12" y="332" text-anchor="middle">log</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="276" y1="341" x2="684.23" y2="341"/><polygon class="arrowhead" points="676.33,336 686.33,341 676.33,346" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:F1&gt;L" data-ast="m:F1&gt;L"><text class="messageText" data-id="m:F1&gt;L" fill="var(--_stc)" x="376.5" y="386" text-anchor="middle">append position</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="474" y1="395" x2="279" y2="395"/><polygon class="arrowhead" points="286.9,400 276.9,395 286.9,390" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:L&gt;L#2" data-ast="m:L&gt;L#2"><text class="messageText" data-id="m:L&gt;L#2" fill="var(--_stc)" x="276" y="476" text-anchor="middle">onSessionMessage(42)</text><path class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" d="M276,485C336,475 336,515 276,505"/><polygon class="arrowhead" points="282.97,511.23 273.93,504.65 284.61,501.37" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:L&gt;C" data-ast="m:L&gt;C"><text class="messageText" data-id="m:L&gt;C" fill="var(--_stc)" x="176.5" y="550" text-anchor="middle">egress: answer 42</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="274" y1="559" x2="79" y2="559"/><polygon class="arrowhead" points="86.9,564 76.9,559 86.9,554" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:L&gt;F1#2" data-ast="m:L&gt;F1#2"><text class="messageText" data-id="m:L&gt;F1#2" fill="var(--_stc)" x="373.5" y="594" text-anchor="middle">commit position</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="276" y1="603" x2="471" y2="603"/><polygon class="arrowhead" points="463.1,598 473.1,603 463.1,608" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:F1&gt;F1" data-ast="m:F1&gt;F1"><text class="messageText" data-id="m:F1&gt;F1" fill="var(--_stc)" x="476" y="638" text-anchor="middle">onSessionMessage(42), its answer is dropped</text><path class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" d="M476,647C536,637 536,677 476,667"/><polygon class="arrowhead" points="482.97,673.23 473.93,666.65 484.61,663.37" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">sequenceDiagram
+  participant C as Client
+  participant L as Leader
+  participant F1 as Follower 1
+  participant F2 as Follower 2
+  C-&gt;&gt;L: ingress: request 42
+  L-&gt;&gt;L: append to log, record
+  par log replication
+    L-&gt;&gt;F1: log
+  and
+    L-&gt;&gt;F2: log
+  end
+  F1--&gt;&gt;L: append position
+  Note over L: 2 of 3 have it: committed
+  L-&gt;&gt;L: onSessionMessage(42)
+  L--&gt;&gt;C: egress: answer 42
+  L-&gt;&gt;F1: commit position
+  F1-&gt;&gt;F1: onSessionMessage(42), its answer is dropped</pre></details>
+  </figure>
+  <ul class="tight">
+    <li>A message counts once a <b>majority</b> has it. With three members you may lose one, with five you may lose two.</li>
+    <li>Every member runs your service with the same messages in the same order. This works only if the service is <b>deterministic</b>: no system clock, no random numbers, no reads from outside.</li>
+    <li>The answers of followers are dropped. The client sees one answer.</li>
+  </ul>
+</section>
+<section id="failover">
+  <h2>2. What happens when the leader dies</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Failover, step by step</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-cluster-failover-timeline" class="mermaid mermaid-flowchart" viewBox="0 0 1378 97" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="cluster-failover-timeline-t cluster-failover-timeline-d" style="width:1378px;max-width:100%;min-width:1102px;--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px);--_mb:var(--mermaid-mainBkg,var(--_p));--_p:var(--mermaid-primaryColor,#ffffff);--_nb:var(--mermaid-nodeBorder,var(--_pb));--_pb:var(--mermaid-primaryBorderColor,#4a4a48);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.193662)*1e9,1) 0 0 / 1) srgb calc(0.956863 + -0.843137*r) calc(0.956863 + -0.843137*r) calc(0.956863 + -0.85098*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#4a4a48);--_ah:var(--mermaid-arrowheadColor,var(--_l))"><title id="cluster-failover-timeline-t">Failover, step by step</title><desc id="cluster-failover-timeline-d">State flow. The leader dies, followers wait for the heartbeat timeout, a canvass and ballot follow, the new leader replays what is missing and becomes ready, and the client is told about the new leader and repeats its unanswered request.</desc><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_A_B_0" data-ast="e:A&gt;B"><path d="M188,48.5L225,48.5" fill="none"/><path class="marker" d="M232,48.5L224,52.5L224,44.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_C_0" data-ast="e:B&gt;C"><path d="M456.74,48.5L493.74,48.5" fill="none"/><path class="marker" d="M500.74,48.5L492.74,52.5L492.74,44.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_C_D_0" data-ast="e:C&gt;D"><path d="M689.38,48.5L726.38,48.5" fill="none"/><path class="marker" d="M733.38,48.5L725.38,52.5L725.38,44.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_D_E_0" data-ast="e:D&gt;E"><path d="M913.38,48.5L950.38,48.5" fill="none"/><path class="marker" d="M957.38,48.5L949.38,52.5L949.38,44.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E_F_0" data-ast="e:E&gt;F"><path d="M1137.38,48.5L1174.38,48.5" fill="none"/><path class="marker" d="M1181.38,48.5L1173.38,52.5L1173.38,44.5Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="A" data-ast="n:A" transform="translate(98,48.5)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Leader dies</text></g><g class="node default" data-id="B" data-ast="n:B" transform="translate(344.37,48.5)"><rect x="-112.37" y="-40.5" width="224.74" height="81" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-11.5">Followers hear nothing</tspan><tspan x="0" y="5.5">for the heartbeat timeout</tspan><tspan x="0" y="22.5">(default 10 s)</tspan></text></g><g class="node default" data-id="C" data-ast="n:C" transform="translate(595.06,48.5)"><rect x="-94.32" y="-40.5" width="188.64" height="81" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-11.5">Election:</tspan><tspan x="0" y="5.5">canvass, vote</tspan><tspan x="0" y="22.5">(timeout 1 s per try)</tspan></text></g><g class="node default" data-id="D" data-ast="n:D" transform="translate(823.38,48.5)"><rect x="-90" y="-32" width="180" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">New leader:</tspan><tspan x="0" y="14">log ready</tspan></text></g><g class="node default" data-id="E" data-ast="n:E" transform="translate(1047.38,48.5)"><rect x="-90" y="-32" width="180" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Client gets</tspan><tspan x="0" y="14">NewLeaderEvent</tspan></text></g><g class="node default" data-id="F" data-ast="n:F" transform="translate(1275.3,48.5)"><rect x="-93.92" y="-32" width="187.84" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Client repeats what</tspan><tspan x="0" y="14">was not answered</tspan></text></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">flowchart LR
+  A[Leader dies] --&gt; B["Followers hear nothing&lt;br/&gt;for the heartbeat timeout&lt;br/&gt;(default 10 s)"]
+  B --&gt; C["Election:&lt;br/&gt;canvass, vote&lt;br/&gt;(timeout 1 s per try)"]
+  C --&gt; D[New leader:&lt;br/&gt;log ready]
+  D --&gt; E[Client gets&lt;br/&gt;NewLeaderEvent]
+  E --&gt; F[Client repeats what&lt;br/&gt;was not answered]</pre></details>
+  </figure>
+  <table class="ops grid"><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+    <tr><td><code>leaderHeartbeatIntervalNs</code></td><td>200 ms</td><td>how often the leader says that it lives</td></tr>
+    <tr><td><code>leaderHeartbeatTimeoutNs</code></td><td>10 s</td><td>the largest part of the outage</td></tr>
+    <tr><td><code>electionTimeoutNs</code></td><td>1 s</td><td>how long one ballot may take</td></tr>
+    <tr><td><code>sessionTimeoutNs</code></td><td>10 s</td><td>a silent client loses its session</td></tr>
+  </tbody></table>
+  <p>A shorter heartbeat timeout gives a faster failover, and more false alarms: a GC pause of the leader longer than the timeout also triggers an election.</p>
+</section>
+<section id="snapshot">
+  <h2>3. Snapshots shorten the replay</h2>
+  <p>A restarted member replays the whole log since the last snapshot. Without snapshots, this takes longer every day. A snapshot is taken by all members at the same log position. While it is being written, the service does not process messages, so keep the state small or take it in a quiet moment.</p>
+</section>
+<section id="code">
+  <h2>4. Code: three nodes in one JVM</h2>
+  <p>The service adds up amounts. It also remembers the last request id, and that single field makes a repeated request harmless.</p>
+  <div class="fname" data-no-i18n>ClusterLab.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.ExclusivePublication;
+<span class="k">import</span> io.aeron.Image;
+<span class="k">import</span> io.aeron.archive.Archive;
+<span class="k">import</span> io.aeron.archive.ArchiveThreadingMode;
+<span class="k">import</span> io.aeron.cluster.ClusterTool;
+<span class="k">import</span> io.aeron.cluster.ClusteredMediaDriver;
+<span class="k">import</span> io.aeron.cluster.ConsensusModule;
+<span class="k">import</span> io.aeron.cluster.client.AeronCluster;
+<span class="k">import</span> io.aeron.cluster.client.EgressListener;
+<span class="k">import</span> io.aeron.cluster.codecs.CloseReason;
+<span class="k">import</span> io.aeron.cluster.service.ClientSession;
+<span class="k">import</span> io.aeron.cluster.service.Cluster;
+<span class="k">import</span> io.aeron.cluster.service.ClusteredService;
+<span class="k">import</span> io.aeron.cluster.service.ClusteredServiceContainer;
+<span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> io.aeron.driver.ThreadingMode;
+<span class="k">import</span> io.aeron.logbuffer.FragmentHandler;
+<span class="k">import</span> io.aeron.logbuffer.Header;
+<span class="k">import</span> org.agrona.CloseHelper;
+<span class="k">import</span> org.agrona.DirectBuffer;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+<span class="k">import</span> java.io.File;
+<span class="k">import</span> java.util.concurrent.TimeUnit;
+
+<span class="c2">/** Three members in one JVM. Take a snapshot, kill the leader, and lose nothing. */</span>
+<span class="k">public</span> <span class="k">class</span> ClusterLab {
+  <span class="k">static</span> <span class="k">final</span> <span class="k">long</span> T0 = System.nanoTime();
+
+  <span class="c2">/** Deterministic state: a running total, plus the last request id so that a retry is applied once. */</span>
+  <span class="k">static</span> <span class="k">class</span> Ledger <span class="k">implements</span> ClusteredService {
+    <span class="k">final</span> <span class="k">int</span> member;
+    <span class="k">volatile</span> <span class="k">long</span> total, lastId;
+    Cluster cluster;
+    <span class="k">final</span> UnsafeBuffer out = <span class="k">new</span> UnsafeBuffer(<span class="k">new</span> <span class="k">byte</span>[16]);
+    Ledger(<span class="k">int</span> member) { <span class="k">this</span>.member = member; }
+
+    <span class="k">public</span> <span class="k">void</span> onStart(Cluster cluster, Image snapshot) {
+      <span class="k">this</span>.cluster = cluster;
+      <span class="k">if</span> (snapshot == <span class="k">null</span>) <span class="k">return</span>;
+      FragmentHandler load = (b, o, l, h) -&gt; { lastId = b.getLong(o); total = b.getLong(o + 8); };
+      <span class="k">while</span> (!snapshot.isEndOfStream()) cluster.idleStrategy().idle(snapshot.poll(load, 1));
+      log(<span class="s2">"member "</span> + member + <span class="s2">" loaded snapshot: lastId="</span> + lastId);
+    }
+
+    <span class="k">public</span> <span class="k">void</span> onSessionMessage(ClientSession session, <span class="k">long</span> timestamp, DirectBuffer b, <span class="k">int</span> offset, <span class="k">int</span> length, Header h) {
+      <span class="k">long</span> id = b.getLong(offset), amount = b.getLong(offset + 8);
+      <span class="k">if</span> (id &gt; lastId) { total += amount; lastId = id; }        <span class="c2">// a repeated id changes nothing</span>
+      out.putLong(0, id);
+      out.putLong(8, total);
+      <span class="k">if</span> (session != <span class="k">null</span>) <span class="k">while</span> (session.offer(out, 0, 16) &lt; 0) {
+        <span class="k">if</span> (session.isClosing() || cluster.role() != Cluster.Role.LEADER) <span class="k">break</span>;
+        cluster.idleStrategy().idle();
+      }
+    }
+
+    <span class="k">public</span> <span class="k">void</span> onTakeSnapshot(ExclusivePublication snapshot) {
+      out.putLong(0, lastId);
+      out.putLong(8, total);
+      <span class="k">while</span> (snapshot.offer(out, 0, 16) &lt; 0) cluster.idleStrategy().idle();
+    }
+
+    <span class="k">public</span> <span class="k">void</span> onRoleChange(Cluster.Role role) { log(<span class="s2">"member "</span> + member + <span class="s2">" is now "</span> + role); }
+    <span class="k">public</span> <span class="k">void</span> onSessionOpen(ClientSession s, <span class="k">long</span> t) { }
+    <span class="k">public</span> <span class="k">void</span> onSessionClose(ClientSession s, <span class="k">long</span> t, CloseReason r) { }
+    <span class="k">public</span> <span class="k">void</span> onTimerEvent(<span class="k">long</span> correlationId, <span class="k">long</span> t) { }
+    <span class="k">public</span> <span class="k">void</span> onTerminate(Cluster c) { }
+  }
+
+  <span class="k">record</span> Member(<span class="k">int</span> id, ClusteredMediaDriver driver, ClusteredServiceContainer container, Ledger ledger) <span class="k">implements</span> AutoCloseable {
+    <span class="k">public</span> <span class="k">void</span> close() { CloseHelper.quietCloseAll(container, driver); }
+  }
+
+  <span class="k">static</span> String base;
+  <span class="k">static</span> <span class="k">int</span> port(<span class="k">int</span> member, <span class="k">int</span> k) { <span class="k">return</span> 20_000 + member * 10 + k; }
+
+  <span class="k">static</span> Member start(<span class="k">int</span> id, <span class="k">boolean</span> clean) {
+    StringBuilder members = <span class="k">new</span> StringBuilder();       <span class="c2">// id,ingress,consensus,log,catchup,archive|...</span>
+    <span class="k">for</span> (<span class="k">int</span> m = 0; m &lt; 3; m++) {
+      members.append(m == 0 ? <span class="s2">""</span> : <span class="s2">"|"</span>).append(m);
+      <span class="k">for</span> (<span class="k">int</span> k = 0; k &lt; 5; k++) members.append(<span class="s2">",localhost:"</span>).append(port(m, k));
+    }
+    File dir = <span class="k">new</span> File(base, <span class="s2">"member"</span> + id);
+    String aeronDir = <span class="s2">"/dev/shm/aeron-cluster-lab-"</span> + id;
+    Ledger ledger = <span class="k">new</span> Ledger(id);
+    ClusteredMediaDriver driver = ClusteredMediaDriver.launch(
+        <span class="k">new</span> MediaDriver.Context().aeronDirectoryName(aeronDir).threadingMode(ThreadingMode.SHARED)
+            .dirDeleteOnStart(<span class="k">true</span>).dirDeleteOnShutdown(<span class="k">true</span>),
+        <span class="k">new</span> Archive.Context().archiveDir(<span class="k">new</span> File(dir, <span class="s2">"archive"</span>)).deleteArchiveOnStart(clean)
+            .controlChannel(<span class="s2">"aeron:udp?endpoint=localhost:"</span> + port(id, 4))
+            .replicationChannel(<span class="s2">"aeron:udp?endpoint=localhost:0"</span>).threadingMode(ArchiveThreadingMode.SHARED),
+        <span class="k">new</span> ConsensusModule.Context().clusterMemberId(id).clusterMembers(members.toString())
+            .clusterDir(<span class="k">new</span> File(dir, <span class="s2">"cluster"</span>)).deleteDirOnStart(clean)
+            .ingressChannel(<span class="s2">"aeron:udp"</span>).replicationChannel(<span class="s2">"aeron:udp?endpoint=localhost:0"</span>)
+            .leaderHeartbeatTimeoutNs(TimeUnit.SECONDS.toNanos(2))      <span class="c2">// default is 10 s</span>
+            .electionTimeoutNs(TimeUnit.MILLISECONDS.toNanos(500)));
+    ClusteredServiceContainer container = ClusteredServiceContainer.launch(<span class="k">new</span> ClusteredServiceContainer.Context()
+        .aeronDirectoryName(aeronDir).clusterDir(<span class="k">new</span> File(dir, <span class="s2">"cluster"</span>)).clusteredService(ledger));
+    <span class="k">return</span> <span class="k">new</span> Member(id, driver, container, ledger);
+  }
+
+  <span class="k">static</span> <span class="k">long</span> acked;
+  <span class="k">static</span> AeronCluster connect() {
+    StringBuilder endpoints = <span class="k">new</span> StringBuilder();
+    <span class="k">for</span> (<span class="k">int</span> m = 0; m &lt; 3; m++) endpoints.append(m == 0 ? <span class="s2">""</span> : <span class="s2">","</span>).append(m).append(<span class="s2">"=localhost:"</span>).append(port(m, 0));
+    <span class="k">return</span> AeronCluster.connect(<span class="k">new</span> AeronCluster.Context()
+        .aeronDirectoryName(clientDriver.aeronDirectoryName())
+        .messageTimeoutNs(TimeUnit.SECONDS.toNanos(15))
+        .ingressChannel(<span class="s2">"aeron:udp"</span>).ingressEndpoints(endpoints.toString())
+        .egressChannel(<span class="s2">"aeron:udp?endpoint=localhost:0"</span>)
+        .egressListener(<span class="k">new</span> EgressListener() {
+          <span class="k">public</span> <span class="k">void</span> onMessage(<span class="k">long</span> session, <span class="k">long</span> t, DirectBuffer b, <span class="k">int</span> offset, <span class="k">int</span> length, Header h) { acked = b.getLong(offset); }
+          <span class="k">public</span> <span class="k">void</span> onNewLeader(<span class="k">long</span> session, <span class="k">long</span> term, <span class="k">int</span> leader, String ingress) { log(<span class="s2">"client: new leader is "</span> + leader); }
+        }));
+  }
+  <span class="k">static</span> MediaDriver clientDriver;
+
+  <span class="c2">/** Sends one request and waits for its answer. No answer means "unknown", so send the same id again. */</span>
+  <span class="k">static</span> AeronCluster request(AeronCluster client, <span class="k">long</span> id) {
+    UnsafeBuffer b = <span class="k">new</span> UnsafeBuffer(<span class="k">new</span> <span class="k">byte</span>[16]);
+    b.putLong(0, id);
+    b.putLong(8, id);                                           <span class="c2">// the amount</span>
+    <span class="k">while</span> (acked &lt; id) {
+      <span class="k">if</span> (client.isClosed()) client = connect();
+      <span class="k">long</span> deadline = System.nanoTime() + 1_000_000_000L;
+      <span class="k">while</span> (client.offer(b, 0, 16) &lt; 0 &amp;&amp; System.nanoTime() &lt; deadline) { client.pollEgress(); Thread.yield(); }
+      <span class="k">while</span> (acked &lt; id &amp;&amp; System.nanoTime() &lt; deadline &amp;&amp; !client.isClosed()) { client.pollEgress(); Thread.onSpinWait(); }
+      <span class="k">if</span> (acked &lt; id) log(<span class="s2">"client: no answer for "</span> + id + <span class="s2">", retry"</span>);
+    }
+    <span class="k">return</span> client;
+  }
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) <span class="k">throws</span> Exception {
+    base = args.length &gt; 0 ? args[0] : <span class="s2">"/var/tmp/aeron-cluster-lab"</span>;
+    clientDriver = MediaDriver.launch(<span class="k">new</span> MediaDriver.Context().aeronDirectoryName(<span class="s2">"/dev/shm/aeron-cluster-lab-client"</span>)
+        .threadingMode(ThreadingMode.SHARED).dirDeleteOnStart(<span class="k">true</span>).dirDeleteOnShutdown(<span class="k">true</span>));
+    Member[] members = { start(0, <span class="k">true</span>), start(1, <span class="k">true</span>), start(2, <span class="k">true</span>) };
+    AeronCluster client = connect();
+    <span class="k">int</span> leader = client.leaderMemberId();
+    <span class="k">for</span> (<span class="k">long</span> id = 1; id &lt;= 1_000; id++) client = request(client, id);
+    ClusterTool.snapshot(<span class="k">new</span> File(base, <span class="s2">"member"</span> + leader + <span class="s2">"/cluster"</span>), System.out);
+    <span class="k">for</span> (<span class="k">long</span> id = 1_001; id &lt;= 2_000; id++) client = request(client, id);
+    log(<span class="s2">"2,000 requests answered, killing leader "</span> + leader);
+
+    <span class="k">long</span> killed = System.nanoTime();
+    members[leader].close();
+    client = request(client, 2_001);
+    log(<span class="s2">"first answer after the failure: "</span> + (System.nanoTime() - killed) / 1_000_000 + <span class="s2">" ms"</span>);
+    <span class="k">for</span> (<span class="k">long</span> id = 2_002; id &lt;= 3_000; id++) client = request(client, id);
+
+    log(<span class="s2">"restarting member "</span> + leader + <span class="s2">" from its own disk"</span>);
+    members[leader] = start(leader, <span class="k">false</span>);
+    <span class="k">long</span> expected = 3_000L * 3_001 / 2, giveUp = System.nanoTime() + 30_000_000_000L;
+    <span class="k">for</span> (Member m : members) {
+      <span class="k">while</span> (m.ledger().total != expected &amp;&amp; System.nanoTime() &lt; giveUp) Thread.sleep(20);
+      log(<span class="s2">"member "</span> + m.id() + <span class="s2">" total "</span> + m.ledger().total + (m.ledger().total == expected ? <span class="s2">" correct"</span> : <span class="s2">" WRONG, expected "</span> + expected));
+    }
+    CloseHelper.quietClose(client);
+    CloseHelper.quietCloseAll(members);
+    clientDriver.close();
+  }
+
+  <span class="k">static</span> <span class="k">void</span> log(String s) { System.out.printf(<span class="s2">"%6.2fs %s%n"</span>, (System.nanoTime() - T0) / 1e9, s); }
+}</code></pre></div>
+  <p>Our run:</p>
+  <pre class="out" tabindex="0">  0.66s member 0 is now LEADER
+Member [0]: SNAPSHOT applied successfully
+  2.22s 2,000 requests answered, killing leader 0
+  3.25s client: no answer for 2001, retry
+  4.25s client: no answer for 2001, retry
+  4.92s member 2 is now LEADER
+  5.02s client: new leader is 2
+  5.26s client: no answer for 2001, retry
+  5.26s first answer after the failure: 3038 ms
+  5.98s restarting member 0 from its own disk
+  6.10s member 0 loaded snapshot: lastId=1000
+  6.26s member 0 total 4501500 correct
+  6.26s member 1 total 4501500 correct
+  6.26s member 2 total 4501500 correct</pre>
+  <ul class="tight">
+    <li>Of the 3 s, 2 s are the heartbeat timeout that the lab sets. The rest is the election and the client's own retry interval of 1 s. With the default of 10 s, expect more than 10 s.</li>
+    <li>Request 2001 was sent several times. The total $1 + 2 + \dots + 3000 = 4{,}501{,}500$ is still exact, because of the id check.</li>
+    <li>Member 0 loaded the snapshot at id 1,000 and got the rest from the log.</li>
+  </ul>
+  <p class="note unsure">The lab closes the leader inside the JVM and does not pull a power cable. All three members share one machine, so no real network is involved. Repeat the test on three hosts before you trust the time.</p>
+</section>
+<section id="tradeoffs">
+  <h2>5. Trade-offs and common mistakes</h2>
+  <ul class="tight">
+    <li><b>No request id.</b> "No answer" means <i>unknown</i>, not <i>failed</i>. Send the same id again, and let the service ignore what it has already done. A real service keeps one id per client, not one in total.</li>
+    <li><b><code>System.currentTimeMillis()</code> in the service.</b> Members drift apart, and you notice after the next failover. Use the <code>timestamp</code> parameter or <code>cluster.time()</code>.</li>
+    <li><b>Iterating over a <code>HashMap</code> with identity hashes.</b> The order may differ between members. Use ordered collections.</li>
+    <li><b>Calling Kafka or a database from the service.</b> Every member does it, and it blocks the log. Publish to a recorded stream and let a bridge do the rest, as in <a href="../aeron-kafka-bridge/aeron-kafka-bridge.html">part 9</a>.</li>
+    <li><b>Three members on one host, one rack or one disk.</b> They die together.</li>
+    <li><b>Never testing a snapshot.</b> Restart one follower every week and compare its state with the others.</li>
+  </ul>
+</section>
+<section id="measure">
+  <h2>6. How to verify</h2>
+  <ol class="steps">
+    <li>Measure the outage from the <b>client</b>: the time between the last answer before the kill and the first one after it.</li>
+    <li>Compare a checksum of the state on all members at the same log position.</li>
+    <li><code>io.aeron.cluster.ClusterTool &lt;cluster dir&gt; list-members</code> shows the leader, <code>recording-log</code> shows terms and snapshots, <code>errors</code> prints the error log. The first one needs a running node.</li>
+    <li>Kill the leader every week, on purpose, during working hours.</li>
+  </ol>
+</section>
+<section id="setup">
+  <h2>7. Versions and how to run</h2>
+  <p>Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href="https://github.com/aeron-io/aeron/tree/1.54.4">Aeron 1.54.4 on GitHub</a>.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># Gradle: implementation 'io.aeron:aeron-all:1.54.4'   (contains agrona, driver, archive, cluster and the samples)</span>
+AERON="--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED"
+javac -cp aeron-all-1.54.4.jar *.java
+java $AERON -cp aeron-all-1.54.4.jar:. ClassName</code></pre></div>
+</section>
+<nav class="series" aria-label="Series"><p class="prev"><a class="prev" href="../aeron-archive-recovery/aeron-archive-recovery.html">← 6. Aeron Archive: Crash Recovery</a></p><p class="next"><a class="next" href="../aeron-troubleshooting/aeron-troubleshooting.html">8. Troubleshooting Aeron →</a></p></nav>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.nextElementSibling.textContent;
+      function done() { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1200); }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
+      else { var t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+    });
+  });
+  var $ = function (id) { return document.getElementById(id); };
+  function say(key) {
+    var li = document.querySelector('.strings [data-s="' + key + '"]'), a = arguments;
+    return li ? li.textContent.replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }) : key;
+  }
+  function onLang(f) { new MutationObserver(f).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); f(); }
+  function num(x) { return Math.round(x).toLocaleString(document.documentElement.lang === 'vi' ? 'de-DE' : 'en-US'); }
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code', 'svg'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>

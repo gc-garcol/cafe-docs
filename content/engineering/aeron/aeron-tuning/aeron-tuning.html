@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuning Aeron</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+.codebox{position:relative;margin:16px 0}.codebox pre{margin:0;max-height:620px;overflow:auto}
+.copy{position:absolute;top:8px;right:8px;z-index:1;min-width:36px;min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);font:500 15px var(--mono);cursor:pointer}
+.copy:hover{border-color:var(--ink);color:var(--ink)}
+pre code{font-size:inherit;background:none;padding:0}.s2{color:var(--link)}
+pre.out{background:var(--ink);color:var(--paper);border-color:var(--ink);max-height:520px}
+pre:focus-visible,.scroll:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fname{font:500 13px var(--mono);color:var(--accent);margin:22px 0 -8px}
+details.fold{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;margin:16px 0;padding:0 16px}
+details.fold summary{cursor:pointer;padding:12px 0;min-height:44px;font-size:15px}details.fold .fname{margin:0 8px 0 0}
+details.src{padding:0 16px 12px}details.src summary{cursor:pointer;font:500 12px var(--mono);color:var(--soft);padding:8px 0}details.src pre{margin:4px 0 0}
+.mm{padding:8px 16px 4px}.mm svg{background:none}
+.note{background:#fff;border-left:3px solid var(--link);border-radius:0 6px 6px 0;padding:12px 16px;max-width:72ch}.note.warn{border-left-color:var(--accent);background:var(--accent-tint)}
+.note.unsure{border-left-color:var(--soft);background:var(--paper-2)}
+table.grid td{min-width:120px}table.grid td:first-child{min-width:110px}table.ops.grid{max-width:min(900px,100%)}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series .next{text-align:right}
+.toc{padding-left:24px}.toc li{margin:5px 0}
+.fig svg{min-width:640px;max-width:900px}
+@media (max-width:700px){pre{font-size:12px;padding:14px}.codebox pre{padding-top:48px}}
+p code,li code,td code,summary code{overflow-wrap:anywhere}h1{overflow-wrap:break-word}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series p{margin:0;max-width:46%}.series .next{text-align:right}
+.katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:4px 0}
+.mm svg text[class*=essage]{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+section .card{margin-bottom:20px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Advanced Aeron · part 5 of 9 · Aeron 1.54.4</div>
+  <h1>Tuning Aeron</h1>
+  <p class="lede">Most Aeron installations need five settings, not fifty. Work out what your network needs, compare it with what the machine allows, and change one thing at a time.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=tuning">#tuning</a><a href="../../../../index.html#tag=mtu">#mtu</a><a href="../../../../index.html#tag=socket%20buffer">#socket buffer</a></nav>
+</header>
+
+<section>
+  <h2>A real problem</h2>
+  <p>Two data centres are 20 ms apart on a 1 Gbit/s link. The stream reaches about 50 Mbit/s and not one bit more. The CPU is idle, there is no loss. Somebody raises the MTU, then the term length, then both. Nothing changes, because the real limit was a window of 128 KiB.</p>
+</section>
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#window">The window: one formula to know</a></li>
+    <li><a href="#chain">The settings depend on each other</a></li>
+    <li><a href="#code">Code: compare wish and reality</a></li>
+    <li><a href="#tradeoffs">Trade-offs and common mistakes</a></li>
+    <li><a href="#measure">How to verify a change</a></li>
+    <li><a href="#setup">Versions and how to run</a></li>
+  </ol>
+</section>
+<section id="window">
+  <h2>1. The window: one formula to know</h2>
+  <p>The sender may have at most one window of unconfirmed bytes on the way. One window per round trip is the best it can do:</p>
+  <p>$$\text{throughput}_{\max} = \frac{\text{window}}{\text{RTT}} \qquad \frac{131072 \times 8 \text{ bit}}{0.02 \text{ s}} \approx 52 \text{ Mbit/s}$$</p>
+  <p>Turn it around and you get the window that you need, the <i>bandwidth delay product</i> (BDP):</p>
+  <p>$$\text{window} \ge \text{bandwidth} \times \text{RTT}$$</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">What does your link need?</span></div>
+    <div class="pad">
+      <div class="vals">
+        <label for="bw">Bandwidth, Mbit/s</label><input id="bw" type="number" min="1" value="1000">
+        <label for="rtt">Round trip time, ms</label><input id="rtt" type="number" min="0.001" step="0.1" value="20">
+        <label for="win">Receiver window now</label><select id="win"><option value="131072">128 KiB</option><option value="2097152">2 MiB</option><option value="4194304">4 MiB</option><option value="8388608">8 MiB</option></select>
+        <label for="ns">UDP publications on this host</label><input id="ns" type="number" min="1" value="10">
+      </div>
+      <div id="blive" class="live2" aria-live="polite" data-no-i18n></div>
+    </div>
+    <div class="scroll"><div id="bars" class="fig"></div></div>
+    <div class="card-bottom"><span class="hint">Upper limits from the formula. The real throughput can only be lower.</span></div>
+  </figure>
+</section>
+<section id="chain">
+  <h2>2. The settings depend on each other</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Check from left to right</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-tuning-chain" class="mermaid mermaid-flowchart" viewBox="0 0 995 178" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="tuning-chain-t tuning-chain-d" style="width:995px;max-width:100%;min-width:796px;--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px);--_mb:var(--mermaid-mainBkg,var(--_p));--_p:var(--mermaid-primaryColor,#ffffff);--_nb:var(--mermaid-nodeBorder,var(--_pb));--_pb:var(--mermaid-primaryBorderColor,#4a4a48);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.193662)*1e9,1) 0 0 / 1) srgb calc(0.956863 + -0.843137*r) calc(0.956863 + -0.843137*r) calc(0.956863 + -0.85098*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#4a4a48);--_ah:var(--mermaid-arrowheadColor,var(--_l))"><title id="tuning-chain-t">Check from left to right</title><desc id="tuning-chain-d">The bandwidth delay product decides the initial window. The window needs a socket receive buffer of at least that size, which the kernel limits with rmem_max. The window is also capped at half the term length, and term length decides the use of shared memory.</desc><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_W_0" data-ast="e:B&gt;W"><path d="M188,89L225,89" fill="none"/><path class="marker" d="M232,89L224,93L224,85Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_W_R_0" data-ast="e:W&gt;R"><path d="M491.68,81C507.18,81 507.18,40 522.68,40L528.68,40" fill="none"/><path class="marker" d="M535.68,40L527.68,44L527.68,36Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_R_K_0" data-ast="e:R&gt;K"><path d="M750.74,40L787.74,40" fill="none"/><path class="marker" d="M794.74,40L786.74,44L786.74,36Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_W_T_0" data-ast="e:W&gt;T"><path d="M491.68,97C513.74,97 513.74,138 535.81,138L541.81,138" fill="none"/><path class="marker" d="M548.81,138L540.81,142L540.81,134Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T_D_0" data-ast="e:T&gt;D"><path d="M737.61,138L787.74,138" fill="none"/><path class="marker" d="M794.74,138L786.74,142L786.74,134Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"/><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="B" data-ast="n:B" transform="translate(98,89)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">BDP of your link</text></g><g class="node default" data-id="W" data-ast="n:W" transform="translate(361.84,89)"><rect x="-129.84" y="-23.5" width="259.68" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">aeron.rcv.initial.window.length</text></g><g class="node default" data-id="R" data-ast="n:R" transform="translate(643.21,40)"><rect x="-107.53" y="-32" width="215.06" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">aeron.socket.so_rcvbuf</tspan><tspan x="0" y="14">at least the window</tspan></text></g><g class="node default" data-id="K" data-ast="n:K" transform="translate(890.48,40)"><rect x="-95.74" y="-32" width="191.48" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">net.core.rmem_max</tspan><tspan x="0" y="14">at least so_rcvbuf</tspan></text></g><g class="node default" data-id="T" data-ast="n:T" transform="translate(643.21,138)"><rect x="-94.4" y="-32" width="188.8" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">term length</tspan><tspan x="0" y="14">at least 2 × window</tspan></text></g><g class="node default" data-id="D" data-ast="n:D" transform="translate(890.46,138)"><rect x="-95.73" y="-32" width="191.46" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">/dev/shm</tspan><tspan x="0" y="14">3 × term per stream</tspan></text></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">flowchart LR
+  B[BDP of your link] --&gt; W[aeron.rcv.initial.window.length]
+  W --&gt; R[aeron.socket.so_rcvbuf&lt;br/&gt;at least the window]
+  R --&gt; K[net.core.rmem_max&lt;br/&gt;at least so_rcvbuf]
+  W --&gt; T[term length&lt;br/&gt;at least 2 × window]
+  T --&gt; D["/dev/shm&lt;br/&gt;3 × term per stream"]</pre></details>
+  </figure>
+  <table class="ops grid"><thead><tr><th>Setting</th><th>Default in 1.54.4</th><th>Change it when</th></tr></thead><tbody>
+    <tr><td><code>aeron.rcv.initial.window.length</code></td><td>128 KiB</td><td>BDP is larger</td></tr>
+    <tr><td><code>aeron.socket.so_rcvbuf</code></td><td>128 KiB</td><td>always together with the window</td></tr>
+    <tr><td><code>aeron.socket.so_sndbuf</code></td><td>0: use the OS default</td><td>bursts are cut, <code>Short sends</code> grows</td></tr>
+    <tr><td><code>aeron.mtu.length</code></td><td>1,408 bytes</td><td>jumbo frames work on the whole path</td></tr>
+    <tr><td><code>aeron.term.buffer.length</code></td><td>16 MiB</td><td>large window, or bursts that you want to absorb</td></tr>
+    <tr><td><code>aeron.ipc.term.buffer.length</code></td><td>64 MiB</td><td>many small IPC streams waste memory</td></tr>
+  </tbody></table>
+  <h3>MTU</h3>
+  <ul class="tight">
+    <li>It must be a multiple of 32. Our test with <code>mtu=1000</code> was rejected: <i>mtuLength=1000 is not a multiple of FRAME_ALIGNMENT=32</i>.</li>
+    <li>A larger MTU means fewer packets and fewer system calls for the same data, so more throughput. For small messages at a low rate it changes nothing.</li>
+    <li>If one switch on the way does not support it, IP fragmentation starts or packets vanish. Test the path with <code>ping -M do -s &lt;bytes&gt;</code>.</li>
+  </ul>
+  <h3>Term length</h3>
+  <ul class="tight">
+    <li>Half of it is the space between publisher and consumer. At 100 MB/s, a 16 MiB term absorbs a pause of about 80 ms.</li>
+    <li>It also limits the largest message to an eighth of a term.</li>
+    <li>Set it per stream in the URI: <code>aeron:udp?endpoint=host:40456|term-length=64m</code>.</li>
+  </ul>
+  <h3>/dev/shm</h3>
+  <ul class="tight">
+    <li>Log buffers live there because it is memory, not disk. On a normal disk the page cache would write them out and cause pauses.</li>
+    <li><b>Docker gives a container only 64 MiB.</b> One default IPC publication needs 192 MiB. Start with <code>--shm-size=4g</code>, or mount an <code>emptyDir</code> with <code>medium: Memory</code> in Kubernetes.</li>
+    <li>It counts as memory of the container. Include it in the memory limit.</li>
+  </ul>
+  <h3>CPU pinning</h3>
+  <p>Pinning keeps a spinning thread on one core, so its caches stay warm and nobody else is scheduled there. It is useful only for threads that spin.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># New in Aeron 1.54, Java driver: one CPU number per agent</span>
+java $AERON -Daeron.sender.cpu.affinity=2 -Daeron.receiver.cpu.affinity=3 -cp aeron-all-1.54.4.jar io.aeron.driver.MediaDriver
+<span class="c2">
+# Any version: pin a whole process, for example the driver, to a group of cores</span>
+taskset -c 1-3 java $AERON -cp aeron-all-1.54.4.jar io.aeron.driver.MediaDriver
+<span class="c2">
+# Check where every thread may run</span>
+for t in /proc/&lt;pid&gt;/task/*; do echo "$(cat $t/comm) $(grep Cpus_allowed_list $t/status)"; done</code></pre></div>
+  <p class="note unsure">We could not verify the affinity properties. In our container the driver refused to start with <i>unable to find 'cpuset.cpus.effective' in path '/sys/fs/cgroup'</i>. The names come from the source and the changelog of 1.54. Try them on your own host first.</p>
+  <p>To keep other programs away from those cores you also need the operating system, for example <code>isolcpus</code> or a cpuset. Choose cores on the NUMA node of the network card.</p>
+</section>
+<section id="code">
+  <h2>3. Code: compare wish and reality</h2>
+  <div class="fname" data-no-i18n>TuningCheck.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> java.io.File;
+<span class="k">import</span> java.io.FileInputStream;
+<span class="k">import</span> java.io.InputStream;
+
+<span class="c2">/** Compares what the driver wants with what the machine allows. Linux only. */</span>
+<span class="k">public</span> <span class="k">class</span> TuningCheck {
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) <span class="k">throws</span> Exception {
+    <span class="k">double</span> gbps = args.length &gt; 0 ? Double.parseDouble(args[0]) : 10;
+    <span class="k">double</span> rttUs = args.length &gt; 1 ? Double.parseDouble(args[1]) : 100;
+    <span class="k">int</span> streams = args.length &gt; 2 ? Integer.parseInt(args[2]) : 10;
+    MediaDriver.Context ctx = <span class="k">new</span> MediaDriver.Context();   <span class="c2">// defaults plus any -Daeron.* you pass</span>
+
+    <span class="k">long</span> bdp = (<span class="k">long</span>) (gbps * 1e9 / 8 * rttUs / 1e6);
+    <span class="k">long</span> rmem = sysctl(<span class="s2">"rmem_max"</span>), wmem = sysctl(<span class="s2">"wmem_max"</span>);
+    System.out.printf(<span class="s2">"bandwidth delay product   %,12d bytes (%.1f Gbit/s, RTT %.0f us)%n"</span>, bdp, gbps, rttUs);
+    System.out.printf(<span class="s2">"initial window            %,12d%n"</span>, ctx.initialWindowLength());
+    System.out.printf(<span class="s2">"SO_RCVBUF wanted          %,12d   kernel allows %,d%n"</span>, ctx.socketRcvbufLength(), rmem);
+    System.out.printf(<span class="s2">"SO_SNDBUF wanted          %,12d   kernel allows %,d%n"</span>, ctx.socketSndbufLength(), wmem);
+    System.out.printf(<span class="s2">"MTU                       %,12d   ipc %,d%n"</span>, ctx.mtuLength(), ctx.ipcMtuLength());
+    System.out.printf(<span class="s2">"term length               %,12d   ipc %,d%n"</span>,
+        ctx.publicationTermBufferLength(), ctx.ipcTermBufferLength());
+
+    File shm = <span class="k">new</span> File(<span class="s2">"/dev/shm"</span>);
+    <span class="k">long</span> perStream = 3L * ctx.publicationTermBufferLength();
+    System.out.printf(<span class="s2">"/dev/shm free             %,12d   %d publications need about %,d%n"</span>,
+        shm.getUsableSpace(), streams, streams * perStream);
+
+    check(ctx.initialWindowLength() &gt;= bdp, <span class="s2">"window is smaller than the BDP: the sender will wait for status messages"</span>);
+    check(ctx.socketRcvbufLength() &gt;= ctx.initialWindowLength(), <span class="s2">"SO_RCVBUF is smaller than the window: bursts can be dropped"</span>);
+    check(rmem &gt;= ctx.socketRcvbufLength(), <span class="s2">"raise net.core.rmem_max"</span>);
+    check(ctx.publicationTermBufferLength() / 2 &gt;= ctx.initialWindowLength(), <span class="s2">"window is capped at half a term: raise the term length"</span>);
+    check(shm.getUsableSpace() &gt; streams * perStream, <span class="s2">"/dev/shm is too small"</span>);
+  }
+
+  <span class="k">static</span> <span class="k">long</span> sysctl(String name) <span class="k">throws</span> Exception {
+    <span class="c2">// one large read: files in /proc/sys return their data only to the first read</span>
+    <span class="k">try</span> (InputStream in = <span class="k">new</span> FileInputStream(<span class="s2">"/proc/sys/net/core/"</span> + name)) {
+      <span class="k">byte</span>[] buffer = <span class="k">new</span> <span class="k">byte</span>[64];
+      <span class="k">return</span> Long.parseLong(<span class="k">new</span> String(buffer, 0, in.read(buffer)).trim());
+    }
+  }
+
+  <span class="k">static</span> <span class="k">void</span> check(<span class="k">boolean</span> ok, String problem) {
+    System.out.println(ok ? <span class="s2">"ok"</span> : <span class="s2">"CHECK  "</span> + problem);
+  }
+}</code></pre></div>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>java $AERON -cp aeron-all-1.54.4.jar:. TuningCheck 1 20000 10     # 1 Gbit/s, RTT 20 ms, 10 streams
+<span class="c2"># set what it asks for, then check again</span>
+sudo sysctl -w net.core.rmem_max=8388608 net.core.wmem_max=8388608
+java $AERON -Daeron.rcv.initial.window.length=4194304 -Daeron.socket.so_rcvbuf=4194304 \
+     -cp aeron-all-1.54.4.jar:. TuningCheck 1 20000 10</code></pre></div>
+  <pre class="out" tabindex="0">$ TuningCheck 1 20000 10
+bandwidth delay product      2,500,000 bytes (1.0 Gbit/s, RTT 20000 us)
+initial window                 131,072
+SO_RCVBUF wanted               131,072   kernel allows 4,194,304
+SO_SNDBUF wanted                     0   kernel allows 4,194,304
+MTU                              1,408   ipc 1,408
+term length                 16,777,216   ipc 67,108,864
+/dev/shm free             16,424,525,824   10 publications need about 503,316,480
+CHECK  window is smaller than the BDP: the sender will wait for status messages
+ok
+ok
+ok
+ok
+
+$ ... with the two properties
+bandwidth delay product      2,500,000 bytes (1.0 Gbit/s, RTT 20000 us)
+initial window               4,194,304
+SO_RCVBUF wanted             4,194,304   kernel allows 4,194,304
+SO_SNDBUF wanted                     0   kernel allows 4,194,304
+MTU                              1,408   ipc 1,408
+term length                 16,777,216   ipc 67,108,864
+/dev/shm free             16,424,505,344   10 publications need about 503,316,480
+ok
+ok
+ok
+ok
+ok</pre>
+</section>
+<section id="tradeoffs">
+  <h2>4. Trade-offs and common mistakes</h2>
+  <ul class="tight">
+    <li><b>Tuning before measuring.</b> Write down p50, p99.9 and throughput first. Change one setting. Measure again.</li>
+    <li><b>A large window with a small socket buffer.</b> The sender is now allowed to flood a buffer that cannot hold it, and the kernel drops packets.</li>
+    <li><b>Large buffers everywhere for low latency.</b> Buffers help throughput and pauses. A long queue in a buffer <i>is</i> latency.</li>
+    <li><b>Setting properties on the client.</b> Window, socket buffers and defaults for MTU and term belong to the driver process. In the client JVM they do nothing.</li>
+    <li><b>Different window sizes per site by accident.</b> The window is decided by the <i>receiving</i> driver.</li>
+  </ul>
+</section>
+<section id="measure">
+  <h2>5. How to verify a change</h2>
+  <ol class="steps">
+    <li><code>netstat -su</code>: <code>receive buffer errors</code> must not grow. If it does, <code>so_rcvbuf</code> is too small or the Receiver is too slow.</li>
+    <li><code>NAKs sent</code>, <code>Sender flow control limits</code> and <code>Short sends</code> in AeronStat, before and after.</li>
+    <li>Simulate the distance on a test machine: <code>sudo tc qdisc add dev lo root netem delay 10ms</code> gives a round trip of 20 ms on localhost. Remove it with <code>sudo tc qdisc del dev lo root</code>.</li>
+    <li><code>df -h /dev/shm</code> after all streams are open.</li>
+  </ol>
+  <p class="note unsure">The commands with <code>sudo</code> in this part were not run by us, because our container does not allow them.</p>
+</section>
+<section id="setup">
+  <h2>6. Versions and how to run</h2>
+  <p>Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href="https://github.com/aeron-io/aeron/tree/1.54.4">Aeron 1.54.4 on GitHub</a>.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># Gradle: implementation 'io.aeron:aeron-all:1.54.4'   (contains agrona, driver, archive, cluster and the samples)</span>
+AERON="--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED"
+javac -cp aeron-all-1.54.4.jar *.java
+java $AERON -cp aeron-all-1.54.4.jar:. ClassName</code></pre></div>
+</section>
+<nav class="series" aria-label="Series"><p class="prev"><a class="prev" href="../aeron-media-driver/aeron-media-driver.html">← 4. Running the Aeron Media Driver</a></p><p class="next"><a class="next" href="../aeron-archive-recovery/aeron-archive-recovery.html">6. Aeron Archive: Crash Recovery →</a></p></nav>
+<ul class="strings" hidden>
+  <li data-s="bdp">You need a window of {0} bytes. With {1} bytes the limit is {2} Mbit/s, {3}% of the link.</li>
+  <li data-s="okk">The window is large enough.</li>
+  <li data-s="low">Raise the window to {0} MiB, so_rcvbuf to at least the same, and the term length to at least {1} MiB.</li>
+  <li data-s="shm">{0} publications with that term need about {1} MiB in /dev/shm, plus the same again for each image received on the host.</li>
+  <li data-s="big">The term length would be above the maximum of 1 GiB. Split the data over several streams.</li>
+  <li data-s="bad">Enter positive numbers.</li>
+  <li data-s="link">link</li>
+  <li data-s="now">window now</li>
+</ul>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.nextElementSibling.textContent;
+      function done() { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1200); }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
+      else { var t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+    });
+  });
+  var $ = function (id) { return document.getElementById(id); };
+  function say(key) {
+    var li = document.querySelector('.strings [data-s="' + key + '"]'), a = arguments;
+    return li ? li.textContent.replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }) : key;
+  }
+  function onLang(f) { new MutationObserver(f).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); f(); }
+  function num(x) { return Math.round(x).toLocaleString(document.documentElement.lang === 'vi' ? 'de-DE' : 'en-US'); }
+  function p2(x) { return Math.pow(2, Math.ceil(Math.log2(x))); }
+  function bdp() {
+    var bw = +$('bw').value, rtt = +$('rtt').value, w = +$('win').value, n = +$('ns').value;
+    if (!(bw > 0 && rtt > 0 && n > 0)) { $('blive').textContent = say('bad'); return; }
+    var need = bw * 1e6 / 8 * rtt / 1000, max = w * 8 / (rtt / 1000) / 1e6, got = Math.min(max, bw), t = 16777216, ok = need <= w, s;
+    var win = ok ? w : Math.max(p2(need), 131072);
+    if (win * 2 > t) t = win * 2;
+    s = say('bdp', num(need), num(w), max >= 10 ? num(max) : max.toFixed(1), num(Math.min(100, max / bw * 100))) + ' ';
+    if (t > 1073741824) s += say('big');
+    else s += (ok ? say('okk') : say('low', win / 1048576, t / 1048576)) + ' ' + say('shm', num(n), num(n * 3 * t / 1048576));
+    $('blive').textContent = s;
+    var f = Math.max(2, got / bw * 700);
+    $('bars').innerHTML = '<svg viewBox="0 0 880 96" role="img" aria-labelledby="bt bd"><title id="bt">Link speed and window limit</title><desc id="bd">Two bars that compare the bandwidth of the link with the throughput the window allows.</desc><g font-family="Geist Mono,monospace" font-size="13" fill="#2d3142"><text x="0" y="29">' + say('link') + '</text><rect x="140" y="12" width="700" height="24" rx="3" fill="#bfc0c0" fill-opacity=".6"/><text x="0" y="69">' + say('now') + '</text><rect x="140" y="52" width="' + f + '" height="24" rx="3" fill="' + (got < bw ? '#bf4520' : '#2e5aa8') + '" fill-opacity=".8"/></g></svg>';
+  }
+  ['bw', 'rtt', 'win', 'ns'].forEach(function (i) { $(i).addEventListener('input', bdp); });
+  onLang(bdp);
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code', 'svg'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>

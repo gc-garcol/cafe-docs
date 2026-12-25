@@ -1,0 +1,414 @@
+{
+ "@title": {
+  "en": "Troubleshooting Aeron",
+  "vi": "Giám sát và xử lý sự cố Aeron"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1h88nou17": {
+  "en": "Advanced Aeron · part 8 of 9 · Aeron 1.54.4",
+  "vi": "Aeron nâng cao · bài 8/9 · Aeron 1.54.4"
+ },
+ "1289uwsl": {
+  "en": "Troubleshooting Aeron",
+  "vi": "Giám sát và xử lý sự cố Aeron"
+ },
+ "izvmq33w": {
+  "en": "Aeron writes everything it knows into three files in shared memory. Learn to read them in the right order, first by hand and then from Java.",
+  "vi": "Aeron ghi mọi điều nó biết vào ba file trong shared memory. Bài này chỉ cách đọc chúng theo đúng thứ tự, trước là bằng tay, sau là bằng Java."
+ },
+ "19vo5qve": {
+  "en": "A real problem",
+  "vi": "Vấn đề thực tế"
+ },
+ "18zvmnw7t": {
+  "en": "03:10, an alert: \"price feed is late\". The service has no errors in its log. The network team says that the network is fine. The other team says that their consumer is fine. The Media Driver knows who is right, but it writes no log file, and nobody on the call knows where to look.",
+  "vi": "03:10 sáng, cảnh báo: \"price feed bị trễ\". Log của service không có lỗi nào. Team network nói mạng bình thường. Team kia nói consumer của họ bình thường. Media Driver biết ai đúng, nhưng nó không ghi file log, và không ai trong cuộc gọi biết phải xem ở đâu."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "1hg61r3o": {
+  "en": "<a href=\"#where\">Where the information is</a>",
+  "vi": "<a href=\"#where\">Thông tin nằm ở đâu</a>"
+ },
+ "1z69yol": {
+  "en": "<a href=\"#tree\">From symptom to cause</a>",
+  "vi": "<a href=\"#tree\">Từ triệu chứng đến nguyên nhân</a>"
+ },
+ "vi8m33h": {
+  "en": "<a href=\"#position\">Reading positions</a>",
+  "vi": "<a href=\"#position\">Đọc các position</a>"
+ },
+ "c2p5f9k": {
+  "en": "<a href=\"#code\">Code: a health check</a>",
+  "vi": "<a href=\"#code\">Code: chương trình kiểm tra sức khỏe</a>"
+ },
+ "1cq4kyng": {
+  "en": "<a href=\"#alerts\">What to alert on</a>",
+  "vi": "<a href=\"#alerts\">Nên cảnh báo cái gì</a>"
+ },
+ "b1vi69u": {
+  "en": "<a href=\"#tradeoffs\">Trade-offs and common mistakes</a>",
+  "vi": "<a href=\"#tradeoffs\">Trade-off và lỗi thường gặp</a>"
+ },
+ "1uibju0l": {
+  "en": "<a href=\"#measure\">Check your monitoring</a>",
+  "vi": "<a href=\"#measure\">Kiểm tra chính hệ thống giám sát</a>"
+ },
+ "g6d239n": {
+  "en": "<a href=\"#setup\">Versions and how to run</a>",
+  "vi": "<a href=\"#setup\">Version và cách chạy</a>"
+ },
+ "qxn7q4r": {
+  "en": "1. Where the information is",
+  "vi": "1. Thông tin nằm ở đâu"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "leoiyh10": {
+  "en": "Three sources in the Aeron directory",
+  "vi": "Ba nguồn trong thư mục Aeron"
+ },
+ "dltxj9e": {
+  "en": "Mermaid source",
+  "vi": "Mã nguồn Mermaid"
+ },
+ "ubfeia40": {
+  "en": "The tools only read shared memory. They do not disturb the driver and may run in production. Point them to the right directory with <code>-Daeron.dir</code>:",
+  "vi": "Các công cụ này chỉ đọc shared memory, không làm phiền driver, nên chạy được trên production. Dùng <code>-Daeron.dir</code> để trỏ đến đúng thư mục:"
+ },
+ "1mc2x8qo": {
+  "en": "2. From symptom to cause",
+  "vi": "2. Từ triệu chứng đến nguyên nhân"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "shudgnm": {
+  "en": "The first five minutes",
+  "vi": "Năm phút đầu tiên"
+ },
+ "1xxr16r7": {
+  "en": "Counter",
+  "vi": "Counter"
+ },
+ "1ybejtwg": {
+  "en": "It grows because",
+  "vi": "Tăng là vì"
+ },
+ "em6wogc": {
+  "en": "Look next at",
+  "vi": "Xem tiếp"
+ },
+ "1swmtuu6": {
+  "en": "<code>Errors</code>",
+  "vi": "<code>Errors</code>"
+ },
+ "mi0vnuw": {
+  "en": "something was rejected or failed",
+  "vi": "có thứ bị từ chối hoặc bị lỗi"
+ },
+ "3dvjo39": {
+  "en": "<code>ErrorStat</code>",
+  "vi": "<code>ErrorStat</code>"
+ },
+ "uytvhc9": {
+  "en": "<code>NAKs sent</code>",
+  "vi": "<code>NAKs sent</code>"
+ },
+ "1xse1syo": {
+  "en": "this host misses packets",
+  "vi": "máy này thiếu packet"
+ },
+ "pjmnn1w": {
+  "en": "<code>LossStat</code>, <code>netstat -su</code>, <code>so_rcvbuf</code>",
+  "vi": "<code>LossStat</code>, <code>netstat -su</code>, <code>so_rcvbuf</code>"
+ },
+ "1p6y84tg": {
+  "en": "<code>Retransmits sent</code>",
+  "vi": "<code>Retransmits sent</code>"
+ },
+ "178a0mlw": {
+  "en": "somebody else misses our packets",
+  "vi": "nơi khác thiếu packet của ta"
+ },
+ "1ov4t88i": {
+  "en": "the receiving host",
+  "vi": "máy nhận"
+ },
+ "1y9xpnbq": {
+  "en": "<code>Sender flow control limits</code>",
+  "vi": "<code>Sender flow control limits</code>"
+ },
+ "1d6qd0er": {
+  "en": "the receiver window is full",
+  "vi": "receiver window đã đầy"
+ },
+ "1tdoticx": {
+  "en": "the consumer there, or the window",
+  "vi": "consumer bên đó, hoặc window"
+ },
+ "1nigsrke": {
+  "en": "<code>Loss gap fills</code>",
+  "vi": "<code>Loss gap fills</code>"
+ },
+ "vzu5d410": {
+  "en": "an unreliable stream gave up on data",
+  "vi": "stream không reliable đã bỏ dữ liệu"
+ },
+ "1cs120pp": {
+  "en": "<code>reliable=false</code> in the URI",
+  "vi": "<code>reliable=false</code> trong URI"
+ },
+ "1t9ch41m": {
+  "en": "<code>Unblocked Publications</code>",
+  "vi": "<code>Unblocked Publications</code>"
+ },
+ "4o897u1a": {
+  "en": "a client died or hung between claim and commit",
+  "vi": "client chết hoặc treo giữa claim và commit"
+ },
+ "1k29zd8d": {
+  "en": "the publisher",
+  "vi": "publisher"
+ },
+ "1y2tnj1o": {
+  "en": "<code>Client liveness timeouts</code>",
+  "vi": "<code>Client liveness timeouts</code>"
+ },
+ "myygfws": {
+  "en": "a client was silent for 10 s",
+  "vi": "client im lặng suốt 10 giây"
+ },
+ "sjf82kj": {
+  "en": "long GC, or <code>kill -9</code>",
+  "vi": "GC dài, hoặc <code>kill -9</code>"
+ },
+ "143h0ulw": {
+  "en": "<code>Failed offers to ReceiverProxy</code> …",
+  "vi": "<code>Failed offers to ReceiverProxy</code> …"
+ },
+ "dafk7mq": {
+  "en": "an internal queue was full",
+  "vi": "hàng đợi nội bộ bị đầy"
+ },
+ "1mqarq1h": {
+  "en": "CPU of the driver",
+  "vi": "CPU của driver"
+ },
+ "9sosjyv": {
+  "en": "<code>… work cycle exceeded threshold</code>",
+  "vi": "<code>… work cycle exceeded threshold</code>"
+ },
+ "8z6os5w": {
+  "en": "an agent needed more than 100 ms",
+  "vi": "một agent mất hơn 100 ms"
+ },
+ "1j069sl10": {
+  "en": "CPU limit, noisy neighbour, slow DNS",
+  "vi": "CPU limit, máy bị tranh tài nguyên, DNS chậm"
+ },
+ "1p5orhkk": {
+  "en": "3. Reading positions",
+  "vi": "3. Đọc các position"
+ },
+ "1io8g0122": {
+  "en": "A total tells you little. Two values together tell you who waits for whom:",
+  "vi": "Một con số tổng chẳng nói lên gì nhiều. Hai con số đặt cạnh nhau mới cho biết ai đang chờ ai:"
+ },
+ "zz2naaa": {
+  "en": "Difference",
+  "vi": "Hiệu số"
+ },
+ "1bguziab": {
+  "en": "Large means",
+  "vi": "Lớn nghĩa là"
+ },
+ "1n7zh41f": {
+  "en": "Near zero means",
+  "vi": "Gần 0 nghĩa là"
+ },
+ "14b78zeh": {
+  "en": "<code>pub-lmt</code> − <code>pub-pos</code>",
+  "vi": "<code>pub-lmt</code> − <code>pub-pos</code>"
+ },
+ "csk8nkd": {
+  "en": "room to write",
+  "vi": "còn chỗ để ghi"
+ },
+ "1y4lbh5d": {
+  "en": "back pressure",
+  "vi": "đang bị back pressure"
+ },
+ "zwk2o1h": {
+  "en": "<code>pub-pos</code> − <code>snd-pos</code>",
+  "vi": "<code>pub-pos</code> − <code>snd-pos</code>"
+ },
+ "e97wrhk": {
+  "en": "the Sender is behind",
+  "vi": "Sender bị tụt lại"
+ },
+ "8anjt4j": {
+  "en": "the Sender keeps up",
+  "vi": "Sender theo kịp"
+ },
+ "yrgwpyh": {
+  "en": "<code>snd-lmt</code> − <code>snd-pos</code>",
+  "vi": "<code>snd-lmt</code> − <code>snd-pos</code>"
+ },
+ "afj2pki": {
+  "en": "the window is open",
+  "vi": "window còn mở"
+ },
+ "14vwizsq": {
+  "en": "the receiver holds us back",
+  "vi": "bên nhận đang giữ ta lại"
+ },
+ "jlteazh": {
+  "en": "<code>rcv-hwm</code> − <code>rcv-pos</code>",
+  "vi": "<code>rcv-hwm</code> − <code>rcv-pos</code>"
+ },
+ "pzppf310": {
+  "en": "there is a hole, a NAK is on its way",
+  "vi": "đang có lỗ hổng, NAK đang được gửi"
+ },
+ "zh9a5jh": {
+  "en": "no loss right now",
+  "vi": "hiện không mất packet"
+ },
+ "1msai0kh": {
+  "en": "<code>rcv-pos</code> − <code>sub-pos</code>",
+  "vi": "<code>rcv-pos</code> − <code>sub-pos</code>"
+ },
+ "84ydhuo": {
+  "en": "the subscriber is behind",
+  "vi": "subscriber bị tụt lại"
+ },
+ "180lkbpn": {
+  "en": "the subscriber keeps up",
+  "vi": "subscriber theo kịp"
+ },
+ "1gx7qm0h": {
+  "en": "<code>pub-pos</code> − <code>rec-pos</code>",
+  "vi": "<code>pub-pos</code> − <code>rec-pos</code>"
+ },
+ "1ofnr67q": {
+  "en": "the Archive disk is behind",
+  "vi": "đĩa của Archive bị tụt lại"
+ },
+ "1k5re0t8": {
+  "en": "recorded",
+  "vi": "đã ghi xong"
+ },
+ "6k3cytn": {
+  "en": "4. Code: a health check",
+  "vi": "4. Code: chương trình kiểm tra sức khỏe"
+ },
+ "9ak8i16i": {
+  "en": "It reads the counters twice, one second apart, because growth matters and not the total. Then it reads the loss report and the error log. The exit code is 1 if something needs attention, so a cron job or a Kubernetes probe can use it.",
+  "vi": "Chương trình đọc counter hai lần cách nhau một giây, vì điều quan trọng là mức tăng chứ không phải con số tổng. Sau đó nó đọc loss report và error log. Exit code là 1 nếu có gì cần chú ý, nên có thể dùng trong cron hoặc probe của Kubernetes."
+ },
+ "p6of9rs": {
+  "en": "A sick driver to practise on",
+  "vi": "Một driver bị bệnh để thực hành"
+ },
+ "6hhmr11w": {
+  "en": "These two programs create loss and a configuration error on purpose:",
+  "vi": "Hai chương trình sau cố ý tạo ra mất packet và một lỗi cấu hình:"
+ },
+ "lyz6g21r": {
+  "en": "<span class=\"fname\">LossyDriver.java</span> a driver that drops 2% of the received packets",
+  "vi": "<span class=\"fname\">LossyDriver.java</span> driver làm rớt 2% packet nhận được"
+ },
+ "4nby611h": {
+  "en": "<span class=\"fname\">Traffic.java</span> traffic for 15 seconds and one wrong MTU",
+  "vi": "<span class=\"fname\">Traffic.java</span> gửi dữ liệu trong 15 giây và một MTU sai"
+ },
+ "ezbdpc6y": {
+  "en": "<b>How to read it:</b> the consumer is 8.3 MB behind and data is being resent, so it is late because of loss, not because of its own code. The loss report names the source, <code>127.0.0.1:34658</code>. The error is unrelated: another client asked for an impossible MTU.",
+  "vi": "<b>Cách đọc:</b> consumer chậm hơn 8,3 MB và dữ liệu đang phải gửi lại, vậy nó trễ do mất packet chứ không phải do code của nó. Loss report chỉ rõ nguồn là <code>127.0.0.1:34658</code>. Lỗi còn lại không liên quan: một client khác yêu cầu một MTU không hợp lệ."
+ },
+ "1e0dyl0j": {
+  "en": "5. What to alert on",
+  "vi": "5. Nên cảnh báo cái gì"
+ },
+ "5fd7nt2x": {
+  "en": "Page somebody: <code>Errors</code> grows, <code>Client liveness timeouts</code> grows, or <code>rec-pos</code> stands still while <code>pub-pos</code> moves.",
+  "vi": "Gọi người dậy: <code>Errors</code> tăng, <code>Client liveness timeouts</code> tăng, hoặc <code>rec-pos</code> đứng yên trong khi <code>pub-pos</code> vẫn chạy."
+ },
+ "gxkcr63o": {
+  "en": "Open a ticket: <code>NAKs sent</code> above its normal level for ten minutes, any growth of the cycle time counters, <code>/dev/shm</code> more than 80% full.",
+  "vi": "Tạo ticket: <code>NAKs sent</code> cao hơn mức bình thường trong mười phút, bất kỳ counter cycle time nào tăng, <code>/dev/shm</code> đầy hơn 80%."
+ },
+ "196tojm28": {
+  "en": "Only record: throughput in bytes, <code>Sender flow control limits</code>, number of clients.",
+  "vi": "Chỉ cần lưu lại: throughput theo byte, <code>Sender flow control limits</code>, số client."
+ },
+ "1tc2mdl3p": {
+  "en": "The 80% and ten minutes are starting points from us, not values from the Aeron documentation. Take your own normal level as the base.",
+  "vi": "Mức 80% và mười phút là điểm khởi đầu do chúng tôi đề xuất, không phải giá trị từ tài liệu Aeron. Hãy lấy mức bình thường trên hệ thống của bạn làm gốc."
+ },
+ "1g0lo07x": {
+  "en": "6. Trade-offs and common mistakes",
+  "vi": "6. Trade-off và lỗi thường gặp"
+ },
+ "pmnwv53g": {
+  "en": "<b>Looking on one side only.</b> NAKs are counted at the receiver, retransmits at the sender. Take both outputs at the same moment.",
+  "vi": "<b>Chỉ xem một phía.</b> NAK được đếm ở bên nhận, retransmit ở bên gửi. Hãy lấy kết quả của cả hai bên cùng lúc."
+ },
+ "ge37md54": {
+  "en": "<b>Restarting the driver first.</b> With <code>dirDeleteOnStart</code> this erases counters, errors and the loss report. Copy the directory before you restart: <code>cp -r /dev/shm/aeron-prod /var/tmp/evidence</code>.",
+  "vi": "<b>Khởi động lại driver ngay.</b> Với <code>dirDeleteOnStart</code>, việc này xóa hết counter, lỗi và loss report. Hãy sao chép thư mục trước: <code>cp -r /dev/shm/aeron-prod /var/tmp/evidence</code>."
+ },
+ "t2zcxd4t": {
+  "en": "<b>Using the default directory by accident.</b> Without <code>aeron.dir</code> the tools look at <code>/dev/shm/aeron-&lt;user&gt;</code>, maybe an old one. Check the heartbeat age in the first line of AeronStat.",
+  "vi": "<b>Vô tình xem thư mục mặc định.</b> Không có <code>aeron.dir</code>, công cụ sẽ xem <code>/dev/shm/aeron-&lt;user&gt;</code>, có thể là thư mục cũ. Hãy kiểm tra heartbeat age ở dòng đầu của AeronStat."
+ },
+ "251h6f3m": {
+  "en": "<b>Forgetting the other error logs.</b> The Archive (<code>ArchiveTool &lt;dir&gt; errors</code>) and the Cluster (<code>ClusterTool &lt;dir&gt; errors</code>) have their own.",
+  "vi": "<b>Quên các error log khác.</b> Archive (<code>ArchiveTool &lt;dir&gt; errors</code>) và Cluster (<code>ClusterTool &lt;dir&gt; errors</code>) có log riêng."
+ },
+ "1j6h9bj2f": {
+  "en": "<b>Adding metrics to the hot path.</b> A separate process can read the same counters for free.",
+  "vi": "<b>Đo metric ngay trong hot path.</b> Một process riêng có thể đọc đúng các counter đó mà không tốn gì của hot path."
+ },
+ "p0hnvvo": {
+  "en": "7. Check your monitoring",
+  "vi": "7. Kiểm tra chính hệ thống giám sát"
+ },
+ "1xfe9913x": {
+  "en": "In staging, cause each problem once: pause a consumer, drop packets with the lossy driver, open a channel with a wrong MTU, <code>kill -9</code> a client.",
+  "vi": "Ở staging, hãy tạo ra từng sự cố một lần: dừng một consumer, làm rớt packet bằng driver ở trên, mở một channel với MTU sai, <code>kill -9</code> một client."
+ },
+ "myu5hk31": {
+  "en": "For each, note which counter moved and whether an alert came. No alert means that your monitoring has a hole.",
+  "vi": "Với mỗi sự cố, ghi lại counter nào thay đổi và có cảnh báo hay không. Không có cảnh báo nghĩa là hệ thống giám sát của bạn có lỗ hổng."
+ },
+ "uvkiyxq": {
+  "en": "8. Versions and how to run",
+  "vi": "8. Version và cách chạy"
+ },
+ "ebcr5r56": {
+  "en": "Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 on GitHub</a>.",
+  "vi": "Mọi thứ trong bài đã được đối chiếu với source code của <b>Aeron 1.54.4</b> và chạy thật trên Java 21 với Agrona 2.7.2. Ở version khác, tên và giá trị mặc định có thể khác. Nguồn: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 trên GitHub</a>."
+ },
+ "7dxm1f14": {
+  "en": "<a class=\"prev\" href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">← 7. Aeron Cluster: Failover in Practice</a>",
+  "vi": "<a class=\"prev\" href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">← 7. Aeron Cluster: snapshot và failover trong thực tế</a>"
+ },
+ "1vs0ek1q": {
+  "en": "<a class=\"next\" href=\"../aeron-kafka-bridge/aeron-kafka-bridge.html\">9. Aeron to Kafka Bridge →</a>",
+  "vi": "<a class=\"next\" href=\"../aeron-kafka-bridge/aeron-kafka-bridge.html\">9. Bridge từ Aeron sang Kafka, không mất message →</a>"
+ }
+}

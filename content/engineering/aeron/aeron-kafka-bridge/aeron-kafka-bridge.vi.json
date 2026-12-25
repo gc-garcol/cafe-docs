@@ -1,0 +1,1058 @@
+{
+ "@title": {
+  "en": "Aeron to Kafka Bridge",
+  "vi": "Bridge từ Aeron sang Kafka, không mất message"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "9ck3vd17": {
+  "en": "Advanced Aeron · part 9 of 9 · Aeron 1.54.4",
+  "vi": "Aeron nâng cao · bài 9/9 · Aeron 1.54.4"
+ },
+ "ig1xjul": {
+  "en": "Aeron to Kafka Bridge",
+  "vi": "Bridge từ Aeron sang Kafka, không mất message"
+ },
+ "1wvr0ec57": {
+  "en": "A complete case study: carry every event from an Aeron hot path to Kafka, once and in order, while any process may be killed at any moment. Design, code, and a test that kills everything.",
+  "vi": "Một case study trọn vẹn: đưa mọi event từ hot path Aeron sang Kafka, mỗi event đúng một lần và đúng thứ tự, trong khi bất kỳ process nào cũng có thể bị kill bất cứ lúc nào. Có thiết kế, code, và bài test kill mọi thành phần."
+ },
+ "19vo5qve": {
+  "en": "A real problem",
+  "vi": "Vấn đề thực tế"
+ },
+ "1rxmfxo68": {
+  "en": "An order service matches trades with Aeron, SBE and Agrona. Settlement, reporting and risk need every trade too, and they read from Kafka. The first version was one extra line: after each trade, call <code>kafkaProducer.send(...)</code>.",
+  "vi": "Một service khớp lệnh chạy bằng Aeron, SBE và Agrona. Các service thanh toán, báo cáo và rủi ro cũng cần mọi giao dịch, và chúng đọc từ Kafka. Phiên bản đầu tiên chỉ thêm một dòng: sau mỗi giao dịch, gọi <code>kafkaProducer.send(...)</code>."
+ },
+ "f89u9711": {
+  "en": "In one month it failed in three ways:",
+  "vi": "Trong một tháng, nó hỏng theo ba kiểu:"
+ },
+ "czqfro2q": {
+  "en": "A Kafka broker restarted. The producer's buffer filled up, <code>send</code> blocked, and <b>the hot path stopped</b>.",
+  "vi": "Một Kafka broker khởi động lại. Buffer của producer đầy, <code>send</code> bị chặn, và <b>hot path đứng luôn</b>."
+ },
+ "16kd0823r": {
+  "en": "The service crashed with 300 records still in the producer's buffer. Those trades existed in the order service and <b>never reached Kafka</b>.",
+  "vi": "Service crash khi còn 300 record trong buffer của producer. Những giao dịch đó có trong service khớp lệnh nhưng <b>không bao giờ đến Kafka</b>."
+ },
+ "1b5153p2f": {
+  "en": "Somebody added a restart script that sent the last minute again. Settlement <b>paid twice</b>.",
+  "vi": "Có người thêm script gửi lại một phút cuối sau khi khởi động lại. Bên thanh toán <b>trả tiền hai lần</b>."
+ },
+ "rnlvpv3o": {
+  "en": "All three have the same root: one action writes to two systems, and a crash can fall between the two. This article removes that gap.",
+  "vi": "Cả ba có chung một gốc: một hành động ghi vào hai hệ thống, và crash có thể rơi đúng vào giữa. Bài này loại bỏ khoảng hở đó."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "xa6891z": {
+  "en": "<a href=\"#goals\">What we promise, and what we do not</a>",
+  "vi": "<a href=\"#goals\">Ta cam kết gì, và không cam kết gì</a>"
+ },
+ "la2ryia": {
+  "en": "<a href=\"#design\">The design</a>",
+  "vi": "<a href=\"#design\">Thiết kế</a>"
+ },
+ "6oewkoy": {
+  "en": "<a href=\"#gap\">Where naive bridges lose or repeat</a>",
+  "vi": "<a href=\"#gap\">Bridge đơn giản bị mất hoặc trùng ở đâu</a>"
+ },
+ "10a8nl1f": {
+  "en": "<a href=\"#normal\">The normal flow</a>",
+  "vi": "<a href=\"#normal\">Luồng bình thường</a>"
+ },
+ "18je781h": {
+  "en": "<a href=\"#recovery\">The recovery flow</a>",
+  "vi": "<a href=\"#recovery\">Luồng khôi phục</a>"
+ },
+ "1k5h2jl8": {
+  "en": "<a href=\"#code\">The code</a>",
+  "vi": "<a href=\"#code\">Phần code</a>"
+ },
+ "vpbvbn6": {
+  "en": "<a href=\"#run\">Run it</a>",
+  "vi": "<a href=\"#run\">Chạy thử</a>"
+ },
+ "8pet3dq": {
+  "en": "<a href=\"#chaos\">The proof: kill everything</a>",
+  "vi": "<a href=\"#chaos\">Bằng chứng: kill tất cả</a>"
+ },
+ "htj97wi": {
+  "en": "<a href=\"#failures\">What happens when…</a>",
+  "vi": "<a href=\"#failures\">Chuyện gì xảy ra khi…</a>"
+ },
+ "184b7s9r": {
+  "en": "<a href=\"#monitor\">What to watch in production</a>",
+  "vi": "<a href=\"#monitor\">Theo dõi gì trên production</a>"
+ },
+ "b1vi69u": {
+  "en": "<a href=\"#mistakes\">Trade-offs and common mistakes</a>",
+  "vi": "<a href=\"#mistakes\">Trade-off và lỗi thường gặp</a>"
+ },
+ "d5nmkyq": {
+  "en": "<a href=\"#limits\">The edges of the guarantee</a>",
+  "vi": "<a href=\"#limits\">Ranh giới của sự đảm bảo</a>"
+ },
+ "g6d239n": {
+  "en": "<a href=\"#setup\">Versions and how to run</a>",
+  "vi": "<a href=\"#setup\">Version và cách chạy</a>"
+ },
+ "1avzbes12": {
+  "en": "1. What we promise, and what we do not",
+  "vi": "1. Ta cam kết gì, và không cam kết gì"
+ },
+ "15sdt3q4": {
+  "en": "Goal",
+  "vi": "Mục tiêu"
+ },
+ "1az3v8k7": {
+  "en": "Meaning",
+  "vi": "Nghĩa là"
+ },
+ "tctlokc": {
+  "en": "Nothing lost",
+  "vi": "Không mất"
+ },
+ "zqf44g1y": {
+  "en": "every event that the service has promised to the outside reaches Kafka",
+  "vi": "mọi event mà service đã cam kết với bên ngoài đều đến Kafka"
+ },
+ "1710s0ed": {
+  "en": "Nothing twice",
+  "vi": "Không trùng"
+ },
+ "1nf797p1f": {
+  "en": "a consumer with <code>read_committed</code> sees each event once",
+  "vi": "consumer dùng <code>read_committed</code> thấy mỗi event đúng một lần"
+ },
+ "1ov2ozta": {
+  "en": "Order kept",
+  "vi": "Đúng thứ tự"
+ },
+ "1ejqp741z": {
+  "en": "events of one instrument arrive in the order in which they were created",
+  "vi": "event của cùng một mã chứng khoán đến đúng thứ tự được tạo ra"
+ },
+ "b8po35k": {
+  "en": "Hot path independent",
+  "vi": "Hot path độc lập"
+ },
+ "1ic2ngo1d": {
+  "en": "Kafka may be down for an hour and trading goes on",
+  "vi": "Kafka có thể chết cả giờ mà việc khớp lệnh vẫn chạy"
+ },
+ "1g26h4xm": {
+  "en": "Restart needs no human",
+  "vi": "Tự khởi động lại"
+ },
+ "9xs1po1z": {
+  "en": "the same code path handles a crash, a Kafka outage and a new deployment",
+  "vi": "cùng một đường code xử lý crash, Kafka chết và deploy mới"
+ },
+ "1nawwvy58": {
+  "en": "<b>Not promised:</b> the loss of the whole disk or server that holds the recording, and exactly-once in what the consumers do afterwards, for example sending an e-mail. Both come back at the <a href=\"#limits\">end</a>.",
+  "vi": "<b>Không cam kết:</b> mất cả ổ đĩa hoặc server chứa recording, và exactly-once cho những việc consumer làm sau đó, ví dụ gửi e-mail. Cả hai được nói lại ở <a href=\"#limits\">phần cuối</a>."
+ },
+ "1wo1flgd": {
+  "en": "2. The design",
+  "vi": "2. Thiết kế"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1btdbcsg": {
+  "en": "The whole system",
+  "vi": "Toàn bộ hệ thống"
+ },
+ "dltxj9e": {
+  "en": "Mermaid source",
+  "vi": "Mã nguồn Mermaid"
+ },
+ "xjydfg11": {
+  "en": "Follow one trade through the picture:",
+  "vi": "Hãy đi theo một giao dịch trong hình:"
+ },
+ "p6ioq13h": {
+  "en": "<code>OrderService</code> writes the trade into an Aeron IPC stream. This is a write to shared memory. It does not know that Kafka exists.",
+  "vi": "<code>OrderService</code> ghi giao dịch vào một stream Aeron IPC. Đây chỉ là ghi vào shared memory. Nó không hề biết có Kafka."
+ },
+ "jnmpez4b": {
+  "en": "The Archive records the stream to disk. When the <i>recording position</i> passes the trade, the trade is durable, and the service may confirm it to the customer.",
+  "vi": "Archive ghi stream xuống đĩa. Khi <i>recording position</i> vượt qua giao dịch đó thì giao dịch đã an toàn, và service được phép xác nhận với khách hàng."
+ },
+ "k03yvo20": {
+  "en": "<code>KafkaBridge</code>, another process, replays the recording and follows its end.",
+  "vi": "<code>KafkaBridge</code>, một process khác, replay recording và đi theo phần mới nhất của nó."
+ },
+ "8ozho224": {
+  "en": "It sends a batch of trades <b>and its own position</b> to Kafka in one transaction.",
+  "vi": "Nó gửi một batch giao dịch <b>kèm position của chính nó</b> sang Kafka trong cùng một transaction."
+ },
+ "mgs4i8z": {
+  "en": "Consumers read only committed data.",
+  "vi": "Consumer chỉ đọc dữ liệu đã commit."
+ },
+ "17xxg7w27": {
+  "en": "The recording is the only truth. Kafka is a copy that knows how far it has got.",
+  "vi": "Recording là nguồn sự thật duy nhất. Kafka là một bản sao tự biết mình đã chép đến đâu."
+ },
+ "11nmv9231": {
+  "en": "If you know the <i>transactional outbox</i> pattern: the recording is the outbox table, and the bridge is the relay.",
+  "vi": "Nếu bạn biết mẫu <i>transactional outbox</i>: recording chính là bảng outbox, còn bridge là relay."
+ },
+ "ls6kquh": {
+  "en": "Why these choices",
+  "vi": "Vì sao chọn như vậy"
+ },
+ "1gvmqkj8": {
+  "en": "Decision",
+  "vi": "Quyết định"
+ },
+ "y9m5zt3": {
+  "en": "Why",
+  "vi": "Vì sao"
+ },
+ "1j1s4btg": {
+  "en": "What we rejected",
+  "vi": "Phương án đã loại"
+ },
+ "8d5ypqo": {
+  "en": "Record first, send later",
+  "vi": "Ghi trước, gửi sau"
+ },
+ "1wbba9r16": {
+  "en": "one write decides whether the trade exists",
+  "vi": "chỉ một lần ghi quyết định giao dịch có tồn tại hay không"
+ },
+ "z6jo321s": {
+  "en": "writing to Aeron and Kafka from the service: two writes, one gap",
+  "vi": "service tự ghi vào cả Aeron lẫn Kafka: hai lần ghi, một khoảng hở"
+ },
+ "1om0yhcw": {
+  "en": "The bridge is a separate process",
+  "vi": "Bridge là process riêng"
+ },
+ "1039gf122": {
+  "en": "its garbage, its Kafka threads and its crashes stay away from the hot path",
+  "vi": "rác bộ nhớ, thread Kafka và crash của nó không ảnh hưởng hot path"
+ },
+ "1wu5x7kr": {
+  "en": "a thread inside the service",
+  "vi": "một thread trong service"
+ },
+ "1ssrdbjw": {
+  "en": "Read from the replay, never live",
+  "vi": "Đọc từ replay, không đọc live"
+ },
+ "1pg4qp18": {
+  "en": "a slow bridge cannot slow down the publisher",
+  "vi": "bridge chậm không kéo chậm được publisher"
+ },
+ "1pwdlm61n": {
+  "en": "a live subscription: back pressure would reach the hot path",
+  "vi": "subscription live: back pressure sẽ lan đến hot path"
+ },
+ "vw6ic8j": {
+  "en": "Checkpoint in Kafka",
+  "vi": "Checkpoint nằm trong Kafka"
+ },
+ "1r9y02c19": {
+  "en": "it commits or aborts together with the events",
+  "vi": "nó commit hoặc abort cùng với event"
+ },
+ "krw4is18": {
+  "en": "a local file or a database: two writes again",
+  "vi": "file cục bộ hoặc database: lại là hai lần ghi"
+ },
+ "td6g1m": {
+  "en": "An own compacted topic",
+  "vi": "Topic compacted riêng"
+ },
+ "6io2dj10": {
+  "en": "the last checkpoint is kept for ever",
+  "vi": "checkpoint cuối được giữ mãi mãi"
+ },
+ "11v6rso36": {
+  "en": "consumer group offsets through <code>sendOffsetsToTransaction</code>: they expire when the group is inactive, 7 days by default",
+  "vi": "offset của consumer group qua <code>sendOffsetsToTransaction</code>: hết hạn khi group không hoạt động, mặc định 7 ngày"
+ },
+ "rty6b0v": {
+  "en": "SBE bytes go to Kafka unchanged",
+  "vi": "Chuyển nguyên byte SBE sang Kafka"
+ },
+ "ve6vwpp": {
+  "en": "no conversion, one schema",
+  "vi": "không phải chuyển đổi, chỉ một schema"
+ },
+ "ndtqg41w": {
+  "en": "JSON or Avro: possible in <code>toRecord</code>, if the consumers cannot read SBE",
+  "vi": "JSON hoặc Avro: có thể làm trong <code>toRecord</code> nếu consumer không đọc được SBE"
+ },
+ "1w4j0a911": {
+  "en": "3. Where naive bridges lose or repeat",
+  "vi": "3. Bridge đơn giản bị mất hoặc trùng ở đâu"
+ },
+ "1cyu2ei4s": {
+  "en": "Every bridge does two things: send the events, and remember the position. Choose an order, choose the moment of the crash, and see what the consumers get after the restart.",
+  "vi": "Bridge nào cũng làm hai việc: gửi event và ghi nhớ position. Hãy chọn thứ tự, chọn thời điểm crash, và xem consumer nhận được gì sau khi khởi động lại."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "zq22khp": {
+  "en": "Crash the bridge yourself",
+  "vi": "Tự tay làm bridge crash"
+ },
+ "z1nastf": {
+  "en": "Send, then save",
+  "vi": "Gửi rồi mới lưu"
+ },
+ "1egrt8zf": {
+  "en": "Save, then send",
+  "vi": "Lưu rồi mới gửi"
+ },
+ "16wgsjvf": {
+  "en": "One transaction",
+  "vi": "Một transaction"
+ },
+ "23im5hl": {
+  "en": "Kill the bridge after",
+  "vi": "Kill bridge sau bước"
+ },
+ "elxmf129": {
+  "en": "Trades 1 to 3 were finished earlier. The crash hits the batch with trades 4 to 6.",
+  "vi": "Giao dịch 1 đến 3 đã xong từ trước. Crash xảy ra ở batch chứa giao dịch 4 đến 6."
+ },
+ "1qd4tc830": {
+  "en": "No order of two separate writes is safe. The third column works because there is only <b>one</b> write: the commit.",
+  "vi": "Hai lần ghi tách rời thì xếp thứ tự nào cũng không an toàn. Cách thứ ba đúng vì chỉ có <b>một</b> lần ghi: lệnh commit."
+ },
+ "ucjdcli": {
+  "en": "4. The normal flow",
+  "vi": "4. Luồng bình thường"
+ },
+ "17o8ees5": {
+  "en": "Fig 3",
+  "vi": "Hình 3"
+ },
+ "xcishf9": {
+  "en": "One batch",
+  "vi": "Một batch"
+ },
+ "r2va1h3o": {
+  "en": "Two limits close a batch. The count keeps transactions small under load. The age keeps the delay short when there is little traffic.",
+  "vi": "Batch được đóng theo hai giới hạn. Giới hạn số lượng giữ transaction nhỏ khi tải cao. Giới hạn thời gian giữ độ trễ thấp khi ít dữ liệu."
+ },
+ "k0d4usk": {
+  "en": "5. The recovery flow",
+  "vi": "5. Luồng khôi phục"
+ },
+ "17e8spt5": {
+  "en": "Fig 4",
+  "vi": "Hình 4"
+ },
+ "1y0l9rg1b": {
+  "en": "Restart after a crash in the middle of a commit",
+  "vi": "Khởi động lại sau khi crash giữa lúc commit"
+ },
+ "et4o4i1g": {
+  "en": "The heart of it is the <b>order of the first two calls</b>:",
+  "vi": "Điểm mấu chốt là <b>thứ tự của hai lời gọi đầu tiên</b>:"
+ },
+ "10bj4y86g": {
+  "en": "<code>initTransactions()</code> with the same <code>transactional.id</code> settles the past. If the old commit had reached the coordinator, Kafka completes it. If not, Kafka aborts it. The old process, if it is still alive somewhere, can never commit again.",
+  "vi": "<code>initTransactions()</code> với cùng <code>transactional.id</code> sẽ dứt điểm chuyện cũ. Nếu lệnh commit cũ đã đến coordinator thì Kafka hoàn tất nó. Nếu chưa thì Kafka abort. Process cũ, nếu vẫn còn sống ở đâu đó, sẽ không bao giờ commit được nữa."
+ },
+ "8tcvce1r": {
+  "en": "<b>After that</b> the checkpoint is final, and the bridge may read it.",
+  "vi": "<b>Sau đó</b> checkpoint mới là kết quả cuối cùng, và bridge được phép đọc."
+ },
+ "zvo9jj3j": {
+  "en": "Read it before, and you may see an old checkpoint while the old commit is just being completed. The result would be duplicates.",
+  "vi": "Nếu đọc trước, bạn có thể thấy checkpoint cũ trong khi lệnh commit cũ đang được hoàn tất. Kết quả là bị trùng."
+ },
+ "1ah3s184j": {
+  "en": "The unknown result of a commit needs no special case. The bridge does not ask \"did it work?\". It asks \"what is the last checkpoint?\", and both answers are correct.",
+  "vi": "Trường hợp không biết commit thành công hay chưa không cần xử lý riêng. Bridge không hỏi \"đã thành công chưa?\". Nó hỏi \"checkpoint cuối là gì?\", và câu trả lời nào cũng đúng."
+ },
+ "7at4ojb": {
+  "en": "6. The code",
+  "vi": "6. Phần code"
+ },
+ "behj39z": {
+  "en": "Four small programs and one schema:",
+  "vi": "Có bốn chương trình nhỏ và một schema:"
+ },
+ "bygjtv4": {
+  "en": "File",
+  "vi": "File"
+ },
+ "1402mgp4": {
+  "en": "Role",
+  "vi": "Vai trò"
+ },
+ "1prpccwg": {
+  "en": "<code>trade-schema.xml</code>",
+  "vi": "<code>trade-schema.xml</code>"
+ },
+ "1cexr6ff": {
+  "en": "the SBE message",
+  "vi": "message SBE"
+ },
+ "tcl025b": {
+  "en": "<code>ArchiveNode</code>",
+  "vi": "<code>ArchiveNode</code>"
+ },
+ "urrmm4o": {
+  "en": "Media Driver and Archive",
+  "vi": "Media Driver và Archive"
+ },
+ "13tr5kqc": {
+  "en": "<code>OrderService</code>",
+  "vi": "<code>OrderService</code>"
+ },
+ "yc0xswu": {
+  "en": "the hot path, publishes trades",
+  "vi": "hot path, gửi giao dịch"
+ },
+ "t0874kb": {
+  "en": "<code>KafkaBridge</code>",
+  "vi": "<code>KafkaBridge</code>"
+ },
+ "1wgijv1f": {
+  "en": "replay to Kafka",
+  "vi": "replay sang Kafka"
+ },
+ "1mfj3xf8": {
+  "en": "<code>Verifier</code>",
+  "vi": "<code>Verifier</code>"
+ },
+ "ck6682x": {
+  "en": "counts what the consumers can see",
+  "vi": "đếm những gì consumer thấy được"
+ },
+ "1evfsz1h": {
+  "en": "Step 1: the event",
+  "vi": "Bước 1: event"
+ },
+ "1j3zbgb4r": {
+  "en": "All numbers are integers, prices included. <code>eventId</code> grows by one without holes. That makes \"lost\" and \"twice\" countable, and gives the consumers a key for their own checks.",
+  "vi": "Mọi số đều là số nguyên, kể cả giá. <code>eventId</code> tăng đều từng đơn vị, không có lỗ hổng. Nhờ vậy ta đếm được số event \"mất\" và \"trùng\", và consumer có một key để tự kiểm tra."
+ },
+ "oktdhvo": {
+  "en": "Step 2: the shared names",
+  "vi": "Bước 2: các tên dùng chung"
+ },
+ "5nhgl5q": {
+  "en": "Step 3: driver and Archive",
+  "vi": "Bước 3: driver và Archive"
+ },
+ "xwttj76o": {
+  "en": "One setting matters most here: <code>fileSyncLevel(1)</code>. The Archive then calls fsync before it moves the recording position. With the default 0, a power failure can take events that the service has already promised. <a href=\"../aeron-archive-recovery/aeron-archive-recovery.html\">Part 6</a> explains this in detail.",
+  "vi": "Thông số quan trọng nhất ở đây là <code>fileSyncLevel(1)</code>. Khi đó Archive gọi fsync xong mới tăng recording position. Với mặc định 0, mất điện có thể làm mất cả những event mà service đã cam kết. <a href=\"../aeron-archive-recovery/aeron-archive-recovery.html\">Bài 6</a> giải thích chi tiết."
+ },
+ "1503phmk": {
+  "en": "Step 4: the hot path",
+  "vi": "Bước 4: hot path"
+ },
+ "1xphrso2c": {
+  "en": "Three methods carry the guarantee. The first writes the trade straight into the log:",
+  "vi": "Có ba method tạo nên sự đảm bảo. Method đầu ghi giao dịch thẳng vào log:"
+ },
+ "7fcpev24": {
+  "en": "The second is the border between \"I have written it\" and \"I may promise it\":",
+  "vi": "Method thứ hai là ranh giới giữa \"tôi đã ghi\" và \"tôi được phép cam kết\":"
+ },
+ "zh1jps6i": {
+  "en": "Send the confirmation to the customer only <b>after</b> <code>awaitRecorded</code>. Between the two methods the trade lives only in shared memory. You need not wait for each event: one wait covers everything before it, so wait once per batch of requests.",
+  "vi": "Chỉ gửi xác nhận cho khách hàng <b>sau</b> <code>awaitRecorded</code>. Giữa hai method này, giao dịch chỉ nằm trong shared memory. Không cần chờ cho từng event: một lần chờ bao luôn mọi thứ trước đó, nên hãy chờ một lần cho cả nhóm request."
+ },
+ "1bd9rbp42": {
+  "en": "The third runs at startup. It continues the old recording at the byte where it stopped, and finds the last <code>eventId</code> from the tail of the recording:",
+  "vi": "Method thứ ba chạy lúc khởi động. Nó ghi tiếp recording cũ từ đúng byte đã dừng, và tìm <code>eventId</code> cuối cùng ở phần đuôi của recording:"
+ },
+ "p00lkk20": {
+  "en": "<span class=\"fname\">OrderService.java</span> the whole file, with the tail replay and the load loop",
+  "vi": "<span class=\"fname\">OrderService.java</span> toàn bộ file, gồm phần replay đuôi recording và vòng lặp tạo tải"
+ },
+ "1lpkl87p": {
+  "en": "Step 5: the bridge starts",
+  "vi": "Bước 5: bridge khởi động"
+ },
+ "4qqvob2y": {
+  "en": "Here is the order from the recovery flow, in code. An exception closes the producer, and <code>main</code> tries again:",
+  "vi": "Đây chính là thứ tự trong luồng khôi phục, viết thành code. Nếu có exception, producer được đóng lại và <code>main</code> thử lại từ đầu:"
+ },
+ "mbewtq7m": {
+  "en": "The checkpoint is a record with the key <code>trades-bridge</code> and the value <code>recordingId:position</code>. The bridge reads the topic to its end and keeps the last one. If the checkpoint does not fit the recording, it stops. Going on would mean guessing, and a guess loses or repeats trades.",
+  "vi": "Checkpoint là một record có key <code>trades-bridge</code> và value <code>recordingId:position</code>. Bridge đọc topic đến hết và giữ bản cuối cùng. Nếu checkpoint không khớp với recording, nó dừng lại. Chạy tiếp nghĩa là đoán, mà đoán thì sẽ mất hoặc trùng giao dịch."
+ },
+ "1e7ehm7l": {
+  "en": "Step 6: the main loop",
+  "vi": "Bước 6: vòng lặp chính"
+ },
+ "o412g43w": {
+  "en": "<code>REPLAY_ALL_AND_FOLLOW</code> gives the old data first and then new data as it is recorded. The bridge never sees an event that is not yet recorded.",
+  "vi": "<code>REPLAY_ALL_AND_FOLLOW</code> trả dữ liệu cũ trước rồi đến dữ liệu mới ngay khi được ghi. Bridge không bao giờ thấy event chưa được ghi xuống đĩa."
+ },
+ "14m0fx14f": {
+  "en": "When the publisher dies, the recording stops and the replay ends. This is not an error. The bridge commits what it has and waits until the recording continues.",
+  "vi": "Khi publisher chết, recording dừng và replay kết thúc. Đây không phải lỗi. Bridge commit phần đang có rồi chờ đến khi recording chạy tiếp."
+ },
+ "iquzkgh": {
+  "en": "Step 7: one event",
+  "vi": "Bước 7: xử lý một event"
+ },
+ "1uw1jxk1p": {
+  "en": "Four details, and each of them was a real bug in some bridge:",
+  "vi": "Có bốn chi tiết, và chi tiết nào cũng từng là bug thật ở một bridge nào đó:"
+ },
+ "1j5qqtf5r": {
+  "en": "<b>Exceptions.</b> Aeron catches what a handler throws, passes it to the error handler, and still moves the position. The event would be skipped in silence. So the handler stores the failure and the loop throws it.",
+  "vi": "<b>Exception.</b> Aeron bắt exception mà handler ném ra, chuyển cho error handler, và vẫn tăng position. Event đó sẽ bị bỏ qua trong im lặng. Vì vậy handler lưu lỗi lại, còn vòng lặp mới là nơi ném ra."
+ },
+ "1kbnvoy2l": {
+  "en": "<b>Copy the bytes.</b> <code>send</code> returns before the data is on the wire, and Aeron reuses the log buffer.",
+  "vi": "<b>Copy byte ra.</b> <code>send</code> trả về trước khi dữ liệu được gửi đi, còn Aeron thì dùng lại log buffer."
+ },
+ "1xq70eg58": {
+  "en": "<b><code>header.position()</code> and not <code>image.position()</code>.</b> The first is the end of a complete message. The second may be in the middle of a fragmented one, and a replay from there would lose the message.",
+  "vi": "<b>Dùng <code>header.position()</code>, không dùng <code>image.position()</code>.</b> Cái đầu là điểm cuối của một message hoàn chỉnh. Cái sau có thể nằm giữa một message bị fragment, và replay từ đó sẽ mất message ấy."
+ },
+ "4g0ae44s": {
+  "en": "<b>The key is the instrument.</b> Kafka keeps order inside a partition only. The same key always goes to the same partition, as long as you do not change the number of partitions.",
+  "vi": "<b>Key là mã chứng khoán.</b> Kafka chỉ giữ thứ tự trong từng partition. Cùng key thì luôn vào cùng partition, miễn là bạn không đổi số partition."
+ },
+ "d9bvwc6b": {
+  "en": "An event that nobody can decode is called a <i>poison message</i>. Retrying it blocks the stream for ever. The bridge parks it in <code>trades.dlq</code> with its position, in the same transaction, and goes on. Alert on every record in that topic.",
+  "vi": "Event không ai decode được gọi là <i>poison message</i>. Thử lại nó sẽ chặn stream mãi mãi. Bridge đưa nó vào <code>trades.dlq</code> kèm position, trong cùng transaction, rồi chạy tiếp. Hãy đặt cảnh báo cho mọi record vào topic này."
+ },
+ "1400t8ke": {
+  "en": "Step 8: commit",
+  "vi": "Bước 8: commit"
+ },
+ "19efcdb3f": {
+  "en": "<code>commitTransaction</code> first flushes, and throws if any earlier <code>send</code> has failed. That is why the code needs no callback on <code>send</code>.",
+  "vi": "<code>commitTransaction</code> sẽ flush trước, và ném exception nếu có <code>send</code> nào trước đó bị lỗi. Vì vậy code không cần callback cho từng <code>send</code>."
+ },
+ "ofc205f": {
+  "en": "Deleting is allowed only <b>behind the committed checkpoint</b>. Two extra segments stay, because the service needs the tail for its own restart, and because you will want to look at yesterday some day.",
+  "vi": "Chỉ được xóa phần nằm <b>phía sau checkpoint đã commit</b>. Bridge giữ thêm hai segment, vì service cần phần đuôi để tự khởi động lại, và vì sẽ có ngày bạn muốn xem lại dữ liệu cũ."
+ },
+ "1li894uq": {
+  "en": "Step 9: one way to recover",
+  "vi": "Bước 9: chỉ một cách khôi phục"
+ },
+ "1k90w5n61": {
+  "en": "The code does not try to repair a half-finished transaction. It throws everything away and starts again from the checkpoint, which is the same path as after a crash. So the recovery code runs often and is well tested.",
+  "vi": "Code không cố sửa một transaction dang dở. Nó bỏ hết và bắt đầu lại từ checkpoint, đúng con đường như sau khi crash. Nhờ vậy đoạn code khôi phục được chạy thường xuyên và được kiểm tra kỹ."
+ },
+ "8hlrzi9": {
+  "en": "Exit code",
+  "vi": "Exit code"
+ },
+ "xzhwxmh": {
+  "en": "Supervisor should",
+  "vi": "Supervisor nên"
+ },
+ "1d4gozoz": {
+  "en": "checkpoint and recording do not fit",
+  "vi": "checkpoint và recording không khớp"
+ },
+ "37o83om": {
+  "en": "stop and call a person",
+  "vi": "dừng và gọi người"
+ },
+ "12jrtuct": {
+  "en": "another bridge has taken over",
+  "vi": "bridge khác đã tiếp quản"
+ },
+ "1s2a3pu1g": {
+  "en": "stop, two bridges would push each other out for ever",
+  "vi": "dừng, nếu không hai bridge sẽ hất nhau ra mãi"
+ },
+ "1jmn5kl5": {
+  "en": "other",
+  "vi": "khác"
+ },
+ "17fnwx3z": {
+  "en": "crash, or the Media Driver has gone",
+  "vi": "crash, hoặc Media Driver đã chết"
+ },
+ "uiks4nb": {
+  "en": "start again",
+  "vi": "khởi động lại"
+ },
+ "18nwyccv": {
+  "en": "<span class=\"fname\">KafkaBridge.java</span> the whole file",
+  "vi": "<span class=\"fname\">KafkaBridge.java</span> toàn bộ file"
+ },
+ "1pm3eu7i": {
+  "en": "Step 10: consumers",
+  "vi": "Bước 10: consumer"
+ },
+ "1kvmis746": {
+  "en": "All this work is wasted if a consumer reads aborted data. The default of Kafka is <code>read_uncommitted</code>, so set this in <b>every</b> service that reads the topic:",
+  "vi": "Mọi công sức trên sẽ vô ích nếu consumer đọc cả dữ liệu đã abort. Mặc định của Kafka là <code>read_uncommitted</code>, nên hãy đặt dòng này ở <b>mọi</b> service đọc topic:"
+ },
+ "1sann569": {
+  "en": "7. Run it",
+  "vi": "7. Chạy thử"
+ },
+ "11worij7": {
+  "en": "Setting",
+  "vi": "Thông số"
+ },
+ "1cagquya": {
+  "en": "In the lab",
+  "vi": "Trong bài lab"
+ },
+ "y316hld": {
+  "en": "In production",
+  "vi": "Trên production"
+ },
+ "1ihcojm12": {
+  "en": "replication factor of the three topics",
+  "vi": "replication factor của ba topic"
+ },
+ "dyn5bmj": {
+  "en": "<code>min.insync.replicas</code>",
+  "vi": "<code>min.insync.replicas</code>"
+ },
+ "1xf4kjbp": {
+  "en": "2, together with <code>acks=all</code>",
+  "vi": "2, đi cùng <code>acks=all</code>"
+ },
+ "139y4s114": {
+  "en": "<code>transaction.state.log.replication.factor</code>",
+  "vi": "<code>transaction.state.log.replication.factor</code>"
+ },
+ "12iqduue": {
+  "en": "segment length",
+  "vi": "độ dài segment"
+ },
+ "1i92yhn16": {
+  "en": "4 MiB, so that purging happens in the test",
+  "vi": "4 MiB, để việc purge xảy ra trong lúc test"
+ },
+ "16ew8wk": {
+  "en": "128 MiB, the default",
+  "vi": "128 MiB, giá trị mặc định"
+ },
+ "1ss9i7xt": {
+  "en": "8. The proof: kill everything",
+  "vi": "8. Bằng chứng: kill tất cả"
+ },
+ "4f8fqz3e": {
+  "en": "The verifier reads Kafka like any other consumer. It counts missing and repeated ids, and checks the order per instrument:",
+  "vi": "Verifier đọc Kafka như mọi consumer khác. Nó đếm id bị thiếu, id bị trùng, và kiểm tra thứ tự theo từng mã chứng khoán:"
+ },
+ "oslsw2q": {
+  "en": "<span class=\"fname\">Verifier.java</span> the verifier",
+  "vi": "<span class=\"fname\">Verifier.java</span> code của verifier"
+ },
+ "dbrg1u1l": {
+  "en": "<span class=\"fname\">LabFaults.java</span> test only: sends something that is not SBE",
+  "vi": "<span class=\"fname\">LabFaults.java</span> chỉ để test: gửi thứ không phải SBE"
+ },
+ "cr3e6818": {
+  "en": "<span class=\"fname\">chaos.sh</span> the script that kills the processes",
+  "vi": "<span class=\"fname\">chaos.sh</span> script kill các process"
+ },
+ "ebexd821": {
+  "en": "While one million trades flow at 20,000 per second, the script does this:",
+  "vi": "Trong khi một triệu giao dịch chạy với tốc độ 20.000 mỗi giây, script lần lượt làm:"
+ },
+ "1yl88w1g": {
+  "en": "<code>kill -9</code> the bridge four times, at different moments.",
+  "vi": "<code>kill -9</code> bridge bốn lần, ở các thời điểm khác nhau."
+ },
+ "8g7q3x2c": {
+  "en": "<code>kill -9</code> the order service. Its supervisor restarts it, and it extends the recording.",
+  "vi": "<code>kill -9</code> service khớp lệnh. Supervisor chạy lại nó, và nó ghi tiếp vào recording cũ."
+ },
+ "n4hyaq31": {
+  "en": "<code>kill -9</code> the Kafka broker and leave it dead for 27 seconds, longer than the producer's timeouts of 20 seconds.",
+  "vi": "<code>kill -9</code> Kafka broker và để nó chết 27 giây, lâu hơn timeout 20 giây của producer."
+ },
+ "1yc9qhx16": {
+  "en": "<code>kill -9</code> the Media Driver with the Archive.",
+  "vi": "<code>kill -9</code> Media Driver cùng Archive."
+ },
+ "hdeou549": {
+  "en": "Start a second bridge while the first one is running. In a run where trades were still flowing, the first one stopped with <i>another bridge has taken over</i>.",
+  "vi": "Chạy bridge thứ hai trong khi bridge đầu vẫn đang chạy. Ở lần chạy mà giao dịch vẫn còn đang đến, bridge đầu dừng với thông báo <i>another bridge has taken over</i>."
+ },
+ "1i2mh8h1f": {
+  "en": "In between, the service sends undecodable messages.",
+  "vi": "Xen giữa, service gửi vài message không decode được."
+ },
+ "1rbxya4d": {
+  "en": "Our last run:",
+  "vi": "Lần chạy cuối của chúng tôi:"
+ },
+ "1vr1p0972": {
+  "en": "The second line is the interesting one. It reads the same topic <b>without</b> <code>read_committed</code>. The extra records are the batches that were cut off by a crash and sent again. They really are in the log of Kafka. The transaction hides them, and nothing else does.",
+  "vi": "Dòng thứ hai mới thú vị. Nó đọc cùng topic đó nhưng <b>không</b> dùng <code>read_committed</code>. Các record thừa là những batch bị crash cắt ngang rồi được gửi lại. Chúng thật sự nằm trong log của Kafka. Chỉ có transaction che chúng đi, ngoài ra không có gì khác."
+ },
+ "ez0rx27j": {
+  "en": "In this run the broker died while the bridge was committing. Its log shows <code>TimeoutException … while awaiting EndTxn(true)</code>: the bridge could not know whether the commit had worked. It then resumed from the checkpoint that Kafka gave it, and the count above is still exact.",
+  "vi": "Trong lần chạy này, broker chết đúng lúc bridge đang commit. Log của nó ghi <code>TimeoutException … while awaiting EndTxn(true)</code>: bridge không thể biết commit đã thành công hay chưa. Sau đó nó chạy tiếp từ checkpoint mà Kafka trả về, và kết quả đếm ở trên vẫn chính xác."
+ },
+ "10uj8u79y": {
+  "en": "The test found a bug in our first version. After a crash the Archive still holds the replay of the dead bridge for some seconds, and refuses to purge the segments that it uses: <i>invalid detach: replay in progress</i>. We had treated that as a failure of the stream, and the bridge restarted for nothing. Now purging is only housekeeping that is tried again later.",
+  "vi": "Bài test này đã tìm ra một bug trong phiên bản đầu của chúng tôi. Sau khi crash, Archive còn giữ replay của bridge đã chết thêm vài giây, và từ chối purge các segment mà replay đó đang dùng: <i>invalid detach: replay in progress</i>. Ban đầu chúng tôi coi đó là lỗi của stream nên bridge khởi động lại một cách vô ích. Giờ purge chỉ là việc dọn dẹp, lỗi thì để sau thử lại."
+ },
+ "1eo10ca5w": {
+  "en": "What we did not test: a power failure, a full disk, several Kafka brokers with a leader change, and the maximum throughput. The rate of 20,000 per second is what the script asks for, not a limit that we measured.",
+  "vi": "Những gì chúng tôi chưa thử: mất điện, đĩa đầy, cụm nhiều Kafka broker có đổi leader, và throughput tối đa. Mức 20.000 mỗi giây là do script đặt ra, không phải giới hạn chúng tôi đo được."
+ },
+ "1ooj48vl": {
+  "en": "9. What happens when…",
+  "vi": "9. Chuyện gì xảy ra khi…"
+ },
+ "9yp5d7": {
+  "en": "Failure",
+  "vi": "Sự cố"
+ },
+ "7rgzonc": {
+  "en": "What you see",
+  "vi": "Bạn thấy gì"
+ },
+ "k6sj7i6": {
+  "en": "Trades",
+  "vi": "Giao dịch"
+ },
+ "10z2kgze": {
+  "en": "Bridge crashes",
+  "vi": "Bridge crash"
+ },
+ "vj1dkb1w": {
+  "en": "Kafka stands still until the restart; an open transaction is aborted",
+  "vi": "Kafka không có dữ liệu mới đến khi bridge chạy lại; transaction dở bị abort"
+ },
+ "huo7q7l": {
+  "en": "safe in the recording",
+  "vi": "an toàn trong recording"
+ },
+ "1clf5udd": {
+  "en": "Kafka is down",
+  "vi": "Kafka chết"
+ },
+ "vjmjak1e": {
+  "en": "the bridge retries, the lag grows, trading goes on",
+  "vi": "bridge thử lại, lag tăng, việc khớp lệnh vẫn chạy"
+ },
+ "1wbj681x": {
+  "en": "safe as long as the disk has room",
+  "vi": "an toàn chừng nào đĩa còn chỗ"
+ },
+ "1k5gc1bl": {
+  "en": "Order service crashes",
+  "vi": "Service khớp lệnh crash"
+ },
+ "1tnwjox18": {
+  "en": "the bridge prints <code>recording paused</code> and waits",
+  "vi": "bridge in <code>recording paused</code> rồi chờ"
+ },
+ "ltg8zu17": {
+  "en": "everything written before the crash arrives",
+  "vi": "mọi thứ đã ghi trước khi crash đều đến nơi"
+ },
+ "18hedxxp": {
+  "en": "Driver or Archive crashes",
+  "vi": "Driver hoặc Archive crash"
+ },
+ "ex6apy17": {
+  "en": "both other processes stop and are restarted",
+  "vi": "hai process còn lại dừng và được chạy lại"
+ },
+ "1a8wfq91m": {
+  "en": "everything after the last <code>awaitRecorded</code> was never promised",
+  "vi": "phần sau <code>awaitRecorded</code> cuối cùng chưa từng được cam kết"
+ },
+ "1oinz9sm": {
+  "en": "Two bridges by mistake",
+  "vi": "Vô tình chạy hai bridge"
+ },
+ "7qoo2p19": {
+  "en": "the older one is fenced and stops with code 3",
+  "vi": "bridge cũ bị fence và dừng với code 3"
+ },
+ "17mx9t0d": {
+  "en": "no duplicates",
+  "vi": "không bị trùng"
+ },
+ "1olsq419": {
+  "en": "Disk full",
+  "vi": "Đĩa đầy"
+ },
+ "1uv4k0t15": {
+  "en": "the recording stops, <code>awaitRecorded</code> throws",
+  "vi": "recording dừng, <code>awaitRecorded</code> ném exception"
+ },
+ "68lwk6q": {
+  "en": "not confirmed, so not lost",
+  "vi": "chưa xác nhận nên không tính là mất"
+ },
+ "ly531617": {
+  "en": "Checkpoint older than the recording's start",
+  "vi": "Checkpoint cũ hơn điểm đầu của recording"
+ },
+ "1uoavgob": {
+  "en": "exit code 2",
+  "vi": "exit code 2"
+ },
+ "4q988f1a": {
+  "en": "somebody purged too much; restore the segments",
+  "vi": "có người purge quá tay; phải khôi phục segment"
+ },
+ "ps3hns6g": {
+  "en": "An aborted or open transaction also delays the consumers. With <code>read_committed</code> they cannot read past an open transaction. If a bridge dies and is not restarted, they wait until Kafka aborts it after <code>transaction.timeout.ms</code>, 30 s here.",
+  "vi": "Transaction đang mở cũng làm chậm consumer. Với <code>read_committed</code>, consumer không đọc vượt qua được một transaction chưa kết thúc. Nếu bridge chết mà không được chạy lại, consumer phải chờ đến khi Kafka abort nó sau <code>transaction.timeout.ms</code>, ở đây là 30 giây."
+ },
+ "phy0k4v": {
+  "en": "10. What to watch in production",
+  "vi": "10. Theo dõi gì trên production"
+ },
+ "ce2vh720": {
+  "en": "$$\\text{lag} = \\text{recording position} - \\text{checkpoint position} $$",
+  "vi": "$$\\text{lag} = \\text{recording position} - \\text{checkpoint position} $$"
+ },
+ "3cf7c34e": {
+  "en": "Both numbers are Aeron counters: <code>rec-pos</code> comes from the Archive, and the bridge publishes <code>bridge checkpoint: trades-bridge</code>. AeronStat shows them side by side.",
+  "vi": "Cả hai số đều là counter của Aeron: <code>rec-pos</code> do Archive cung cấp, còn bridge công bố <code>bridge checkpoint: trades-bridge</code>. AeronStat hiển thị chúng cạnh nhau."
+ },
+ "v9zkr41v": {
+  "en": "<b>The lag grows without end:</b> the bridge or Kafka is too slow or down.",
+  "vi": "<b>Lag tăng mãi:</b> bridge hoặc Kafka quá chậm, hoặc đã chết."
+ },
+ "1dqowc939": {
+  "en": "<b>Time until the disk is full:</b> free bytes divided by the bytes recorded per second. This is how long Kafka may be down.",
+  "vi": "<b>Thời gian đến khi đĩa đầy:</b> số byte trống chia cho số byte ghi mỗi giây. Đó là khoảng thời gian Kafka được phép chết."
+ },
+ "1ejxz9q14": {
+  "en": "<b>Any record in <code>trades.dlq</code>:</b> page somebody.",
+  "vi": "<b>Có bất kỳ record nào trong <code>trades.dlq</code>:</b> báo ngay cho người trực."
+ },
+ "1oe96yj23": {
+  "en": "<b>Restarts of the bridge per hour:</b> a supervisor hides crashes, so count them.",
+  "vi": "<b>Số lần bridge khởi động lại mỗi giờ:</b> supervisor che mất các lần crash, nên hãy đếm."
+ },
+ "mb3gcu27": {
+  "en": "<b>A daily check:</b> compare the highest <code>eventId</code> and the count per day on both sides.",
+  "vi": "<b>Đối soát hằng ngày:</b> so <code>eventId</code> lớn nhất và số lượng mỗi ngày ở hai phía."
+ },
+ "1mxlthw6": {
+  "en": "Tuning",
+  "vi": "Tuning"
+ },
+ "18wuq596": {
+  "en": "Change",
+  "vi": "Thay đổi"
+ },
+ "uq3mgk6": {
+  "en": "Effect",
+  "vi": "Tác dụng"
+ },
+ "1pdyg965": {
+  "en": "Price",
+  "vi": "Cái giá"
+ },
+ "1d73gcrg": {
+  "en": "larger <code>MAX_BATCH</code>",
+  "vi": "tăng <code>MAX_BATCH</code>"
+ },
+ "12yza1pu": {
+  "en": "fewer commits, more throughput",
+  "vi": "ít commit hơn, throughput cao hơn"
+ },
+ "1ioksqbw": {
+  "en": "more work repeated after a crash",
+  "vi": "phải làm lại nhiều hơn sau crash"
+ },
+ "5ie390o": {
+  "en": "smaller <code>MAX_BATCH_AGE_NS</code>",
+  "vi": "giảm <code>MAX_BATCH_AGE_NS</code>"
+ },
+ "ry8ziup": {
+  "en": "trades are visible sooner",
+  "vi": "giao dịch xuất hiện sớm hơn"
+ },
+ "1u611jcw": {
+  "en": "more commits, more load on Kafka",
+  "vi": "nhiều commit hơn, Kafka tải nặng hơn"
+ },
+ "1m3d7f3f": {
+  "en": "more partitions",
+  "vi": "thêm partition"
+ },
+ "8fs4gmn": {
+  "en": "more parallel consumers",
+  "vi": "nhiều consumer chạy song song hơn"
+ },
+ "wai1o61b": {
+  "en": "changes the key mapping: plan it before go-live",
+  "vi": "đổi cách ánh xạ key: hãy tính trước khi chạy thật"
+ },
+ "16mncxpl": {
+  "en": "one bridge per stream",
+  "vi": "mỗi stream một bridge"
+ },
+ "qx6mskl": {
+  "en": "more total throughput",
+  "vi": "tổng throughput cao hơn"
+ },
+ "1h6mu931h": {
+  "en": "order only inside a stream, one <code>transactional.id</code> each",
+  "vi": "chỉ có thứ tự trong từng stream, mỗi bridge một <code>transactional.id</code>"
+ },
+ "nkwaii50": {
+  "en": "Measure the delay with your own numbers: put a wall-clock timestamp into the event, and record the difference to the arrival time in a consumer on a host with a synchronised clock.",
+  "vi": "Hãy đo độ trễ bằng số của chính bạn: đặt timestamp theo giờ thực vào event, rồi ghi lại chênh lệch với lúc nhận ở một consumer trên máy có đồng hồ đã đồng bộ."
+ },
+ "18bjs5y": {
+  "en": "11. Trade-offs and common mistakes",
+  "vi": "11. Trade-off và lỗi thường gặp"
+ },
+ "b76suy67": {
+  "en": "<b>A simpler version may be enough.</b> If every consumer can ignore an <code>eventId</code> that it has already seen, send without a transaction and save the position afterwards. You get duplicates after a crash, never losses, and less delay.",
+  "vi": "<b>Có thể bạn chỉ cần bản đơn giản hơn.</b> Nếu mọi consumer đều bỏ qua được <code>eventId</code> đã gặp, hãy gửi không cần transaction rồi lưu position sau. Khi crash sẽ bị trùng nhưng không bao giờ mất, và độ trễ thấp hơn."
+ },
+ "1rpeo0137": {
+  "en": "<b>A random <code>transactional.id</code> per start.</b> Then nothing is fenced, and the old transaction stays open until it times out.",
+  "vi": "<b>Dùng <code>transactional.id</code> ngẫu nhiên mỗi lần khởi động.</b> Khi đó không có gì bị fence, và transaction cũ vẫn mở cho đến khi hết hạn."
+ },
+ "1feizg23z": {
+  "en": "<b>Thinking that the idempotent producer is enough.</b> It removes duplicates caused by retries inside one producer. After a restart it knows nothing.",
+  "vi": "<b>Tưởng idempotent producer là đủ.</b> Nó chỉ loại trùng do retry trong cùng một producer. Sau khi khởi động lại, nó không nhớ gì."
+ },
+ "cxbst73g": {
+  "en": "<b>Sharing one bridge for many tenants or streams from the start.</b> One poison message or one slow topic then concerns everybody.",
+  "vi": "<b>Dùng chung một bridge cho nhiều khách hàng hay nhiều stream ngay từ đầu.</b> Khi đó một poison message hoặc một topic chậm sẽ ảnh hưởng tất cả."
+ },
+ "fl03mz56": {
+  "en": "<b>A record larger than Kafka accepts.</b> The transaction fails, the bridge retries, and fails again, for ever. Keep <code>max.request.size</code> and the topic's <code>max.message.bytes</code> above the largest event.",
+  "vi": "<b>Record lớn hơn mức Kafka cho phép.</b> Transaction lỗi, bridge thử lại rồi lại lỗi, cứ thế mãi. Hãy để <code>max.request.size</code> và <code>max.message.bytes</code> của topic lớn hơn event lớn nhất."
+ },
+ "o9qzmd7g": {
+  "en": "<b>Deleting and recreating the archive directory.</b> The recording id starts at 0 again while the checkpoint points far ahead. The bridge stops with code 2, or worse, continues if the new recording has already become longer. Use a new bridge id and a new topic in that case.",
+  "vi": "<b>Xóa rồi tạo lại thư mục archive.</b> Recording id quay về 0 trong khi checkpoint trỏ đến tận phía sau. Bridge dừng với code 2, hoặc tệ hơn là chạy tiếp nếu recording mới đã dài hơn checkpoint. Trường hợp đó hãy dùng bridge id mới và topic mới."
+ },
+ "1jnx5gzu": {
+  "en": "12. The edges of the guarantee",
+  "vi": "12. Ranh giới của sự đảm bảo"
+ },
+ "1buyycb4z": {
+  "en": "<b>Before the recording.</b> A request that the service has received but not yet recorded is lost in a crash. The client got no confirmation and must ask again, with the same request id.",
+  "vi": "<b>Trước khi ghi.</b> Request mà service đã nhận nhưng chưa ghi sẽ mất khi crash. Client chưa nhận xác nhận nên phải hỏi lại, với cùng request id."
+ },
+ "178r30f3r": {
+  "en": "<b>After Kafka.</b> A consumer that sends an e-mail and then crashes will send it again. Store the last <code>eventId</code> together with your own result.",
+  "vi": "<b>Sau Kafka.</b> Consumer gửi e-mail xong rồi crash thì sẽ gửi lại lần nữa. Hãy lưu <code>eventId</code> cuối cùng cùng chỗ với kết quả của bạn."
+ },
+ "kt5ox45o": {
+  "en": "<b>One disk.</b> If the host is lost, trades that Kafka does not have yet are lost too. Replicate the recording to a second Archive, or run the service in <a href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">Aeron Cluster</a>, whose log is already on several machines.",
+  "vi": "<b>Một ổ đĩa.</b> Nếu mất cả máy, những giao dịch Kafka chưa có cũng mất. Hãy replicate recording sang Archive thứ hai, hoặc chạy service trong <a href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">Aeron Cluster</a>, nơi log đã nằm sẵn trên nhiều máy."
+ },
+ "1dnam5o": {
+  "en": "Checklist before go-live",
+  "vi": "Checklist trước khi chạy thật"
+ },
+ "4lynsa1x": {
+  "en": "<code>fileSyncLevel</code> is 1 or 2, and the archive directory is on a real disk.",
+  "vi": "<code>fileSyncLevel</code> là 1 hoặc 2, và thư mục archive nằm trên đĩa thật."
+ },
+ "12zpvxo1e": {
+  "en": "The service confirms nothing before <code>awaitRecorded</code>.",
+  "vi": "Service không xác nhận gì trước <code>awaitRecorded</code>."
+ },
+ "a8z041z": {
+  "en": "Every consumer uses <code>read_committed</code>.",
+  "vi": "Mọi consumer đều dùng <code>read_committed</code>."
+ },
+ "c6s3w1c": {
+  "en": "Three replicas, <code>min.insync.replicas=2</code>, <code>acks=all</code>.",
+  "vi": "Ba replica, <code>min.insync.replicas=2</code>, <code>acks=all</code>."
+ },
+ "1ckb3yt1q": {
+  "en": "Alerts on lag, disk space, <code>trades.dlq</code>, and exit codes 2 and 3.",
+  "vi": "Có cảnh báo cho lag, dung lượng đĩa, <code>trades.dlq</code>, và exit code 2, 3."
+ },
+ "miig1u21": {
+  "en": "The chaos test has passed in staging, with your event size and your rate.",
+  "vi": "Bài chaos test đã đạt ở staging, với kích thước event và tốc độ của bạn."
+ },
+ "11os9zrr": {
+  "en": "13. Versions and how to run",
+  "vi": "13. Version và cách chạy"
+ },
+ "1j75sfw6x": {
+  "en": "Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2, SBE 1.42.1 and Apache Kafka 4.4.0. Names and defaults may differ in other versions. Source: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 on GitHub</a>, <a href=\"https://kafka.apache.org/documentation/\">Apache Kafka documentation</a>.",
+  "vi": "Mọi thứ trong bài đã được đối chiếu với source code của <b>Aeron 1.54.4</b> và chạy thật trên Java 21 với Agrona 2.7.2, SBE 1.42.1 và Apache Kafka 4.4.0. Ở version khác, tên và giá trị mặc định có thể khác. Nguồn: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 trên GitHub</a>, <a href=\"https://kafka.apache.org/documentation/\">tài liệu Apache Kafka</a>."
+ },
+ "1le0e9sq": {
+  "en": "<a class=\"prev\" href=\"../aeron-troubleshooting/aeron-troubleshooting.html\">← 8. Troubleshooting Aeron</a>",
+  "vi": "<a class=\"prev\" href=\"../aeron-troubleshooting/aeron-troubleshooting.html\">← 8. Giám sát và xử lý sự cố Aeron</a>"
+ },
+ "ytilqbi": {
+  "en": "read trades 4 to 6",
+  "vi": "đọc giao dịch 4 đến 6"
+ },
+ "1lqmcgui": {
+  "en": "send them to Kafka",
+  "vi": "gửi sang Kafka"
+ },
+ "1yzn78eh": {
+  "en": "save the position",
+  "vi": "lưu position"
+ },
+ "1lkchbdq": {
+  "en": "send trades, not committed",
+  "vi": "gửi giao dịch, chưa commit"
+ },
+ "124geb1y": {
+  "en": "send the checkpoint, not committed",
+  "vi": "gửi checkpoint, chưa commit"
+ },
+ "e8dse46": {
+  "en": "commit",
+  "vi": "commit"
+ },
+ "1cy24z1d": {
+  "en": "consumers see",
+  "vi": "consumer thấy"
+ },
+ "xfwka7e": {
+  "en": "saved position",
+  "vi": "position đã lưu"
+ },
+ "g84rxk3e": {
+  "en": "Correct. The saved position after the crash was {0}, so the new bridge continued with trade {1}. Every trade arrived once.",
+  "vi": "Đúng. Position đã lưu sau crash là {0}, nên bridge mới chạy tiếp từ giao dịch {1}. Mọi giao dịch đến đúng một lần."
+ },
+ "9prtfg3j": {
+  "en": "Trades 4 to 6 arrived twice. They were in Kafka already, but the saved position was still 3, so the new bridge sent them again.",
+  "vi": "Giao dịch 4 đến 6 đến hai lần. Chúng đã ở trong Kafka, nhưng position đã lưu vẫn là 3, nên bridge mới gửi lại."
+ },
+ "bwngd63b": {
+  "en": "Trades 4 to 6 are lost. The saved position was already 6, so the new bridge continued with trade 7 and never sent them.",
+  "vi": "Giao dịch 4 đến 6 bị mất. Position đã lưu là 6, nên bridge mới chạy tiếp từ giao dịch 7 và không bao giờ gửi chúng."
+ },
+ "1yk32hu4g": {
+  "en": "Correct. The first copy of trades 4 to 6 is in Kafka but aborted, so consumers never see it. The saved position is still 3, and the new bridge sends them again.",
+  "vi": "Đúng. Bản đầu của giao dịch 4 đến 6 có trong Kafka nhưng đã bị abort nên consumer không thấy. Position đã lưu vẫn là 3, và bridge mới gửi lại chúng."
+ }
+}

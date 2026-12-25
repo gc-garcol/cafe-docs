@@ -1,0 +1,370 @@
+{
+ "@title": {
+  "en": "Tuning Aeron",
+  "vi": "Tuning Aeron"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1nldox117": {
+  "en": "Advanced Aeron · part 5 of 9 · Aeron 1.54.4",
+  "vi": "Aeron nâng cao · bài 5/9 · Aeron 1.54.4"
+ },
+ "my25xhc": {
+  "en": "Tuning Aeron",
+  "vi": "Tuning Aeron"
+ },
+ "8ruixr4i": {
+  "en": "Most Aeron installations need five settings, not fifty. Work out what your network needs, compare it with what the machine allows, and change one thing at a time.",
+  "vi": "Phần lớn hệ thống Aeron chỉ cần chỉnh năm thông số, không phải năm mươi. Hãy tính xem mạng của bạn cần gì, so với những gì máy cho phép, rồi thay đổi từng thứ một."
+ },
+ "19vo5qve": {
+  "en": "A real problem",
+  "vi": "Vấn đề thực tế"
+ },
+ "1qhgsfx7f": {
+  "en": "Two data centres are 20 ms apart on a 1 Gbit/s link. The stream reaches about 50 Mbit/s and not one bit more. The CPU is idle, there is no loss. Somebody raises the MTU, then the term length, then both. Nothing changes, because the real limit was a window of 128 KiB.",
+  "vi": "Hai data center cách nhau 20 ms, nối bằng đường 1 Gbit/s. Stream chỉ đạt khoảng 50 Mbit/s, không hơn được nữa. CPU rảnh, không mất packet. Người ta tăng MTU, rồi tăng term length, rồi tăng cả hai. Không có gì thay đổi, vì giới hạn thật nằm ở window 128 KiB."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "1wdguu0v": {
+  "en": "<a href=\"#window\">The window: one formula to know</a>",
+  "vi": "<a href=\"#window\">Window: một công thức cần biết</a>"
+ },
+ "162pjq9x": {
+  "en": "<a href=\"#chain\">The settings depend on each other</a>",
+  "vi": "<a href=\"#chain\">Các thông số phụ thuộc nhau</a>"
+ },
+ "102ikrlu": {
+  "en": "<a href=\"#code\">Code: compare wish and reality</a>",
+  "vi": "<a href=\"#code\">Code: so mong muốn với thực tế</a>"
+ },
+ "b1vi69u": {
+  "en": "<a href=\"#tradeoffs\">Trade-offs and common mistakes</a>",
+  "vi": "<a href=\"#tradeoffs\">Trade-off và lỗi thường gặp</a>"
+ },
+ "g02xmcm": {
+  "en": "<a href=\"#measure\">How to verify a change</a>",
+  "vi": "<a href=\"#measure\">Cách kiểm chứng một thay đổi</a>"
+ },
+ "g6d239n": {
+  "en": "<a href=\"#setup\">Versions and how to run</a>",
+  "vi": "<a href=\"#setup\">Version và cách chạy</a>"
+ },
+ "1v6vnbhy": {
+  "en": "1. The window: one formula to know",
+  "vi": "1. Window: một công thức cần biết"
+ },
+ "11q0lvu3c": {
+  "en": "The sender may have at most one window of unconfirmed bytes on the way. One window per round trip is the best it can do:",
+  "vi": "Tại một thời điểm, bên gửi chỉ được có tối đa một window byte chưa được xác nhận trên đường truyền. Nhanh nhất cũng chỉ là một window cho mỗi round trip:"
+ },
+ "xs740q43": {
+  "en": "$$\\text{throughput}_{\\max} = \\frac{\\text{window}}{\\text{RTT}} \\qquad \\frac{131072 \\times 8 \\text{ bit}}{0.02 \\text{ s}} \\approx 52 \\text{ Mbit/s}$$",
+  "vi": "$$\\text{throughput}_{\\max} = \\frac{\\text{window}}{\\text{RTT}} \\qquad \\frac{131072 \\times 8 \\text{ bit}}{0.02 \\text{ s}} \\approx 52 \\text{ Mbit/s}$$"
+ },
+ "1pcsqjq2f": {
+  "en": "Turn it around and you get the window that you need, the <i>bandwidth delay product</i> (BDP):",
+  "vi": "Đảo lại, ta có window cần thiết, gọi là <i>bandwidth delay product</i> (BDP):"
+ },
+ "1up6atj1k": {
+  "en": "$$\\text{window} \\ge \\text{bandwidth} \\times \\text{RTT}$$",
+  "vi": "$$\\text{window} \\ge \\text{bandwidth} \\times \\text{RTT}$$"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "ed01q4p": {
+  "en": "What does your link need?",
+  "vi": "Đường truyền của bạn cần gì?"
+ },
+ "mv7y2uh": {
+  "en": "Bandwidth, Mbit/s",
+  "vi": "Băng thông, Mbit/s"
+ },
+ "icg5z3j": {
+  "en": "Round trip time, ms",
+  "vi": "Round trip time, ms"
+ },
+ "q781ngj": {
+  "en": "Receiver window now",
+  "vi": "Receiver window hiện tại"
+ },
+ "1l8huhyt": {
+  "en": "UDP publications on this host",
+  "vi": "Số UDP publication trên máy"
+ },
+ "1taj6c51x": {
+  "en": "Upper limits from the formula. The real throughput can only be lower.",
+  "vi": "Đây là giới hạn trên theo công thức. Throughput thực tế chỉ có thể thấp hơn."
+ },
+ "3h91wj10": {
+  "en": "2. The settings depend on each other",
+  "vi": "2. Các thông số phụ thuộc nhau"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "fpg0udo": {
+  "en": "Check from left to right",
+  "vi": "Kiểm tra từ trái sang phải"
+ },
+ "dltxj9e": {
+  "en": "Mermaid source",
+  "vi": "Mã nguồn Mermaid"
+ },
+ "11worij7": {
+  "en": "Setting",
+  "vi": "Thông số"
+ },
+ "2utlgnh": {
+  "en": "Default in 1.54.4",
+  "vi": "Mặc định trong 1.54.4"
+ },
+ "1dt8526e": {
+  "en": "Change it when",
+  "vi": "Khi nào cần đổi"
+ },
+ "oa214dv": {
+  "en": "<code>aeron.rcv.initial.window.length</code>",
+  "vi": "<code>aeron.rcv.initial.window.length</code>"
+ },
+ "8inbho7": {
+  "en": "128 KiB",
+  "vi": "128 KiB"
+ },
+ "1ep6q2yd": {
+  "en": "BDP is larger",
+  "vi": "BDP lớn hơn"
+ },
+ "419mmsm": {
+  "en": "<code>aeron.socket.so_rcvbuf</code>",
+  "vi": "<code>aeron.socket.so_rcvbuf</code>"
+ },
+ "1xo3tzvv": {
+  "en": "always together with the window",
+  "vi": "luôn đổi cùng với window"
+ },
+ "1vcbrh8m": {
+  "en": "<code>aeron.socket.so_sndbuf</code>",
+  "vi": "<code>aeron.socket.so_sndbuf</code>"
+ },
+ "1wfzegel": {
+  "en": "0: use the OS default",
+  "vi": "0: theo mặc định của OS"
+ },
+ "11t526tx": {
+  "en": "bursts are cut, <code>Short sends</code> grows",
+  "vi": "dữ liệu dồn bị nghẽn, <code>Short sends</code> tăng"
+ },
+ "9obuuqg": {
+  "en": "<code>aeron.mtu.length</code>",
+  "vi": "<code>aeron.mtu.length</code>"
+ },
+ "zwqvxrb": {
+  "en": "1,408 bytes",
+  "vi": "1.408 byte"
+ },
+ "1mssijfz": {
+  "en": "jumbo frames work on the whole path",
+  "vi": "cả đường truyền đều hỗ trợ jumbo frame"
+ },
+ "r5civ8o": {
+  "en": "<code>aeron.term.buffer.length</code>",
+  "vi": "<code>aeron.term.buffer.length</code>"
+ },
+ "1gq9iea6": {
+  "en": "16 MiB",
+  "vi": "16 MiB"
+ },
+ "skcgqa1b": {
+  "en": "large window, or bursts that you want to absorb",
+  "vi": "window lớn, hoặc muốn chịu được tải tăng đột ngột"
+ },
+ "1x5wjgs": {
+  "en": "<code>aeron.ipc.term.buffer.length</code>",
+  "vi": "<code>aeron.ipc.term.buffer.length</code>"
+ },
+ "1bulc7n6": {
+  "en": "64 MiB",
+  "vi": "64 MiB"
+ },
+ "1u1a52nz": {
+  "en": "many small IPC streams waste memory",
+  "vi": "có nhiều stream IPC nhỏ gây tốn bộ nhớ"
+ },
+ "n3b6n73": {
+  "en": "MTU",
+  "vi": "MTU"
+ },
+ "1qh1aew3d": {
+  "en": "It must be a multiple of 32. Our test with <code>mtu=1000</code> was rejected: <i>mtuLength=1000 is not a multiple of FRAME_ALIGNMENT=32</i>.",
+  "vi": "MTU phải là bội số của 32. Khi thử <code>mtu=1000</code>, chúng tôi bị từ chối với lỗi: <i>mtuLength=1000 is not a multiple of FRAME_ALIGNMENT=32</i>."
+ },
+ "1vo2du743": {
+  "en": "A larger MTU means fewer packets and fewer system calls for the same data, so more throughput. For small messages at a low rate it changes nothing.",
+  "vi": "MTU lớn hơn thì cùng lượng dữ liệu cần ít packet và ít system call hơn, nên throughput cao hơn. Với message nhỏ, gửi thưa thì không có gì khác."
+ },
+ "1cj3gkh3m": {
+  "en": "If one switch on the way does not support it, IP fragmentation starts or packets vanish. Test the path with <code>ping -M do -s &lt;bytes&gt;</code>.",
+  "vi": "Chỉ cần một switch trên đường không hỗ trợ là xảy ra IP fragmentation hoặc packet biến mất. Hãy thử đường truyền bằng <code>ping -M do -s &lt;bytes&gt;</code>."
+ },
+ "1nowllxb": {
+  "en": "Term length",
+  "vi": "Term length"
+ },
+ "knwmko36": {
+  "en": "Half of it is the space between publisher and consumer. At 100 MB/s, a 16 MiB term absorbs a pause of about 80 ms.",
+  "vi": "Một nửa term là khoảng cách tối đa giữa publisher và consumer. Ở tốc độ 100 MB/s, term 16 MiB chịu được một lần dừng khoảng 80 ms."
+ },
+ "1ph9nss1m": {
+  "en": "It also limits the largest message to an eighth of a term.",
+  "vi": "Nó cũng giới hạn message lớn nhất ở một phần tám term."
+ },
+ "yf55g624": {
+  "en": "Set it per stream in the URI: <code>aeron:udp?endpoint=host:40456|term-length=64m</code>.",
+  "vi": "Có thể đặt cho từng stream trong URI: <code>aeron:udp?endpoint=host:40456|term-length=64m</code>."
+ },
+ "qsonnk8": {
+  "en": "/dev/shm",
+  "vi": "/dev/shm"
+ },
+ "7bivx33h": {
+  "en": "Log buffers live there because it is memory, not disk. On a normal disk the page cache would write them out and cause pauses.",
+  "vi": "Log buffer nằm ở đó vì đó là bộ nhớ, không phải đĩa. Nếu đặt trên đĩa thường, page cache sẽ ghi chúng xuống đĩa và gây ra những lần dừng."
+ },
+ "1498f1n4i": {
+  "en": "<b>Docker gives a container only 64 MiB.</b> One default IPC publication needs 192 MiB. Start with <code>--shm-size=4g</code>, or mount an <code>emptyDir</code> with <code>medium: Memory</code> in Kubernetes.",
+  "vi": "<b>Docker mặc định chỉ cho container 64 MiB.</b> Riêng một IPC publication mặc định đã cần 192 MiB. Hãy chạy với <code>--shm-size=4g</code>, hoặc trong Kubernetes thì mount <code>emptyDir</code> với <code>medium: Memory</code>."
+ },
+ "1s70gnr1x": {
+  "en": "It counts as memory of the container. Include it in the memory limit.",
+  "vi": "Dung lượng này tính vào bộ nhớ của container. Hãy cộng nó vào memory limit."
+ },
+ "mqfprob": {
+  "en": "CPU pinning",
+  "vi": "CPU pinning"
+ },
+ "137dbai41": {
+  "en": "Pinning keeps a spinning thread on one core, so its caches stay warm and nobody else is scheduled there. It is useful only for threads that spin.",
+  "vi": "Pinning giữ một thread đang spin ở cố định một core, nhờ vậy cache luôn nóng và không ai khác được xếp vào đó. Nó chỉ có ích cho thread kiểu spin."
+ },
+ "1fqwpkl6y": {
+  "en": "We could not verify the affinity properties. In our container the driver refused to start with <i>unable to find 'cpuset.cpus.effective' in path '/sys/fs/cgroup'</i>. The names come from the source and the changelog of 1.54. Try them on your own host first.",
+  "vi": "Chúng tôi chưa kiểm chứng được các thông số affinity. Trong container của chúng tôi, driver không khởi động được và báo <i>unable to find 'cpuset.cpus.effective' in path '/sys/fs/cgroup'</i>. Tên thông số lấy từ source và changelog của 1.54. Hãy thử trên máy của bạn trước."
+ },
+ "38zq3n4l": {
+  "en": "To keep other programs away from those cores you also need the operating system, for example <code>isolcpus</code> or a cpuset. Choose cores on the NUMA node of the network card.",
+  "vi": "Muốn chương trình khác không dùng các core đó, bạn cần thêm cấu hình ở hệ điều hành, ví dụ <code>isolcpus</code> hoặc cpuset. Nên chọn core nằm cùng NUMA node với card mạng."
+ },
+ "1mw6e28x": {
+  "en": "3. Code: compare wish and reality",
+  "vi": "3. Code: so mong muốn với thực tế"
+ },
+ "1uiobjlx": {
+  "en": "4. Trade-offs and common mistakes",
+  "vi": "4. Trade-off và lỗi thường gặp"
+ },
+ "mfj5km2v": {
+  "en": "<b>Tuning before measuring.</b> Write down p50, p99.9 and throughput first. Change one setting. Measure again.",
+  "vi": "<b>Chỉnh trước khi đo.</b> Ghi lại p50, p99.9 và throughput trước. Đổi một thông số. Rồi đo lại."
+ },
+ "1jf864o3t": {
+  "en": "<b>A large window with a small socket buffer.</b> The sender is now allowed to flood a buffer that cannot hold it, and the kernel drops packets.",
+  "vi": "<b>Window lớn nhưng socket buffer nhỏ.</b> Khi đó bên gửi được phép đổ vào một buffer không đủ chứa, và kernel sẽ bỏ packet."
+ },
+ "15bqiki36": {
+  "en": "<b>Large buffers everywhere for low latency.</b> Buffers help throughput and pauses. A long queue in a buffer <i>is</i> latency.",
+  "vi": "<b>Đặt buffer lớn khắp nơi để giảm latency.</b> Buffer giúp tăng throughput và chịu được lúc dừng. Còn hàng đợi dài trong buffer thì <i>chính là</i> latency."
+ },
+ "f4gedm47": {
+  "en": "<b>Setting properties on the client.</b> Window, socket buffers and defaults for MTU and term belong to the driver process. In the client JVM they do nothing.",
+  "vi": "<b>Đặt thông số ở phía client.</b> Window, socket buffer, giá trị mặc định của MTU và term đều thuộc process driver. Đặt trong JVM của client thì không có tác dụng gì."
+ },
+ "bgy7rf2j": {
+  "en": "<b>Different window sizes per site by accident.</b> The window is decided by the <i>receiving</i> driver.",
+  "vi": "<b>Vô tình để mỗi nơi một window khác nhau.</b> Window do driver ở phía <i>nhận</i> quyết định."
+ },
+ "13lw5rp": {
+  "en": "5. How to verify a change",
+  "vi": "5. Cách kiểm chứng một thay đổi"
+ },
+ "1hr9uh35": {
+  "en": "<code>netstat -su</code>: <code>receive buffer errors</code> must not grow. If it does, <code>so_rcvbuf</code> is too small or the Receiver is too slow.",
+  "vi": "<code>netstat -su</code>: <code>receive buffer errors</code> không được tăng. Nếu tăng, <code>so_rcvbuf</code> quá nhỏ hoặc Receiver quá chậm."
+ },
+ "5ym5ug2d": {
+  "en": "<code>NAKs sent</code>, <code>Sender flow control limits</code> and <code>Short sends</code> in AeronStat, before and after.",
+  "vi": "So <code>NAKs sent</code>, <code>Sender flow control limits</code> và <code>Short sends</code> trong AeronStat trước và sau khi đổi."
+ },
+ "1qr6m9t4v": {
+  "en": "Simulate the distance on a test machine: <code>sudo tc qdisc add dev lo root netem delay 10ms</code> gives a round trip of 20 ms on localhost. Remove it with <code>sudo tc qdisc del dev lo root</code>.",
+  "vi": "Giả lập khoảng cách trên máy test: <code>sudo tc qdisc add dev lo root netem delay 10ms</code> tạo round trip 20 ms trên localhost. Gỡ bằng <code>sudo tc qdisc del dev lo root</code>."
+ },
+ "slox2l16": {
+  "en": "<code>df -h /dev/shm</code> after all streams are open.",
+  "vi": "<code>df -h /dev/shm</code> sau khi mọi stream đã mở."
+ },
+ "zi1pj92q": {
+  "en": "The commands with <code>sudo</code> in this part were not run by us, because our container does not allow them.",
+  "vi": "Các lệnh có <code>sudo</code> trong bài này chúng tôi chưa chạy thử, vì container của chúng tôi không cho phép."
+ },
+ "1uee9v7q": {
+  "en": "6. Versions and how to run",
+  "vi": "6. Version và cách chạy"
+ },
+ "ebcr5r56": {
+  "en": "Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 on GitHub</a>.",
+  "vi": "Mọi thứ trong bài đã được đối chiếu với source code của <b>Aeron 1.54.4</b> và chạy thật trên Java 21 với Agrona 2.7.2. Ở version khác, tên và giá trị mặc định có thể khác. Nguồn: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 trên GitHub</a>."
+ },
+ "af6az4z": {
+  "en": "<a class=\"prev\" href=\"../aeron-media-driver/aeron-media-driver.html\">← 4. Running the Aeron Media Driver</a>",
+  "vi": "<a class=\"prev\" href=\"../aeron-media-driver/aeron-media-driver.html\">← 4. Vận hành Aeron Media Driver</a>"
+ },
+ "12tgeqoy": {
+  "en": "<a class=\"next\" href=\"../aeron-archive-recovery/aeron-archive-recovery.html\">6. Aeron Archive: Crash Recovery →</a>",
+  "vi": "<a class=\"next\" href=\"../aeron-archive-recovery/aeron-archive-recovery.html\">6. Aeron Archive: khôi phục sau crash →</a>"
+ },
+ "lda2yr2h": {
+  "en": "You need a window of {0} bytes. With {1} bytes the limit is {2} Mbit/s, {3}% of the link.",
+  "vi": "Bạn cần window {0} byte. Với {1} byte, giới hạn là {2} Mbit/s, bằng {3}% đường truyền."
+ },
+ "1cvmdq5r": {
+  "en": "The window is large enough.",
+  "vi": "Window đã đủ lớn."
+ },
+ "ncx5ri2t": {
+  "en": "Raise the window to {0} MiB, so_rcvbuf to at least the same, and the term length to at least {1} MiB.",
+  "vi": "Hãy tăng window lên {0} MiB, so_rcvbuf ít nhất bằng vậy, và term length ít nhất {1} MiB."
+ },
+ "bai63e3c": {
+  "en": "{0} publications with that term need about {1} MiB in /dev/shm, plus the same again for each image received on the host.",
+  "vi": "{0} publication với term đó cần khoảng {1} MiB trong /dev/shm, và thêm chừng đó nữa cho mỗi image được nhận trên máy."
+ },
+ "3ik79w2h": {
+  "en": "The term length would be above the maximum of 1 GiB. Split the data over several streams.",
+  "vi": "Term length sẽ vượt mức tối đa 1 GiB. Hãy chia dữ liệu ra nhiều stream."
+ },
+ "15b2y1sn": {
+  "en": "Enter positive numbers.",
+  "vi": "Hãy nhập số dương."
+ },
+ "3uedm14": {
+  "en": "link",
+  "vi": "đường truyền"
+ },
+ "bpkq9ta": {
+  "en": "window now",
+  "vi": "window hiện tại"
+ }
+}

@@ -1,0 +1,366 @@
+{
+ "@title": {
+  "en": "Inside Aeron: Log Buffers and Loss Recovery",
+  "vi": "Bên trong Aeron: log buffer, position và khôi phục mất gói"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1n9cwo117": {
+  "en": "Advanced Aeron · part 1 of 9 · Aeron 1.54.4",
+  "vi": "Aeron nâng cao · bài 1/9 · Aeron 1.54.4"
+ },
+ "k4584817": {
+  "en": "Inside Aeron: Log Buffers and Loss Recovery",
+  "vi": "Bên trong Aeron: log buffer, position và khôi phục mất gói"
+ },
+ "7k89kb2z": {
+  "en": "Follow one message from offer to the subscriber, and see why a dropped packet does not mean a lost message.",
+  "vi": "Đi theo một message từ lúc offer đến khi subscriber nhận được, và hiểu vì sao rớt một packet không có nghĩa là mất message."
+ },
+ "19vo5qve": {
+  "en": "A real problem",
+  "vi": "Vấn đề thực tế"
+ },
+ "11r0sls6s": {
+  "en": "A pricing service publishes over UDP. The network team reports 0.1% packet loss at the opening bell. Nobody loses a message, but the p99.9 latency of every consumer jumps at the same moment. Where does that time go, and which counter proves it?",
+  "vi": "Service báo giá gửi dữ liệu qua UDP. Lúc mở cửa phiên, đội network báo mất 0,1% packet. Không ai mất message nào, nhưng p99.9 latency của mọi consumer cùng tăng vọt. Thời gian đó đi đâu, và counter nào chứng minh được?"
+ },
+ "4c71d64a": {
+  "en": "To answer, you need three ideas: the <b>log buffer</b> that holds the bytes, the <b>position</b> that everybody compares, and the <b>NAK</b> that asks for missing bytes again.",
+  "vi": "Để trả lời, bạn cần ba ý: <b>log buffer</b> là nơi chứa byte, <b>position</b> là con số mà mọi bên dùng để so với nhau, và <b>NAK</b> là lời yêu cầu gửi lại những byte bị thiếu."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "1ledpodi": {
+  "en": "<a href=\"#path\">From offer to poll</a>",
+  "vi": "<a href=\"#path\">Từ offer đến poll</a>"
+ },
+ "18ik0nhv": {
+  "en": "<a href=\"#log\">Terms: three pages used in turn</a>",
+  "vi": "<a href=\"#log\">Term: ba trang dùng xoay vòng</a>"
+ },
+ "1g0m9rz": {
+  "en": "<a href=\"#position\">Position: one number for everything</a>",
+  "vi": "<a href=\"#position\">Position: một con số dùng cho mọi thứ</a>"
+ },
+ "bwtkyzw": {
+  "en": "<a href=\"#flow\">Flow control: who sets the limit</a>",
+  "vi": "<a href=\"#flow\">Flow control: ai đặt giới hạn</a>"
+ },
+ "12bclk8x": {
+  "en": "<a href=\"#nak\">A lost packet: NAK and retransmit</a>",
+  "vi": "<a href=\"#nak\">Mất packet: NAK và retransmit</a>"
+ },
+ "tmwxiht": {
+  "en": "<a href=\"#code\">Code: drop packets on purpose</a>",
+  "vi": "<a href=\"#code\">Code: cố ý làm rớt packet</a>"
+ },
+ "b1vi69u": {
+  "en": "<a href=\"#tradeoffs\">Trade-offs and common mistakes</a>",
+  "vi": "<a href=\"#tradeoffs\">Trade-off và lỗi thường gặp</a>"
+ },
+ "ytoh0ou": {
+  "en": "<a href=\"#measure\">How to check it on your system</a>",
+  "vi": "<a href=\"#measure\">Cách kiểm chứng trên hệ thống của bạn</a>"
+ },
+ "g6d239n": {
+  "en": "<a href=\"#setup\">Versions and how to run</a>",
+  "vi": "<a href=\"#setup\">Version và cách chạy</a>"
+ },
+ "649ukml": {
+  "en": "1. From offer to poll",
+  "vi": "1. Từ offer đến poll"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "eepihrm": {
+  "en": "The way of one message",
+  "vi": "Đường đi của một message"
+ },
+ "dltxj9e": {
+  "en": "Mermaid source",
+  "vi": "Mã nguồn Mermaid"
+ },
+ "nq902k3r": {
+  "en": "<code>offer</code> makes no system call. It copies the message into shared memory and returns. The Sender thread of the Media Driver sends it later.",
+  "vi": "<code>offer</code> không gọi system call nào. Nó chép message vào shared memory rồi trả về ngay. Thread Sender của Media Driver sẽ gửi đi sau."
+ },
+ "1gopgrw39": {
+  "en": "The receiving driver rebuilds <b>the same log buffer</b> from the packets. Your subscriber reads that copy, called an <i>Image</i>.",
+  "vi": "Driver bên nhận dựng lại <b>đúng log buffer đó</b> từ các packet. Subscriber của bạn đọc bản sao này, gọi là <i>Image</i>."
+ },
+ "13keddk3g": {
+  "en": "With <code>aeron:ipc</code> there is no second copy, no Sender and no Receiver: the subscriber reads the publisher's log buffer directly.",
+  "vi": "Với <code>aeron:ipc</code> thì không có bản sao thứ hai, cũng không có Sender hay Receiver: subscriber đọc thẳng log buffer của publisher."
+ },
+ "diuc9by": {
+  "en": "2. Terms: three pages used in turn",
+  "vi": "2. Term: ba trang dùng xoay vòng"
+ },
+ "1ss27oh5a": {
+  "en": "A log buffer file has three <i>terms</i> of equal length plus a small metadata section. Only one term is active. When it is full, writing moves to the next one, and the oldest is cleaned for reuse.",
+  "vi": "File log buffer gồm ba <i>term</i> dài bằng nhau và một phần metadata nhỏ. Tại một thời điểm chỉ có một term đang được ghi. Khi term đầy, việc ghi chuyển sang term kế tiếp, còn term cũ nhất được dọn để dùng lại."
+ },
+ "aw4g1me": {
+  "en": "Rule in 1.54.4",
+  "vi": "Quy định trong 1.54.4"
+ },
+ "1m2g8kq5": {
+  "en": "Value",
+  "vi": "Giá trị"
+ },
+ "1nowllxb": {
+  "en": "Term length",
+  "vi": "Độ dài term"
+ },
+ "1k9fsckz": {
+  "en": "a power of two from 64 KiB to 1 GiB",
+  "vi": "lũy thừa của 2, từ 64 KiB đến 1 GiB"
+ },
+ "juq3byf": {
+  "en": "Default for UDP",
+  "vi": "Mặc định cho UDP"
+ },
+ "1gq9iea6": {
+  "en": "16 MiB",
+  "vi": "16 MiB"
+ },
+ "h1oblff": {
+  "en": "Default for IPC",
+  "vi": "Mặc định cho IPC"
+ },
+ "1bulc7n6": {
+  "en": "64 MiB",
+  "vi": "64 MiB"
+ },
+ "1up3utnc": {
+  "en": "Frame header",
+  "vi": "Header của mỗi frame"
+ },
+ "5xy7mj8": {
+  "en": "32 bytes",
+  "vi": "32 byte"
+ },
+ "19vukt9k": {
+  "en": "Alignment of a frame",
+  "vi": "Căn lề của frame"
+ },
+ "1v7a7hl5b": {
+  "en": "So a 100-byte message uses 132 bytes with its header, and 160 bytes after alignment. If a message does not fit in the rest of the term, Aeron fills that rest with a <i>padding frame</i> and rotates.",
+  "vi": "Vì vậy một message 100 byte chiếm 132 byte khi thêm header, và 160 byte sau khi căn lề. Nếu phần còn lại của term không đủ chỗ cho message, Aeron lấp phần đó bằng một <i>padding frame</i> rồi chuyển term."
+ },
+ "1ys5eko12": {
+  "en": "3. Position: one number for everything",
+  "vi": "3. Position: một con số dùng cho mọi thứ"
+ },
+ "1ne8dsv4t": {
+  "en": "A position is the number of bytes since the start of the stream, headers and padding included. It never goes back. The term and the offset are only two parts of that number:",
+  "vi": "Position là số byte tính từ đầu stream, gồm cả header và padding. Nó không bao giờ giảm. Term và offset chỉ là hai phần của con số đó:"
+ },
+ "7uvxfk2x": {
+  "en": "$$\\text{position} = (\\text{termId} - \\text{initialTermId}) \\times \\text{termLength} + \\text{termOffset}$$",
+  "vi": "$$\\text{position} = (\\text{termId} - \\text{initialTermId}) \\times \\text{termLength} + \\text{termOffset}$$"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "uhhqh111": {
+  "en": "Split a position into term and offset",
+  "vi": "Tách position thành term và offset"
+ },
+ "1x57170n": {
+  "en": "Message length in bytes",
+  "vi": "Độ dài message (byte)"
+ },
+ "dnbpack": {
+  "en": "Messages sent so far",
+  "vi": "Số message đã gửi"
+ },
+ "d94x2u2r": {
+  "en": "Messages of at most 1,376 bytes, so nothing is fragmented. Padding at the end of a term is counted.",
+  "vi": "Áp dụng cho message tối đa 1.376 byte nên không bị fragment. Có tính padding ở cuối term."
+ },
+ "1fgm5m2s": {
+  "en": "Four positions explain almost every Aeron question. In AeronStat they are counters with these names:",
+  "vi": "Bốn position dưới đây trả lời gần hết các câu hỏi về Aeron. Trong AeronStat, chúng là các counter với tên sau:"
+ },
+ "1xxr16r7": {
+  "en": "Counter",
+  "vi": "Counter"
+ },
+ "1az3v8k7": {
+  "en": "Meaning",
+  "vi": "Ý nghĩa"
+ },
+ "ue7tsr7": {
+  "en": "<code>pub-pos</code>",
+  "vi": "<code>pub-pos</code>"
+ },
+ "m2etssx": {
+  "en": "how far the publisher has written",
+  "vi": "publisher đã ghi đến đâu"
+ },
+ "1tlks2s7": {
+  "en": "<code>pub-lmt</code>",
+  "vi": "<code>pub-lmt</code>"
+ },
+ "1619ko5v": {
+  "en": "how far the publisher may write",
+  "vi": "publisher được phép ghi đến đâu"
+ },
+ "tl6g2f7": {
+  "en": "<code>snd-pos</code>",
+  "vi": "<code>snd-pos</code>"
+ },
+ "17sbrxmr": {
+  "en": "how far the Sender has sent",
+  "vi": "Sender đã gửi đến đâu"
+ },
+ "lnwbfm7": {
+  "en": "<code>sub-pos</code>",
+  "vi": "<code>sub-pos</code>"
+ },
+ "1fc5b5lv": {
+  "en": "how far a subscriber has polled",
+  "vi": "subscriber đã poll đến đâu"
+ },
+ "159qdujz": {
+  "en": "4. Flow control: who sets the limit",
+  "vi": "4. Flow control: ai đặt giới hạn"
+ },
+ "1uhywje1b": {
+  "en": "The subscriber polls, so <code>sub-pos</code> moves forward.",
+  "vi": "Subscriber poll nên <code>sub-pos</code> tăng lên."
+ },
+ "jst1oj5j": {
+  "en": "The Receiver sends a <i>Status Message</i> (SM) with two values: the consumed position and the receiver window. It does so each time a quarter of the window has been consumed, or after 200 ms at the latest.",
+  "vi": "Receiver gửi một <i>Status Message</i> (SM) chứa hai giá trị: position đã tiêu thụ và receiver window. Nó gửi mỗi khi một phần tư window được tiêu thụ, hoặc chậm nhất là sau 200 ms."
+ },
+ "kv52sg1y": {
+  "en": "The Sender may send up to <b>consumed position + window</b>. That is <code>snd-lmt</code>.",
+  "vi": "Sender được gửi đến <b>position đã tiêu thụ + window</b>. Đó là <code>snd-lmt</code>."
+ },
+ "1kw8vor3a": {
+  "en": "The publisher may write up to <b>sender position + half a term</b>. That is <code>pub-lmt</code>. Beyond it, <code>offer</code> returns <code>BACK_PRESSURED</code>.",
+  "vi": "Publisher được ghi đến <b>sender position + nửa term</b>. Đó là <code>pub-lmt</code>. Vượt qua đó, <code>offer</code> trả về <code>BACK_PRESSURED</code>."
+ },
+ "1o757505f": {
+  "en": "The receiver window is the smaller of the initial window (128 KiB by default) and half a term. On IPC there is no window: the publisher may be at most half a term ahead of the slowest subscriber.",
+  "vi": "Receiver window là số nhỏ hơn giữa initial window (mặc định 128 KiB) và nửa term. Với IPC thì không có window: publisher chỉ được đi trước subscriber chậm nhất tối đa nửa term."
+ },
+ "zhib0t10": {
+  "en": "5. A lost packet: NAK and retransmit",
+  "vi": "5. Mất packet: NAK và retransmit"
+ },
+ "17o8ees5": {
+  "en": "Fig 3",
+  "vi": "Hình 3"
+ },
+ "14in1ntg": {
+  "en": "Packet 2 is lost",
+  "vi": "Packet 2 bị mất"
+ },
+ "3kpt9d4b": {
+  "en": "The Receiver notices a hole in its log buffer and sends a NAK for that range. The Sender still has the bytes in its own log buffer, so it sends them again.",
+  "vi": "Receiver thấy có lỗ hổng trong log buffer của mình và gửi NAK cho đúng đoạn đó. Sender vẫn còn các byte ấy trong log buffer nên gửi lại."
+ },
+ "qxroby4q": {
+  "en": "<b>Everything after the hole waits.</b> Packet 3 has arrived but the subscriber cannot see it yet. This is the latency jump in our story: at least one round trip for every hole.",
+  "vi": "<b>Mọi thứ phía sau lỗ hổng đều phải chờ.</b> Packet 3 đã đến nơi nhưng subscriber chưa thấy được. Đây chính là chỗ latency tăng vọt trong câu chuyện ở đầu bài: mỗi lỗ hổng tốn ít nhất một round trip."
+ },
+ "pnwbmb4b": {
+  "en": "After a retransmit the Sender ignores further NAKs for the same range for 10 ms (<code>aeron.retransmit.unicast.linger</code>), so that one hole does not cause a storm.",
+  "vi": "Sau khi gửi lại, Sender bỏ qua các NAK khác cho cùng đoạn đó trong 10 ms (<code>aeron.retransmit.unicast.linger</code>), để một lỗ hổng không gây ra cả loạt gửi lại."
+ },
+ "14kq3lf40": {
+  "en": "With <code>reliable=false</code> on the subscription there is no NAK: the hole is filled with padding and the message is gone. The counter is <code>Loss gap fills</code>.",
+  "vi": "Nếu subscription đặt <code>reliable=false</code> thì không có NAK: lỗ hổng được lấp bằng padding và message mất hẳn. Counter tương ứng là <code>Loss gap fills</code>."
+ },
+ "saq5j7w": {
+  "en": "6. Code: drop packets on purpose",
+  "vi": "6. Code: cố ý làm rớt packet"
+ },
+ "gxkqk05a": {
+  "en": "The driver has a test endpoint, in the package <code>io.aeron.driver.ext</code>, that drops received packets at random. This program sends 200,000 numbered messages through it and stops at the first gap.",
+  "vi": "Driver có sẵn một endpoint dùng để test, trong package <code>io.aeron.driver.ext</code>, có thể làm rớt ngẫu nhiên packet nhận được. Chương trình dưới đây gửi 200.000 message có đánh số qua endpoint đó và dừng ngay nếu thấy thiếu số nào."
+ },
+ "9oufq535": {
+  "en": "One of our runs with 5% loss printed this. Your counters will differ, but the line \"no gap\" must always be there:",
+  "vi": "Một lần chạy của chúng tôi với 5% packet bị rớt in ra như sau. Số counter trên máy bạn sẽ khác, nhưng dòng \"no gap\" thì phải luôn có:"
+ },
+ "si60bgx": {
+  "en": "7. Trade-offs and common mistakes",
+  "vi": "7. Trade-off và lỗi thường gặp"
+ },
+ "tfkmxs51": {
+  "en": "<b>Thinking that \"reliable\" means \"stored\".</b> Aeron resends only what is still in the log buffer. A subscriber that joins late or dies gets nothing back. For that you need <a href=\"../aeron-archive-recovery/aeron-archive-recovery.html\">Aeron Archive</a>.",
+  "vi": "<b>Tưởng \"reliable\" là \"được lưu lại\".</b> Aeron chỉ gửi lại những gì còn trong log buffer. Subscriber vào trễ hoặc đã chết thì không lấy lại được gì. Muốn vậy bạn cần <a href=\"../aeron-archive-recovery/aeron-archive-recovery.html\">Aeron Archive</a>."
+ },
+ "1fq4m4w3k": {
+  "en": "<b>Using the position as a message counter.</b> It counts bytes, with headers and padding. Put your own sequence number in the message.",
+  "vi": "<b>Dùng position để đếm message.</b> Position đếm byte, gồm cả header và padding. Hãy tự đặt sequence number trong message."
+ },
+ "19l6akw42": {
+  "en": "<b>Making terms huge \"to be safe\".</b> Each publication needs three terms of memory on the sending side, and each image three more on the receiving side.",
+  "vi": "<b>Đặt term thật lớn \"cho chắc\".</b> Mỗi publication cần bộ nhớ bằng ba term ở bên gửi, và mỗi image cần thêm ba term ở bên nhận."
+ },
+ "a2hgi62q": {
+  "en": "<b>Reading <code>NAKs sent</code> once.</b> It is a total since the driver started. What matters is how fast it grows.",
+  "vi": "<b>Chỉ nhìn <code>NAKs sent</code> một lần.</b> Đó là tổng từ lúc driver khởi động. Điều quan trọng là nó tăng nhanh đến mức nào."
+ },
+ "1a9ygfq6d": {
+  "en": "<b>Throwing inside a <code>FragmentHandler</code> to signal a problem.</b> The exception goes to the Aeron error handler, not to the caller of <code>poll</code>, and the position moves on. That is why the program above remembers the gap and checks it after <code>poll</code>.",
+  "vi": "<b>Ném exception trong <code>FragmentHandler</code> để báo lỗi.</b> Exception đó đi vào error handler của Aeron chứ không ra đến nơi gọi <code>poll</code>, và position vẫn tăng tiếp. Vì vậy chương trình trên ghi nhớ chỗ thiếu rồi kiểm tra sau khi <code>poll</code> xong."
+ },
+ "1jm4kt8x": {
+  "en": "8. How to check it on your system",
+  "vi": "8. Cách kiểm chứng trên hệ thống của bạn"
+ },
+ "1i26upz37": {
+  "en": "Run AeronStat on both machines while the problem happens: <code>java -cp aeron-all-1.54.4.jar io.aeron.samples.AeronStat</code>.",
+  "vi": "Chạy AeronStat trên cả hai máy đúng lúc sự cố xảy ra: <code>java -cp aeron-all-1.54.4.jar io.aeron.samples.AeronStat</code>."
+ },
+ "18dltvt4e": {
+  "en": "If <code>NAKs sent</code> grows on the receiver and <code>Retransmits sent</code> grows on the sender, packets are being lost. If both stand still, look for the latency somewhere else.",
+  "vi": "Nếu <code>NAKs sent</code> tăng ở máy nhận và <code>Retransmits sent</code> tăng ở máy gửi thì đúng là đang mất packet. Nếu cả hai đứng yên, hãy tìm nguyên nhân latency ở chỗ khác."
+ },
+ "zqagbb2f": {
+  "en": "Run <code>io.aeron.samples.LossStat</code> to see which stream and which source lost how many bytes.",
+  "vi": "Chạy <code>io.aeron.samples.LossStat</code> để biết stream nào, từ nguồn nào, mất bao nhiêu byte."
+ },
+ "es26m950": {
+  "en": "Not certain: even with loss set to 0, our run showed 3 NAKs and 1 retransmit on localhost. We did not find out why. A few NAKs do not yet prove a bad network; a steady growth does.",
+  "vi": "Chưa chắc chắn: ngay cả khi đặt loss bằng 0, lần chạy của chúng tôi vẫn có 3 NAK và 1 lần gửi lại trên localhost. Chúng tôi chưa tìm ra nguyên nhân. Vài NAK lẻ tẻ chưa chứng minh được network có vấn đề; tăng đều đặn mới là dấu hiệu thật."
+ },
+ "1lrozgoq": {
+  "en": "9. Versions and how to run",
+  "vi": "9. Version và cách chạy"
+ },
+ "ebcr5r56": {
+  "en": "Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 on GitHub</a>.",
+  "vi": "Mọi thứ trong bài đã được đối chiếu với source code của <b>Aeron 1.54.4</b> và chạy thật trên Java 21 với Agrona 2.7.2. Ở version khác, tên và giá trị mặc định có thể khác. Nguồn: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 trên GitHub</a>."
+ },
+ "1iih0e117": {
+  "en": "<a class=\"next\" href=\"../aeron-publications/aeron-publications.html\">2. Aeron Publications: offer and tryClaim →</a>",
+  "vi": "<a class=\"next\" href=\"../aeron-publications/aeron-publications.html\">2. Publication hay ExclusivePublication, offer hay tryClaim →</a>"
+ },
+ "18fixlz32": {
+  "en": "Each message takes {0} bytes in the log. Position {1} = term count {2}, offset {3}. A term holds {4} messages.",
+  "vi": "Mỗi message chiếm {0} byte trong log. Position {1} = term thứ {2} (đếm từ 0), offset {3}. Một term chứa {4} message."
+ },
+ "rgncxw1q": {
+  "en": "Enter a length from 1 to 1,376 bytes and a count of 0 or more.",
+  "vi": "Hãy nhập độ dài từ 1 đến 1.376 byte và số lượng từ 0 trở lên."
+ }
+}

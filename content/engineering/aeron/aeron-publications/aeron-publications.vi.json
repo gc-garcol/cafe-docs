@@ -1,0 +1,318 @@
+{
+ "@title": {
+  "en": "Aeron Publications: offer and tryClaim",
+  "vi": "Publication hay ExclusivePublication, offer hay tryClaim"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1yaphvw17": {
+  "en": "Advanced Aeron · part 2 of 9 · Aeron 1.54.4",
+  "vi": "Aeron nâng cao · bài 2/9 · Aeron 1.54.4"
+ },
+ "w8kiwt12": {
+  "en": "Aeron Publications: offer and tryClaim",
+  "vi": "Publication hay ExclusivePublication, offer hay tryClaim"
+ },
+ "pfkxdm3i": {
+  "en": "Four choices decide how a message enters the log: shared or exclusive, copy or claim, small or fragmented, one stream or many.",
+  "vi": "Bốn lựa chọn quyết định cách một message đi vào log: dùng chung hay độc quyền, copy hay claim, nhỏ hay phải fragment, một stream hay nhiều stream."
+ },
+ "19vo5qve": {
+  "en": "A real problem",
+  "vi": "Vấn đề thực tế"
+ },
+ "15k5ab195": {
+  "en": "An order service encodes SBE into its own buffer and calls <code>offer</code>. A colleague reads that <code>tryClaim</code> avoids a copy and replaces every call. In production, the first order book snapshot of 5,000 bytes fails with <code>IllegalArgumentException</code>. The rewrite also forgot <code>commit</code> on one error path, and all subscribers stopped for many seconds.",
+  "vi": "Service nhận lệnh encode SBE vào buffer riêng rồi gọi <code>offer</code>. Một đồng nghiệp đọc được rằng <code>tryClaim</code> bớt được một lần copy nên thay toàn bộ. Khi lên production, snapshot sổ lệnh đầu tiên dài 5.000 byte bị lỗi <code>IllegalArgumentException</code>. Đoạn code mới còn quên gọi <code>commit</code> ở một nhánh xử lý lỗi, làm mọi subscriber đứng im nhiều giây."
+ },
+ "1asp63d1t": {
+  "en": "Both methods are right in the right place. This part shows where.",
+  "vi": "Cả hai method đều đúng khi dùng đúng chỗ. Bài này chỉ ra chỗ nào dùng cái nào."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "q2eoegz": {
+  "en": "<a href=\"#types\">Publication or ExclusivePublication</a>",
+  "vi": "<a href=\"#types\">Publication hay ExclusivePublication</a>"
+ },
+ "mdd6hph": {
+  "en": "<a href=\"#claim\">offer or tryClaim</a>",
+  "vi": "<a href=\"#claim\">offer hay tryClaim</a>"
+ },
+ "g4no1yd": {
+  "en": "<a href=\"#frag\">Fragmentation</a>",
+  "vi": "<a href=\"#frag\">Fragmentation</a>"
+ },
+ "xoaiok4": {
+  "en": "<a href=\"#code\">Code</a>",
+  "vi": "<a href=\"#code\">Code</a>"
+ },
+ "b1vi69u": {
+  "en": "<a href=\"#tradeoffs\">Trade-offs and common mistakes</a>",
+  "vi": "<a href=\"#tradeoffs\">Trade-off và lỗi thường gặp</a>"
+ },
+ "1s8ywl6e": {
+  "en": "<a href=\"#measure\">How to measure</a>",
+  "vi": "<a href=\"#measure\">Cách đo</a>"
+ },
+ "g6d239n": {
+  "en": "<a href=\"#setup\">Versions and how to run</a>",
+  "vi": "<a href=\"#setup\">Version và cách chạy</a>"
+ },
+ "1ue3k5912": {
+  "en": "1. Publication or ExclusivePublication",
+  "vi": "1. Publication hay ExclusivePublication"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "pcwa8ek": {
+  "en": "Who shares a session",
+  "vi": "Ai dùng chung session"
+ },
+ "dltxj9e": {
+  "en": "Mermaid source",
+  "vi": "Mã nguồn Mermaid"
+ },
+ "30cegdb": {
+  "en": "<code>Publication</code>",
+  "vi": "<code>Publication</code>"
+ },
+ "1gee913k": {
+  "en": "<code>ExclusivePublication</code>",
+  "vi": "<code>ExclusivePublication</code>"
+ },
+ "9r0see7": {
+  "en": "Threads",
+  "vi": "Thread"
+ },
+ "1n9gya010": {
+  "en": "many may call <code>offer</code> at the same time",
+  "vi": "nhiều thread cùng gọi <code>offer</code> được"
+ },
+ "mm05sii": {
+  "en": "one at a time only",
+  "vi": "mỗi lúc chỉ một thread"
+ },
+ "nbdwi1l": {
+  "en": "How it reserves space",
+  "vi": "Cách giành chỗ"
+ },
+ "1198ugru": {
+  "en": "an atomic add on a shared tail",
+  "vi": "cộng atomic trên tail dùng chung"
+ },
+ "x0m5hz": {
+  "en": "keeps its own offset, no atomic add",
+  "vi": "tự giữ offset, không cần cộng atomic"
+ },
+ "6wrg3b5": {
+  "en": "Order",
+  "vi": "Thứ tự"
+ },
+ "1f5rwtxq": {
+  "en": "one order over all threads",
+  "vi": "một thứ tự chung cho mọi thread"
+ },
+ "xc44gtp": {
+  "en": "an order per session only",
+  "vi": "chỉ có thứ tự trong từng session"
+ },
+ "e6iqaq": {
+  "en": "Start at a chosen position",
+  "vi": "Bắt đầu ở position tùy chọn"
+ },
+ "2gphoiv": {
+  "en": "not useful, others may share it",
+  "vi": "không phù hợp vì có thể đang dùng chung"
+ },
+ "18wgd06x": {
+  "en": "yes, needed to extend a recording",
+  "vi": "được, cần khi ghi tiếp một recording"
+ },
+ "xt7ji54h": {
+  "en": "Default to one <code>ExclusivePublication</code> per publishing thread. Use <code>Publication</code> when several threads need one common order, and accept that they compete for the tail.",
+  "vi": "Mặc định hãy dùng một <code>ExclusivePublication</code> cho mỗi thread gửi. Chỉ dùng <code>Publication</code> khi nhiều thread cần chung một thứ tự, và chấp nhận chúng tranh nhau phần tail."
+ },
+ "xcutz3k": {
+  "en": "2. offer or tryClaim",
+  "vi": "2. offer hay tryClaim"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "10n97nyl": {
+  "en": "Two ways into the log",
+  "vi": "Hai đường vào log"
+ },
+ "6ikx18": {
+  "en": "Question",
+  "vi": "Câu hỏi"
+ },
+ "1hsbjz15": {
+  "en": "<code>offer</code>",
+  "vi": "<code>offer</code>"
+ },
+ "1hnn8z68": {
+  "en": "<code>tryClaim</code>",
+  "vi": "<code>tryClaim</code>"
+ },
+ "pzi3wya": {
+  "en": "Extra copy",
+  "vi": "Copy thêm"
+ },
+ "1fnfegf3": {
+  "en": "one",
+  "vi": "một lần"
+ },
+ "1c6lasb4": {
+  "en": "none",
+  "vi": "không"
+ },
+ "1t1feggf": {
+  "en": "Largest message",
+  "vi": "Message lớn nhất"
+ },
+ "1huubwfi": {
+  "en": "<code>maxMessageLength()</code>",
+  "vi": "<code>maxMessageLength()</code>"
+ },
+ "xxfe1qu": {
+  "en": "<code>maxPayloadLength()</code>, one packet",
+  "vi": "<code>maxPayloadLength()</code>, tức một packet"
+ },
+ "1nlxdg7q": {
+  "en": "If you crash in the middle",
+  "vi": "Nếu crash giữa chừng"
+ },
+ "5mjwkmo": {
+  "en": "the window is very short",
+  "vi": "khoảng nguy hiểm rất ngắn"
+ },
+ "g4p2lm1v": {
+  "en": "the stream is blocked until the driver unblocks it, 15 s by default",
+  "vi": "stream bị chặn đến khi driver gỡ, mặc định 15 giây"
+ },
+ "fffv9z8": {
+  "en": "Good for",
+  "vi": "Hợp với"
+ },
+ "w2253z1i": {
+  "en": "large messages, or a length you do not know in advance",
+  "vi": "message lớn, hoặc chưa biết trước độ dài"
+ },
+ "1j0aeca1j": {
+  "en": "small messages of fixed length, such as most SBE events",
+  "vi": "message nhỏ, độ dài cố định, như đa số event SBE"
+ },
+ "tcc62337": {
+  "en": "<code>maxMessageLength()</code> is an eighth of the term length, with an upper limit of 16 MiB. With a 1 MiB term it is 128 KiB.",
+  "vi": "<code>maxMessageLength()</code> bằng một phần tám term length, tối đa 16 MiB. Với term 1 MiB thì nó là 128 KiB."
+ },
+ "1upvoxg3t": {
+  "en": "Between <code>tryClaim</code> and <code>commit</code>, do nothing except encoding. No logging, no lookup, no lock. Every subscriber waits at that point of the log.",
+  "vi": "Giữa <code>tryClaim</code> và <code>commit</code>, đừng làm gì ngoài việc encode. Không ghi log, không tra cứu, không lấy lock. Mọi subscriber đang đứng chờ ở đúng chỗ đó trong log."
+ },
+ "jp8oaxg": {
+  "en": "3. Fragmentation",
+  "vi": "3. Fragmentation"
+ },
+ "1r38u75u": {
+  "en": "The default MTU is 1,408 bytes. Without the 32-byte header, 1,376 bytes remain for your data. <code>offer</code> splits a longer message into several frames, and <code>FragmentAssembler</code> puts them together again on the other side.",
+  "vi": "MTU mặc định là 1.408 byte. Trừ header 32 byte thì còn 1.376 byte cho dữ liệu. Message dài hơn sẽ được <code>offer</code> cắt thành nhiều frame, và <code>FragmentAssembler</code> ghép lại ở phía bên kia."
+ },
+ "pbqkew43": {
+  "en": "$$\\text{fragments} = \\left\\lceil \\frac{\\text{message length}}{\\text{MTU} - 32} \\right\\rceil \\qquad \\left\\lceil \\frac{5000}{1376} \\right\\rceil = 4$$",
+  "vi": "$$\\text{fragments} = \\left\\lceil \\frac{\\text{message length}}{\\text{MTU} - 32} \\right\\rceil \\qquad \\left\\lceil \\frac{5000}{1376} \\right\\rceil = 4$$"
+ },
+ "neg3662v": {
+  "en": "Without an assembler your handler gets four pieces, and only the first one starts with your SBE header.",
+  "vi": "Nếu không có assembler, handler của bạn nhận bốn mảnh, và chỉ mảnh đầu bắt đầu bằng header SBE."
+ },
+ "gx4km22k": {
+  "en": "<code>FragmentAssembler</code> keeps a buffer per session and copies only when a message is really split.",
+  "vi": "<code>FragmentAssembler</code> giữ một buffer cho mỗi session và chỉ copy khi message thật sự bị cắt."
+ },
+ "uc46fl1q": {
+  "en": "The limit in <code>poll(handler, 10)</code> counts <b>fragments</b>, not messages.",
+  "vi": "Giới hạn trong <code>poll(handler, 10)</code> tính theo <b>fragment</b>, không phải message."
+ },
+ "ytl6is7": {
+  "en": "4. Code",
+  "vi": "4. Code"
+ },
+ "15so1c3n": {
+  "en": "What it printed for us:",
+  "vi": "Kết quả khi chúng tôi chạy:"
+ },
+ "1lwvsa4r": {
+  "en": "SBE straight into the claim",
+  "vi": "Encode SBE thẳng vào vùng đã claim"
+ },
+ "lepoak4u": {
+  "en": "SBE encoders write into any <code>MutableDirectBuffer</code>, so the claimed part of the log is a normal target. This method is from the case study in <a href=\"../aeron-kafka-bridge/aeron-kafka-bridge.html\">part 9</a>, where it was run under load:",
+  "vi": "Encoder của SBE ghi được vào mọi <code>MutableDirectBuffer</code>, nên vùng đã claim trong log cũng dùng như buffer bình thường. Method này lấy từ case study ở <a href=\"../aeron-kafka-bridge/aeron-kafka-bridge.html\">bài 9</a>, nơi nó đã chạy dưới tải:"
+ },
+ "vgq6x2x": {
+  "en": "5. Trade-offs and common mistakes",
+  "vi": "5. Trade-off và lỗi thường gặp"
+ },
+ "156zvfa2w": {
+  "en": "<b>Calling one <code>ExclusivePublication</code> from two threads.</b> Nothing checks this. The log gets corrupted silently.",
+  "vi": "<b>Gọi cùng một <code>ExclusivePublication</code> từ hai thread.</b> Không có gì kiểm tra điều này cả. Log sẽ hỏng mà không báo lỗi."
+ },
+ "1mwe4ql2s": {
+  "en": "<b>Forgetting <code>abort</code> when encoding fails.</b> Subscribers stop at the claimed space. Always use <code>try / catch</code>.",
+  "vi": "<b>Quên <code>abort</code> khi encode bị lỗi.</b> Subscriber sẽ đứng lại ở vùng đã claim. Luôn dùng <code>try / catch</code>."
+ },
+ "xolmc23x": {
+  "en": "<b>Keeping a reference to the buffer after <code>commit</code> or after the handler returns.</b> The memory is reused later. Copy the data if you need it longer.",
+  "vi": "<b>Giữ tham chiếu đến buffer sau <code>commit</code> hoặc sau khi handler trả về.</b> Vùng nhớ đó sẽ được dùng lại. Cần giữ lâu hơn thì hãy copy ra."
+ },
+ "1ftbb4g3l": {
+  "en": "<b>Sending large snapshots on the same stream as small urgent events.</b> The small ones wait behind all fragments. Use a second stream.",
+  "vi": "<b>Gửi snapshot lớn chung stream với event nhỏ cần nhanh.</b> Event nhỏ phải chờ sau toàn bộ fragment. Hãy tách ra stream thứ hai."
+ },
+ "1gjsan53c": {
+  "en": "<b>Expecting a big gain from <code>tryClaim</code>.</b> It saves one copy of a small message. Measure it before you give up the simpler API.",
+  "vi": "<b>Kỳ vọng <code>tryClaim</code> nhanh hơn nhiều.</b> Nó chỉ bớt một lần copy một message nhỏ. Hãy đo trước khi bỏ API đơn giản hơn."
+ },
+ "t2pwggh": {
+  "en": "6. How to measure",
+  "vi": "6. Cách đo"
+ },
+ "hv1bs74r": {
+  "en": "Aeron ships benchmarks for exactly this question. Run them on your machine, one after the other, and compare the rates. We give no numbers because they depend on your CPU.",
+  "vi": "Aeron có sẵn benchmark cho đúng câu hỏi này. Hãy chạy lần lượt trên máy bạn rồi so tốc độ. Chúng tôi không đưa con số vì nó phụ thuộc vào CPU của bạn."
+ },
+ "8n1ire3h": {
+  "en": "Then ask whether the difference matters next to the rest of your handler. A JFR recording answers that better than any table.",
+  "vi": "Sau đó hãy tự hỏi khác biệt đó có đáng kể so với phần còn lại trong handler không. Một bản ghi JFR trả lời câu này tốt hơn mọi bảng số."
+ },
+ "eauv4iq": {
+  "en": "7. Versions and how to run",
+  "vi": "7. Version và cách chạy"
+ },
+ "ebcr5r56": {
+  "en": "Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 on GitHub</a>.",
+  "vi": "Mọi thứ trong bài đã được đối chiếu với source code của <b>Aeron 1.54.4</b> và chạy thật trên Java 21 với Agrona 2.7.2. Ở version khác, tên và giá trị mặc định có thể khác. Nguồn: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 trên GitHub</a>."
+ },
+ "1sbarjt1c": {
+  "en": "<a class=\"prev\" href=\"../aeron-internals/aeron-internals.html\">← 1. Inside Aeron: Log Buffers and Loss Recovery</a>",
+  "vi": "<a class=\"prev\" href=\"../aeron-internals/aeron-internals.html\">← 1. Bên trong Aeron: log buffer, position và khôi phục mất gói</a>"
+ },
+ "6u44kho": {
+  "en": "<a class=\"next\" href=\"../aeron-back-pressure/aeron-back-pressure.html\">3. Aeron Back Pressure →</a>",
+  "vi": "<a class=\"next\" href=\"../aeron-back-pressure/aeron-back-pressure.html\">3. Xử lý back pressure trong Aeron →</a>"
+ }
+}

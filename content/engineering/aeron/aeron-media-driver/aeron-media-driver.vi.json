@@ -1,0 +1,434 @@
+{
+ "@title": {
+  "en": "Running the Aeron Media Driver",
+  "vi": "Vận hành Aeron Media Driver"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1aii8je17": {
+  "en": "Advanced Aeron · part 4 of 9 · Aeron 1.54.4",
+  "vi": "Aeron nâng cao · bài 4/9 · Aeron 1.54.4"
+ },
+ "1jf73nsu": {
+  "en": "Running the Aeron Media Driver",
+  "vi": "Vận hành Aeron Media Driver"
+ },
+ "1v6v3f63t": {
+  "en": "Every Aeron byte passes through the Media Driver. Decide where it runs, how many threads it gets, and what they do when there is no work.",
+  "vi": "Mọi byte của Aeron đều đi qua Media Driver. Hãy quyết định nó chạy ở đâu, có bao nhiêu thread, và các thread đó làm gì khi rảnh."
+ },
+ "19vo5qve": {
+  "en": "A real problem",
+  "vi": "Vấn đề thực tế"
+ },
+ "1kssaey8z": {
+  "en": "A team starts the driver inside its order service, as in every tutorial. After a full GC of one second, three other services on the host report that their streams stalled. They all used that driver. On a second host, somebody copied a \"low latency\" configuration onto a 4-core virtual machine, and everything became slower.",
+  "vi": "Một team chạy driver ngay trong service nhận lệnh, đúng như mọi bài hướng dẫn. Sau một lần full GC dài một giây, ba service khác trên cùng máy báo stream của chúng bị đứng: tất cả đang dùng chung driver đó. Ở một máy khác, có người chép cấu hình \"low latency\" lên máy ảo 4 core, và mọi thứ chậm hẳn đi."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "1nqjmg6s": {
+  "en": "<a href=\"#what\">Three agents and a directory</a>",
+  "vi": "<a href=\"#what\">Ba agent và một thư mục</a>"
+ },
+ "1d30e9fm": {
+  "en": "<a href=\"#where\">Embedded or standalone</a>",
+  "vi": "<a href=\"#where\">Embedded hay standalone</a>"
+ },
+ "33lhlnf": {
+  "en": "<a href=\"#modes\">Threading modes</a>",
+  "vi": "<a href=\"#modes\">Các threading mode</a>"
+ },
+ "1oievxa1c": {
+  "en": "<a href=\"#idle\">Idle strategies: what a thread does with no work</a>",
+  "vi": "<a href=\"#idle\">Idle strategy: thread làm gì khi rảnh</a>"
+ },
+ "1tdjcmcx": {
+  "en": "<a href=\"#code\">Code: compare on your own machine</a>",
+  "vi": "<a href=\"#code\">Code: tự so sánh trên máy bạn</a>"
+ },
+ "b1vi69u": {
+  "en": "<a href=\"#tradeoffs\">Trade-offs and common mistakes</a>",
+  "vi": "<a href=\"#tradeoffs\">Trade-off và lỗi thường gặp</a>"
+ },
+ "smzxqec": {
+  "en": "<a href=\"#measure\">How to check</a>",
+  "vi": "<a href=\"#measure\">Cách kiểm chứng</a>"
+ },
+ "g6d239n": {
+  "en": "<a href=\"#setup\">Versions and how to run</a>",
+  "vi": "<a href=\"#setup\">Version và cách chạy</a>"
+ },
+ "1eqae95v": {
+  "en": "1. Three agents and a directory",
+  "vi": "1. Ba agent và một thư mục"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "iwaqcoh": {
+  "en": "Inside the driver",
+  "vi": "Bên trong driver"
+ },
+ "dltxj9e": {
+  "en": "Mermaid source",
+  "vi": "Mã nguồn Mermaid"
+ },
+ "1b6nca633": {
+  "en": "<b>Conductor</b>: control work. It adds and removes streams, moves the limits of publications, and finds dead clients.",
+  "vi": "<b>Conductor</b>: phần điều khiển. Nó thêm và gỡ stream, cập nhật giới hạn cho publication, và phát hiện client đã chết."
+ },
+ "kxaf4m1l": {
+  "en": "<b>Sender</b> and <b>Receiver</b>: the only two that touch UDP sockets.",
+  "vi": "<b>Sender</b> và <b>Receiver</b>: hai agent duy nhất làm việc với socket UDP."
+ },
+ "13uvl7s6l": {
+  "en": "The services and the driver meet only in the Aeron directory. For <code>aeron:ipc</code> your data does not pass through a driver thread, but the conductor must still move the publication limit. A driver that stands still therefore stops IPC as well.",
+  "vi": "Service và driver chỉ gặp nhau qua thư mục Aeron. Với <code>aeron:ipc</code>, dữ liệu không đi qua thread nào của driver, nhưng conductor vẫn phải cập nhật giới hạn của publication. Vì vậy driver đứng thì IPC cũng đứng."
+ },
+ "1ovr2mdp": {
+  "en": "2. Embedded or standalone",
+  "vi": "2. Embedded hay standalone"
+ },
+ "9qb4fz8": {
+  "en": "Embedded",
+  "vi": "Embedded"
+ },
+ "bno592a": {
+  "en": "Standalone",
+  "vi": "Standalone"
+ },
+ "14gwhko5": {
+  "en": "Where",
+  "vi": "Ở đâu"
+ },
+ "1mni84xq": {
+  "en": "in the JVM of your service",
+  "vi": "trong JVM của service"
+ },
+ "1bi3d38f": {
+  "en": "its own process",
+  "vi": "một process riêng"
+ },
+ "1mhetuvu": {
+  "en": "A long GC pause of the service",
+  "vi": "Service bị GC pause dài"
+ },
+ "e0nks5u": {
+  "en": "stops the driver for everybody",
+  "vi": "driver dừng theo, ai dùng cũng bị ảnh hưởng"
+ },
+ "wvmakxi": {
+  "en": "the driver goes on",
+  "vi": "driver vẫn chạy"
+ },
+ "nf7bzpm": {
+  "en": "Restart of the service",
+  "vi": "Khởi động lại service"
+ },
+ "1a7c4b0f": {
+  "en": "all streams end",
+  "vi": "mọi stream kết thúc"
+ },
+ "dp1skgt": {
+  "en": "other services notice nothing",
+  "vi": "service khác không bị ảnh hưởng"
+ },
+ "ugigbia": {
+  "en": "Deployment",
+  "vi": "Triển khai"
+ },
+ "fypb78d": {
+  "en": "nothing extra",
+  "vi": "không cần thêm gì"
+ },
+ "t4mye018": {
+  "en": "one more process to start, watch and upgrade",
+  "vi": "thêm một process phải chạy, theo dõi và nâng cấp"
+ },
+ "fffv9z8": {
+  "en": "Good for",
+  "vi": "Hợp với"
+ },
+ "ub6rei13": {
+  "en": "tests, tools, a single service per host",
+  "vi": "test, công cụ, máy chỉ có một service"
+ },
+ "5ta1ma": {
+  "en": "production",
+  "vi": "production"
+ },
+ "vrgr2c58": {
+  "en": "A standalone driver can also be the C Media Driver, which has no garbage collector at all. It ships with the Aeron source under <code>aeron-driver/src/main/c</code>. We did not run it for this article.",
+  "vi": "Driver standalone cũng có thể là C Media Driver, vốn không có garbage collector. Nó nằm trong source của Aeron ở <code>aeron-driver/src/main/c</code>. Chúng tôi chưa chạy nó cho bài này."
+ },
+ "1vstb4y4k": {
+  "en": "Your service then connects with <code>new Aeron.Context().aeronDirectoryName(\"/dev/shm/aeron-prod\")</code>. Start the driver before the services, and run only one per directory.",
+  "vi": "Sau đó service kết nối bằng <code>new Aeron.Context().aeronDirectoryName(\"/dev/shm/aeron-prod\")</code>. Hãy chạy driver trước các service, và chỉ chạy một driver cho mỗi thư mục."
+ },
+ "p8qeb77w": {
+  "en": "The client checks the driver's heartbeat. If the driver stays silent for 10 s, the default error handler of the client <b>ends your JVM</b>. In our tests the process stopped with exit code 255. Set your own <code>errorHandler</code> if you need a clean shutdown, and let a supervisor restart the service.",
+  "vi": "Client kiểm tra heartbeat của driver. Nếu driver im lặng 10 giây, error handler mặc định của client sẽ <b>tắt luôn JVM của bạn</b>. Trong các lần thử của chúng tôi, process dừng với exit code 255. Hãy đặt <code>errorHandler</code> riêng nếu cần tắt gọn gàng, và để một supervisor khởi động lại service."
+ },
+ "2z8b2si": {
+  "en": "3. Threading modes",
+  "vi": "3. Các threading mode"
+ },
+ "n44ilu4": {
+  "en": "Mode",
+  "vi": "Mode"
+ },
+ "9r0see7": {
+  "en": "Threads",
+  "vi": "Số thread"
+ },
+ "t4uv33b": {
+  "en": "Use it when",
+  "vi": "Dùng khi"
+ },
+ "8orgaij": {
+  "en": "<code>DEDICATED</code> (default)",
+  "vi": "<code>DEDICATED</code> (mặc định)"
+ },
+ "1q6jertu": {
+  "en": "3: conductor, sender, receiver",
+  "vi": "3: conductor, sender, receiver"
+ },
+ "1o3e5p5q": {
+  "en": "you have three spare cores",
+  "vi": "có ba core rảnh"
+ },
+ "1ikeoa9e": {
+  "en": "<code>SHARED_NETWORK</code>",
+  "vi": "<code>SHARED_NETWORK</code>"
+ },
+ "1ojduyf12": {
+  "en": "2: conductor, and sender with receiver",
+  "vi": "2: conductor, và sender chung với receiver"
+ },
+ "1sjj4ru1f": {
+  "en": "two spare cores, or little traffic in one direction",
+  "vi": "có hai core rảnh, hoặc một chiều ít dữ liệu"
+ },
+ "254udw6": {
+  "en": "<code>SHARED</code>",
+  "vi": "<code>SHARED</code>"
+ },
+ "z2dw24g": {
+  "en": "1 for everything",
+  "vi": "1 cho tất cả"
+ },
+ "142kw2n11": {
+  "en": "tests, small hosts, IPC-only services",
+  "vi": "test, máy nhỏ, service chỉ dùng IPC"
+ },
+ "1cl2uz17": {
+  "en": "<code>INVOKER</code>",
+  "vi": "<code>INVOKER</code>"
+ },
+ "6ywxxo1c": {
+  "en": "0: you call <code>driver.sharedAgentInvoker().invoke()</code>",
+  "vi": "0: bạn tự gọi <code>driver.sharedAgentInvoker().invoke()</code>"
+ },
+ "vnnj3211": {
+  "en": "your own event loop drives everything",
+  "vi": "event loop của bạn tự điều khiển hết"
+ },
+ "4ck23r48": {
+  "en": "More threads help only if each has a core. Four busy threads on two cores take turns, and a turn of the scheduler lasts far longer than the work itself.",
+  "vi": "Nhiều thread chỉ có lợi khi mỗi thread có core riêng. Bốn thread bận trên hai core thì phải thay phiên nhau, và một lượt chờ của scheduler dài hơn nhiều so với bản thân công việc."
+ },
+ "10c2wa61f": {
+  "en": "4. Idle strategies: what a thread does with no work",
+  "vi": "4. Idle strategy: thread làm gì khi rảnh"
+ },
+ "mgtyu75": {
+  "en": "Class",
+  "vi": "Class"
+ },
+ "172sc9ld": {
+  "en": "No work means",
+  "vi": "Khi rảnh thì"
+ },
+ "24e5k3d": {
+  "en": "CPU when idle",
+  "vi": "CPU lúc rảnh"
+ },
+ "12u1yxp6": {
+  "en": "Reacts",
+  "vi": "Phản ứng"
+ },
+ "iejfzig": {
+  "en": "<code>NoOpIdleStrategy</code>",
+  "vi": "<code>NoOpIdleStrategy</code>"
+ },
+ "15ijc5va": {
+  "en": "loop again",
+  "vi": "lặp lại ngay"
+ },
+ "vjpzqx7": {
+  "en": "fastest",
+  "vi": "nhanh nhất"
+ },
+ "91v74jk": {
+  "en": "<code>BusySpinIdleStrategy</code>",
+  "vi": "<code>BusySpinIdleStrategy</code>"
+ },
+ "jv3skmj": {
+  "en": "<code>Thread.onSpinWait()</code>",
+  "vi": "<code>Thread.onSpinWait()</code>"
+ },
+ "pt3xd817": {
+  "en": "fastest, kinder to a hyper-thread neighbour",
+  "vi": "nhanh nhất, nhẹ hơn cho hyper-thread bên cạnh"
+ },
+ "ds4rt5k": {
+  "en": "<code>YieldingIdleStrategy</code>",
+  "vi": "<code>YieldingIdleStrategy</code>"
+ },
+ "kcnua1e": {
+  "en": "<code>Thread.yield()</code>",
+  "vi": "<code>Thread.yield()</code>"
+ },
+ "1d47syhq": {
+  "en": "100% unless others want it",
+  "vi": "100% trừ khi có thread khác cần"
+ },
+ "pr3cf4": {
+  "en": "fast",
+  "vi": "nhanh"
+ },
+ "fco71ct": {
+  "en": "<code>BackoffIdleStrategy</code> (default)",
+  "vi": "<code>BackoffIdleStrategy</code> (mặc định)"
+ },
+ "170zuz51i": {
+  "en": "spins 10×, yields 20×, then parks from 1 µs up to 1 ms",
+  "vi": "spin 10 lần, yield 20 lần, rồi park từ 1 µs đến 1 ms"
+ },
+ "m0aa9t3": {
+  "en": "low",
+  "vi": "thấp"
+ },
+ "5j52n9x": {
+  "en": "up to a millisecond late, or more",
+  "vi": "có thể trễ một mili giây hoặc hơn"
+ },
+ "1jwucf1q": {
+  "en": "<code>SleepingMillisIdleStrategy</code>",
+  "vi": "<code>SleepingMillisIdleStrategy</code>"
+ },
+ "161hp5t6": {
+  "en": "sleeps",
+  "vi": "ngủ"
+ },
+ "si67gjb": {
+  "en": "almost none",
+  "vi": "gần như bằng 0"
+ },
+ "l3eoyjc": {
+  "en": "milliseconds",
+  "vi": "vài mili giây"
+ },
+ "1s0m4mh2y": {
+  "en": "The same classes serve your own polling loop. Pass the amount of work, so that the strategy resets itself:",
+  "vi": "Các class này cũng dùng cho vòng lặp poll của bạn. Hãy truyền vào lượng việc đã làm để strategy tự reset:"
+ },
+ "n68fy238": {
+  "en": "An idle strategy object has state. Give each thread its own and never share one between the sender and the receiver.",
+  "vi": "Object idle strategy có trạng thái bên trong. Mỗi thread cần một object riêng, đừng dùng chung một object cho sender và receiver."
+ },
+ "qxf0cd10": {
+  "en": "5. Code: compare on your own machine",
+  "vi": "5. Code: tự so sánh trên máy bạn"
+ },
+ "dzk4z83o": {
+  "en": "We leave out our numbers on purpose. Our 4-core container also ran other programs, so they would tell you nothing about your server.",
+  "vi": "Chúng tôi cố ý không đăng số đo của mình. Container 4 core của chúng tôi còn chạy nhiều chương trình khác, nên con số đó không nói lên điều gì về server của bạn."
+ },
+ "k3wyl4q": {
+  "en": "Read the result like this:",
+  "vi": "Đọc kết quả như sau:"
+ },
+ "l7wfqy2h": {
+  "en": "Spin beats backoff at p50 but loses at p99.9: you have more busy threads than free cores.",
+  "vi": "Spin thắng backoff ở p50 nhưng thua ở p99.9: bạn có nhiều thread bận hơn số core rảnh."
+ },
+ "1s388e22g": {
+  "en": "<code>DEDICATED</code> and <code>SHARED</code> are equal: the driver is not your bottleneck. Take the cheaper one.",
+  "vi": "<code>DEDICATED</code> và <code>SHARED</code> ngang nhau: driver không phải điểm nghẽn. Chọn cái tốn ít tài nguyên hơn."
+ },
+ "1qobphd3h": {
+  "en": "This lab sends the next ping only after the pong. It measures an unloaded system. Test with your real rate before you decide.",
+  "vi": "Bài lab này chỉ gửi ping tiếp theo khi đã nhận pong, tức là đo hệ thống không tải. Hãy thử với tốc độ thật của bạn trước khi quyết định."
+ },
+ "1g0lo07x": {
+  "en": "6. Trade-offs and common mistakes",
+  "vi": "6. Trade-off và lỗi thường gặp"
+ },
+ "1t5gfwj4a": {
+  "en": "<b>Busy spinning on a small or shared machine.</b> With a CPU limit in Kubernetes the kernel throttles the container, and the pauses are longer than any parking.",
+  "vi": "<b>Busy spin trên máy nhỏ hoặc máy dùng chung.</b> Khi có CPU limit trong Kubernetes, kernel sẽ throttle container, và những lần bị dừng đó còn dài hơn cả park."
+ },
+ "14vgk5n4a": {
+  "en": "<b><code>dirDeleteOnStart(true)</code> with the wrong directory.</b> It removes the directory of a driver that is still in use by others. Give every environment its own path.",
+  "vi": "<b>Dùng <code>dirDeleteOnStart(true)</code> với sai thư mục.</b> Nó xóa thư mục của driver mà service khác đang dùng. Mỗi môi trường nên có đường dẫn riêng."
+ },
+ "1hxjh4x2t": {
+  "en": "<b>Driver and client of different versions.</b> Upgrade them together and check <code>Aeron software</code> in AeronStat.",
+  "vi": "<b>Driver và client khác version.</b> Hãy nâng cấp cùng lúc và kiểm tra dòng <code>Aeron software</code> trong AeronStat."
+ },
+ "1hv8am73l": {
+  "en": "<b>Forgetting the client conductor.</b> Each <code>Aeron</code> instance has its own thread too. It may sleep, so do not give it a spinning strategy.",
+  "vi": "<b>Quên mất client conductor.</b> Mỗi instance <code>Aeron</code> cũng có thread riêng. Thread này được phép ngủ, đừng gán cho nó strategy kiểu spin."
+ },
+ "iv16a52v": {
+  "en": "<b>Containers with separate <code>/dev/shm</code>.</b> Two containers share a driver only if they mount the same directory.",
+  "vi": "<b>Container có <code>/dev/shm</code> tách biệt.</b> Hai container chỉ dùng chung được driver khi cùng mount một thư mục."
+ },
+ "xlehzjf": {
+  "en": "7. How to check",
+  "vi": "7. Cách kiểm chứng"
+ },
+ "1dlfl54j": {
+  "en": "<code>Conductor work cycle exceeded threshold count</code> in AeronStat, and the same for Sender and Receiver, count the cycles longer than 100 ms. A healthy driver stays at 0.",
+  "vi": "Trong AeronStat, <code>Conductor work cycle exceeded threshold count</code>, cùng counter tương tự của Sender và Receiver, đếm số vòng lặp dài hơn 100 ms. Driver khỏe thì giữ ở 0."
+ },
+ "1vbcouq22": {
+  "en": "<code>Conductor max cycle time doing its work in ns</code> shows the worst case so far.",
+  "vi": "<code>Conductor max cycle time doing its work in ns</code> cho thấy trường hợp xấu nhất từ trước đến giờ."
+ },
+ "1x8qfbt3a": {
+  "en": "<code>top -H -p &lt;driver pid&gt;</code> shows the threads. In our <code>DEDICATED</code> run they were called <code>driver-conductor</code>, <code>sender</code> and <code>receiver</code>.",
+  "vi": "<code>top -H -p &lt;driver pid&gt;</code> liệt kê các thread. Khi chạy <code>DEDICATED</code>, chúng tôi thấy chúng có tên <code>driver-conductor</code>, <code>sender</code> và <code>receiver</code>."
+ },
+ "1cle5mu34": {
+  "en": "<code>cat /sys/fs/cgroup/cpu.stat</code> inside a container: a growing <code>nr_throttled</code> means that the CPU limit is stopping you.",
+  "vi": "<code>cat /sys/fs/cgroup/cpu.stat</code> trong container: <code>nr_throttled</code> tăng nghĩa là bạn đang bị CPU limit chặn lại."
+ },
+ "uvkiyxq": {
+  "en": "8. Versions and how to run",
+  "vi": "8. Version và cách chạy"
+ },
+ "ebcr5r56": {
+  "en": "Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 on GitHub</a>.",
+  "vi": "Mọi thứ trong bài đã được đối chiếu với source code của <b>Aeron 1.54.4</b> và chạy thật trên Java 21 với Agrona 2.7.2. Ở version khác, tên và giá trị mặc định có thể khác. Nguồn: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 trên GitHub</a>."
+ },
+ "j4gg3vo": {
+  "en": "<a class=\"prev\" href=\"../aeron-back-pressure/aeron-back-pressure.html\">← 3. Aeron Back Pressure</a>",
+  "vi": "<a class=\"prev\" href=\"../aeron-back-pressure/aeron-back-pressure.html\">← 3. Xử lý back pressure trong Aeron</a>"
+ },
+ "1s27fh0h": {
+  "en": "<a class=\"next\" href=\"../aeron-tuning/aeron-tuning.html\">5. Tuning Aeron →</a>",
+  "vi": "<a class=\"next\" href=\"../aeron-tuning/aeron-tuning.html\">5. Tuning Aeron →</a>"
+ }
+}

@@ -1,0 +1,342 @@
+{
+ "@title": {
+  "en": "Aeron Archive: Crash Recovery",
+  "vi": "Aeron Archive: khôi phục sau crash"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "14t077k17": {
+  "en": "Advanced Aeron · part 6 of 9 · Aeron 1.54.4",
+  "vi": "Aeron nâng cao · bài 6/9 · Aeron 1.54.4"
+ },
+ "yb8best": {
+  "en": "Aeron Archive: Crash Recovery",
+  "vi": "Aeron Archive: khôi phục sau crash"
+ },
+ "1ak0r6632": {
+  "en": "Record a stream to disk, kill the publisher, kill the Archive, and continue the same recording without a hole.",
+  "vi": "Ghi stream xuống đĩa, kill publisher, kill cả Archive, rồi ghi tiếp đúng recording đó mà không bị thủng chỗ nào."
+ },
+ "19vo5qve": {
+  "en": "A real problem",
+  "vi": "Vấn đề thực tế"
+ },
+ "1vfwyhh80": {
+  "en": "A risk service keeps its state in memory and rebuilds it from a recorded stream. After a crash the publisher simply calls <code>startRecording</code> again. Now there are two recordings. The risk service replays only the newest one, starts with an empty book, and accepts orders that it should refuse.",
+  "vi": "Service quản lý rủi ro giữ state trong bộ nhớ và dựng lại state từ stream đã ghi. Sau một lần crash, publisher chỉ đơn giản gọi lại <code>startRecording</code>. Thế là có hai recording. Service rủi ro chỉ replay bản mới nhất, bắt đầu với state trống, và nhận cả những lệnh đáng lẽ phải từ chối."
+ },
+ "1lvu6de4a": {
+  "en": "The right move is to <b>extend</b> the old recording from the exact byte where it stopped. This part shows how. For the basics of the Archive, see <a href=\"../aeron-archive/aeron-archive.html\">Aeron Archive</a>.",
+  "vi": "Cách đúng là <b>ghi tiếp</b> vào recording cũ, từ đúng byte nó dừng lại. Bài này chỉ cách làm. Phần cơ bản về Archive nằm ở bài <a href=\"../aeron-archive/aeron-archive.html\">Aeron Archive</a>."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "dxndshu": {
+  "en": "<a href=\"#how\">What the Archive really stores</a>",
+  "vi": "<a href=\"#how\">Archive thật sự lưu gì</a>"
+ },
+ "1em2xr4m": {
+  "en": "<a href=\"#durable\">When is an event safe?</a>",
+  "vi": "<a href=\"#durable\">Khi nào thì event an toàn?</a>"
+ },
+ "1o83x0qt": {
+  "en": "<a href=\"#extend\">Restart: extend, do not start</a>",
+  "vi": "<a href=\"#extend\">Khởi động lại: ghi tiếp, đừng ghi mới</a>"
+ },
+ "xoaiok4": {
+  "en": "<a href=\"#code\">Code</a>",
+  "vi": "<a href=\"#code\">Code</a>"
+ },
+ "hlunxtj": {
+  "en": "<a href=\"#live\">From replay to live</a>",
+  "vi": "<a href=\"#live\">Từ replay sang live</a>"
+ },
+ "b1vi69u": {
+  "en": "<a href=\"#tradeoffs\">Trade-offs and common mistakes</a>",
+  "vi": "<a href=\"#tradeoffs\">Trade-off và lỗi thường gặp</a>"
+ },
+ "wqfwbrd": {
+  "en": "<a href=\"#measure\">How to verify</a>",
+  "vi": "<a href=\"#measure\">Cách kiểm chứng</a>"
+ },
+ "g6d239n": {
+  "en": "<a href=\"#setup\">Versions and how to run</a>",
+  "vi": "<a href=\"#setup\">Version và cách chạy</a>"
+ },
+ "1s3s3o6x": {
+  "en": "1. What the Archive really stores",
+  "vi": "1. Archive thật sự lưu gì"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1ys99l4h": {
+  "en": "Record and replay",
+  "vi": "Record và replay"
+ },
+ "dltxj9e": {
+  "en": "Mermaid source",
+  "vi": "Mã nguồn Mermaid"
+ },
+ "19fh1z94e": {
+  "en": "The recorder is a normal subscriber. It copies whole frames, with headers and padding. A position in the stream is therefore also a position in the recording.",
+  "vi": "Recorder là một subscriber bình thường. Nó chép nguyên cả frame, gồm header và padding. Nhờ vậy position trong stream cũng chính là position trong recording."
+ },
+ "1szsk273c": {
+  "en": "Each recording is cut into segment files, 128 MiB by default. Old ones can be deleted from the front with <code>purgeSegments</code>.",
+  "vi": "Mỗi recording được cắt thành nhiều file segment, mặc định 128 MiB. Có thể xóa dần các file cũ ở phía đầu bằng <code>purgeSegments</code>."
+ },
+ "2puyyb3f": {
+  "en": "Because it is a subscriber, a slow disk pushes back on the publisher. <code>offer</code> returns <code>BACK_PRESSURED</code>, and nothing is skipped.",
+  "vi": "Vì là subscriber, đĩa chậm sẽ đẩy ngược lại publisher: <code>offer</code> trả về <code>BACK_PRESSURED</code>, và không có gì bị bỏ sót."
+ },
+ "1qsjuwip": {
+  "en": "2. When is an event safe?",
+  "vi": "2. Khi nào thì event an toàn?"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "qnqz65p": {
+  "en": "Four moments of one event",
+  "vi": "Bốn thời điểm của một event"
+ },
+ "w9eub29": {
+  "en": "What dies",
+  "vi": "Cái gì chết"
+ },
+ "1y8rdd5z": {
+  "en": "Lost with <code>fileSyncLevel=0</code> (default)",
+  "vi": "Mất gì với <code>fileSyncLevel=0</code> (mặc định)"
+ },
+ "1ycb9nqp": {
+  "en": "Lost with <code>fileSyncLevel=1</code>",
+  "vi": "Mất gì với <code>fileSyncLevel=1</code>"
+ },
+ "1mw5fmqh": {
+  "en": "Publisher process",
+  "vi": "Process publisher"
+ },
+ "14qf5ca16": {
+  "en": "nothing that was already in the log buffer",
+  "vi": "không mất gì đã nằm trong log buffer"
+ },
+ "17falvm8": {
+  "en": "the same",
+  "vi": "như bên trái"
+ },
+ "nzi7cpp": {
+  "en": "Archive or driver process",
+  "vi": "Process Archive hoặc driver"
+ },
+ "208ytbp": {
+  "en": "what was not recorded yet",
+  "vi": "phần chưa kịp ghi"
+ },
+ "vnv7k3d": {
+  "en": "Power, kernel",
+  "vi": "Mất điện, kernel"
+ },
+ "177rapp2b": {
+  "en": "also what the kernel had not written, although the recording position has passed it",
+  "vi": "thêm phần kernel chưa ghi xuống đĩa, dù recording position đã đi qua"
+ },
+ "10pxr7e15": {
+  "en": "only what is after the recording position",
+  "vi": "chỉ phần nằm sau recording position"
+ },
+ "6nx48l8d": {
+  "en": "In the source of 1.54.4 the recorder writes, calls <code>force</code>, and only then moves the position. So with level 1 this rule holds: <b>an event is safe when the recording position has reached the position that <code>offer</code> returned.</b> A disk that lies about fsync breaks the rule, and so does the loss of the whole disk.",
+  "vi": "Trong source của 1.54.4, recorder ghi xong, gọi <code>force</code>, rồi mới tăng position. Vì vậy với level 1, ta có quy tắc: <b>event an toàn khi recording position đã đạt đến position mà <code>offer</code> trả về.</b> Quy tắc này không còn đúng nếu đĩa báo fsync xong khi chưa xong, hoặc khi mất cả ổ đĩa."
+ },
+ "l67h91w": {
+  "en": "3. Restart: extend, do not start",
+  "vi": "3. Khởi động lại: ghi tiếp, đừng ghi mới"
+ },
+ "tfbl9g1e": {
+  "en": "Find the old recording by its alias and stream id.",
+  "vi": "Tìm recording cũ theo alias và stream id."
+ },
+ "1e2axm13u": {
+  "en": "Wait until it has a stop position. After <code>kill -9</code> the Archive sees the end only when the driver times out the dead client, 10 s by default.",
+  "vi": "Chờ đến khi nó có stop position. Sau <code>kill -9</code>, Archive chỉ biết stream đã kết thúc khi driver xác định client đã chết, mặc định 10 giây."
+ },
+ "12bbzpg1c": {
+  "en": "Read the tail to learn the last sequence number.",
+  "vi": "Đọc phần cuối để biết sequence number cuối cùng."
+ },
+ "13ai7n439": {
+  "en": "Create an <b>exclusive</b> publication that starts at the stop position, with the same initial term id, term length and MTU.",
+  "vi": "Tạo một publication kiểu <b>exclusive</b> bắt đầu tại stop position, với cùng initial term id, term length và MTU."
+ },
+ "377wwb2g": {
+  "en": "Call <code>extendRecording</code> for that session. Publish again only after the recording is active.",
+  "vi": "Gọi <code>extendRecording</code> cho session đó. Chỉ gửi tiếp khi recording đã hoạt động."
+ },
+ "17o8ees5": {
+  "en": "Fig 3",
+  "vi": "Hình 3"
+ },
+ "1rtwwoom": {
+  "en": "A publisher comes back",
+  "vi": "Publisher quay lại"
+ },
+ "ytl6is7": {
+  "en": "4. Code",
+  "vi": "4. Code"
+ },
+ "59z7ut2i": {
+  "en": "Two programs. The first one is the Media Driver with the Archive, in a process of its own:",
+  "vi": "Có hai chương trình. Chương trình đầu là Media Driver cùng Archive, chạy trong process riêng:"
+ },
+ "irvutm2k": {
+  "en": "The second one records numbered messages for ever, or verifies everything that was recorded:",
+  "vi": "Chương trình thứ hai ghi liên tục các message có đánh số, hoặc kiểm tra lại toàn bộ những gì đã ghi:"
+ },
+ "6qmb527": {
+  "en": "Kill it",
+  "vi": "Thử kill"
+ },
+ "1443lt4o": {
+  "en": "From our run, shortened:",
+  "vi": "Trích từ lần chạy của chúng tôi:"
+ },
+ "320epy7v": {
+  "en": "Restart the Archive too early and it stops with <i>active mark file detected</i>. The mark file protects against two Archives on one directory. It counts as active for 10 s after the last sign of life. Let your supervisor retry, and never delete the file while another process may be alive.",
+  "vi": "Nếu khởi động lại Archive quá sớm, nó dừng với lỗi <i>active mark file detected</i>. Mark file dùng để tránh hai Archive chạy trên cùng một thư mục, và được coi là còn hoạt động trong 10 giây kể từ dấu hiệu sống cuối cùng. Hãy để supervisor tự thử lại, và đừng xóa file này khi có thể vẫn còn process khác đang chạy."
+ },
+ "1efas8m": {
+  "en": "5. From replay to live",
+  "vi": "5. Từ replay sang live"
+ },
+ "14aqjmt3o": {
+  "en": "A consumer that starts late wants the history first and then the live stream, with nothing missing in between. There are three ways:",
+  "vi": "Consumer vào sau cần đọc lịch sử trước rồi mới đến stream live, và không được thiếu gì ở giữa. Có ba cách:"
+ },
+ "zcwao43": {
+  "en": "Way",
+  "vi": "Cách"
+ },
+ "rtxc193": {
+  "en": "How",
+  "vi": "Làm thế nào"
+ },
+ "fffv9z8": {
+  "en": "Good for",
+  "vi": "Hợp với"
+ },
+ "1qi4ni6h": {
+  "en": "Follow the replay",
+  "vi": "Đi theo replay"
+ },
+ "xlmw9j27": {
+  "en": "<code>replay(id, position, REPLAY_ALL_AND_FOLLOW, …)</code> continues with new data for ever",
+  "vi": "<code>replay(id, position, REPLAY_ALL_AND_FOLLOW, …)</code> tiếp tục đọc cả dữ liệu mới"
+ },
+ "1hlbf3820": {
+  "en": "simplest; always passes over the disk path. The bridge in part 9 uses it",
+  "vi": "đơn giản nhất; luôn đi qua đường đĩa. Bridge ở bài 9 dùng cách này"
+ },
+ "acu18ab": {
+  "en": "<code>ReplayMerge</code>",
+  "vi": "<code>ReplayMerge</code>"
+ },
+ "eovnl229": {
+  "en": "replays, then merges into the live stream of a UDP multi-destination subscription",
+  "vi": "replay rồi nhập vào stream live của một subscription UDP multi-destination"
+ },
+ "1hc5s4vt": {
+  "en": "low latency after catching up",
+  "vi": "latency thấp sau khi đã bắt kịp"
+ },
+ "w2gc15m": {
+  "en": "<code>PersistentSubscription</code>",
+  "vi": "<code>PersistentSubscription</code>"
+ },
+ "1uiw3uu1k": {
+  "en": "reads live, falls back to a replay by itself and returns",
+  "vi": "đọc live, tự chuyển sang replay khi cần rồi quay lại"
+ },
+ "1lzaby81v": {
+  "en": "new consumers; the class is young, read its changelog entries first",
+  "vi": "consumer viết mới; class này còn mới, nên đọc changelog trước"
+ },
+ "ld7e1a2l": {
+  "en": "We ran only the first way. The other two are described from the source and Javadoc of 1.54.4.",
+  "vi": "Chúng tôi chỉ chạy thử cách đầu tiên. Hai cách còn lại được mô tả theo source và Javadoc của 1.54.4."
+ },
+ "1g0lo07x": {
+  "en": "6. Trade-offs and common mistakes",
+  "vi": "6. Trade-off và lỗi thường gặp"
+ },
+ "aad93l59": {
+  "en": "<b><code>fileSyncLevel=1</code> costs a disk flush per written block.</b> Several events share a block when the load is high, so throughput suffers less than you fear and latency more. Measure it on your disk.",
+  "vi": "<b><code>fileSyncLevel=1</code> tốn một lần flush đĩa cho mỗi block được ghi.</b> Khi tải cao, nhiều event dùng chung một block, nên throughput giảm ít hơn bạn lo, còn latency tăng nhiều hơn. Hãy đo trên đĩa của bạn."
+ },
+ "zw883s1y": {
+  "en": "<b>The archive directory in <code>/dev/shm</code>.</b> It is fast and gone after a reboot.",
+  "vi": "<b>Đặt thư mục archive trong <code>/dev/shm</code>.</b> Rất nhanh, và mất sạch sau khi reboot."
+ },
+ "vghw958": {
+  "en": "<b>Publishing before the recording is active.</b> If another subscriber is connected, <code>offer</code> succeeds and the first events are missing on disk. Wait for the <code>RecordingPos</code> counter, as the code does.",
+  "vi": "<b>Gửi trước khi recording hoạt động.</b> Nếu có subscriber khác đang kết nối, <code>offer</code> vẫn thành công và những event đầu tiên không có trên đĩa. Hãy chờ counter <code>RecordingPos</code> như trong code."
+ },
+ "sff8ok3f": {
+  "en": "<b>Never purging.</b> The disk fills up, the recording stops, and the publisher sees it only if it watches the recording position.",
+  "vi": "<b>Không bao giờ purge.</b> Đĩa đầy, recording dừng, và publisher chỉ biết nếu có theo dõi recording position."
+ },
+ "1rop4bo3j": {
+  "en": "<b>One copy on one machine.</b> The Archive survives a crash, not a burnt server. Use <code>replicate</code> to a second Archive, or <a href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">Aeron Cluster</a>.",
+  "vi": "<b>Chỉ có một bản trên một máy.</b> Archive sống sót qua crash, nhưng không qua được việc hỏng cả server. Hãy dùng <code>replicate</code> sang Archive thứ hai, hoặc <a href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">Aeron Cluster</a>."
+ },
+ "dyar8h4q": {
+  "en": "<b>A replay to <code>endpoint=host:0</code>.</b> Our first version of the code failed with <i>endpoint has port=0 for publication</i>. Use IPC on the same host, a fixed port, or a response channel.",
+  "vi": "<b>Replay đến <code>endpoint=host:0</code>.</b> Bản code đầu tiên của chúng tôi bị lỗi <i>endpoint has port=0 for publication</i>. Hãy dùng IPC nếu cùng máy, port cố định, hoặc response channel."
+ },
+ "1syyat8g": {
+  "en": "7. How to verify",
+  "vi": "7. Cách kiểm chứng"
+ },
+ "i8vp5u2b": {
+  "en": "Do the kill test above in staging, with your own events and their sequence numbers.",
+  "vi": "Làm bài thử kill ở trên tại staging, với event thật của bạn và sequence number của chúng."
+ },
+ "xs2qgb4c": {
+  "en": "<code>java $AERON -cp aeron-all-1.54.4.jar io.aeron.archive.ArchiveTool &lt;dir&gt; describe</code> lists the recordings. Stop the Archive, then use <code>verify</code> to check the files.",
+  "vi": "<code>java $AERON -cp aeron-all-1.54.4.jar io.aeron.archive.ArchiveTool &lt;dir&gt; describe</code> liệt kê các recording. Dừng Archive rồi dùng <code>verify</code> để kiểm tra file."
+ },
+ "8yuefz32": {
+  "en": "Watch the gap between <code>pub-pos</code> and <code>rec-pos</code> in AeronStat. It is the amount of data that would be lost right now.",
+  "vi": "Theo dõi khoảng cách giữa <code>pub-pos</code> và <code>rec-pos</code> trong AeronStat. Đó chính là lượng dữ liệu sẽ mất nếu máy chết ngay lúc này."
+ },
+ "1hc10iy3r": {
+  "en": "Measure the time to recover: the length of the recording divided by your replay speed. If it is too long, take snapshots of your state.",
+  "vi": "Đo thời gian khôi phục: độ dài recording chia cho tốc độ replay của bạn. Nếu quá lâu, hãy định kỳ snapshot state."
+ },
+ "uvkiyxq": {
+  "en": "8. Versions and how to run",
+  "vi": "8. Version và cách chạy"
+ },
+ "ebcr5r56": {
+  "en": "Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 on GitHub</a>.",
+  "vi": "Mọi thứ trong bài đã được đối chiếu với source code của <b>Aeron 1.54.4</b> và chạy thật trên Java 21 với Agrona 2.7.2. Ở version khác, tên và giá trị mặc định có thể khác. Nguồn: <a href=\"https://github.com/aeron-io/aeron/tree/1.54.4\">Aeron 1.54.4 trên GitHub</a>."
+ },
+ "1scoso2h": {
+  "en": "<a class=\"prev\" href=\"../aeron-tuning/aeron-tuning.html\">← 5. Tuning Aeron</a>",
+  "vi": "<a class=\"prev\" href=\"../aeron-tuning/aeron-tuning.html\">← 5. Tuning Aeron</a>"
+ },
+ "1g34bqx14": {
+  "en": "<a class=\"next\" href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">7. Aeron Cluster: Failover in Practice →</a>",
+  "vi": "<a class=\"next\" href=\"../aeron-cluster-failover/aeron-cluster-failover.html\">7. Aeron Cluster: snapshot và failover trong thực tế →</a>"
+ }
+}

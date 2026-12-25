@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aeron to Kafka Bridge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+.codebox{position:relative;margin:16px 0}.codebox pre{margin:0;max-height:620px;overflow:auto}
+.copy{position:absolute;top:8px;right:8px;z-index:1;min-width:36px;min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);font:500 15px var(--mono);cursor:pointer}
+.copy:hover{border-color:var(--ink);color:var(--ink)}
+pre code{font-size:inherit;background:none;padding:0}.s2{color:var(--link)}
+pre.out{background:var(--ink);color:var(--paper);border-color:var(--ink);max-height:520px}
+pre:focus-visible,.scroll:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fname{font:500 13px var(--mono);color:var(--accent);margin:22px 0 -8px}
+details.fold{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;margin:16px 0;padding:0 16px}
+details.fold summary{cursor:pointer;padding:12px 0;min-height:44px;font-size:15px}details.fold .fname{margin:0 8px 0 0}
+details.src{padding:0 16px 12px}details.src summary{cursor:pointer;font:500 12px var(--mono);color:var(--soft);padding:8px 0}details.src pre{margin:4px 0 0}
+.mm{padding:8px 16px 4px}.mm svg{background:none}
+.note{background:#fff;border-left:3px solid var(--link);border-radius:0 6px 6px 0;padding:12px 16px;max-width:72ch}.note.warn{border-left-color:var(--accent);background:var(--accent-tint)}
+.note.unsure{border-left-color:var(--soft);background:var(--paper-2)}
+table.grid td{min-width:120px}table.grid td:first-child{min-width:110px}table.ops.grid{max-width:min(900px,100%)}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series .next{text-align:right}
+.toc{padding-left:24px}.toc li{margin:5px 0}
+.fig svg{min-width:640px;max-width:900px}
+@media (max-width:700px){pre{font-size:12px;padding:14px}.codebox pre{padding-top:48px}}
+p code,li code,td code,summary code{overflow-wrap:anywhere}h1{overflow-wrap:break-word}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series p{margin:0;max-width:46%}.series .next{text-align:right}
+.katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:4px 0}
+.mm svg text[class*=essage]{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+section .card{margin-bottom:20px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Advanced Aeron · part 9 of 9 · Aeron 1.54.4</div>
+  <h1>Aeron to Kafka Bridge</h1>
+  <p class="lede">A complete case study: carry every event from an Aeron hot path to Kafka, once and in order, while any process may be killed at any moment. Design, code, and a test that kills everything.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=kafka">#kafka</a><a href="../../../../index.html#tag=exactly%20once">#exactly once</a><a href="../../../../index.html#tag=transactional%20outbox">#transactional outbox</a></nav>
+</header>
+
+<section>
+  <h2>A real problem</h2>
+  <p>An order service matches trades with Aeron, SBE and Agrona. Settlement, reporting and risk need every trade too, and they read from Kafka. The first version was one extra line: after each trade, call <code>kafkaProducer.send(...)</code>.</p>
+  <p>In one month it failed in three ways:</p>
+  <ul class="tight">
+    <li>A Kafka broker restarted. The producer's buffer filled up, <code>send</code> blocked, and <b>the hot path stopped</b>.</li>
+    <li>The service crashed with 300 records still in the producer's buffer. Those trades existed in the order service and <b>never reached Kafka</b>.</li>
+    <li>Somebody added a restart script that sent the last minute again. Settlement <b>paid twice</b>.</li>
+  </ul>
+  <p>All three have the same root: one action writes to two systems, and a crash can fall between the two. This article removes that gap.</p>
+</section>
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#goals">What we promise, and what we do not</a></li>
+    <li><a href="#design">The design</a></li>
+    <li><a href="#gap">Where naive bridges lose or repeat</a></li>
+    <li><a href="#normal">The normal flow</a></li>
+    <li><a href="#recovery">The recovery flow</a></li>
+    <li><a href="#code">The code</a></li>
+    <li><a href="#run">Run it</a></li>
+    <li><a href="#chaos">The proof: kill everything</a></li>
+    <li><a href="#failures">What happens when…</a></li>
+    <li><a href="#monitor">What to watch in production</a></li>
+    <li><a href="#mistakes">Trade-offs and common mistakes</a></li>
+    <li><a href="#limits">The edges of the guarantee</a></li>
+    <li><a href="#setup">Versions and how to run</a></li>
+  </ol>
+</section>
+<section id="goals">
+  <h2>1. What we promise, and what we do not</h2>
+  <table class="ops grid"><thead><tr><th>Goal</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td>Nothing lost</td><td>every event that the service has promised to the outside reaches Kafka</td></tr>
+    <tr><td>Nothing twice</td><td>a consumer with <code>read_committed</code> sees each event once</td></tr>
+    <tr><td>Order kept</td><td>events of one instrument arrive in the order in which they were created</td></tr>
+    <tr><td>Hot path independent</td><td>Kafka may be down for an hour and trading goes on</td></tr>
+    <tr><td>Restart needs no human</td><td>the same code path handles a crash, a Kafka outage and a new deployment</td></tr>
+  </tbody></table>
+  <p><b>Not promised:</b> the loss of the whole disk or server that holds the recording, and exactly-once in what the consumers do afterwards, for example sending an e-mail. Both come back at the <a href="#limits">end</a>.</p>
+</section>
+<section id="design">
+  <h2>2. The design</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">The whole system</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-kafka-bridge-design" class="mermaid mermaid-flowchart" viewBox="0 0 796 877" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="kafka-bridge-design-t kafka-bridge-design-d" style="width:796px;max-width:100%;min-width:637px;--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px);--_mb:var(--mermaid-mainBkg,var(--_p));--_p:var(--mermaid-primaryColor,#ffffff);--_nb:var(--mermaid-nodeBorder,var(--_pb));--_pb:var(--mermaid-primaryBorderColor,#4a4a48);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.193662)*1e9,1) 0 0 / 1) srgb calc(0.956863 + -0.843137*r) calc(0.956863 + -0.843137*r) calc(0.956863 + -0.85098*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#4a4a48);--_ah:var(--mermaid-arrowheadColor,var(--_l));--_cb:var(--mermaid-clusterBkg,#faf8f3);--_cs:var(--mermaid-clusterBorder,#cfcac0);--_cw:var(--mermaid-clusterStrokeWidth,1px);--_tc:var(--mermaid-titleColor,color(from color(from var(--_cb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.193662)*1e9,1) 0 0 / 1) srgb calc(0.956863 + -0.843137*r) calc(0.956863 + -0.843137*r) calc(0.956863 + -0.85098*r)));--_feb:var(--mermaid-flowchartEdgeLabelBackground,var(--_el));--_el:var(--mermaid-edgeLabelBackground,#ffffff);--_fel:var(--mermaid-flowchartEdgeLabelColor,color(from color(from var(--_feb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.229858)*1e9,1) 0 / 1) srgb calc(1 + -1*r + 0.113725*g) calc(1 + -1*r + 0.113725*g) calc(1 + -1*r + 0.105882*g)))"><title id="kafka-bridge-design-t">The whole system</title><desc id="kafka-bridge-design-d">The order service writes SBE events to an Aeron IPC stream. The Aeron Archive on the same host records the stream to disk. The bridge, a separate process, replays the recording and writes events and its checkpoint to Kafka in one transaction. Settlement, reporting and risk read the trades topic with read_committed. On restart the bridge reads its last checkpoint back from Kafka.</desc><g class="clusters"><g class="cluster" data-id="HOST" data-ast="s:HOST"><rect x="452.36" y="8" width="273.49" height="533.93" fill="var(--_cb)" stroke="var(--_cs)" stroke-width="var(--_cw)"/><text class="cluster-label" fill="var(--_tc)" x="589.11" y="30" text-anchor="middle">Trading host</text></g><g class="cluster" data-id="KAFKA" data-ast="s:KAFKA"><rect x="216.5" y="610.93" width="570.79" height="142" fill="var(--_cb)" stroke="var(--_cs)" stroke-width="var(--_cw)"/><text class="cluster-label" fill="var(--_tc)" x="522" y="632.93" text-anchor="middle">Kafka</text></g></g><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_O_A_0" data-ast="e:O&gt;A"><path d="M566.6,122C566.6,133 511.22,133 511.22,144L511.22,169C511.22,174.63 564.6,174.63 564.6,180.25L564.6,184" fill="none"/><path class="marker" d="M564.6,191L560.6,183L568.6,183Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_A_D_0" data-ast="e:A&gt;D"><path d="M572.6,255L572.6,292" fill="none"/><path class="marker" d="M572.6,299L568.6,291L576.6,291Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_A_O_0" data-ast="e:A&gt;O"><path d="M580.6,191C580.6,180 637.97,180 637.97,169L637.97,144C637.97,138.38 582.6,138.38 582.6,132.75L582.6,129" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M582.6,122L586.6,130L578.6,130Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_D_R_0" data-ast="e:D&gt;R"><path d="M572.6,376.93L572.6,413.93" fill="none"/><path class="marker" d="M572.6,420.93L568.6,412.93L576.6,412.93Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-thick edge-pattern-solid" data-id="L_R_T_0" data-ast="e:R&gt;T"><path d="M548.6,501.93L548.6,541.93C548.6,550.11 312,555.75 312,563.93L312,665.43" stroke-width="3.5" fill="none"/><path class="marker" d="M312,672.43L308,664.43L316,664.43Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-thick edge-pattern-solid" data-id="L_R_Q_0" data-ast="e:R&gt;Q"><path d="M564.6,501.93L564.6,541.93C564.6,576.43 497,576.43 497,610.93L497,665.43" stroke-width="3.5" fill="none"/><path class="marker" d="M497,672.43L493,664.43L501,664.43Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-thick edge-pattern-solid" data-id="L_R_K_0" data-ast="e:R&gt;K"><path d="M580.6,501.93L580.6,582.68C580.6,596.8 683.4,596.8 683.4,610.93L683.4,656.93" stroke-width="3.5" fill="none"/><path class="marker" d="M683.4,663.93L679.4,655.93L687.4,655.93Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_K_R_0" data-ast="e:K&gt;R"><path d="M699.4,663.93L699.4,563.93C699.4,552.93 596.6,552.93 596.6,541.93L596.6,508.93" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M596.6,501.93L600.6,509.93L592.6,509.93Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T_S1_0" data-ast="e:T&gt;S1"><path d="M308,704.43L308,752.93C308,759.45 98,764.91 98,771.43L98,814.93" fill="none"/><path class="marker" d="M98,821.93L94,813.93L102,813.93Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T_S2_0" data-ast="e:T&gt;S2"><path d="M312,704.43L312,814.93" fill="none"/><path class="marker" d="M312,821.93L308,813.93L316,813.93Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_T_S3_0" data-ast="e:T&gt;S3"><path d="M316,704.43L316,752.93C316,759.45 526,764.91 526,771.43L526,814.93" fill="none"/><path class="marker" d="M526,821.93L522,813.93L530,813.93Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"><g class="edgeLabel" data-id="L_O_A_0"><rect x="472.36" y="144" width="77.72" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="511.22" y="162" text-anchor="middle">aeron:ipc</text></g><g class="edgeLabel" data-id="L_A_O_0"><rect x="570.08" y="144" width="135.77" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="637.97" y="162" text-anchor="middle">recording position</text></g><g class="edgeLabel" data-id="L_R_T_0"><rect x="252.68" y="563.93" width="118.63" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="312" y="581.93" text-anchor="middle">one transaction</text></g><g class="edgeLabel" data-id="L_K_R_0"><rect x="632.99" y="563.93" width="132.82" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="699.4" y="581.93" text-anchor="middle">read once at start</text></g><g class="edgeLabel" data-id="L_T_S1_0"><rect x="37.06" y="771.43" width="121.88" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="98" y="789.43" text-anchor="middle">read_committed</text></g><g class="edgeLabel" data-id="L_T_S2_0"><rect x="251.06" y="771.43" width="121.88" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="312" y="789.43" text-anchor="middle">read_committed</text></g><g class="edgeLabel" data-id="L_T_S3_0"><rect x="465.06" y="771.43" width="121.88" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="526" y="789.43" text-anchor="middle">read_committed</text></g></g><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="O" data-ast="n:O" transform="translate(574.6,81.5)"><rect x="-90" y="-40.5" width="180" height="81" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-11.5">OrderService</tspan><tspan x="0" y="5.5">(hot path)</tspan><tspan x="0" y="22.5">SBE + tryClaim</tspan></text></g><g class="node default" data-id="A" data-ast="n:A" transform="translate(572.6,223)"><rect x="-90" y="-32" width="180" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Aeron Archive</tspan><tspan x="0" y="14">fsync</tspan></text></g><g class="node default" data-id="D" data-ast="n:D" transform="translate(572.6,337.96)"><path d="M-67.5,-29.32A67.5,9.64 0 0,1 67.5,-29.32L67.5,29.32A67.5,9.64 0 0,1 -67.5,29.32Z" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-29.32A67.5,9.64 0 0,0 67.5,-29.32" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="1.82">Recording</tspan><tspan x="0" y="18.82">on disk</tspan></text></g><g class="node default" data-id="R" data-ast="n:R" transform="translate(572.6,461.43)"><rect x="-90" y="-40.5" width="180" height="81" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-11.5">KafkaBridge</tspan><tspan x="0" y="5.5">(own process)</tspan><tspan x="0" y="22.5">replay + follow</tspan></text></g><g class="node default" data-id="T" data-ast="n:T" transform="translate(312,688.43)"><rect x="-75.5" y="-16" width="151" height="32" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-16L-67.5,16M67.5,-16L67.5,16" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text x="0" y="5.5" text-anchor="middle">trades</text></g><g class="node default" data-id="Q" data-ast="n:Q" transform="translate(497,688.43)"><rect x="-75.5" y="-16" width="151" height="32" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-67.5,-16L-67.5,16M67.5,-16L67.5,16" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text x="0" y="5.5" text-anchor="middle">trades.dlq</text></g><g class="node default" data-id="K" data-ast="n:K" transform="translate(686.9,688.43)"><rect x="-80.4" y="-24.5" width="160.79" height="49" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-72.4,-24.5L-72.4,24.5M72.4,-24.5L72.4,24.5" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">bridge-checkpoints</tspan><tspan x="0" y="14">(compacted)</tspan></text></g><g class="node default" data-id="S1" data-ast="n:S1" transform="translate(98,845.43)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Settlement</text></g><g class="node default" data-id="S2" data-ast="n:S2" transform="translate(312,845.43)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Reporting</text></g><g class="node default" data-id="S3" data-ast="n:S3" transform="translate(526,845.43)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Risk</text></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">flowchart TB
+  subgraph HOST[Trading host]
+    direction LR
+    O["OrderService&lt;br/&gt;(hot path)&lt;br/&gt;SBE + tryClaim"] -- "aeron:ipc" --&gt; A["Aeron Archive&lt;br/&gt;fsync"]
+    A --&gt; D[(Recording&lt;br/&gt;on disk)]
+    A -. "recording position" .-&gt; O
+    D --&gt; R["KafkaBridge&lt;br/&gt;(own process)&lt;br/&gt;replay + follow"]
+  end
+  subgraph KAFKA[Kafka]
+    direction LR
+    T[["trades"]]
+    Q[["trades.dlq"]]
+    K[["bridge-checkpoints&lt;br/&gt;(compacted)"]]
+  end
+  R == "one transaction" ==&gt; T
+  R ==&gt; Q
+  R ==&gt; K
+  K -. "read once at start" .-&gt; R
+  T -- read_committed --&gt; S1[Settlement]
+  T -- read_committed --&gt; S2[Reporting]
+  T -- read_committed --&gt; S3[Risk]</pre></details>
+  </figure>
+  <p>Follow one trade through the picture:</p>
+  <ol class="steps">
+    <li><code>OrderService</code> writes the trade into an Aeron IPC stream. This is a write to shared memory. It does not know that Kafka exists.</li>
+    <li>The Archive records the stream to disk. When the <i>recording position</i> passes the trade, the trade is durable, and the service may confirm it to the customer.</li>
+    <li><code>KafkaBridge</code>, another process, replays the recording and follows its end.</li>
+    <li>It sends a batch of trades <b>and its own position</b> to Kafka in one transaction.</li>
+    <li>Consumers read only committed data.</li>
+  </ol>
+  <p class="callout">The recording is the only truth. Kafka is a copy that knows how far it has got.</p>
+  <p>If you know the <i>transactional outbox</i> pattern: the recording is the outbox table, and the bridge is the relay.</p>
+  <h3>Why these choices</h3>
+  <table class="ops grid"><thead><tr><th>Decision</th><th>Why</th><th>What we rejected</th></tr></thead><tbody>
+    <tr><td>Record first, send later</td><td>one write decides whether the trade exists</td><td>writing to Aeron and Kafka from the service: two writes, one gap</td></tr>
+    <tr><td>The bridge is a separate process</td><td>its garbage, its Kafka threads and its crashes stay away from the hot path</td><td>a thread inside the service</td></tr>
+    <tr><td>Read from the replay, never live</td><td>a slow bridge cannot slow down the publisher</td><td>a live subscription: back pressure would reach the hot path</td></tr>
+    <tr><td>Checkpoint in Kafka</td><td>it commits or aborts together with the events</td><td>a local file or a database: two writes again</td></tr>
+    <tr><td>An own compacted topic</td><td>the last checkpoint is kept for ever</td><td>consumer group offsets through <code>sendOffsetsToTransaction</code>: they expire when the group is inactive, 7 days by default</td></tr>
+    <tr><td>SBE bytes go to Kafka unchanged</td><td>no conversion, one schema</td><td>JSON or Avro: possible in <code>toRecord</code>, if the consumers cannot read SBE</td></tr>
+  </tbody></table>
+</section>
+<section id="gap">
+  <h2>3. Where naive bridges lose or repeat</h2>
+  <p>Every bridge does two things: send the events, and remember the position. Choose an order, choose the moment of the crash, and see what the consumers get after the restart.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Crash the bridge yourself</span></div>
+    <div class="pad">
+      <div class="seg" id="strat"><button type="button" data-v="0">Send, then save</button><button type="button" data-v="1">Save, then send</button><button type="button" data-v="2">One transaction</button></div>
+      <p class="group-label">Kill the bridge after</p>
+      <div class="btns" id="steps" data-no-i18n></div>
+    </div>
+    <div class="scroll"><div id="sim" class="fig"></div></div>
+    <div class="pad"><div id="slive" class="live2" aria-live="polite" data-no-i18n></div></div>
+    <div class="card-bottom"><span class="hint">Trades 1 to 3 were finished earlier. The crash hits the batch with trades 4 to 6.</span></div>
+  </figure>
+  <p>No order of two separate writes is safe. The third column works because there is only <b>one</b> write: the commit.</p>
+</section>
+<section id="normal">
+  <h2>4. The normal flow</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">One batch</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-kafka-bridge-normal" class="mermaid mermaid-sequence" viewBox="-50 -10 891 567" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="kafka-bridge-normal-t kafka-bridge-normal-d" style="width:891px;max-width:100%;min-width:713px;--_ab:var(--mermaid-actorBkg,#ffffff);--_ar:var(--mermaid-actorBorder,#4a4a48);--_sw:var(--mermaid-strokeWidth,1px);--_at:var(--mermaid-actorTextColor,var(--_pt));--_pt:var(--mermaid-primaryTextColor,#1d1d1b);--_alc:var(--mermaid-actorLineColor,var(--_ar));--_sc:var(--mermaid-signalColor,var(--_tx));--_tx:var(--mermaid-textColor,var(--_pt));--_stc:var(--mermaid-signalTextColor,var(--_tx));--_nk:var(--mermaid-noteBkgColor,#fdf1ea);--_no:var(--mermaid-noteBorderColor,#d9a78f);--_nx:var(--mermaid-noteTextColor,#1d1d1b);--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px)"><title id="kafka-bridge-normal-t">One batch</title><desc id="kafka-bridge-normal-d">Sequence of a batch. The bridge polls the replay, begins a transaction at the first event, sends the events, and after 2000 events or 20 milliseconds sends the checkpoint and commits. Then it moves its counter and occasionally purges old segments.</desc><g class="participants"><g class="participant participant-participant" data-id="A" data-ast="p:A"><line class="actor-line" data-id="A" x1="75" y1="65" x2="75" y2="557" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="A"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="A" fill="var(--_at)" x="75" y="38" text-anchor="middle">Archive</text></g></g><g class="participant participant-participant" data-id="B" data-ast="p:B"><line class="actor-line" data-id="B" x1="374.25" y1="65" x2="374.25" y2="557" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="B"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="299.25" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="B" fill="var(--_at)" x="374.25" y="38" text-anchor="middle">KafkaBridge</text></g></g><g class="participant participant-participant" data-id="K" data-ast="p:K"><line class="actor-line" data-id="K" x1="715.52" y1="65" x2="715.52" y2="557" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="K"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="640.52" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="K" fill="var(--_at)" x="715.52" y="38" text-anchor="middle">Kafka</text></g></g></g><g class="notes" font-size="13"><g class="note-over" data-id="note:1" data-ast="note:1"><rect class="note" x="268.12" y="251" width="212.26" height="36" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:1" fill="var(--_nx)" x="374.25" y="274" text-anchor="middle">2,000 events or 20 ms reached</text></g></g><g class="messages"><g class="message" data-id="m:B&gt;A" data-ast="m:B&gt;A"><text class="messageText" data-id="m:B&gt;A" fill="var(--_stc)" x="226.13" y="100" text-anchor="middle">poll replay</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="373.25" y1="109" x2="79" y2="109"/><polygon class="arrowhead" points="86.9,114 76.9,109 86.9,104" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;B" data-ast="m:A&gt;B"><text class="messageText" data-id="m:A&gt;B" fill="var(--_stc)" x="223.13" y="144" text-anchor="middle">trades 4, 5, 6</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="76" y1="153" x2="370.25" y2="153"/><polygon class="arrowhead" points="362.35,148 372.35,153 362.35,158" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;K" data-ast="m:B&gt;K"><text class="messageText" data-id="m:B&gt;K" fill="var(--_stc)" x="543.39" y="188" text-anchor="middle">beginTransaction</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="375.25" y1="197" x2="711.52" y2="197"/><polygon class="arrowhead" points="703.62,192 713.62,197 703.62,202" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;K#2" data-ast="m:B&gt;K#2"><text class="messageText" data-id="m:B&gt;K#2" fill="var(--_stc)" x="543.39" y="232" text-anchor="middle">send 4, 5, 6 to trades (asynchronous)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="375.25" y1="241" x2="711.52" y2="241"/><polygon class="arrowhead" points="703.62,236 713.62,241 703.62,246" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;K#3" data-ast="m:B&gt;K#3"><text class="messageText" data-id="m:B&gt;K#3" fill="var(--_stc)" x="543.39" y="322" text-anchor="middle">send position to bridge-checkpoints</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="375.25" y1="331" x2="711.52" y2="331"/><polygon class="arrowhead" points="703.62,326 713.62,331 703.62,336" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;K#4" data-ast="m:B&gt;K#4"><text class="messageText" data-id="m:B&gt;K#4" fill="var(--_stc)" x="543.39" y="366" text-anchor="middle">commitTransaction (waits for everything)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="375.25" y1="375" x2="711.52" y2="375"/><polygon class="arrowhead" points="703.62,370 713.62,375 703.62,380" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:K&gt;B" data-ast="m:K&gt;B"><text class="messageText" data-id="m:K&gt;B" fill="var(--_stc)" x="546.39" y="410" text-anchor="middle">committed</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="714.52" y1="419" x2="378.25" y2="419"/><polygon class="arrowhead" points="386.15,424 376.15,419 386.15,414" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;B" data-ast="m:B&gt;B"><text class="messageText" data-id="m:B&gt;B" fill="var(--_stc)" x="375.25" y="454" text-anchor="middle">move the checkpoint counter</text><path class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" d="M375.25,463C435.25,453 435.25,493 375.25,483"/><polygon class="arrowhead" points="382.22,489.23 373.18,482.65 383.86,479.37" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:B&gt;A#2" data-ast="m:B&gt;A#2"><text class="messageText" data-id="m:B&gt;A#2" fill="var(--_stc)" x="226.13" y="528" text-anchor="middle">now and then: purge old segments</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="373.25" y1="537" x2="79" y2="537"/><polygon class="arrowhead" points="86.9,542 76.9,537 86.9,532" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">sequenceDiagram
+  participant A as Archive
+  participant B as KafkaBridge
+  participant K as Kafka
+  B-&gt;&gt;A: poll replay
+  A--&gt;&gt;B: trades 4, 5, 6
+  B-&gt;&gt;K: beginTransaction
+  B-&gt;&gt;K: send 4, 5, 6 to trades (asynchronous)
+  Note over B: 2,000 events or 20 ms reached
+  B-&gt;&gt;K: send position to bridge-checkpoints
+  B-&gt;&gt;K: commitTransaction (waits for everything)
+  K--&gt;&gt;B: committed
+  B-&gt;&gt;B: move the checkpoint counter
+  B-&gt;&gt;A: now and then: purge old segments</pre></details>
+  </figure>
+  <p>Two limits close a batch. The count keeps transactions small under load. The age keeps the delay short when there is little traffic.</p>
+</section>
+<section id="recovery">
+  <h2>5. The recovery flow</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 4</span><span class="card-title">Restart after a crash in the middle of a commit</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-kafka-bridge-recovery" class="mermaid mermaid-sequence" viewBox="-71.15 -10 1063 511" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="kafka-bridge-recovery-t kafka-bridge-recovery-d" style="width:1063px;max-width:100%;min-width:850px;--_ab:var(--mermaid-actorBkg,#ffffff);--_ar:var(--mermaid-actorBorder,#4a4a48);--_sw:var(--mermaid-strokeWidth,1px);--_at:var(--mermaid-actorTextColor,var(--_pt));--_pt:var(--mermaid-primaryTextColor,#1d1d1b);--_alc:var(--mermaid-actorLineColor,var(--_ar));--_sc:var(--mermaid-signalColor,var(--_tx));--_tx:var(--mermaid-textColor,var(--_pt));--_stc:var(--mermaid-signalTextColor,var(--_tx));--_nk:var(--mermaid-noteBkgColor,#fdf1ea);--_no:var(--mermaid-noteBorderColor,#d9a78f);--_nx:var(--mermaid-noteTextColor,#1d1d1b);--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px)"><title id="kafka-bridge-recovery-t">Restart after a crash in the middle of a commit</title><desc id="kafka-bridge-recovery-d">The bridge was killed while committing. The new bridge calls initTransactions. Kafka fences the old producer and finishes or aborts its open transaction. Only then the bridge reads the last committed checkpoint and starts the replay at that position.</desc><g class="participants"><g class="participant participant-participant" data-id="O" data-ast="p:O"><line class="actor-line" data-id="O" x1="75" y1="65" x2="75" y2="501" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="O"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="0" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="O" fill="var(--_at)" x="75" y="38" text-anchor="middle">Old bridge</text></g></g><g class="participant participant-participant" data-id="K" data-ast="p:K"><line class="actor-line" data-id="K" x1="275" y1="65" x2="275" y2="501" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="K"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="200" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="K" fill="var(--_at)" x="275" y="38" text-anchor="middle">Kafka</text></g></g><g class="participant participant-participant" data-id="N" data-ast="p:N"><line class="actor-line" data-id="N" x1="603.97" y1="65" x2="603.97" y2="501" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="N"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="528.97" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="N" fill="var(--_at)" x="603.97" y="38" text-anchor="middle">New bridge</text></g></g><g class="participant participant-participant" data-id="A" data-ast="p:A"><line class="actor-line" data-id="A" x1="866.24" y1="65" x2="866.24" y2="501" stroke="var(--_alc)" stroke-width="2"/><g class="actor-top" data-id="A"><rect class="actor" fill="var(--_ab)" stroke="var(--_ar)" stroke-width="var(--_sw)" x="791.24" y="0" width="150" height="65" rx="3" ry="3"/><text class="actor actor-box" data-id="A" fill="var(--_at)" x="866.24" y="38" text-anchor="middle">Archive</text></g></g></g><g class="notes" font-size="13"><g class="note-over" data-id="note:1" data-ast="note:1"><rect class="note" x="-21.15" y="119" width="192.31" height="36" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:1" fill="var(--_nx)" x="75" y="142" text-anchor="middle">kill -9, the result is unknown</text></g><g class="note-over" data-id="note:2" data-ast="note:2"><rect class="note" x="147.13" y="209" width="255.73" height="52" fill="var(--_nk)" stroke="var(--_no)"/><text class="noteText" data-id="note:2" fill="var(--_nx)" text-anchor="middle" xml:space="preserve"><tspan x="275" y="232">1. the old producer is fenced</tspan><tspan x="275" y="248">2. its transaction is finished or aborted</tspan></text></g></g><g class="messages"><g class="message" data-id="m:O&gt;K" data-ast="m:O&gt;K"><text class="messageText" data-id="m:O&gt;K" fill="var(--_stc)" x="173.5" y="100" text-anchor="middle">commitTransaction</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="76" y1="109" x2="271" y2="109"/><polygon class="arrowhead" points="263.1,104 273.1,109 263.1,114" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:N&gt;K" data-ast="m:N&gt;K"><text class="messageText" data-id="m:N&gt;K" fill="var(--_stc)" x="440.98" y="190" text-anchor="middle">initTransactions (same transactional.id)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="602.97" y1="199" x2="279" y2="199"/><polygon class="arrowhead" points="286.9,204 276.9,199 286.9,194" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:K&gt;N" data-ast="m:K&gt;N"><text class="messageText" data-id="m:K&gt;N" fill="var(--_stc)" x="437.98" y="296" text-anchor="middle">ready</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="276" y1="305" x2="599.97" y2="305"/><polygon class="arrowhead" points="592.07,300 602.07,305 592.07,310" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:N&gt;K#2" data-ast="m:N&gt;K#2"><text class="messageText" data-id="m:N&gt;K#2" fill="var(--_stc)" x="440.98" y="340" text-anchor="middle">read last checkpoint (read_committed)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="602.97" y1="349" x2="279" y2="349"/><polygon class="arrowhead" points="286.9,354 276.9,349 286.9,344" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:K&gt;N#2" data-ast="m:K&gt;N#2"><text class="messageText" data-id="m:K&gt;N#2" fill="var(--_stc)" x="437.98" y="384" text-anchor="middle">recording 0, position 29,483,008</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="276" y1="393" x2="599.97" y2="393"/><polygon class="arrowhead" points="592.07,388 602.07,393 592.07,398" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:N&gt;A" data-ast="m:N&gt;A"><text class="messageText" data-id="m:N&gt;A" fill="var(--_stc)" x="733.6" y="428" text-anchor="middle">replay(0, 29,483,008, follow)</text><line class="messageLine0" fill="none" stroke="var(--_sc)" stroke-width="1.5" x1="604.97" y1="437" x2="862.24" y2="437"/><polygon class="arrowhead" points="854.34,432 864.34,437 854.34,442" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g><g class="message" data-id="m:A&gt;N" data-ast="m:A&gt;N"><text class="messageText" data-id="m:A&gt;N" fill="var(--_stc)" x="736.6" y="472" text-anchor="middle">continues with the next trade</text><line class="messageLine1" fill="none" stroke="var(--_sc)" stroke-width="1.5" stroke-dasharray="3, 3" x1="865.24" y1="481" x2="607.97" y2="481"/><polygon class="arrowhead" points="615.87,486 605.87,481 615.87,476" fill="var(--_sc)" stroke="var(--_sc)" stroke-width="1"/></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">sequenceDiagram
+  participant O as Old bridge
+  participant K as Kafka
+  participant N as New bridge
+  participant A as Archive
+  O-&gt;&gt;K: commitTransaction
+  Note over O: kill -9, the result is unknown
+  N-&gt;&gt;K: initTransactions (same transactional.id)
+  Note over K: 1. the old producer is fenced&lt;br/&gt;2. its transaction is finished or aborted
+  K--&gt;&gt;N: ready
+  N-&gt;&gt;K: read last checkpoint (read_committed)
+  K--&gt;&gt;N: recording 0, position 29,483,008
+  N-&gt;&gt;A: replay(0, 29,483,008, follow)
+  A--&gt;&gt;N: continues with the next trade</pre></details>
+  </figure>
+  <p>The heart of it is the <b>order of the first two calls</b>:</p>
+  <ol class="steps">
+    <li><code>initTransactions()</code> with the same <code>transactional.id</code> settles the past. If the old commit had reached the coordinator, Kafka completes it. If not, Kafka aborts it. The old process, if it is still alive somewhere, can never commit again.</li>
+    <li><b>After that</b> the checkpoint is final, and the bridge may read it.</li>
+  </ol>
+  <p>Read it before, and you may see an old checkpoint while the old commit is just being completed. The result would be duplicates.</p>
+  <p>The unknown result of a commit needs no special case. The bridge does not ask "did it work?". It asks "what is the last checkpoint?", and both answers are correct.</p>
+</section>
+<section id="code">
+  <h2>6. The code</h2>
+  <p>Four small programs and one schema:</p>
+  <table class="ops grid"><thead><tr><th>File</th><th>Role</th></tr></thead><tbody>
+    <tr><td><code>trade-schema.xml</code></td><td>the SBE message</td></tr>
+    <tr><td><code>ArchiveNode</code></td><td>Media Driver and Archive</td></tr>
+    <tr><td><code>OrderService</code></td><td>the hot path, publishes trades</td></tr>
+    <tr><td><code>KafkaBridge</code></td><td>replay to Kafka</td></tr>
+    <tr><td><code>Verifier</code></td><td>counts what the consumers can see</td></tr>
+  </tbody></table>
+  <h3>Step 1: the event</h3>
+  <p>All numbers are integers, prices included. <code>eventId</code> grows by one without holes. That makes "lost" and "twice" countable, and gives the consumers a key for their own checks.</p>
+  <div class="fname" data-no-i18n>trade-schema.xml</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>&lt;?xml version="1.0" encoding="UTF-8" standalone="yes"?&gt;
+&lt;sbe:messageSchema xmlns:sbe="http://fixprotocol.io/2016/sbe"
+                   package="demo.sbe" id="77" version="0" semanticVersion="1.0"
+                   description="Events of the order service" byteOrder="littleEndian"&gt;
+  &lt;types&gt;
+    &lt;composite name="messageHeader"&gt;
+      &lt;type name="blockLength" primitiveType="uint16"/&gt;
+      &lt;type name="templateId"  primitiveType="uint16"/&gt;
+      &lt;type name="schemaId"    primitiveType="uint16"/&gt;
+      &lt;type name="version"     primitiveType="uint16"/&gt;
+    &lt;/composite&gt;
+    &lt;enum name="Side" encodingType="uint8"&gt;
+      &lt;validValue name="BUY"&gt;1&lt;/validValue&gt;
+      &lt;validValue name="SELL"&gt;2&lt;/validValue&gt;
+    &lt;/enum&gt;
+  &lt;/types&gt;
+  &lt;sbe:message name="TradeExecuted" id="1"&gt;
+    &lt;field name="eventId"      id="1" type="int64"/&gt;
+    &lt;field name="timestampNs"  id="2" type="int64"/&gt;
+    &lt;field name="price"        id="3" type="int64"/&gt;
+    &lt;field name="quantity"     id="4" type="int64"/&gt;
+    &lt;field name="instrumentId" id="5" type="int32"/&gt;
+    &lt;field name="side"         id="6" type="Side"/&gt;
+  &lt;/sbe:message&gt;
+&lt;/sbe:messageSchema&gt;</code></pre></div>
+  <h3>Step 2: the shared names</h3>
+  <div class="fname" data-no-i18n>Lab.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.archive.client.AeronArchive;
+<span class="k">import</span> io.aeron.archive.client.RecordingDescriptorConsumer;
+<span class="k">import</span> org.agrona.collections.MutableReference;
+
+<span class="c2">/** Names that the three processes share. */</span>
+<span class="k">final</span> <span class="k">class</span> Lab {
+  <span class="k">static</span> <span class="k">final</span> String AERON_DIR = System.getProperty(<span class="s2">"lab.aeron.dir"</span>, <span class="s2">"/dev/shm/aeron-lab"</span>);
+  <span class="k">static</span> <span class="k">final</span> String CONTROL = <span class="s2">"aeron:udp?endpoint=localhost:8010"</span>;
+  <span class="k">static</span> <span class="k">final</span> String KAFKA = System.getProperty(<span class="s2">"lab.kafka"</span>, <span class="s2">"localhost:9092"</span>);
+
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> EVENT_STREAM = 1001;
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> TERM_LENGTH = 1024 * 1024;
+
+  <span class="k">static</span> <span class="k">final</span> String TRADES = <span class="s2">"trades"</span>;                    <span class="c2">// read by other services</span>
+  <span class="k">static</span> <span class="k">final</span> String DEAD_LETTERS = <span class="s2">"trades.dlq"</span>;          <span class="c2">// events nobody can decode</span>
+  <span class="k">static</span> <span class="k">final</span> String CHECKPOINTS = <span class="s2">"bridge-checkpoints"</span>;   <span class="c2">// compacted, one partition</span>
+
+  <span class="c2">/** What the bridge and the service need to know about the recording. */</span>
+  <span class="k">record</span> Recording(<span class="k">long</span> id, <span class="k">long</span> startPosition, <span class="k">int</span> initialTermId, <span class="k">int</span> termLength, <span class="k">int</span> segmentLength, <span class="k">int</span> mtu) { }
+
+  <span class="k">static</span> AeronArchive connectArchive() {
+    <span class="k">return</span> AeronArchive.connect(<span class="k">new</span> AeronArchive.Context()
+        .aeronDirectoryName(AERON_DIR)
+        .controlRequestChannel(CONTROL)
+        .controlResponseChannel(<span class="s2">"aeron:udp?endpoint=localhost:0"</span>));
+  }
+
+  <span class="c2">/** @return the recording of the event stream, or null when nothing has been recorded yet. */</span>
+  <span class="k">static</span> Recording findRecording(AeronArchive archive) {
+    MutableReference&lt;Recording&gt; found = <span class="k">new</span> MutableReference&lt;&gt;();
+    RecordingDescriptorConsumer consumer =
+        (controlSessionId, correlationId, recordingId, startTimestamp, stopTimestamp, startPosition, stopPosition,
+         initialTermId, segmentFileLength, termBufferLength, mtuLength, sessionId, streamId, stripped, original, source) -&gt;
+            found.set(<span class="k">new</span> Recording(recordingId, startPosition, initialTermId, termBufferLength, segmentFileLength, mtuLength));
+    archive.listRecordingsForUri(0, 100, <span class="s2">"alias=trades"</span>, EVENT_STREAM, consumer);
+    <span class="k">return</span> found.get();
+  }
+
+  <span class="k">private</span> Lab() { }
+}</code></pre></div>
+  <h3>Step 3: driver and Archive</h3>
+  <p>One setting matters most here: <code>fileSyncLevel(1)</code>. The Archive then calls fsync before it moves the recording position. With the default 0, a power failure can take events that the service has already promised. <a href="../aeron-archive-recovery/aeron-archive-recovery.html">Part 6</a> explains this in detail.</p>
+  <div class="fname" data-no-i18n>ArchiveNode.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.archive.Archive;
+<span class="k">import</span> io.aeron.archive.ArchiveThreadingMode;
+<span class="k">import</span> io.aeron.archive.ArchivingMediaDriver;
+<span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> io.aeron.driver.ThreadingMode;
+<span class="k">import</span> org.agrona.concurrent.ShutdownSignalBarrier;
+<span class="k">import</span> java.io.File;
+
+<span class="c2">/** Media Driver and Archive in one process of their own. Start it first. */</span>
+<span class="k">public</span> <span class="k">class</span> ArchiveNode {
+  <span class="k">static</span> <span class="k">final</span> String AERON_DIR = System.getProperty(<span class="s2">"lab.aeron.dir"</span>, <span class="s2">"/dev/shm/aeron-lab"</span>);
+  <span class="k">static</span> <span class="k">final</span> String ARCHIVE_DIR = System.getProperty(<span class="s2">"lab.archive.dir"</span>, <span class="s2">"/var/tmp/aeron-lab-archive"</span>);
+  <span class="k">static</span> <span class="k">final</span> String CONTROL = <span class="s2">"aeron:udp?endpoint=localhost:8010"</span>;
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    <span class="k">try</span> (ShutdownSignalBarrier barrier = <span class="k">new</span> ShutdownSignalBarrier();
+         ArchivingMediaDriver node = ArchivingMediaDriver.launch(
+             <span class="k">new</span> MediaDriver.Context()
+                 .aeronDirectoryName(AERON_DIR).dirDeleteOnStart(<span class="k">true</span>)
+                 .threadingMode(ThreadingMode.SHARED)
+                 .terminationHook(barrier::signalAll),
+             <span class="k">new</span> Archive.Context()
+                 .aeronDirectoryName(AERON_DIR)
+                 .archiveDir(<span class="k">new</span> File(ARCHIVE_DIR))         <span class="c2">// a real disk, never /dev/shm</span>
+                 .controlChannel(CONTROL)
+                 .replicationChannel(<span class="s2">"aeron:udp?endpoint=localhost:0"</span>)
+                 .threadingMode(ArchiveThreadingMode.SHARED)
+                 .segmentFileLength(Integer.getInteger(<span class="s2">"lab.segment"</span>, 128 * 1024 * 1024))
+                 .fileSyncLevel(Integer.getInteger(<span class="s2">"lab.sync"</span>, 1))         <span class="c2">// 0: page cache only</span>
+                 .catalogFileSyncLevel(Integer.getInteger(<span class="s2">"lab.sync"</span>, 1)))) {
+      System.out.println(<span class="s2">"archive ready"</span>);
+      barrier.await();
+    }
+  }
+}</code></pre></div>
+  <h3>Step 4: the hot path</h3>
+  <p>Three methods carry the guarantee. The first writes the trade straight into the log:</p>
+  <div class="fname" data-no-i18n>OrderService.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2">/** @return the position after this event. The event is NOT durable yet. */</span>
+<span class="k">long</span> publishTrade(<span class="k">int</span> instrumentId, <span class="k">long</span> price, <span class="k">long</span> quantity, Side side) {
+  <span class="k">final</span> <span class="k">int</span> length = MessageHeaderEncoder.ENCODED_LENGTH + TradeExecutedEncoder.BLOCK_LENGTH;
+  <span class="k">long</span> position;
+  <span class="k">while</span> ((position = publication.tryClaim(length, claim)) &lt; 0) {
+    <span class="k">if</span> (position == Publication.CLOSED || position == Publication.MAX_POSITION_EXCEEDED
+        || position == Publication.NOT_CONNECTED) {
+      <span class="c2">// NOT_CONNECTED means that the Archive has gone. Going on would lose events.</span>
+      <span class="k">throw</span> <span class="k">new</span> IllegalStateException(<span class="s2">"cannot publish: "</span> + Publication.errorString(position));
+    }
+    Thread.onSpinWait();                <span class="c2">// BACK_PRESSURED: the disk is slower than we are</span>
+  }
+  <span class="k">try</span> {
+    trade.wrapAndApplyHeader(claim.buffer(), claim.offset(), header)
+        .eventId(nextEventId).timestampNs(System.nanoTime())
+        .price(price).quantity(quantity).instrumentId(instrumentId).side(side);
+    claim.commit();
+  } <span class="k">catch</span> (RuntimeException e) {
+    claim.abort();
+    <span class="k">throw</span> e;
+  }
+  nextEventId++;
+  <span class="k">return</span> position;
+}</code></pre></div>
+  <p>The second is the border between "I have written it" and "I may promise it":</p>
+  <div class="fname" data-no-i18n>OrderService.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2">/** Only after this returns may the service promise anything to the outside world. */</span>
+<span class="k">void</span> awaitRecorded(<span class="k">long</span> position) {
+  <span class="k">while</span> (counters.getCounterValue(recordingCounter) &lt; position) {
+    <span class="k">if</span> (!RecordingPos.isActive(counters, recordingCounter, recordingId))
+      <span class="k">throw</span> <span class="k">new</span> IllegalStateException(<span class="s2">"recording stopped before position "</span> + position);
+    Thread.onSpinWait();
+  }
+}</code></pre></div>
+  <p class="note warn">Send the confirmation to the customer only <b>after</b> <code>awaitRecorded</code>. Between the two methods the trade lives only in shared memory. You need not wait for each event: one wait covers everything before it, so wait once per batch of requests.</p>
+  <p>The third runs at startup. It continues the old recording at the byte where it stopped, and finds the last <code>eventId</code> from the tail of the recording:</p>
+  <div class="fname" data-no-i18n>OrderService.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>OrderService(AeronArchive archive) {
+  aeron = archive.context().aeron();
+  counters = aeron.countersReader();
+  ChannelUriStringBuilder uri = <span class="k">new</span> ChannelUriStringBuilder(CommonContext.IPC_CHANNEL).alias(<span class="s2">"trades"</span>);
+  Lab.Recording old = Lab.findRecording(archive);
+  <span class="k">if</span> (old == <span class="k">null</span>) {
+    publication = aeron.addExclusivePublication(uri.termLength(Lab.TERM_LENGTH).build(), Lab.EVENT_STREAM);
+    archive.startRecording(channelOfThisSession(), Lab.EVENT_STREAM, SourceLocation.LOCAL);
+  } <span class="k">else</span> {
+    <span class="k">long</span> stop;                         <span class="c2">// after kill -9 the old recording ends once the driver times the client out</span>
+    <span class="k">while</span> ((stop = archive.getStopPosition(old.id())) == AeronArchive.NULL_POSITION) sleep(100);
+    nextEventId = lastRecordedEventId(archive, old, stop) + 1;
+    publication = aeron.addExclusivePublication(
+        uri.initialPosition(stop, old.initialTermId(), old.termLength()).mtu(old.mtu()).build(), Lab.EVENT_STREAM);
+    archive.extendRecording(old.id(), channelOfThisSession(), Lab.EVENT_STREAM, SourceLocation.LOCAL);
+  }
+  <span class="c2">// Publish nothing until the Archive is really recording this session.</span>
+  <span class="k">int</span> counterId;
+  <span class="k">while</span> ((counterId = RecordingPos.findCounterIdBySession(counters, publication.sessionId(), archive.archiveId()))
+      == CountersReader.NULL_COUNTER_ID) sleep(1);
+  recordingCounter = counterId;
+  recordingId = RecordingPos.getRecordingId(counters, counterId);
+}</code></pre></div>
+  <details class="fold"><summary><span class="fname">OrderService.java</span> the whole file, with the tail replay and the load loop</summary><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> demo.sbe.MessageHeaderDecoder;
+<span class="k">import</span> demo.sbe.MessageHeaderEncoder;
+<span class="k">import</span> demo.sbe.Side;
+<span class="k">import</span> demo.sbe.TradeExecutedDecoder;
+<span class="k">import</span> demo.sbe.TradeExecutedEncoder;
+<span class="k">import</span> io.aeron.Aeron;
+<span class="k">import</span> io.aeron.ChannelUriStringBuilder;
+<span class="k">import</span> io.aeron.CommonContext;
+<span class="k">import</span> io.aeron.ExclusivePublication;
+<span class="k">import</span> io.aeron.Publication;
+<span class="k">import</span> io.aeron.Subscription;
+<span class="k">import</span> io.aeron.archive.client.AeronArchive;
+<span class="k">import</span> io.aeron.archive.codecs.SourceLocation;
+<span class="k">import</span> io.aeron.archive.status.RecordingPos;
+<span class="k">import</span> io.aeron.logbuffer.BufferClaim;
+<span class="k">import</span> org.agrona.collections.MutableLong;
+<span class="k">import</span> org.agrona.concurrent.status.CountersReader;
+
+<span class="c2">/** The hot path. It knows nothing about Kafka: it writes SBE events into a recorded Aeron stream. */</span>
+<span class="k">public</span> <span class="k">class</span> OrderService {
+  <span class="k">final</span> Aeron aeron;
+  <span class="k">final</span> CountersReader counters;
+  <span class="k">final</span> ExclusivePublication publication;
+  <span class="k">final</span> <span class="k">int</span> recordingCounter;
+  <span class="k">final</span> <span class="k">long</span> recordingId;
+  <span class="k">final</span> BufferClaim claim = <span class="k">new</span> BufferClaim();
+  <span class="k">final</span> MessageHeaderEncoder header = <span class="k">new</span> MessageHeaderEncoder();
+  <span class="k">final</span> TradeExecutedEncoder trade = <span class="k">new</span> TradeExecutedEncoder();
+  <span class="k">long</span> nextEventId = 1;
+
+  OrderService(AeronArchive archive) {
+    aeron = archive.context().aeron();
+    counters = aeron.countersReader();
+    ChannelUriStringBuilder uri = <span class="k">new</span> ChannelUriStringBuilder(CommonContext.IPC_CHANNEL).alias(<span class="s2">"trades"</span>);
+    Lab.Recording old = Lab.findRecording(archive);
+    <span class="k">if</span> (old == <span class="k">null</span>) {
+      publication = aeron.addExclusivePublication(uri.termLength(Lab.TERM_LENGTH).build(), Lab.EVENT_STREAM);
+      archive.startRecording(channelOfThisSession(), Lab.EVENT_STREAM, SourceLocation.LOCAL);
+    } <span class="k">else</span> {
+      <span class="k">long</span> stop;                         <span class="c2">// after kill -9 the old recording ends once the driver times the client out</span>
+      <span class="k">while</span> ((stop = archive.getStopPosition(old.id())) == AeronArchive.NULL_POSITION) sleep(100);
+      nextEventId = lastRecordedEventId(archive, old, stop) + 1;
+      publication = aeron.addExclusivePublication(
+          uri.initialPosition(stop, old.initialTermId(), old.termLength()).mtu(old.mtu()).build(), Lab.EVENT_STREAM);
+      archive.extendRecording(old.id(), channelOfThisSession(), Lab.EVENT_STREAM, SourceLocation.LOCAL);
+    }
+    <span class="c2">// Publish nothing until the Archive is really recording this session.</span>
+    <span class="k">int</span> counterId;
+    <span class="k">while</span> ((counterId = RecordingPos.findCounterIdBySession(counters, publication.sessionId(), archive.archiveId()))
+        == CountersReader.NULL_COUNTER_ID) sleep(1);
+    recordingCounter = counterId;
+    recordingId = RecordingPos.getRecordingId(counters, counterId);
+  }
+
+  String channelOfThisSession() {
+    <span class="k">return</span> <span class="k">new</span> ChannelUriStringBuilder(CommonContext.IPC_CHANNEL)
+        .sessionId(publication.sessionId()).alias(<span class="s2">"trades"</span>).build();
+  }
+
+  <span class="c2">/** @return the position after this event. The event is NOT durable yet. */</span>
+  <span class="k">long</span> publishTrade(<span class="k">int</span> instrumentId, <span class="k">long</span> price, <span class="k">long</span> quantity, Side side) {
+    <span class="k">final</span> <span class="k">int</span> length = MessageHeaderEncoder.ENCODED_LENGTH + TradeExecutedEncoder.BLOCK_LENGTH;
+    <span class="k">long</span> position;
+    <span class="k">while</span> ((position = publication.tryClaim(length, claim)) &lt; 0) {
+      <span class="k">if</span> (position == Publication.CLOSED || position == Publication.MAX_POSITION_EXCEEDED
+          || position == Publication.NOT_CONNECTED) {
+        <span class="c2">// NOT_CONNECTED means that the Archive has gone. Going on would lose events.</span>
+        <span class="k">throw</span> <span class="k">new</span> IllegalStateException(<span class="s2">"cannot publish: "</span> + Publication.errorString(position));
+      }
+      Thread.onSpinWait();                <span class="c2">// BACK_PRESSURED: the disk is slower than we are</span>
+    }
+    <span class="k">try</span> {
+      trade.wrapAndApplyHeader(claim.buffer(), claim.offset(), header)
+          .eventId(nextEventId).timestampNs(System.nanoTime())
+          .price(price).quantity(quantity).instrumentId(instrumentId).side(side);
+      claim.commit();
+    } <span class="k">catch</span> (RuntimeException e) {
+      claim.abort();
+      <span class="k">throw</span> e;
+    }
+    nextEventId++;
+    <span class="k">return</span> position;
+  }
+
+  <span class="c2">/** Only after this returns may the service promise anything to the outside world. */</span>
+  <span class="k">void</span> awaitRecorded(<span class="k">long</span> position) {
+    <span class="k">while</span> (counters.getCounterValue(recordingCounter) &lt; position) {
+      <span class="k">if</span> (!RecordingPos.isActive(counters, recordingCounter, recordingId))
+        <span class="k">throw</span> <span class="k">new</span> IllegalStateException(<span class="s2">"recording stopped before position "</span> + position);
+      Thread.onSpinWait();
+    }
+  }
+
+  <span class="c2">/** Replays only the tail: the start of a term is always the start of a frame. */</span>
+  <span class="k">static</span> <span class="k">long</span> lastRecordedEventId(AeronArchive archive, Lab.Recording rec, <span class="k">long</span> stop) {
+    <span class="k">final</span> MessageHeaderDecoder header = <span class="k">new</span> MessageHeaderDecoder();
+    <span class="k">final</span> TradeExecutedDecoder trade = <span class="k">new</span> TradeExecutedDecoder();
+    <span class="k">long</span> start = archive.getStartPosition(rec.id());
+    <span class="k">for</span> (<span class="k">long</span> from = (stop - 1) &amp; -(<span class="k">long</span>) rec.termLength(); stop &gt; start; from -= rec.termLength()) {
+      from = Math.max(from, start);
+      MutableLong last = <span class="k">new</span> MutableLong(0);
+      <span class="k">try</span> (Subscription tail = archive.replay(rec.id(), from, stop - from, <span class="s2">"aeron:ipc"</span>, Lab.EVENT_STREAM + 1)) {
+        <span class="k">while</span> (tail.hasNoImages()) Thread.yield();
+        <span class="k">var</span> image = tail.imageAtIndex(0);
+        <span class="k">while</span> (image.position() &lt; stop) {
+          tail.poll((buffer, offset, length, h) -&gt; {
+            header.wrap(buffer, offset);
+            <span class="k">if</span> (header.schemaId() == TradeExecutedDecoder.SCHEMA_ID &amp;&amp; header.templateId() == TradeExecutedDecoder.TEMPLATE_ID)
+              last.set(trade.wrapAndApplyHeader(buffer, offset, header).eventId());
+          }, 100);
+        }
+      }
+      <span class="k">if</span> (last.get() &gt; 0) <span class="k">return</span> last.get();
+      <span class="k">if</span> (from == start) <span class="k">break</span>;
+    }
+    <span class="k">return</span> 0;
+  }
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    <span class="k">final</span> <span class="k">long</span> total = Long.getLong(<span class="s2">"lab.total"</span>, 1_000_000);
+    <span class="k">final</span> <span class="k">int</span> perSecond = Integer.getInteger(<span class="s2">"lab.rate"</span>, 20_000);
+    <span class="k">try</span> (AeronArchive archive = Lab.connectArchive()) {
+      OrderService service = <span class="k">new</span> OrderService(archive);
+      System.out.println(<span class="s2">"continue at event "</span> + service.nextEventId);
+      <span class="k">long</span> begin = System.nanoTime(), sent = 0;
+      <span class="k">while</span> (service.nextEventId &lt;= total) {
+        <span class="k">long</span> id = service.nextEventId;
+        <span class="k">if</span> (LabFaults.POISON &amp;&amp; id % 50_000 == 0) LabFaults.sendPoison(service.publication);
+        <span class="k">long</span> position = service.publishTrade((<span class="k">int</span>) (id % 50), 10_000 + id % 100, 1 + id % 9, id % 2 == 0 ? Side.BUY : Side.SELL);
+        <span class="k">if</span> (id % 1_000 == 0 || id == total) {
+          service.awaitRecorded(position);            <span class="c2">// one wait covers the whole group before it</span>
+          System.out.println(<span class="s2">"PROMISED "</span> + id);       <span class="c2">// the verifier checks every one of these</span>
+        }
+        sent++;                                       <span class="c2">// lab only: hold a steady rate</span>
+        <span class="k">while</span> (sent * 1_000_000_000L / perSecond &gt; System.nanoTime() - begin) Thread.yield();
+      }
+      System.out.println(<span class="s2">"DONE"</span>);
+    }
+  }
+
+  <span class="k">static</span> <span class="k">void</span> sleep(<span class="k">long</span> ms) {
+    <span class="k">try</span> { Thread.sleep(ms); } <span class="k">catch</span> (InterruptedException e) { <span class="k">throw</span> <span class="k">new</span> IllegalStateException(e); }
+  }
+}</code></pre></div></details>
+  <h3>Step 5: the bridge starts</h3>
+  <p>Here is the order from the recovery flow, in code. An exception closes the producer, and <code>main</code> tries again:</p>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>KafkaBridge(AeronArchive archive) {
+  <span class="k">this</span>.archive = archive;
+  <span class="k">this</span>.checkpointCounter = archive.context().aeron().addCounter(5001, <span class="s2">"bridge checkpoint: "</span> + BRIDGE_ID);
+  <span class="k">this</span>.recording = awaitRecording(archive);
+  <span class="k">this</span>.recordingStart = archive.getStartPosition(recording.id());
+  <span class="k">this</span>.producer = <span class="k">new</span> KafkaProducer&lt;&gt;(producerConfig(), <span class="k">new</span> StringSerializer(), <span class="k">new</span> ByteArraySerializer());
+  <span class="k">try</span> {
+    <span class="c2">// The order matters. This call fences an older bridge and finishes or aborts the</span>
+    <span class="c2">// transaction it left behind. Only then does the checkpoint say the truth.</span>
+    producer.initTransactions();
+    committedPosition = consumedPosition = loadCheckpoint();
+    checkpointCounter.setRelease(committedPosition);
+  } <span class="k">catch</span> (RuntimeException e) {
+    producer.close(Duration.ZERO);
+    <span class="k">throw</span> e;
+  }
+  System.out.printf(<span class="s2">"resume recording %d at position %,d%n"</span>, recording.id(), committedPosition);
+}</code></pre></div>
+  <p>The checkpoint is a record with the key <code>trades-bridge</code> and the value <code>recordingId:position</code>. The bridge reads the topic to its end and keeps the last one. If the checkpoint does not fit the recording, it stops. Going on would mean guessing, and a guess loses or repeats trades.</p>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">long</span> loadCheckpoint() {
+  TopicPartition partition = <span class="k">new</span> TopicPartition(Lab.CHECKPOINTS, 0);
+  String last = <span class="k">null</span>;
+  <span class="k">try</span> (KafkaConsumer&lt;String, String&gt; consumer = <span class="k">new</span> KafkaConsumer&lt;&gt;(Map.of(
+      <span class="s2">"bootstrap.servers"</span>, Lab.KAFKA,
+      <span class="s2">"isolation.level"</span>, <span class="s2">"read_committed"</span>,                  <span class="c2">// ignore checkpoints of aborted transactions</span>
+      <span class="s2">"enable.auto.commit"</span>, <span class="s2">"false"</span>), <span class="k">new</span> StringDeserializer(), <span class="k">new</span> StringDeserializer())) {
+    consumer.assign(List.of(partition));
+    consumer.seekToBeginning(List.of(partition));
+    <span class="k">long</span> end = consumer.endOffsets(List.of(partition)).get(partition);
+    <span class="k">while</span> (consumer.position(partition) &lt; end) {
+      <span class="k">for</span> (<span class="k">var</span> r : consumer.poll(Duration.ofMillis(200))) <span class="k">if</span> (BRIDGE_ID.equals(r.key())) last = r.value();
+    }
+  }
+  <span class="k">long</span> start = recordingStart;
+  <span class="k">if</span> (last == <span class="k">null</span>) <span class="k">return</span> start;                           <span class="c2">// first run ever</span>
+  <span class="k">long</span> recordingId = Long.parseLong(last.substring(0, last.indexOf(':')));
+  <span class="k">long</span> position = Long.parseLong(last.substring(last.indexOf(':') + 1));
+  <span class="k">long</span> recorded = archive.getMaxRecordedPosition(recording.id());
+  <span class="c2">// Never guess. Each of these means that somebody deleted or replaced data.</span>
+  <span class="k">if</span> (recordingId != recording.id() || position &lt; start || position &gt; recorded)
+    <span class="k">throw</span> <span class="k">new</span> CheckpointMismatch(<span class="s2">"checkpoint "</span> + last + <span class="s2">" does not fit recording "</span> + recording.id()
+        + <span class="s2">" ["</span> + start + <span class="s2">", "</span> + recorded + <span class="s2">"]"</span>);
+  <span class="k">return</span> position;
+}</code></pre></div>
+  <h3>Step 6: the main loop</h3>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">void</span> run() {
+  IdleStrategy idle = <span class="k">new</span> BackoffIdleStrategy();
+  <span class="k">while</span> (<span class="k">true</span>) {
+    <span class="c2">// A stopped recording cannot be replayed from its very end, so wait for new data first.</span>
+    <span class="k">while</span> (archive.getMaxRecordedPosition(recording.id()) &lt;= consumedPosition) OrderService.sleep(50);
+
+    <span class="k">try</span> (Subscription replay = archive.replay(
+        recording.id(), consumedPosition, AeronArchive.REPLAY_ALL_AND_FOLLOW, <span class="s2">"aeron:ipc"</span>, REPLAY_STREAM)) {
+      <span class="k">long</span> deadline = System.nanoTime() + 5_000_000_000L;
+      <span class="k">while</span> (replay.hasNoImages()) {
+        <span class="k">if</span> (System.nanoTime() - deadline &gt; 0) <span class="k">throw</span> <span class="k">new</span> IllegalStateException(<span class="s2">"replay did not start"</span>);
+        idle.idle();
+      }
+      <span class="k">while</span> (!replay.hasNoImages()) {                       <span class="c2">// ends when the recording ends</span>
+        <span class="k">int</span> fragments = replay.poll(assembler, 256);
+        <span class="k">if</span> (failure != <span class="k">null</span>) <span class="k">throw</span> failure;
+        <span class="k">if</span> (batchSize &gt;= MAX_BATCH || (batchSize &gt; 0 &amp;&amp; System.nanoTime() - batchStartNs &gt; MAX_BATCH_AGE_NS)) commit();
+        idle.idle(fragments);
+      }
+    }
+    <span class="k">if</span> (batchSize &gt; 0) commit();
+    System.out.printf(<span class="s2">"recording paused at %,d%n"</span>, consumedPosition);
+  }
+}</code></pre></div>
+  <ul class="tight">
+    <li><code>REPLAY_ALL_AND_FOLLOW</code> gives the old data first and then new data as it is recorded. The bridge never sees an event that is not yet recorded.</li>
+    <li>When the publisher dies, the recording stops and the replay ends. This is not an error. The bridge commits what it has and waits until the recording continues.</li>
+  </ul>
+  <h3>Step 7: one event</h3>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2">/** An exception thrown here would not leave poll(): Aeron gives it to the error handler and moves on. */</span>
+<span class="k">void</span> onEvent(DirectBuffer buffer, <span class="k">int</span> offset, <span class="k">int</span> length, Header aeronHeader) {
+  <span class="k">if</span> (failure != <span class="k">null</span>) <span class="k">return</span>;                              <span class="c2">// skip the rest, we will replay it</span>
+  <span class="k">try</span> {
+    <span class="k">if</span> (batchSize == 0) {
+      producer.beginTransaction();
+      batchStartNs = System.nanoTime();
+    }
+    <span class="k">byte</span>[] value = <span class="k">new</span> <span class="k">byte</span>[length];                        <span class="c2">// send() is asynchronous, the log buffer is reused</span>
+    buffer.getBytes(offset, value);
+    producer.send(toRecord(buffer, offset, length, value, aeronHeader.position()));
+    batchSize++;
+    consumedPosition = aeronHeader.position();              <span class="c2">// end of a complete message, never the middle</span>
+  } <span class="k">catch</span> (RuntimeException e) {
+    failure = e;
+  }
+}</code></pre></div>
+  <p>Four details, and each of them was a real bug in some bridge:</p>
+  <ul class="tight">
+    <li><b>Exceptions.</b> Aeron catches what a handler throws, passes it to the error handler, and still moves the position. The event would be skipped in silence. So the handler stores the failure and the loop throws it.</li>
+    <li><b>Copy the bytes.</b> <code>send</code> returns before the data is on the wire, and Aeron reuses the log buffer.</li>
+    <li><b><code>header.position()</code> and not <code>image.position()</code>.</b> The first is the end of a complete message. The second may be in the middle of a fragmented one, and a replay from there would lose the message.</li>
+    <li><b>The key is the instrument.</b> Kafka keeps order inside a partition only. The same key always goes to the same partition, as long as you do not change the number of partitions.</li>
+  </ul>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>ProducerRecord&lt;String, <span class="k">byte</span>[]&gt; toRecord(DirectBuffer buffer, <span class="k">int</span> offset, <span class="k">int</span> length, <span class="k">byte</span>[] value, <span class="k">long</span> position) {
+  <span class="k">if</span> (length &gt;= MessageHeaderDecoder.ENCODED_LENGTH) {
+    header.wrap(buffer, offset);
+    <span class="k">if</span> (header.schemaId() == TradeExecutedDecoder.SCHEMA_ID
+        &amp;&amp; header.templateId() == TradeExecutedDecoder.TEMPLATE_ID
+        &amp;&amp; length &gt;= MessageHeaderDecoder.ENCODED_LENGTH + header.blockLength()) {
+      trade.wrapAndApplyHeader(buffer, offset, header);
+      <span class="c2">// same instrument, same partition: its events stay in order</span>
+      <span class="k">return</span> <span class="k">new</span> ProducerRecord&lt;&gt;(Lab.TRADES, Integer.toString(trade.instrumentId()), value);
+    }
+  }
+  <span class="c2">// Retrying cannot fix bad bytes. Park them with their position and keep the stream moving.</span>
+  <span class="k">return</span> <span class="k">new</span> ProducerRecord&lt;&gt;(Lab.DEAD_LETTERS, recording.id() + <span class="s2">":"</span> + position, value);
+}</code></pre></div>
+  <p>An event that nobody can decode is called a <i>poison message</i>. Retrying it blocks the stream for ever. The bridge parks it in <code>trades.dlq</code> with its position, in the same transaction, and goes on. Alert on every record in that topic.</p>
+  <h3>Step 8: commit</h3>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">void</span> commit() {
+  producer.send(<span class="k">new</span> ProducerRecord&lt;&gt;(Lab.CHECKPOINTS, BRIDGE_ID,
+      (recording.id() + <span class="s2">":"</span> + consumedPosition).getBytes()));
+  producer.commitTransaction();                             <span class="c2">// flushes, and throws if any send failed</span>
+  committedPosition = consumedPosition;
+  batchSize = 0;
+  checkpointCounter.setRelease(committedPosition);
+  purgeOldSegments();
+}</code></pre></div>
+  <p><code>commitTransaction</code> first flushes, and throws if any earlier <code>send</code> has failed. That is why the code needs no callback on <code>send</code>.</p>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2">/** Housekeeping. It must never stop the stream, so a refusal is only logged and tried again later. */</span>
+<span class="k">void</span> purgeOldSegments() {
+  <span class="k">if</span> (System.nanoTime() - nextPurgeNs &lt; 0) <span class="k">return</span>;
+  nextPurgeNs = System.nanoTime() + PURGE_INTERVAL_NS;
+  <span class="k">long</span> keepFrom = committedPosition - (<span class="k">long</span>) KEEP_SEGMENTS * recording.segmentLength();
+  <span class="k">if</span> (keepFrom &lt;= recordingStart) <span class="k">return</span>;
+  <span class="k">long</span> newStart = AeronArchive.segmentFileBasePosition(
+      recordingStart, keepFrom, recording.termLength(), recording.segmentLength());
+  <span class="k">if</span> (newStart &lt;= recordingStart) <span class="k">return</span>;
+  <span class="k">try</span> {
+    archive.purgeSegments(recording.id(), newStart);
+    recordingStart = newStart;
+  } <span class="k">catch</span> (ArchiveException e) {
+    <span class="c2">// The replay of a bridge that has just been killed can still hold old segments for a few seconds.</span>
+    System.out.println(<span class="s2">"purge later: "</span> + e.getMessage());
+  }
+}</code></pre></div>
+  <p>Deleting is allowed only <b>behind the committed checkpoint</b>. Two extra segments stay, because the service needs the tail for its own restart, and because you will want to look at yesterday some day.</p>
+  <h3>Step 9: one way to recover</h3>
+  <div class="fname" data-no-i18n>KafkaBridge.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+  <span class="k">while</span> (<span class="k">true</span>) {
+    <span class="c2">// One recovery path for a crash, a Kafka outage and a failed send: start again from the checkpoint.</span>
+    <span class="k">try</span> (AeronArchive archive = Lab.connectArchive(); KafkaBridge bridge = <span class="k">new</span> KafkaBridge(archive)) {
+      bridge.run();
+    } <span class="k">catch</span> (CheckpointMismatch e) {
+      System.out.println(<span class="s2">"STOP "</span> + e.getMessage());
+      System.exit(2);                                       <span class="c2">// a person has to look at this</span>
+    } <span class="k">catch</span> (RuntimeException e) {
+      <span class="k">if</span> (isFenced(e)) {
+        System.out.println(<span class="s2">"STOP another bridge has taken over"</span>);
+        System.exit(3);
+      }
+      System.out.println(<span class="s2">"retry in 1 s after "</span> + e);
+      OrderService.sleep(1_000);
+    }
+  }
+}</code></pre></div>
+  <p>The code does not try to repair a half-finished transaction. It throws everything away and starts again from the checkpoint, which is the same path as after a crash. So the recovery code runs often and is well tested.</p>
+  <table class="ops grid"><thead><tr><th>Exit code</th><th>Meaning</th><th>Supervisor should</th></tr></thead><tbody>
+    <tr><td><code>2</code></td><td>checkpoint and recording do not fit</td><td>stop and call a person</td></tr>
+    <tr><td><code>3</code></td><td>another bridge has taken over</td><td>stop, two bridges would push each other out for ever</td></tr>
+    <tr><td>other</td><td>crash, or the Media Driver has gone</td><td>start again</td></tr>
+  </tbody></table>
+  <details class="fold"><summary><span class="fname">KafkaBridge.java</span> the whole file</summary><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> demo.sbe.MessageHeaderDecoder;
+<span class="k">import</span> demo.sbe.TradeExecutedDecoder;
+<span class="k">import</span> io.aeron.FragmentAssembler;
+<span class="k">import</span> io.aeron.Subscription;
+<span class="k">import</span> io.aeron.archive.client.AeronArchive;
+<span class="k">import</span> io.aeron.archive.client.ArchiveException;
+<span class="k">import</span> io.aeron.logbuffer.Header;
+<span class="k">import</span> org.agrona.DirectBuffer;
+<span class="k">import</span> org.agrona.concurrent.BackoffIdleStrategy;
+<span class="k">import</span> org.agrona.concurrent.IdleStrategy;
+<span class="k">import</span> org.agrona.concurrent.status.AtomicCounter;
+<span class="k">import</span> org.apache.kafka.clients.consumer.KafkaConsumer;
+<span class="k">import</span> org.apache.kafka.clients.producer.KafkaProducer;
+<span class="k">import</span> org.apache.kafka.clients.producer.ProducerRecord;
+<span class="k">import</span> org.apache.kafka.common.TopicPartition;
+<span class="k">import</span> org.apache.kafka.common.errors.InvalidProducerEpochException;
+<span class="k">import</span> org.apache.kafka.common.errors.ProducerFencedException;
+<span class="k">import</span> org.apache.kafka.common.serialization.ByteArraySerializer;
+<span class="k">import</span> org.apache.kafka.common.serialization.StringDeserializer;
+<span class="k">import</span> org.apache.kafka.common.serialization.StringSerializer;
+<span class="k">import</span> java.time.Duration;
+<span class="k">import</span> java.util.List;
+<span class="k">import</span> java.util.Map;
+
+<span class="c2">/** Copies the recorded Aeron stream to Kafka. Events and position are committed in one Kafka transaction. */</span>
+<span class="k">public</span> <span class="k">class</span> KafkaBridge <span class="k">implements</span> AutoCloseable {
+  <span class="k">static</span> <span class="k">final</span> String BRIDGE_ID = <span class="s2">"trades-bridge"</span>;            <span class="c2">// transactional.id and checkpoint key</span>
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> REPLAY_STREAM = 2001;
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> MAX_BATCH = 2_000;                         <span class="c2">// events in one transaction</span>
+  <span class="k">static</span> <span class="k">final</span> <span class="k">long</span> MAX_BATCH_AGE_NS = 20_000_000L;           <span class="c2">// 20 ms</span>
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> KEEP_SEGMENTS = 2;                         <span class="c2">// recorded history kept behind the checkpoint</span>
+  <span class="k">static</span> <span class="k">final</span> <span class="k">long</span> PURGE_INTERVAL_NS = 5_000_000_000L;
+
+  <span class="k">final</span> AeronArchive archive;
+  <span class="k">final</span> AtomicCounter checkpointCounter;
+  <span class="k">final</span> KafkaProducer&lt;String, <span class="k">byte</span>[]&gt; producer;
+  <span class="k">final</span> MessageHeaderDecoder header = <span class="k">new</span> MessageHeaderDecoder();
+  <span class="k">final</span> TradeExecutedDecoder trade = <span class="k">new</span> TradeExecutedDecoder();
+  <span class="k">final</span> FragmentAssembler assembler = <span class="k">new</span> FragmentAssembler(<span class="k">this</span>::onEvent);
+  <span class="k">final</span> Lab.Recording recording;
+
+  <span class="k">long</span> nextPurgeNs = System.nanoTime();
+  <span class="k">long</span> recordingStart;          <span class="c2">// moves forward when old segments are purged</span>
+  <span class="k">long</span> committedPosition;       <span class="c2">// Kafka has everything before this position</span>
+  <span class="k">long</span> consumedPosition;        <span class="c2">// end of the last event added to the open transaction</span>
+  <span class="k">int</span> batchSize;
+  <span class="k">long</span> batchStartNs;
+  RuntimeException failure;     <span class="c2">// set inside the handler, thrown outside poll()</span>
+
+  KafkaBridge(AeronArchive archive) {
+    <span class="k">this</span>.archive = archive;
+    <span class="k">this</span>.checkpointCounter = archive.context().aeron().addCounter(5001, <span class="s2">"bridge checkpoint: "</span> + BRIDGE_ID);
+    <span class="k">this</span>.recording = awaitRecording(archive);
+    <span class="k">this</span>.recordingStart = archive.getStartPosition(recording.id());
+    <span class="k">this</span>.producer = <span class="k">new</span> KafkaProducer&lt;&gt;(producerConfig(), <span class="k">new</span> StringSerializer(), <span class="k">new</span> ByteArraySerializer());
+    <span class="k">try</span> {
+      <span class="c2">// The order matters. This call fences an older bridge and finishes or aborts the</span>
+      <span class="c2">// transaction it left behind. Only then does the checkpoint say the truth.</span>
+      producer.initTransactions();
+      committedPosition = consumedPosition = loadCheckpoint();
+      checkpointCounter.setRelease(committedPosition);
+    } <span class="k">catch</span> (RuntimeException e) {
+      producer.close(Duration.ZERO);
+      <span class="k">throw</span> e;
+    }
+    System.out.printf(<span class="s2">"resume recording %d at position %,d%n"</span>, recording.id(), committedPosition);
+  }
+
+  <span class="k">void</span> run() {
+    IdleStrategy idle = <span class="k">new</span> BackoffIdleStrategy();
+    <span class="k">while</span> (<span class="k">true</span>) {
+      <span class="c2">// A stopped recording cannot be replayed from its very end, so wait for new data first.</span>
+      <span class="k">while</span> (archive.getMaxRecordedPosition(recording.id()) &lt;= consumedPosition) OrderService.sleep(50);
+
+      <span class="k">try</span> (Subscription replay = archive.replay(
+          recording.id(), consumedPosition, AeronArchive.REPLAY_ALL_AND_FOLLOW, <span class="s2">"aeron:ipc"</span>, REPLAY_STREAM)) {
+        <span class="k">long</span> deadline = System.nanoTime() + 5_000_000_000L;
+        <span class="k">while</span> (replay.hasNoImages()) {
+          <span class="k">if</span> (System.nanoTime() - deadline &gt; 0) <span class="k">throw</span> <span class="k">new</span> IllegalStateException(<span class="s2">"replay did not start"</span>);
+          idle.idle();
+        }
+        <span class="k">while</span> (!replay.hasNoImages()) {                       <span class="c2">// ends when the recording ends</span>
+          <span class="k">int</span> fragments = replay.poll(assembler, 256);
+          <span class="k">if</span> (failure != <span class="k">null</span>) <span class="k">throw</span> failure;
+          <span class="k">if</span> (batchSize &gt;= MAX_BATCH || (batchSize &gt; 0 &amp;&amp; System.nanoTime() - batchStartNs &gt; MAX_BATCH_AGE_NS)) commit();
+          idle.idle(fragments);
+        }
+      }
+      <span class="k">if</span> (batchSize &gt; 0) commit();
+      System.out.printf(<span class="s2">"recording paused at %,d%n"</span>, consumedPosition);
+    }
+  }
+
+  <span class="c2">/** An exception thrown here would not leave poll(): Aeron gives it to the error handler and moves on. */</span>
+  <span class="k">void</span> onEvent(DirectBuffer buffer, <span class="k">int</span> offset, <span class="k">int</span> length, Header aeronHeader) {
+    <span class="k">if</span> (failure != <span class="k">null</span>) <span class="k">return</span>;                              <span class="c2">// skip the rest, we will replay it</span>
+    <span class="k">try</span> {
+      <span class="k">if</span> (batchSize == 0) {
+        producer.beginTransaction();
+        batchStartNs = System.nanoTime();
+      }
+      <span class="k">byte</span>[] value = <span class="k">new</span> <span class="k">byte</span>[length];                        <span class="c2">// send() is asynchronous, the log buffer is reused</span>
+      buffer.getBytes(offset, value);
+      producer.send(toRecord(buffer, offset, length, value, aeronHeader.position()));
+      batchSize++;
+      consumedPosition = aeronHeader.position();              <span class="c2">// end of a complete message, never the middle</span>
+    } <span class="k">catch</span> (RuntimeException e) {
+      failure = e;
+    }
+  }
+
+  ProducerRecord&lt;String, <span class="k">byte</span>[]&gt; toRecord(DirectBuffer buffer, <span class="k">int</span> offset, <span class="k">int</span> length, <span class="k">byte</span>[] value, <span class="k">long</span> position) {
+    <span class="k">if</span> (length &gt;= MessageHeaderDecoder.ENCODED_LENGTH) {
+      header.wrap(buffer, offset);
+      <span class="k">if</span> (header.schemaId() == TradeExecutedDecoder.SCHEMA_ID
+          &amp;&amp; header.templateId() == TradeExecutedDecoder.TEMPLATE_ID
+          &amp;&amp; length &gt;= MessageHeaderDecoder.ENCODED_LENGTH + header.blockLength()) {
+        trade.wrapAndApplyHeader(buffer, offset, header);
+        <span class="c2">// same instrument, same partition: its events stay in order</span>
+        <span class="k">return</span> <span class="k">new</span> ProducerRecord&lt;&gt;(Lab.TRADES, Integer.toString(trade.instrumentId()), value);
+      }
+    }
+    <span class="c2">// Retrying cannot fix bad bytes. Park them with their position and keep the stream moving.</span>
+    <span class="k">return</span> <span class="k">new</span> ProducerRecord&lt;&gt;(Lab.DEAD_LETTERS, recording.id() + <span class="s2">":"</span> + position, value);
+  }
+
+  <span class="k">void</span> commit() {
+    producer.send(<span class="k">new</span> ProducerRecord&lt;&gt;(Lab.CHECKPOINTS, BRIDGE_ID,
+        (recording.id() + <span class="s2">":"</span> + consumedPosition).getBytes()));
+    producer.commitTransaction();                             <span class="c2">// flushes, and throws if any send failed</span>
+    committedPosition = consumedPosition;
+    batchSize = 0;
+    checkpointCounter.setRelease(committedPosition);
+    purgeOldSegments();
+  }
+
+  <span class="k">long</span> loadCheckpoint() {
+    TopicPartition partition = <span class="k">new</span> TopicPartition(Lab.CHECKPOINTS, 0);
+    String last = <span class="k">null</span>;
+    <span class="k">try</span> (KafkaConsumer&lt;String, String&gt; consumer = <span class="k">new</span> KafkaConsumer&lt;&gt;(Map.of(
+        <span class="s2">"bootstrap.servers"</span>, Lab.KAFKA,
+        <span class="s2">"isolation.level"</span>, <span class="s2">"read_committed"</span>,                  <span class="c2">// ignore checkpoints of aborted transactions</span>
+        <span class="s2">"enable.auto.commit"</span>, <span class="s2">"false"</span>), <span class="k">new</span> StringDeserializer(), <span class="k">new</span> StringDeserializer())) {
+      consumer.assign(List.of(partition));
+      consumer.seekToBeginning(List.of(partition));
+      <span class="k">long</span> end = consumer.endOffsets(List.of(partition)).get(partition);
+      <span class="k">while</span> (consumer.position(partition) &lt; end) {
+        <span class="k">for</span> (<span class="k">var</span> r : consumer.poll(Duration.ofMillis(200))) <span class="k">if</span> (BRIDGE_ID.equals(r.key())) last = r.value();
+      }
+    }
+    <span class="k">long</span> start = recordingStart;
+    <span class="k">if</span> (last == <span class="k">null</span>) <span class="k">return</span> start;                           <span class="c2">// first run ever</span>
+    <span class="k">long</span> recordingId = Long.parseLong(last.substring(0, last.indexOf(':')));
+    <span class="k">long</span> position = Long.parseLong(last.substring(last.indexOf(':') + 1));
+    <span class="k">long</span> recorded = archive.getMaxRecordedPosition(recording.id());
+    <span class="c2">// Never guess. Each of these means that somebody deleted or replaced data.</span>
+    <span class="k">if</span> (recordingId != recording.id() || position &lt; start || position &gt; recorded)
+      <span class="k">throw</span> <span class="k">new</span> CheckpointMismatch(<span class="s2">"checkpoint "</span> + last + <span class="s2">" does not fit recording "</span> + recording.id()
+          + <span class="s2">" ["</span> + start + <span class="s2">", "</span> + recorded + <span class="s2">"]"</span>);
+    <span class="k">return</span> position;
+  }
+
+  <span class="c2">/** Housekeeping. It must never stop the stream, so a refusal is only logged and tried again later. */</span>
+  <span class="k">void</span> purgeOldSegments() {
+    <span class="k">if</span> (System.nanoTime() - nextPurgeNs &lt; 0) <span class="k">return</span>;
+    nextPurgeNs = System.nanoTime() + PURGE_INTERVAL_NS;
+    <span class="k">long</span> keepFrom = committedPosition - (<span class="k">long</span>) KEEP_SEGMENTS * recording.segmentLength();
+    <span class="k">if</span> (keepFrom &lt;= recordingStart) <span class="k">return</span>;
+    <span class="k">long</span> newStart = AeronArchive.segmentFileBasePosition(
+        recordingStart, keepFrom, recording.termLength(), recording.segmentLength());
+    <span class="k">if</span> (newStart &lt;= recordingStart) <span class="k">return</span>;
+    <span class="k">try</span> {
+      archive.purgeSegments(recording.id(), newStart);
+      recordingStart = newStart;
+    } <span class="k">catch</span> (ArchiveException e) {
+      <span class="c2">// The replay of a bridge that has just been killed can still hold old segments for a few seconds.</span>
+      System.out.println(<span class="s2">"purge later: "</span> + e.getMessage());
+    }
+  }
+
+  <span class="k">static</span> Lab.Recording awaitRecording(AeronArchive archive) {
+    Lab.Recording r;
+    <span class="k">while</span> ((r = Lab.findRecording(archive)) == <span class="k">null</span>) OrderService.sleep(200);
+    <span class="k">return</span> r;
+  }
+
+  <span class="k">static</span> Map&lt;String, Object&gt; producerConfig() {
+    <span class="k">return</span> Map.of(
+        <span class="s2">"bootstrap.servers"</span>, Lab.KAFKA,
+        <span class="s2">"transactional.id"</span>, BRIDGE_ID,                        <span class="c2">// stable across restarts, one per bridge</span>
+        <span class="s2">"acks"</span>, <span class="s2">"all"</span>,
+        <span class="s2">"enable.idempotence"</span>, <span class="s2">"true"</span>,
+        <span class="s2">"linger.ms"</span>, <span class="s2">"5"</span>,
+        <span class="s2">"compression.type"</span>, <span class="s2">"lz4"</span>,
+        <span class="s2">"max.block.ms"</span>, <span class="s2">"20000"</span>,
+        <span class="s2">"delivery.timeout.ms"</span>, <span class="s2">"20000"</span>,
+        <span class="s2">"request.timeout.ms"</span>, <span class="s2">"10000"</span>,
+        <span class="s2">"transaction.timeout.ms"</span>, <span class="s2">"30000"</span>);
+  }
+
+  @Override <span class="k">public</span> <span class="k">void</span> close() {
+    producer.close(Duration.ZERO);                            <span class="c2">// the next initTransactions settles the open transaction</span>
+  }
+
+  <span class="k">static</span> <span class="k">class</span> CheckpointMismatch <span class="k">extends</span> RuntimeException {
+    CheckpointMismatch(String message) { <span class="k">super</span>(message); }
+  }
+
+  <span class="k">static</span> <span class="k">boolean</span> isFenced(Throwable e) {
+    <span class="k">for</span> (; e != <span class="k">null</span>; e = e.getCause())
+      <span class="k">if</span> (e instanceof ProducerFencedException || e instanceof InvalidProducerEpochException) <span class="k">return</span> <span class="k">true</span>;
+    <span class="k">return</span> <span class="k">false</span>;
+  }
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    <span class="k">while</span> (<span class="k">true</span>) {
+      <span class="c2">// One recovery path for a crash, a Kafka outage and a failed send: start again from the checkpoint.</span>
+      <span class="k">try</span> (AeronArchive archive = Lab.connectArchive(); KafkaBridge bridge = <span class="k">new</span> KafkaBridge(archive)) {
+        bridge.run();
+      } <span class="k">catch</span> (CheckpointMismatch e) {
+        System.out.println(<span class="s2">"STOP "</span> + e.getMessage());
+        System.exit(2);                                       <span class="c2">// a person has to look at this</span>
+      } <span class="k">catch</span> (RuntimeException e) {
+        <span class="k">if</span> (isFenced(e)) {
+          System.out.println(<span class="s2">"STOP another bridge has taken over"</span>);
+          System.exit(3);
+        }
+        System.out.println(<span class="s2">"retry in 1 s after "</span> + e);
+        OrderService.sleep(1_000);
+      }
+    }
+  }
+}</code></pre></div></details>
+  <h3>Step 10: consumers</h3>
+  <p>All this work is wasted if a consumer reads aborted data. The default of Kafka is <code>read_uncommitted</code>, so set this in <b>every</b> service that reads the topic:</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>isolation.level=read_committed</code></pre></div>
+</section>
+<section id="run">
+  <h2>7. Run it</h2>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># 1. generate the SBE classes</span>
+java -Dsbe.output.dir=gen -Dsbe.target.language=Java -jar sbe-all-1.42.1.jar trade-schema.xml
+<span class="c2">
+# 2. create the topics (one broker here; see the table below for production)</span>
+T="kafka-topics.sh --bootstrap-server localhost:9092 --create"
+$T --topic trades --partitions 3
+$T --topic trades.dlq
+$T --topic bridge-checkpoints --partitions 1 --config cleanup.policy=compact
+<span class="c2">
+# 3. compile and start, each program in its own terminal</span>
+export CP="aeron-all-1.54.4.jar:kafka-clients-4.4.0.jar:slf4j-api-1.7.36.jar:lz4-java-1.11.2.jar:."
+javac -cp $CP $(find gen -name '*.java') *.java
+java $AERON -cp $CP ArchiveNode
+java $AERON -cp $CP -Dlab.total=1000000 OrderService
+java $AERON -cp $CP KafkaBridge
+java $AERON -cp $CP Verifier 1000000        # after OrderService has printed DONE</code></pre></div>
+  <table class="ops grid"><thead><tr><th>Setting</th><th>In the lab</th><th>In production</th></tr></thead><tbody>
+    <tr><td>replication factor of the three topics</td><td>1</td><td>3</td></tr>
+    <tr><td><code>min.insync.replicas</code></td><td>1</td><td>2, together with <code>acks=all</code></td></tr>
+    <tr><td><code>transaction.state.log.replication.factor</code></td><td>1</td><td>3</td></tr>
+    <tr><td>segment length</td><td>4 MiB, so that purging happens in the test</td><td>128 MiB, the default</td></tr>
+  </tbody></table>
+</section>
+<section id="chaos">
+  <h2>8. The proof: kill everything</h2>
+  <p>The verifier reads Kafka like any other consumer. It counts missing and repeated ids, and checks the order per instrument:</p>
+  <details class="fold"><summary><span class="fname">Verifier.java</span> the verifier</summary><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> demo.sbe.MessageHeaderDecoder;
+<span class="k">import</span> demo.sbe.TradeExecutedDecoder;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+<span class="k">import</span> org.apache.kafka.clients.consumer.KafkaConsumer;
+<span class="k">import</span> org.apache.kafka.common.TopicPartition;
+<span class="k">import</span> org.apache.kafka.common.serialization.ByteArrayDeserializer;
+<span class="k">import</span> org.apache.kafka.common.serialization.StringDeserializer;
+<span class="k">import</span> java.time.Duration;
+<span class="k">import</span> java.util.HashMap;
+<span class="k">import</span> java.util.List;
+<span class="k">import</span> java.util.Map;
+
+<span class="c2">/** Reads the topic like any other service and checks: nothing lost, nothing twice, order kept per instrument. */</span>
+<span class="k">public</span> <span class="k">class</span> Verifier {
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    <span class="k">int</span> highest = Integer.parseInt(args[0]);
+    String isolation = args.length &gt; 1 ? args[1] : <span class="s2">"read_committed"</span>;
+    <span class="k">byte</span>[] seen = <span class="k">new</span> <span class="k">byte</span>[highest + 1];
+    Map&lt;Integer, Long&gt; lastOfInstrument = <span class="k">new</span> HashMap&lt;&gt;();
+    <span class="k">long</span> records = 0, duplicates = 0, outOfOrder = 0, deadLetters = 0;
+    MessageHeaderDecoder header = <span class="k">new</span> MessageHeaderDecoder();
+    TradeExecutedDecoder trade = <span class="k">new</span> TradeExecutedDecoder();
+
+    <span class="k">try</span> (KafkaConsumer&lt;String, <span class="k">byte</span>[]&gt; consumer = <span class="k">new</span> KafkaConsumer&lt;&gt;(Map.of(
+        <span class="s2">"bootstrap.servers"</span>, Lab.KAFKA, <span class="s2">"isolation.level"</span>, isolation, <span class="s2">"enable.auto.commit"</span>, <span class="s2">"false"</span>),
+        <span class="k">new</span> StringDeserializer(), <span class="k">new</span> ByteArrayDeserializer())) {
+      List&lt;TopicPartition&gt; partitions = java.util.stream.Stream.of(Lab.TRADES, Lab.DEAD_LETTERS)
+          .flatMap(t -&gt; consumer.partitionsFor(t).stream()).map(p -&gt; <span class="k">new</span> TopicPartition(p.topic(), p.partition())).toList();
+      consumer.assign(partitions);
+      consumer.seekToBeginning(partitions);
+      Map&lt;TopicPartition, Long&gt; end = consumer.endOffsets(partitions);
+      <span class="k">while</span> (partitions.stream().anyMatch(p -&gt; consumer.position(p) &lt; end.get(p))) {
+        <span class="k">for</span> (<span class="k">var</span> <span class="k">record</span> : consumer.poll(Duration.ofMillis(200))) {
+          <span class="k">if</span> (<span class="k">record</span>.topic().equals(Lab.DEAD_LETTERS)) { deadLetters++; <span class="k">continue</span>; }
+          trade.wrapAndApplyHeader(<span class="k">new</span> UnsafeBuffer(<span class="k">record</span>.value()), 0, header);
+          records++;
+          <span class="k">int</span> id = (<span class="k">int</span>) trade.eventId();
+          <span class="k">if</span> (seen[id]++ &gt; 0) duplicates++;
+          Long previous = lastOfInstrument.put(trade.instrumentId(), trade.eventId());
+          <span class="k">if</span> (previous != <span class="k">null</span> &amp;&amp; previous &gt;= trade.eventId()) outOfOrder++;
+        }
+      }
+    }
+    <span class="k">long</span> missing = 0;
+    <span class="k">for</span> (<span class="k">int</span> id = 1; id &lt;= highest; id++) <span class="k">if</span> (seen[id] == 0) missing++;
+    System.out.printf(<span class="s2">"%s: records %,d  missing %,d  duplicates %,d  out of order %,d  dead letters %,d%n"</span>,
+        isolation, records, missing, duplicates, outOfOrder, deadLetters);
+    System.exit(missing + duplicates + outOfOrder == 0 ? 0 : 1);
+  }
+}</code></pre></div></details>
+  <details class="fold"><summary><span class="fname">LabFaults.java</span> test only: sends something that is not SBE</summary><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.ExclusivePublication;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+
+<span class="c2">/** Test only: puts something undecodable on the stream. */</span>
+<span class="k">final</span> <span class="k">class</span> LabFaults {
+  <span class="k">static</span> <span class="k">final</span> <span class="k">boolean</span> POISON = Boolean.getBoolean(<span class="s2">"lab.poison"</span>);
+
+  <span class="k">static</span> <span class="k">void</span> sendPoison(ExclusivePublication publication) {
+    UnsafeBuffer junk = <span class="k">new</span> UnsafeBuffer(<span class="s2">"not an SBE message"</span>.getBytes());
+    <span class="k">while</span> (publication.offer(junk) &lt; 0) Thread.onSpinWait();
+  }
+
+  <span class="k">private</span> LabFaults() { }
+}</code></pre></div></details>
+  <details class="fold"><summary><span class="fname">chaos.sh</span> the script that kills the processes</summary><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2">#!/bin/bash</span>
+<span class="c2"># Kills every part of the system while events flow, then counts. Needs: CP, KAFKA_HOME, KAFKA_CONFIG, WORK</span>
+TOTAL=${TOTAL:-800000}
+J="java --add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED
+  -cp $CP -Dlab.archive.dir=$WORK/archive -Dlab.aeron.dir=/dev/shm/aeron-chaos -Dlab.segment=4194304
+  -Dlab.total=$TOTAL -Dlab.rate=20000 -Dlab.poison=true"
+say() { echo "$(date +%T) $*"; }
+supervise() { # name class : start it again until it exits with 0 (done), 2 or 3 (stop)
+  while true; do
+    $J $2 &gt;&gt; $WORK/$1.log 2&gt;&amp;1 &amp; echo $! &gt; $WORK/$1.pid
+    wait $!; code=$?
+    [[ $code == 0 || $code == 2 || $code == 3 || -e $WORK/stop ]] &amp;&amp; { echo "exit $code" &gt;&gt; $WORK/$1.log; return; }
+    sleep 1
+  done; }
+crash() { say "kill -9 $1"; kill -9 "$(cat $WORK/$1.pid)"; }
+
+mkdir -p $WORK
+supervise archive ArchiveNode &amp;  sleep 2
+supervise service OrderService &amp; supervise bridge KafkaBridge &amp;
+for pause in 5 4 6 4; do sleep $pause; crash bridge; done 2&gt;/dev/null
+sleep 3; crash service
+sleep 14; say "kill -9 the Kafka broker"; kill -9 "$(cat $WORK/kafka.pid)"
+sleep ${KAFKA_DOWN:-5}; say "start the Kafka broker"
+$KAFKA_HOME/bin/kafka-server-start.sh $KAFKA_CONFIG &gt;&gt; $WORK/kafka.log 2&gt;&amp;1 &amp; echo $! &gt; $WORK/kafka.pid
+sleep 8; crash archive
+sleep 16; say "start a second bridge while the first one is running"; supervise bridge2 KafkaBridge &amp;
+until grep -q DONE $WORK/service.log; do sleep 1; done; say "service done"
+sleep 4
+say "highest promised event: $(grep PROMISED $WORK/service.log | tail -1)"
+$J Verifier $TOTAL read_committed; $J Verifier $TOTAL read_uncommitted
+touch $WORK/stop; kill "$(cat $WORK/bridge2.pid)" "$(cat $WORK/archive.pid)" "$(cat $WORK/kafka.pid)"</code></pre></div></details>
+  <p>While one million trades flow at 20,000 per second, the script does this:</p>
+  <ol class="steps">
+    <li><code>kill -9</code> the bridge four times, at different moments.</li>
+    <li><code>kill -9</code> the order service. Its supervisor restarts it, and it extends the recording.</li>
+    <li><code>kill -9</code> the Kafka broker and leave it dead for 27 seconds, longer than the producer's timeouts of 20 seconds.</li>
+    <li><code>kill -9</code> the Media Driver with the Archive.</li>
+    <li>Start a second bridge while the first one is running. In a run where trades were still flowing, the first one stopped with <i>another bridge has taken over</i>.</li>
+    <li>In between, the service sends undecodable messages.</li>
+  </ol>
+  <p>Our last run:</p>
+  <pre class="out" tabindex="0">02:15:02 kill -9 bridge
+02:15:06 kill -9 bridge
+02:15:12 kill -9 bridge
+02:15:16 kill -9 bridge
+02:15:19 kill -9 service
+02:15:33 kill -9 the Kafka broker
+02:16:00 start the Kafka broker
+02:16:08 kill -9 archive
+02:16:24 start a second bridge while the first one is running
+02:16:24 service done
+02:16:28 highest promised event: PROMISED 1000000
+read_committed: records 1,000,000  missing 0  duplicates 0  out of order 0  dead letters 20
+read_uncommitted: records 1,001,056  missing 0  duplicates 1,056  out of order 200  dead letters 20</pre>
+  <p>The second line is the interesting one. It reads the same topic <b>without</b> <code>read_committed</code>. The extra records are the batches that were cut off by a crash and sent again. They really are in the log of Kafka. The transaction hides them, and nothing else does.</p>
+  <p>In this run the broker died while the bridge was committing. Its log shows <code>TimeoutException … while awaiting EndTxn(true)</code>: the bridge could not know whether the commit had worked. It then resumed from the checkpoint that Kafka gave it, and the count above is still exact.</p>
+  <p class="note note">The test found a bug in our first version. After a crash the Archive still holds the replay of the dead bridge for some seconds, and refuses to purge the segments that it uses: <i>invalid detach: replay in progress</i>. We had treated that as a failure of the stream, and the bridge restarted for nothing. Now purging is only housekeeping that is tried again later.</p>
+  <p class="note unsure">What we did not test: a power failure, a full disk, several Kafka brokers with a leader change, and the maximum throughput. The rate of 20,000 per second is what the script asks for, not a limit that we measured.</p>
+</section>
+<section id="failures">
+  <h2>9. What happens when…</h2>
+  <table class="ops grid"><thead><tr><th>Failure</th><th>What you see</th><th>Trades</th></tr></thead><tbody>
+    <tr><td>Bridge crashes</td><td>Kafka stands still until the restart; an open transaction is aborted</td><td>safe in the recording</td></tr>
+    <tr><td>Kafka is down</td><td>the bridge retries, the lag grows, trading goes on</td><td>safe as long as the disk has room</td></tr>
+    <tr><td>Order service crashes</td><td>the bridge prints <code>recording paused</code> and waits</td><td>everything written before the crash arrives</td></tr>
+    <tr><td>Driver or Archive crashes</td><td>both other processes stop and are restarted</td><td>everything after the last <code>awaitRecorded</code> was never promised</td></tr>
+    <tr><td>Two bridges by mistake</td><td>the older one is fenced and stops with code 3</td><td>no duplicates</td></tr>
+    <tr><td>Disk full</td><td>the recording stops, <code>awaitRecorded</code> throws</td><td>not confirmed, so not lost</td></tr>
+    <tr><td>Checkpoint older than the recording's start</td><td>exit code 2</td><td>somebody purged too much; restore the segments</td></tr>
+  </tbody></table>
+  <p class="note warn">An aborted or open transaction also delays the consumers. With <code>read_committed</code> they cannot read past an open transaction. If a bridge dies and is not restarted, they wait until Kafka aborts it after <code>transaction.timeout.ms</code>, 30 s here.</p>
+</section>
+<section id="monitor">
+  <h2>10. What to watch in production</h2>
+  <p>$$\text{lag} = \text{recording position} - \text{checkpoint position} $$</p>
+  <p>Both numbers are Aeron counters: <code>rec-pos</code> comes from the Archive, and the bridge publishes <code>bridge checkpoint: trades-bridge</code>. AeronStat shows them side by side.</p>
+  <ul class="tight">
+    <li><b>The lag grows without end:</b> the bridge or Kafka is too slow or down.</li>
+    <li><b>Time until the disk is full:</b> free bytes divided by the bytes recorded per second. This is how long Kafka may be down.</li>
+    <li><b>Any record in <code>trades.dlq</code>:</b> page somebody.</li>
+    <li><b>Restarts of the bridge per hour:</b> a supervisor hides crashes, so count them.</li>
+    <li><b>A daily check:</b> compare the highest <code>eventId</code> and the count per day on both sides.</li>
+  </ul>
+  <h3>Tuning</h3>
+  <table class="ops grid"><thead><tr><th>Change</th><th>Effect</th><th>Price</th></tr></thead><tbody>
+    <tr><td>larger <code>MAX_BATCH</code></td><td>fewer commits, more throughput</td><td>more work repeated after a crash</td></tr>
+    <tr><td>smaller <code>MAX_BATCH_AGE_NS</code></td><td>trades are visible sooner</td><td>more commits, more load on Kafka</td></tr>
+    <tr><td>more partitions</td><td>more parallel consumers</td><td>changes the key mapping: plan it before go-live</td></tr>
+    <tr><td>one bridge per stream</td><td>more total throughput</td><td>order only inside a stream, one <code>transactional.id</code> each</td></tr>
+  </tbody></table>
+  <p>Measure the delay with your own numbers: put a wall-clock timestamp into the event, and record the difference to the arrival time in a consumer on a host with a synchronised clock.</p>
+</section>
+<section id="mistakes">
+  <h2>11. Trade-offs and common mistakes</h2>
+  <ul class="tight">
+    <li><b>A simpler version may be enough.</b> If every consumer can ignore an <code>eventId</code> that it has already seen, send without a transaction and save the position afterwards. You get duplicates after a crash, never losses, and less delay.</li>
+    <li><b>A random <code>transactional.id</code> per start.</b> Then nothing is fenced, and the old transaction stays open until it times out.</li>
+    <li><b>Thinking that the idempotent producer is enough.</b> It removes duplicates caused by retries inside one producer. After a restart it knows nothing.</li>
+    <li><b>Sharing one bridge for many tenants or streams from the start.</b> One poison message or one slow topic then concerns everybody.</li>
+    <li><b>A record larger than Kafka accepts.</b> The transaction fails, the bridge retries, and fails again, for ever. Keep <code>max.request.size</code> and the topic's <code>max.message.bytes</code> above the largest event.</li>
+    <li><b>Deleting and recreating the archive directory.</b> The recording id starts at 0 again while the checkpoint points far ahead. The bridge stops with code 2, or worse, continues if the new recording has already become longer. Use a new bridge id and a new topic in that case.</li>
+  </ul>
+</section>
+<section id="limits">
+  <h2>12. The edges of the guarantee</h2>
+  <ul class="tight">
+    <li><b>Before the recording.</b> A request that the service has received but not yet recorded is lost in a crash. The client got no confirmation and must ask again, with the same request id.</li>
+    <li><b>After Kafka.</b> A consumer that sends an e-mail and then crashes will send it again. Store the last <code>eventId</code> together with your own result.</li>
+    <li><b>One disk.</b> If the host is lost, trades that Kafka does not have yet are lost too. Replicate the recording to a second Archive, or run the service in <a href="../aeron-cluster-failover/aeron-cluster-failover.html">Aeron Cluster</a>, whose log is already on several machines.</li>
+  </ul>
+  <h3>Checklist before go-live</h3>
+  <ol class="steps">
+    <li><code>fileSyncLevel</code> is 1 or 2, and the archive directory is on a real disk.</li>
+    <li>The service confirms nothing before <code>awaitRecorded</code>.</li>
+    <li>Every consumer uses <code>read_committed</code>.</li>
+    <li>Three replicas, <code>min.insync.replicas=2</code>, <code>acks=all</code>.</li>
+    <li>Alerts on lag, disk space, <code>trades.dlq</code>, and exit codes 2 and 3.</li>
+    <li>The chaos test has passed in staging, with your event size and your rate.</li>
+  </ol>
+</section>
+<section id="setup">
+  <h2>13. Versions and how to run</h2>
+  <p>Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2, SBE 1.42.1 and Apache Kafka 4.4.0. Names and defaults may differ in other versions. Source: <a href="https://github.com/aeron-io/aeron/tree/1.54.4">Aeron 1.54.4 on GitHub</a>, <a href="https://kafka.apache.org/documentation/">Apache Kafka documentation</a>.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># Gradle: implementation 'io.aeron:aeron-all:1.54.4'   (contains agrona, driver, archive, cluster and the samples)</span>
+<span class="c2">#         implementation 'org.apache.kafka:kafka-clients:4.4.0'</span>
+<span class="c2">#         SBE code generator, build time only: 'uk.co.real-logic:sbe-all:1.42.1'</span>
+AERON="--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED"
+javac -cp aeron-all-1.54.4.jar *.java
+java $AERON -cp aeron-all-1.54.4.jar:. ClassName</code></pre></div>
+</section>
+<nav class="series" aria-label="Series"><p class="prev"><a class="prev" href="../aeron-troubleshooting/aeron-troubleshooting.html">← 8. Troubleshooting Aeron</a></p><span></span></nav>
+<ul class="strings" hidden>
+  <li data-s="s0">read trades 4 to 6</li>
+  <li data-s="s1">send them to Kafka</li>
+  <li data-s="s2">save the position</li>
+  <li data-s="s3">send trades, not committed</li>
+  <li data-s="s4">send the checkpoint, not committed</li>
+  <li data-s="s5">commit</li>
+  <li data-s="lab">consumers see</li>
+  <li data-s="pos">saved position</li>
+  <li data-s="ok">Correct. The saved position after the crash was {0}, so the new bridge continued with trade {1}. Every trade arrived once.</li>
+  <li data-s="dup">Trades 4 to 6 arrived twice. They were in Kafka already, but the saved position was still 3, so the new bridge sent them again.</li>
+  <li data-s="lost">Trades 4 to 6 are lost. The saved position was already 6, so the new bridge continued with trade 7 and never sent them.</li>
+  <li data-s="ab">Correct. The first copy of trades 4 to 6 is in Kafka but aborted, so consumers never see it. The saved position is still 3, and the new bridge sends them again.</li>
+</ul>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.nextElementSibling.textContent;
+      function done() { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1200); }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
+      else { var t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+    });
+  });
+  var $ = function (id) { return document.getElementById(id); };
+  function say(key) {
+    var li = document.querySelector('.strings [data-s="' + key + '"]'), a = arguments;
+    return li ? li.textContent.replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }) : key;
+  }
+  function onLang(f) { new MutationObserver(f).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); f(); }
+  function num(x) { return Math.round(x).toLocaleString(document.documentElement.lang === 'vi' ? 'de-DE' : 'en-US'); }
+  var ST = [['s0', 's1', 's2'], ['s0', 's2', 's1'], ['s0', 's3', 's4', 's5']], st = 0, cr = 1;
+  function sim() {
+    var steps = ST[st], done = steps.slice(0, cr + 1), key, seq = [1, 2, 3], ghost = 0;
+    var sent = done.indexOf('s1') >= 0, saved = done.indexOf('s2') >= 0 || done.indexOf('s5') >= 0;
+    if (st === 2) { sent = saved; ghost = saved ? 0 : done.indexOf('s3') >= 0 ? 1 : 0; }
+    var pos = saved ? 6 : 3;
+    if (sent) seq.push(4, 5, 6);
+    for (var i = pos + 1; i <= 8; i++) seq.push(i);
+    key = sent && !saved ? 'dup' : !sent && saved ? 'lost' : ghost ? 'ab' : 'ok';
+    $('strat').querySelectorAll('button').forEach(function (b, i) { b.setAttribute('aria-pressed', String(i === st)); });
+    var box = $('steps'), foc = box.contains(document.activeElement);
+    box.innerHTML = steps.map(function (s, i) { return '<button type="button" class="btn" aria-pressed="' + (i === cr) + '" data-i="' + i + '">' + (i + 1) + '. ' + say(s) + '</button>'; }).join('');
+    if (foc) box.children[cr].focus();
+    var h = '', x = 170, seen = {}, step = 56;
+    if (ghost) [4, 5, 6].forEach(function (n, i) { var gx = 170 + (3 + i) * step; h += '<rect x="' + gx + '" y="82" width="48" height="34" rx="4" fill="none" stroke="#5a6580" stroke-dasharray="4 4"/><text x="' + (gx + 24) + '" y="104" text-anchor="middle" fill="#5a6580">' + n + '</text>'; });
+    var draw = key === 'lost' ? [1, 2, 3, -4, -5, -6, 7, 8] : seq;
+    draw.forEach(function (n) {
+      var bad = n < 0 || seen[n]; seen[n] = 1;
+      h += '<rect x="' + x + '" y="26" width="48" height="40" rx="4" fill="' + (n < 0 ? 'none' : bad ? '#bf4520' : '#2e5aa8') + '" fill-opacity="' + (bad ? .85 : .16) + '" stroke="' + (bad ? '#bf4520' : '#2e5aa8') + '"' + (n < 0 ? ' stroke-dasharray="4 4"' : '') + '/><text x="' + (x + 24) + '" y="51" text-anchor="middle" fill="' + (n < 0 ? '#bf4520' : bad ? '#fff' : '#2d3142') + '">' + (n < 0 ? '?' : n) + '</text>';
+      x += step;
+    });
+    $('sim').innerHTML = '<svg viewBox="0 0 880 128" role="img" aria-labelledby="xt xd"><title id="xt">What consumers see after the restart</title><desc id="xd">One box per trade. Red boxes are lost or repeated trades, dashed grey boxes are aborted copies.</desc><g font-family="Geist Mono,monospace" font-size="14" fill="#2d3142"><text x="0" y="51">' + say('lab') + '</text>' + (ghost ? '<text x="0" y="104" fill="#5a6580">aborted</text>' : '') + h + '</g></svg>';
+    $('slive').textContent = say(key, pos, pos + 1);
+  }
+  $('strat').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { st = +b.dataset.v; cr = 1; sim(); } });
+  $('steps').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { cr = +b.dataset.i; sim(); } });
+  onLang(sim);
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code', 'svg'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>

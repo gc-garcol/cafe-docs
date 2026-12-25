@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running the Aeron Media Driver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+.codebox{position:relative;margin:16px 0}.codebox pre{margin:0;max-height:620px;overflow:auto}
+.copy{position:absolute;top:8px;right:8px;z-index:1;min-width:36px;min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);font:500 15px var(--mono);cursor:pointer}
+.copy:hover{border-color:var(--ink);color:var(--ink)}
+pre code{font-size:inherit;background:none;padding:0}.s2{color:var(--link)}
+pre.out{background:var(--ink);color:var(--paper);border-color:var(--ink);max-height:520px}
+pre:focus-visible,.scroll:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fname{font:500 13px var(--mono);color:var(--accent);margin:22px 0 -8px}
+details.fold{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;margin:16px 0;padding:0 16px}
+details.fold summary{cursor:pointer;padding:12px 0;min-height:44px;font-size:15px}details.fold .fname{margin:0 8px 0 0}
+details.src{padding:0 16px 12px}details.src summary{cursor:pointer;font:500 12px var(--mono);color:var(--soft);padding:8px 0}details.src pre{margin:4px 0 0}
+.mm{padding:8px 16px 4px}.mm svg{background:none}
+.note{background:#fff;border-left:3px solid var(--link);border-radius:0 6px 6px 0;padding:12px 16px;max-width:72ch}.note.warn{border-left-color:var(--accent);background:var(--accent-tint)}
+.note.unsure{border-left-color:var(--soft);background:var(--paper-2)}
+table.grid td{min-width:120px}table.grid td:first-child{min-width:110px}table.ops.grid{max-width:min(900px,100%)}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series .next{text-align:right}
+.toc{padding-left:24px}.toc li{margin:5px 0}
+.fig svg{min-width:640px;max-width:900px}
+@media (max-width:700px){pre{font-size:12px;padding:14px}.codebox pre{padding-top:48px}}
+p code,li code,td code,summary code{overflow-wrap:anywhere}h1{overflow-wrap:break-word}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series p{margin:0;max-width:46%}.series .next{text-align:right}
+.katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:4px 0}
+.mm svg text[class*=essage]{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+section .card{margin-bottom:20px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Advanced Aeron · part 4 of 9 · Aeron 1.54.4</div>
+  <h1>Running the Aeron Media Driver</h1>
+  <p class="lede">Every Aeron byte passes through the Media Driver. Decide where it runs, how many threads it gets, and what they do when there is no work.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=media%20driver">#media driver</a><a href="../../../../index.html#tag=threading%20mode">#threading mode</a><a href="../../../../index.html#tag=idle%20strategy">#idle strategy</a></nav>
+</header>
+
+<section>
+  <h2>A real problem</h2>
+  <p>A team starts the driver inside its order service, as in every tutorial. After a full GC of one second, three other services on the host report that their streams stalled. They all used that driver. On a second host, somebody copied a "low latency" configuration onto a 4-core virtual machine, and everything became slower.</p>
+</section>
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#what">Three agents and a directory</a></li>
+    <li><a href="#where">Embedded or standalone</a></li>
+    <li><a href="#modes">Threading modes</a></li>
+    <li><a href="#idle">Idle strategies: what a thread does with no work</a></li>
+    <li><a href="#code">Code: compare on your own machine</a></li>
+    <li><a href="#tradeoffs">Trade-offs and common mistakes</a></li>
+    <li><a href="#measure">How to check</a></li>
+    <li><a href="#setup">Versions and how to run</a></li>
+  </ol>
+</section>
+<section id="what">
+  <h2>1. Three agents and a directory</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Inside the driver</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-media-driver-parts" class="mermaid mermaid-flowchart" viewBox="0 0 1607 169" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="media-driver-parts-t media-driver-parts-d" style="width:1607px;max-width:100%;min-width:1286px;--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px);--_mb:var(--mermaid-mainBkg,var(--_p));--_p:var(--mermaid-primaryColor,#ffffff);--_nb:var(--mermaid-nodeBorder,var(--_pb));--_pb:var(--mermaid-primaryBorderColor,#4a4a48);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.193662)*1e9,1) 0 0 / 1) srgb calc(0.956863 + -0.843137*r) calc(0.956863 + -0.843137*r) calc(0.956863 + -0.85098*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#4a4a48);--_ah:var(--mermaid-arrowheadColor,var(--_l));--_feb:var(--mermaid-flowchartEdgeLabelBackground,var(--_el));--_el:var(--mermaid-edgeLabelBackground,#ffffff);--_fel:var(--mermaid-flowchartEdgeLabelColor,color(from color(from var(--_feb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.229858)*1e9,1) 0 / 1) srgb calc(1 + -1*r + 0.113725*g) calc(1 + -1*r + 0.113725*g) calc(1 + -1*r + 0.105882*g)))"><title id="media-driver-parts-t">Inside the driver</title><desc id="media-driver-parts-d">Services talk to the conductor through the cnc file and read or write log buffers in shared memory. The sender sends data packets, the receiver receives them. The conductor creates and removes streams.</desc><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_S1_C_0" data-ast="e:S1&gt;C"><path d="M195,101.5L198.75,101.5C204.38,101.5 204.38,58.5 210,58.5L437.48,58.5" fill="none"/><path class="marker" d="M188,101.5L196,97.5L196,105.5Z" fill="var(--_ah)" stroke="none"/><path class="marker" d="M444.48,58.5L436.48,62.5L436.48,54.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_S2_C_0" data-ast="e:S2&gt;C"><path d="M1411.51,51L1405.51,51C1390.01,51 1390.01,8 1374.51,8L695.63,8C680.13,8 680.13,42.5 664.63,42.5L658.63,42.5" fill="none"/><path class="marker" d="M1418.51,51L1410.51,55L1410.51,47Z" fill="var(--_ah)" stroke="none"/><path class="marker" d="M651.63,42.5L659.63,38.5L659.63,46.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_S1_L_0" data-ast="e:S1&gt;L"><path d="M188,117.5C316.24,117.5 316.24,160.51 444.48,160.51L1192.64,160.51C1208.14,160.51 1208.14,126.01 1223.64,126.01L1229.64,126.01" fill="none"/><path class="marker" d="M1236.64,126.01L1228.64,130.01L1228.64,122.01Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_L_S2_0" data-ast="e:L&gt;S2"><path d="M1374.51,110.01C1390.01,110.01 1390.01,67 1405.51,67L1411.51,67" fill="none"/><path class="marker" d="M1418.51,67L1410.51,71L1410.51,63Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_L_SE_0" data-ast="e:L&gt;SE"><path d="M1236.64,94.01C1214.64,94.01 1214.64,32.75 1192.64,32.75L919.63,32.75C904.13,32.75 904.13,50.5 888.63,50.5L882.63,50.5" fill="none"/><path class="marker" d="M875.63,50.5L883.63,46.5L883.63,54.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_SE_N_0" data-ast="e:SE&gt;N"><path d="M875.63,66.5C891.13,66.5 891.13,84.25 906.63,84.25L912.63,84.25" fill="none"/><path class="marker" d="M919.63,84.25L911.63,88.25L911.63,80.25Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_N_RE_0" data-ast="e:N&gt;RE"><path d="M968.64,84.25C984.14,84.25 984.14,102.01 999.64,102.01L1005.64,102.01" fill="none"/><path class="marker" d="M1012.64,102.01L1004.64,106.01L1004.64,98.01Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_RE_L_0" data-ast="e:RE&gt;L"><path d="M1192.64,110.01L1229.64,110.01" fill="none"/><path class="marker" d="M1236.64,110.01L1228.64,114.01L1228.64,106.01Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_C_SE_0" data-ast="e:C&gt;SE"><path d="M651.63,58.5L688.63,58.5" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M695.63,58.5L687.63,62.5L687.63,54.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-dotted" data-id="L_C_RE_0" data-ast="e:C&gt;RE"><path d="M651.63,74.5C673.63,74.5 673.63,135.76 695.63,135.76L968.64,135.76C984.14,135.76 984.14,118.01 999.64,118.01L1005.64,118.01" stroke-dasharray="2" stroke-linecap="butt" fill="none"/><path class="marker" d="M1012.64,118.01L1004.64,122.01L1004.64,114.01Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"><g class="edgeLabel" data-id="L_S1_C_0"><rect x="210" y="46" width="212.48" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="316.24" y="64" text-anchor="middle">cnc.dat: commands, counters</text></g></g><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="S1" data-ast="n:S1" transform="translate(98,109.5)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Service A</text></g><g class="node default" data-id="C" data-ast="n:C" transform="translate(548.05,58.5)"><rect x="-103.58" y="-32" width="207.15" height="64" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">Conductor</tspan><tspan x="0" y="14">create, clean, time out</tspan></text></g><g class="node default" data-id="S2" data-ast="n:S2" transform="translate(1508.51,59)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Service B</text></g><g class="node default" data-id="L" data-ast="n:L" transform="translate(1305.58,110.01)"><path d="M-68.93,-29.42A68.93,9.85 0 0,1 68.93,-29.42L68.93,29.42A68.93,9.85 0 0,1 -68.93,29.42Z" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><path d="M-68.93,-29.42A68.93,9.85 0 0,0 68.93,-29.42" stroke="var(--_nb)" stroke-width="var(--_sw)" fill="none"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="1.92">log buffers</tspan><tspan x="0" y="18.92">/dev/shm/aeron-...</tspan></text></g><g class="node default" data-id="SE" data-ast="n:SE" transform="translate(785.63,58.5)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Sender</text></g><g class="node default" data-id="N" data-ast="n:N" transform="translate(944.14,84.25)"><circle r="24.51" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">UDP</text></g><g class="node default" data-id="RE" data-ast="n:RE" transform="translate(1102.64,110.01)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">Receiver</text></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">flowchart LR
+  S1[Service A] &lt;-- "cnc.dat: commands, counters" --&gt; C[Conductor&lt;br/&gt;create, clean, time out]
+  S2[Service B] &lt;--&gt; C
+  S1 --&gt; L[(log buffers&lt;br/&gt;/dev/shm/aeron-...)]
+  L --&gt; S2
+  L --&gt; SE[Sender] --&gt; N((UDP))
+  N --&gt; RE[Receiver] --&gt; L
+  C -.-&gt; SE
+  C -.-&gt; RE</pre></details>
+  </figure>
+  <ul class="tight">
+    <li><b>Conductor</b>: control work. It adds and removes streams, moves the limits of publications, and finds dead clients.</li>
+    <li><b>Sender</b> and <b>Receiver</b>: the only two that touch UDP sockets.</li>
+    <li>The services and the driver meet only in the Aeron directory. For <code>aeron:ipc</code> your data does not pass through a driver thread, but the conductor must still move the publication limit. A driver that stands still therefore stops IPC as well.</li>
+  </ul>
+</section>
+<section id="where">
+  <h2>2. Embedded or standalone</h2>
+  <table class="ops grid"><thead><tr><th></th><th>Embedded</th><th>Standalone</th></tr></thead><tbody>
+    <tr><td>Where</td><td>in the JVM of your service</td><td>its own process</td></tr>
+    <tr><td>A long GC pause of the service</td><td>stops the driver for everybody</td><td>the driver goes on</td></tr>
+    <tr><td>Restart of the service</td><td>all streams end</td><td>other services notice nothing</td></tr>
+    <tr><td>Deployment</td><td>nothing extra</td><td>one more process to start, watch and upgrade</td></tr>
+    <tr><td>Good for</td><td>tests, tools, a single service per host</td><td>production</td></tr>
+  </tbody></table>
+  <p>A standalone driver can also be the C Media Driver, which has no garbage collector at all. It ships with the Aeron source under <code>aeron-driver/src/main/c</code>. We did not run it for this article.</p>
+  <div class="fname" data-no-i18n>StandaloneDriver.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> io.aeron.driver.ThreadingMode;
+<span class="k">import</span> org.agrona.concurrent.BackoffIdleStrategy;
+<span class="k">import</span> org.agrona.concurrent.BusySpinIdleStrategy;
+<span class="k">import</span> org.agrona.concurrent.ShutdownSignalBarrier;
+
+<span class="c2">/** A Media Driver in its own process. Services connect to it through the same directory. */</span>
+<span class="k">public</span> <span class="k">class</span> StandaloneDriver {
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    <span class="k">try</span> (ShutdownSignalBarrier barrier = <span class="k">new</span> ShutdownSignalBarrier();
+         MediaDriver driver = MediaDriver.launch(<span class="k">new</span> MediaDriver.Context()
+             .aeronDirectoryName(<span class="s2">"/dev/shm/aeron-prod"</span>)
+             .dirDeleteOnStart(<span class="k">true</span>)
+             .threadingMode(ThreadingMode.DEDICATED)
+             .conductorIdleStrategy(<span class="k">new</span> BackoffIdleStrategy())   <span class="c2">// control work, may sleep</span>
+             .senderIdleStrategy(<span class="k">new</span> BusySpinIdleStrategy())     <span class="c2">// hot, needs its own core</span>
+             .receiverIdleStrategy(<span class="k">new</span> BusySpinIdleStrategy())   <span class="c2">// hot, needs its own core</span>
+             .terminationHook(barrier::signalAll))) {
+      System.out.println(<span class="s2">"driver running in "</span> + driver.aeronDirectoryName());
+      barrier.await();
+    }
+  }
+}</code></pre></div>
+  <p>Your service then connects with <code>new Aeron.Context().aeronDirectoryName("/dev/shm/aeron-prod")</code>. Start the driver before the services, and run only one per directory.</p>
+  <p class="note warn">The client checks the driver's heartbeat. If the driver stays silent for 10 s, the default error handler of the client <b>ends your JVM</b>. In our tests the process stopped with exit code 255. Set your own <code>errorHandler</code> if you need a clean shutdown, and let a supervisor restart the service.</p>
+</section>
+<section id="modes">
+  <h2>3. Threading modes</h2>
+  <table class="ops grid"><thead><tr><th>Mode</th><th>Threads</th><th>Use it when</th></tr></thead><tbody>
+    <tr><td><code>DEDICATED</code> (default)</td><td>3: conductor, sender, receiver</td><td>you have three spare cores</td></tr>
+    <tr><td><code>SHARED_NETWORK</code></td><td>2: conductor, and sender with receiver</td><td>two spare cores, or little traffic in one direction</td></tr>
+    <tr><td><code>SHARED</code></td><td>1 for everything</td><td>tests, small hosts, IPC-only services</td></tr>
+    <tr><td><code>INVOKER</code></td><td>0: you call <code>driver.sharedAgentInvoker().invoke()</code></td><td>your own event loop drives everything</td></tr>
+  </tbody></table>
+  <p>More threads help only if each has a core. Four busy threads on two cores take turns, and a turn of the scheduler lasts far longer than the work itself.</p>
+</section>
+<section id="idle">
+  <h2>4. Idle strategies: what a thread does with no work</h2>
+  <table class="ops grid"><thead><tr><th>Class</th><th>No work means</th><th>CPU when idle</th><th>Reacts</th></tr></thead><tbody>
+    <tr><td><code>NoOpIdleStrategy</code></td><td>loop again</td><td>100%</td><td>fastest</td></tr>
+    <tr><td><code>BusySpinIdleStrategy</code></td><td><code>Thread.onSpinWait()</code></td><td>100%</td><td>fastest, kinder to a hyper-thread neighbour</td></tr>
+    <tr><td><code>YieldingIdleStrategy</code></td><td><code>Thread.yield()</code></td><td>100% unless others want it</td><td>fast</td></tr>
+    <tr><td><code>BackoffIdleStrategy</code> (default)</td><td>spins 10×, yields 20×, then parks from 1 µs up to 1 ms</td><td>low</td><td>up to a millisecond late, or more</td></tr>
+    <tr><td><code>SleepingMillisIdleStrategy</code></td><td>sleeps</td><td>almost none</td><td>milliseconds</td></tr>
+  </tbody></table>
+  <p>The same classes serve your own polling loop. Pass the amount of work, so that the strategy resets itself:</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">while</span> (running) {
+  idle.idle(subscription.poll(handler, 10));   <span class="c2">// work &gt; 0 resets the strategy, 0 makes it wait</span>
+}</code></pre></div>
+  <p class="note note">An idle strategy object has state. Give each thread its own and never share one between the sender and the receiver.</p>
+</section>
+<section id="code">
+  <h2>5. Code: compare on your own machine</h2>
+  <div class="fname" data-no-i18n>PingPongLab.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.Aeron;
+<span class="k">import</span> io.aeron.ExclusivePublication;
+<span class="k">import</span> io.aeron.Subscription;
+<span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> io.aeron.driver.ThreadingMode;
+<span class="k">import</span> org.agrona.concurrent.BackoffIdleStrategy;
+<span class="k">import</span> org.agrona.concurrent.BusySpinIdleStrategy;
+<span class="k">import</span> org.agrona.concurrent.IdleStrategy;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+<span class="k">import</span> org.agrona.concurrent.YieldingIdleStrategy;
+<span class="k">import</span> java.util.Arrays;
+<span class="k">import</span> java.util.function.Supplier;
+
+<span class="c2">/** Round trip time for one threading mode and one idle strategy. Run it on your own machine. */</span>
+<span class="k">public</span> <span class="k">class</span> PingPongLab {
+  <span class="k">static</span> <span class="k">final</span> String PING = <span class="s2">"aeron:udp?endpoint=localhost:24325"</span>, PONG = <span class="s2">"aeron:udp?endpoint=localhost:24326"</span>;
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) <span class="k">throws</span> Exception {
+    ThreadingMode mode = ThreadingMode.valueOf(args.length &gt; 0 ? args[0] : <span class="s2">"DEDICATED"</span>);
+    String idleName = args.length &gt; 1 ? args[1] : <span class="s2">"backoff"</span>;
+    <span class="k">int</span> warmupSeconds = 3, seconds = 6;
+    Supplier&lt;IdleStrategy&gt; idle = () -&gt; <span class="k">switch</span> (idleName) {
+      <span class="k">case</span> <span class="s2">"spin"</span> -&gt; <span class="k">new</span> BusySpinIdleStrategy();
+      <span class="k">case</span> <span class="s2">"yield"</span> -&gt; <span class="k">new</span> YieldingIdleStrategy();
+      <span class="k">default</span> -&gt; <span class="k">new</span> BackoffIdleStrategy();
+    };
+    MediaDriver.Context ctx = <span class="k">new</span> MediaDriver.Context()
+        .aeronDirectoryName(<span class="s2">"/dev/shm/aeron-ping-lab"</span>).dirDeleteOnStart(<span class="k">true</span>).dirDeleteOnShutdown(<span class="k">true</span>)
+        .threadingMode(mode)
+        .conductorIdleStrategy(<span class="k">new</span> BackoffIdleStrategy())
+        .senderIdleStrategy(idle.get()).receiverIdleStrategy(idle.get())
+        .sharedNetworkIdleStrategy(idle.get()).sharedIdleStrategy(idle.get());
+
+    <span class="k">try</span> (MediaDriver driver = MediaDriver.launch(ctx);
+         Aeron aeron = Aeron.connect(<span class="k">new</span> Aeron.Context().aeronDirectoryName(ctx.aeronDirectoryName()));
+         Subscription pingSub = aeron.addSubscription(PING, 1);
+         Subscription pongSub = aeron.addSubscription(PONG, 1);
+         ExclusivePublication ping = aeron.addExclusivePublication(PING, 1);
+         ExclusivePublication pong = aeron.addExclusivePublication(PONG, 1)) {
+      <span class="k">while</span> (!ping.isConnected() || !pong.isConnected()) Thread.yield();
+
+      System.out.println(<span class="s2">"driver threads: "</span> + Thread.getAllStackTraces().keySet().stream()
+          .map(Thread::getName).filter(n -&gt; n.matches(<span class="s2">".*(conductor|sender|receiver|aeron-md|driver).*"</span>)).sorted().toList());
+
+      Thread echo = <span class="k">new</span> Thread(() -&gt; {
+        IdleStrategy echoIdle = idle.get();
+        <span class="k">while</span> (!Thread.currentThread().isInterrupted()) {
+          echoIdle.idle(pingSub.poll((b, o, l, h) -&gt; { <span class="k">while</span> (pong.offer(b, o, l) &lt; 0) Thread.onSpinWait(); }, 1));
+        }
+      }, <span class="s2">"echo"</span>);
+      echo.start();
+
+      <span class="k">long</span>[] rtt = <span class="k">new</span> <span class="k">long</span>[2_000_000];
+      UnsafeBuffer msg = <span class="k">new</span> UnsafeBuffer(<span class="k">new</span> <span class="k">byte</span>[32]);
+      IdleStrategy pollIdle = idle.get();
+      <span class="k">long</span> start = System.nanoTime(), measureFrom = start + warmupSeconds * 1_000_000_000L;
+      <span class="k">long</span> end = measureFrom + seconds * 1_000_000_000L;
+      <span class="k">int</span> count = 0;
+      <span class="k">while</span> (System.nanoTime() &lt; end &amp;&amp; count &lt; rtt.length) {
+        msg.putLong(0, System.nanoTime());
+        <span class="k">while</span> (ping.offer(msg) &lt; 0) Thread.onSpinWait();
+        <span class="k">final</span> <span class="k">int</span> slot = count;
+        <span class="k">while</span> (pongSub.poll((b, o, l, h) -&gt; rtt[slot] = System.nanoTime() - b.getLong(o), 1) == 0) pollIdle.idle();
+        <span class="k">if</span> (System.nanoTime() &gt; measureFrom) count++;
+      }
+      echo.interrupt();
+      echo.join();
+      Arrays.sort(rtt, 0, count);
+      System.out.printf(<span class="s2">"%s / %s  %,d samples  RTT us: p50 %.1f  p99 %.1f  p99.9 %.1f  max %.1f%n"</span>, mode, idleName, count,
+          rtt[count / 2] / 1e3, rtt[(<span class="k">int</span>) (count * .99)] / 1e3, rtt[(<span class="k">int</span>) (count * .999)] / 1e3, rtt[count - 1] / 1e3);
+    }
+  }
+}</code></pre></div>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>java $AERON -cp aeron-all-1.54.4.jar:. PingPongLab DEDICATED spin
+java $AERON -cp aeron-all-1.54.4.jar:. PingPongLab DEDICATED backoff
+java $AERON -cp aeron-all-1.54.4.jar:. PingPongLab SHARED yield</code></pre></div>
+  <p>We leave out our numbers on purpose. Our 4-core container also ran other programs, so they would tell you nothing about your server.</p>
+  <p>Read the result like this:</p>
+  <ul class="tight">
+    <li>Spin beats backoff at p50 but loses at p99.9: you have more busy threads than free cores.</li>
+    <li><code>DEDICATED</code> and <code>SHARED</code> are equal: the driver is not your bottleneck. Take the cheaper one.</li>
+    <li>This lab sends the next ping only after the pong. It measures an unloaded system. Test with your real rate before you decide.</li>
+  </ul>
+</section>
+<section id="tradeoffs">
+  <h2>6. Trade-offs and common mistakes</h2>
+  <ul class="tight">
+    <li><b>Busy spinning on a small or shared machine.</b> With a CPU limit in Kubernetes the kernel throttles the container, and the pauses are longer than any parking.</li>
+    <li><b><code>dirDeleteOnStart(true)</code> with the wrong directory.</b> It removes the directory of a driver that is still in use by others. Give every environment its own path.</li>
+    <li><b>Driver and client of different versions.</b> Upgrade them together and check <code>Aeron software</code> in AeronStat.</li>
+    <li><b>Forgetting the client conductor.</b> Each <code>Aeron</code> instance has its own thread too. It may sleep, so do not give it a spinning strategy.</li>
+    <li><b>Containers with separate <code>/dev/shm</code>.</b> Two containers share a driver only if they mount the same directory.</li>
+  </ul>
+</section>
+<section id="measure">
+  <h2>7. How to check</h2>
+  <ol class="steps">
+    <li><code>Conductor work cycle exceeded threshold count</code> in AeronStat, and the same for Sender and Receiver, count the cycles longer than 100 ms. A healthy driver stays at 0.</li>
+    <li><code>Conductor max cycle time doing its work in ns</code> shows the worst case so far.</li>
+    <li><code>top -H -p &lt;driver pid&gt;</code> shows the threads. In our <code>DEDICATED</code> run they were called <code>driver-conductor</code>, <code>sender</code> and <code>receiver</code>.</li>
+    <li><code>cat /sys/fs/cgroup/cpu.stat</code> inside a container: a growing <code>nr_throttled</code> means that the CPU limit is stopping you.</li>
+  </ol>
+</section>
+<section id="setup">
+  <h2>8. Versions and how to run</h2>
+  <p>Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href="https://github.com/aeron-io/aeron/tree/1.54.4">Aeron 1.54.4 on GitHub</a>.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># Gradle: implementation 'io.aeron:aeron-all:1.54.4'   (contains agrona, driver, archive, cluster and the samples)</span>
+AERON="--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED"
+javac -cp aeron-all-1.54.4.jar *.java
+java $AERON -cp aeron-all-1.54.4.jar:. ClassName</code></pre></div>
+</section>
+<nav class="series" aria-label="Series"><p class="prev"><a class="prev" href="../aeron-back-pressure/aeron-back-pressure.html">← 3. Aeron Back Pressure</a></p><p class="next"><a class="next" href="../aeron-tuning/aeron-tuning.html">5. Tuning Aeron →</a></p></nav>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.nextElementSibling.textContent;
+      function done() { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1200); }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
+      else { var t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+    });
+  });
+  var $ = function (id) { return document.getElementById(id); };
+  function say(key) {
+    var li = document.querySelector('.strings [data-s="' + key + '"]'), a = arguments;
+    return li ? li.textContent.replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }) : key;
+  }
+  function onLang(f) { new MutationObserver(f).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); f(); }
+  function num(x) { return Math.round(x).toLocaleString(document.documentElement.lang === 'vi' ? 'de-DE' : 'en-US'); }
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code', 'svg'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>

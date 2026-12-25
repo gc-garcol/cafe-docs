@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aeron Back Pressure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+.codebox{position:relative;margin:16px 0}.codebox pre{margin:0;max-height:620px;overflow:auto}
+.copy{position:absolute;top:8px;right:8px;z-index:1;min-width:36px;min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--muted);font:500 15px var(--mono);cursor:pointer}
+.copy:hover{border-color:var(--ink);color:var(--ink)}
+pre code{font-size:inherit;background:none;padding:0}.s2{color:var(--link)}
+pre.out{background:var(--ink);color:var(--paper);border-color:var(--ink);max-height:520px}
+pre:focus-visible,.scroll:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fname{font:500 13px var(--mono);color:var(--accent);margin:22px 0 -8px}
+details.fold{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;margin:16px 0;padding:0 16px}
+details.fold summary{cursor:pointer;padding:12px 0;min-height:44px;font-size:15px}details.fold .fname{margin:0 8px 0 0}
+details.src{padding:0 16px 12px}details.src summary{cursor:pointer;font:500 12px var(--mono);color:var(--soft);padding:8px 0}details.src pre{margin:4px 0 0}
+.mm{padding:8px 16px 4px}.mm svg{background:none}
+.note{background:#fff;border-left:3px solid var(--link);border-radius:0 6px 6px 0;padding:12px 16px;max-width:72ch}.note.warn{border-left-color:var(--accent);background:var(--accent-tint)}
+.note.unsure{border-left-color:var(--soft);background:var(--paper-2)}
+table.grid td{min-width:120px}table.grid td:first-child{min-width:110px}table.ops.grid{max-width:min(900px,100%)}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series .next{text-align:right}
+.toc{padding-left:24px}.toc li{margin:5px 0}
+.fig svg{min-width:640px;max-width:900px}
+@media (max-width:700px){pre{font-size:12px;padding:14px}.codebox pre{padding-top:48px}}
+p code,li code,td code,summary code{overflow-wrap:anywhere}h1{overflow-wrap:break-word}
+.series{display:flex;justify-content:space-between;gap:16px;margin-top:64px;padding-top:20px;border-top:1px solid var(--rule-solid);font-size:15px}.series p{margin:0;max-width:46%}.series .next{text-align:right}
+.katex-display{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:4px 0}
+.mm svg text[class*=essage]{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+section .card{margin-bottom:20px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Advanced Aeron · part 3 of 9 · Aeron 1.54.4</div>
+  <h1>Aeron Back Pressure</h1>
+  <p class="lede">A negative number from offer is a message that was not sent. Learn what each one means, and choose what to do before production chooses for you.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=back%20pressure">#back pressure</a><a href="../../../../index.html#tag=flow%20control">#flow control</a><a href="../../../../index.html#tag=offer">#offer</a></nav>
+</header>
+
+<section>
+  <h2>A real problem</h2>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code>publication.offer(buffer, 0, length);   <span class="c2">// compiles, passes every test, loses messages in production</span></code></pre></div>
+  <p>On a quiet test machine this line always works. In production a consumer pauses for a garbage collection, <code>offer</code> returns <code>-2</code> for 80 ms, and nobody looks at the result. The orders of those 80 ms are gone, without an exception and without a log line.</p>
+  <p class="callout">Aeron never drops your message in silence. It tells you once, in the return value.</p>
+</section>
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#codes">What each result means</a></li>
+    <li><a href="#mechanism">Where the limit comes from</a></li>
+    <li><a href="#code">Code: produce every code on purpose</a></li>
+    <li><a href="#policies">What to do after the deadline</a></li>
+    <li><a href="#tradeoffs">Trade-offs and common mistakes</a></li>
+    <li><a href="#measure">How to measure</a></li>
+    <li><a href="#setup">Versions and how to run</a></li>
+  </ol>
+</section>
+<section id="codes">
+  <h2>1. What each result means</h2>
+  <table class="ops grid"><thead><tr><th>Result</th><th>Name</th><th>What happened</th><th>What to do</th></tr></thead><tbody>
+    <tr><td><code>&gt; 0</code></td><td>position</td><td>in the log buffer. <b>Not</b> proof that anybody received it</td><td>go on</td></tr>
+    <tr><td><code>-1</code></td><td><code>NOT_CONNECTED</code></td><td>no subscriber right now</td><td>wait with a deadline, then decide</td></tr>
+    <tr><td><code>-2</code></td><td><code>BACK_PRESSURED</code></td><td>the slowest subscriber is too far behind</td><td>retry with an idle strategy and a deadline</td></tr>
+    <tr><td><code>-3</code></td><td><code>ADMIN_ACTION</code></td><td>the term just rotated</td><td>retry at once</td></tr>
+    <tr><td><code>-4</code></td><td><code>CLOSED</code></td><td>the publication or the client is closed</td><td>never retry: a bug or a shutdown</td></tr>
+    <tr><td><code>-5</code></td><td><code>MAX_POSITION_EXCEEDED</code></td><td>the stream has used all of its 2³¹ terms</td><td>open a new publication</td></tr>
+  </tbody></table>
+  <p>Two more problems are exceptions and not codes: a message above <code>maxMessageLength()</code> in <code>offer</code>, and one above <code>maxPayloadLength()</code> in <code>tryClaim</code>. Both throw <code>IllegalArgumentException</code>.</p>
+</section>
+<section id="mechanism">
+  <h2>2. Where the limit comes from</h2>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">What offer checks</span></div>
+    <div class="scroll mm" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" id="m-back-pressure-decide" class="mermaid mermaid-flowchart" viewBox="0 0 1086 1132" data-mermaid-version="13.0.0" font-family="var(--_ff)" font-size="var(--_fs)" role="img" aria-labelledby="back-pressure-decide-t back-pressure-decide-d" style="width:1086px;max-width:100%;min-width:869px;--_ff:var(--mermaid-fontFamily,Geist, system-ui, sans-serif);--_fs:var(--mermaid-fontSize,14px);--_mb:var(--mermaid-mainBkg,var(--_p));--_p:var(--mermaid-primaryColor,#ffffff);--_nb:var(--mermaid-nodeBorder,var(--_pb));--_pb:var(--mermaid-primaryBorderColor,#4a4a48);--_nt:var(--mermaid-nodeTextColor,color(from color(from var(--_mb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.193662)*1e9,1) 0 0 / 1) srgb calc(0.956863 + -0.843137*r) calc(0.956863 + -0.843137*r) calc(0.956863 + -0.85098*r)));--_sw:var(--mermaid-strokeWidth,1px);--_l:var(--mermaid-lineColor,#4a4a48);--_ah:var(--mermaid-arrowheadColor,var(--_l));--_feb:var(--mermaid-flowchartEdgeLabelBackground,var(--_el));--_el:var(--mermaid-edgeLabelBackground,#ffffff);--_fel:var(--mermaid-flowchartEdgeLabelColor,color(from color(from var(--_feb) srgb-linear clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.175)*1e9,1) clamp(0,((0.2126*r + 0.7152*g + 0.0722*b) - 0.229858)*1e9,1) 0 / 1) srgb calc(1 + -1*r + 0.113725*g) calc(1 + -1*r + 0.113725*g) calc(1 + -1*r + 0.105882*g)))"><title id="back-pressure-decide-t">What offer checks</title><desc id="back-pressure-decide-d">Decision flow. If the publication is closed the result is CLOSED. If the position is below the publisher limit, the message is written, or ADMIN_ACTION is returned when the term is full. Otherwise it returns MAX_POSITION_EXCEEDED, BACK_PRESSURED or NOT_CONNECTED.</desc><g class="edgePaths" fill="none" stroke="var(--_l)" stroke-width="var(--_sw)" stroke-linecap="round"><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_A_B_0" data-ast="e:A&gt;B"><path d="M380.21,55L380.21,92" fill="none"/><path class="marker" d="M380.21,99L376.21,91L384.21,91Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_C_0" data-ast="e:B&gt;C"><path d="M370.11,255.9C370.11,270.2 272.21,270.2 272.21,284.5L272.21,396.5" fill="none"/><path class="marker" d="M272.21,403.5L268.21,395.5L276.21,395.5Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_B_D_0" data-ast="e:B&gt;D"><path d="M390.31,255.9C390.31,270.2 488.21,270.2 488.21,284.5L488.21,328" fill="none"/><path class="marker" d="M488.21,335L484.21,327L492.21,327Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_D_E_0" data-ast="e:D&gt;E"><path d="M473.01,503.8C473.01,520.65 234.07,520.65 234.07,537.5L234.07,581" fill="none"/><path class="marker" d="M234.07,588L230.07,580L238.07,580Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E_F_0" data-ast="e:E&gt;F"><path d="M218.87,756.8C218.87,773.65 116.48,773.65 116.48,790.5L116.48,894" fill="none"/><path class="marker" d="M116.48,901L112.48,893L120.48,893Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_E_G_0" data-ast="e:E&gt;G"><path d="M249.27,756.8C249.27,773.65 351.67,773.65 351.67,790.5L351.67,894" fill="none"/><path class="marker" d="M351.67,901L347.67,893L355.67,893Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_D_H_0" data-ast="e:D&gt;H"><path d="M503.41,503.8C503.41,520.65 735.17,520.65 735.17,537.5L735.17,581" fill="none"/><path class="marker" d="M735.17,588L731.17,580L739.17,580Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_H_I_0" data-ast="e:H&gt;I"><path d="M719.97,756.8C719.97,773.65 610.41,773.65 610.41,790.5L610.41,894" fill="none"/><path class="marker" d="M610.41,901L606.41,893L614.41,893Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_H_J_0" data-ast="e:H&gt;J"><path d="M750.37,756.8C750.37,773.65 859.94,773.65 859.94,790.5L859.94,834" fill="none"/><path class="marker" d="M859.94,841L855.94,833L863.94,833Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_J_K_0" data-ast="e:J&gt;K"><path d="M849.84,997.9C849.84,1012.2 741.75,1012.2 741.75,1026.5L741.75,1070" fill="none"/><path class="marker" d="M741.75,1077L737.75,1069L745.75,1069Z" fill="var(--_ah)" stroke="none"/></g><g class="edge flowchart-link edge-thickness-normal edge-pattern-solid" data-id="L_J_M_0" data-ast="e:J&gt;M"><path d="M870.04,997.9C870.04,1012.2 978.13,1012.2 978.13,1026.5L978.13,1070" fill="none"/><path class="marker" d="M978.13,1077L974.13,1069L982.13,1069Z" fill="var(--_ah)" stroke="none"/></g></g><g class="edgeLabels"><g class="edgeLabel" data-id="L_B_C_0"><rect x="252.63" y="284.5" width="39.15" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="272.21" y="302.5" text-anchor="middle">yes</text></g><g class="edgeLabel" data-id="L_B_D_0"><rect x="471.87" y="284.5" width="32.67" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="488.21" y="302.5" text-anchor="middle">no</text></g><g class="edgeLabel" data-id="L_D_E_0"><rect x="214.5" y="537.5" width="39.15" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="234.07" y="555.5" text-anchor="middle">yes</text></g><g class="edgeLabel" data-id="L_E_F_0"><rect x="96.9" y="790.5" width="39.15" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="116.48" y="808.5" text-anchor="middle">yes</text></g><g class="edgeLabel" data-id="L_E_G_0"><rect x="335.33" y="790.5" width="32.67" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="351.67" y="808.5" text-anchor="middle">no</text></g><g class="edgeLabel" data-id="L_D_H_0"><rect x="718.84" y="537.5" width="32.67" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="735.17" y="555.5" text-anchor="middle">no</text></g><g class="edgeLabel" data-id="L_H_I_0"><rect x="590.84" y="790.5" width="39.15" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="610.41" y="808.5" text-anchor="middle">yes</text></g><g class="edgeLabel" data-id="L_H_J_0"><rect x="843.61" y="790.5" width="32.67" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="859.94" y="808.5" text-anchor="middle">no</text></g><g class="edgeLabel" data-id="L_J_K_0"><rect x="722.18" y="1026.5" width="39.15" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="741.75" y="1044.5" text-anchor="middle">yes</text></g><g class="edgeLabel" data-id="L_J_M_0"><rect x="961.79" y="1026.5" width="32.67" height="25" rx="6" fill="var(--_feb)" stroke="var(--_l)" stroke-width="1"/><text fill="var(--_fel)" x="978.13" y="1044.5" text-anchor="middle">no</text></g></g><g class="nodes" fill="var(--_nt)"><g class="node default" data-id="A" data-ast="n:A" transform="translate(380.21,31.5)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">offer</text></g><g class="node default" data-id="B" data-ast="n:B" transform="translate(380.21,182.5)"><polygon points="0,-83.5 83.5,0 0,83.5 -83.5,0" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">closed?</text></g><g class="node default" data-id="C" data-ast="n:C" transform="translate(272.21,427)"><rect x="-90" y="-23.5" width="180" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">CLOSED -4</text></g><g class="node default" data-id="D" data-ast="n:D" transform="translate(488.21,427)"><polygon points="0,-92 92,0 0,92 -92,0" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">position below</tspan><tspan x="0" y="14">publisher limit?</tspan></text></g><g class="node default" data-id="E" data-ast="n:E" transform="translate(234.07,680)"><polygon points="0,-92 92,0 0,92 -92,0" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">fits into</tspan><tspan x="0" y="14">this term?</tspan></text></g><g class="node default" data-id="F" data-ast="n:F" transform="translate(116.48,924.5)"><rect x="-108.48" y="-23.5" width="216.95" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">written: returns position</text></g><g class="node default" data-id="G" data-ast="n:G" transform="translate(351.67,924.5)"><rect x="-92.71" y="-23.5" width="185.43" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">ADMIN_ACTION -3</text></g><g class="node default" data-id="H" data-ast="n:H" transform="translate(735.17,680)"><polygon points="0,-92 92,0 0,92 -92,0" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">end of the</tspan><tspan x="0" y="14">whole stream?</tspan></text></g><g class="node default" data-id="I" data-ast="n:I" transform="translate(610.41,924.5)"><rect x="-132.03" y="-23.5" width="264.06" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">MAX_POSITION_EXCEEDED -5</text></g><g class="node default" data-id="J" data-ast="n:J" transform="translate(859.94,924.5)"><polygon points="0,-83.5 83.5,0 0,83.5 -83.5,0" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">any subscriber?</text></g><g class="node default" data-id="K" data-ast="n:K" transform="translate(741.75,1100.5)"><rect x="-102.78" y="-23.5" width="205.55" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">BACK_PRESSURED -2</text></g><g class="node default" data-id="M" data-ast="n:M" transform="translate(978.13,1100.5)"><rect x="-99.6" y="-23.5" width="199.21" height="47" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)"/><text x="0" y="5.5" text-anchor="middle">NOT_CONNECTED -1</text></g></g></svg></div>
+    <details class="src"><summary>Mermaid source</summary><pre tabindex="0">flowchart TD
+  A[offer] --&gt; B{closed?}
+  B -- yes --&gt; C[CLOSED -4]
+  B -- no --&gt; D{position below&lt;br/&gt;publisher limit?}
+  D -- yes --&gt; E{fits into&lt;br/&gt;this term?}
+  E -- yes --&gt; F[written: returns position]
+  E -- no --&gt; G[ADMIN_ACTION -3]
+  D -- no --&gt; H{end of the&lt;br/&gt;whole stream?}
+  H -- yes --&gt; I[MAX_POSITION_EXCEEDED -5]
+  H -- no --&gt; J{any subscriber?}
+  J -- yes --&gt; K[BACK_PRESSURED -2]
+  J -- no --&gt; M[NOT_CONNECTED -1]</pre></details>
+  </figure>
+  <p>The driver moves the publisher limit in the background. On IPC it is half a term ahead of the slowest tethered subscriber. On UDP it is half a term ahead of the Sender, and the Sender itself waits for the receiver window. <a href="../aeron-internals/aeron-internals.html">Part 1</a> explains both.</p>
+  <p>So <code>BACK_PRESSURED</code> is not an Aeron failure. It is the message "your consumer is slower than you", delivered early, while there is still time to choose.</p>
+</section>
+<section id="code">
+  <h2>3. Code: produce every code on purpose</h2>
+  <div class="fname" data-no-i18n>BackPressureLab.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.Aeron;
+<span class="k">import</span> io.aeron.ExclusivePublication;
+<span class="k">import</span> io.aeron.Publication;
+<span class="k">import</span> io.aeron.Subscription;
+<span class="k">import</span> io.aeron.driver.MediaDriver;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+
+<span class="c2">/** Produces every negative result of offer on purpose. */</span>
+<span class="k">public</span> <span class="k">class</span> BackPressureLab {
+  <span class="k">static</span> <span class="k">final</span> UnsafeBuffer MSG = <span class="k">new</span> UnsafeBuffer(<span class="k">new</span> <span class="k">byte</span>[1_000]);
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    MediaDriver.Context ctx = <span class="k">new</span> MediaDriver.Context()
+        .aeronDirectoryName(<span class="s2">"/dev/shm/aeron-bp-lab"</span>).dirDeleteOnStart(<span class="k">true</span>).dirDeleteOnShutdown(<span class="k">true</span>);
+    <span class="k">try</span> (MediaDriver driver = MediaDriver.launch(ctx);
+         Aeron aeron = Aeron.connect(<span class="k">new</span> Aeron.Context().aeronDirectoryName(ctx.aeronDirectoryName()))) {
+
+      ExclusivePublication pub = aeron.addExclusivePublication(<span class="s2">"aeron:ipc?term-length=64k"</span>, 1);
+      show(<span class="s2">"nobody subscribes"</span>, pub.offer(MSG));
+
+      <span class="k">try</span> (Subscription sub = aeron.addSubscription(<span class="s2">"aeron:ipc"</span>, 1)) {
+        <span class="k">while</span> (!pub.isConnected()) Thread.yield();
+
+        <span class="c2">// the subscriber exists but never polls</span>
+        <span class="k">int</span> accepted = 0;
+        <span class="k">long</span> result;
+        <span class="k">while</span> ((result = pub.offer(MSG)) &gt; 0) accepted++;
+        show(<span class="s2">"subscriber stopped polling after "</span> + accepted + <span class="s2">" messages"</span>, result);
+        System.out.println(<span class="s2">"  position "</span> + pub.position() + <span class="s2">", limit "</span> + pub.positionLimit() + <span class="s2">", window "</span> + pub.availableWindow());
+
+        <span class="c2">// now it polls, so the only negative left is the end of a term</span>
+        <span class="k">do</span> {
+          sub.poll((b, o, l, h) -&gt; { }, 10);
+          result = pub.offer(MSG);
+        } <span class="k">while</span> (result != Publication.ADMIN_ACTION);
+        show(<span class="s2">"end of a term"</span>, result);
+        show(<span class="s2">"the very next offer"</span>, pub.offer(MSG));
+      }
+
+      pub.close();
+      show(<span class="s2">"after close()"</span>, pub.offer(MSG));
+
+      <span class="c2">// start a stream near the end of its last term: 2^31 terms is all there is</span>
+      <span class="k">int</span> lastTerm = Integer.MAX_VALUE, offset = 64 * 1024 - 4 * 1024;
+      <span class="k">try</span> (Subscription sub = aeron.addSubscription(<span class="s2">"aeron:ipc"</span>, 2);
+           ExclusivePublication old = aeron.addExclusivePublication(
+               <span class="s2">"aeron:ipc?term-length=64k|init-term-id=0|term-id="</span> + lastTerm + <span class="s2">"|term-offset="</span> + offset, 2)) {
+        <span class="k">while</span> (!old.isConnected()) Thread.yield();
+        <span class="k">long</span> result;
+        <span class="k">do</span> {
+          sub.poll((b, o, l, h) -&gt; { }, 10);
+          result = old.offer(MSG);
+        } <span class="k">while</span> (result &gt; 0);
+        show(<span class="s2">"stream used up, max position "</span> + old.maxPossiblePosition(), result);
+      }
+    }
+  }
+
+  <span class="k">static</span> <span class="k">void</span> show(String when, <span class="k">long</span> result) {
+    System.out.printf(<span class="s2">"%-58s %s%n"</span>, when, result &gt; 0 ? <span class="s2">"OK, position "</span> + result : Publication.errorString(result) + <span class="s2">" ("</span> + result + <span class="s2">")"</span>);
+  }
+}</code></pre></div>
+  <pre class="out" tabindex="0">nobody subscribes                                          NOT_CONNECTED (-1)
+subscriber stopped polling after 32 messages               BACK_PRESSURED (-2)
+  position 33792, limit 32768, window -1024
+end of a term                                              ADMIN_ACTION (-3)
+the very next offer                                        OK, position 66592
+after close()                                              CLOSED (-4)
+stream used up, max position 140737488355328               MAX_POSITION_EXCEEDED (-5)</pre>
+  <p>The second result can be checked by hand. A 1,000-byte message takes 1,056 bytes in the log. The window is half of a 64 KiB term, 32,768 bytes. After 31 messages the position is 32,736, still below the limit, so number 32 is accepted. Number 33 is refused.</p>
+  <h3>One place that handles all codes</h3>
+  <div class="fname" data-no-i18n>SafeOffer.java</div><div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="k">import</span> io.aeron.Publication;
+<span class="k">import</span> org.agrona.DirectBuffer;
+<span class="k">import</span> org.agrona.concurrent.IdleStrategy;
+
+<span class="c2">/** One place that decides what every result means. */</span>
+<span class="k">public</span> <span class="k">final</span> <span class="k">class</span> SafeOffer {
+  <span class="k">public</span> <span class="k">enum</span> Outcome { SENT, TIMED_OUT, NO_SUBSCRIBER }
+
+  <span class="c2">/**
+   * Waits at most timeoutNs. The caller must act on TIMED_OUT and NO_SUBSCRIBER:
+   * the message has NOT been sent.
+   */</span>
+  <span class="k">public</span> <span class="k">static</span> Outcome offer(Publication pub, DirectBuffer buffer, <span class="k">int</span> length, <span class="k">long</span> timeoutNs, IdleStrategy idle) {
+    <span class="k">final</span> <span class="k">long</span> deadline = System.nanoTime() + timeoutNs;
+    idle.reset();
+    <span class="k">while</span> (<span class="k">true</span>) {
+      <span class="k">final</span> <span class="k">long</span> result = pub.offer(buffer, 0, length);
+      <span class="k">if</span> (result &gt; 0) <span class="k">return</span> Outcome.SENT;
+      <span class="k">if</span> (result == Publication.CLOSED || result == Publication.MAX_POSITION_EXCEEDED) {
+        <span class="c2">// retrying can never help: replace the publication or stop</span>
+        <span class="k">throw</span> <span class="k">new</span> IllegalStateException(Publication.errorString(result) + <span class="s2">", stream "</span> + pub.streamId());
+      }
+      <span class="k">if</span> (result == Publication.ADMIN_ACTION) <span class="k">continue</span>;       <span class="c2">// the term rotated: just retry</span>
+      <span class="k">if</span> (System.nanoTime() - deadline &gt;= 0) {
+        <span class="k">return</span> result == Publication.NOT_CONNECTED ? Outcome.NO_SUBSCRIBER : Outcome.TIMED_OUT;
+      }
+      idle.idle();                                            <span class="c2">// BACK_PRESSURED or NOT_CONNECTED</span>
+    }
+  }
+
+  <span class="k">private</span> SafeOffer() { }
+}</code></pre></div>
+</section>
+<section id="policies">
+  <h2>4. What to do after the deadline</h2>
+  <p>Retrying for ever only moves the problem to whoever calls you. Decide per stream, together with the people who own the business rule:</p>
+  <table class="ops grid"><thead><tr><th>Policy</th><th>Fits</th><th>Price</th></tr></thead><tbody>
+    <tr><td>Block until there is space</td><td>orders, trades, anything that must not be lost</td><td>your own input stops too</td></tr>
+    <tr><td>Drop and count</td><td>metrics, debug events</td><td>holes in the data</td></tr>
+    <tr><td>Keep only the newest value</td><td>prices per instrument</td><td>consumers skip steps in between</td></tr>
+    <tr><td>Reject the request</td><td>a gateway that can answer "try later"</td><td>the client must handle it</td></tr>
+    <tr><td>Let the slow one go</td><td>one optional consumer among important ones</td><td>that consumer loses its image and must catch up</td></tr>
+  </tbody></table>
+  <p>The last row is set on the <b>subscription</b>: <code>aeron:ipc?tether=false</code>. An untethered subscriber that stays behind the window for 5 s is dropped from flow control, rests for 10 s and may then join again. Tethering only makes a difference when there is more than one subscriber.</p>
+</section>
+<section id="tradeoffs">
+  <h2>5. Trade-offs and common mistakes</h2>
+  <ul class="tight">
+    <li><b>Ignoring the result.</b> Make it a review rule, or let everything go through one helper like <code>SafeOffer</code>.</li>
+    <li><b><code>while (offer(...) &lt; 0);</code></b> This loop never ends after <code>CLOSED</code> and burns a core.</li>
+    <li><b>Treating <code>ADMIN_ACTION</code> as an error.</b> It happens in every healthy stream, once per term.</li>
+    <li><b>Making the term longer to cure back pressure.</b> That helps with short bursts. A consumer that is slower on average fills any buffer, only later.</li>
+    <li><b>Blocking on the thread that also polls.</b> Two services that offer to each other and wait can stop each other for ever. Keep polling while you wait.</li>
+    <li><b>Reading a positive result as "delivered".</b> For that you need an answer from the consumer, or a recorded position from the Archive.</li>
+  </ul>
+</section>
+<section id="measure">
+  <h2>6. How to measure</h2>
+  <ol class="steps">
+    <li>Count each negative result in your own code, with one counter per code. A histogram of the time spent waiting in <code>offer</code> is even better.</li>
+    <li>In AeronStat compare <code>pub-lmt</code> minus <code>pub-pos</code> for your stream. Near zero means that back pressure is close.</li>
+    <li>Find the slow one: the subscriber with the smallest <code>sub-pos</code> on the same session and stream. <code>io.aeron.samples.BacklogStat</code> prints the backlog of each.</li>
+    <li><code>snd-bpe</code> per stream, and <code>Sender flow control limits</code> for the whole driver, grow when the receiver window stops the Sender. Then the slow part is on the other machine.</li>
+    <li>Test it: pause the consumer in staging with <code>kill -STOP &lt;pid&gt;</code>, watch your counters, then continue it with <code>kill -CONT &lt;pid&gt;</code>. Keep the pause below 10 s, or the driver will consider the client dead.</li>
+  </ol>
+</section>
+<section id="setup">
+  <h2>7. Versions and how to run</h2>
+  <p>Everything here was checked against the source code of <b>Aeron 1.54.4</b> and run on Java 21 with Agrona 2.7.2. Names and defaults may differ in other versions. Source: <a href="https://github.com/aeron-io/aeron/tree/1.54.4">Aeron 1.54.4 on GitHub</a>.</p>
+  <div class="codebox"><button type="button" class="copy" aria-label="Copy code">⧉</button><pre tabindex="0"><code><span class="c2"># Gradle: implementation 'io.aeron:aeron-all:1.54.4'   (contains agrona, driver, archive, cluster and the samples)</span>
+AERON="--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED"
+javac -cp aeron-all-1.54.4.jar *.java
+java $AERON -cp aeron-all-1.54.4.jar:. ClassName</code></pre></div>
+</section>
+<nav class="series" aria-label="Series"><p class="prev"><a class="prev" href="../aeron-publications/aeron-publications.html">← 2. Aeron Publications: offer and tryClaim</a></p><p class="next"><a class="next" href="../aeron-media-driver/aeron-media-driver.html">4. Running the Aeron Media Driver →</a></p></nav>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.nextElementSibling.textContent;
+      function done() { b.textContent = '✓'; setTimeout(function () { b.textContent = '⧉'; }, 1200); }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done);
+      else { var t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+    });
+  });
+  var $ = function (id) { return document.getElementById(id); };
+  function say(key) {
+    var li = document.querySelector('.strings [data-s="' + key + '"]'), a = arguments;
+    return li ? li.textContent.replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }) : key;
+  }
+  function onLang(f) { new MutationObserver(f).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); f(); }
+  function num(x) { return Math.round(x).toLocaleString(document.documentElement.lang === 'vi' ? 'de-DE' : 'en-US'); }
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code', 'svg'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
