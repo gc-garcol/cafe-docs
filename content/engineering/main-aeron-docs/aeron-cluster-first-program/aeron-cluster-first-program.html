@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your First Aeron Cluster Program: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed;background:transparent;color:var(--ink)}
+#readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+
+.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:16px}
+.node{border:1px solid var(--rule-solid);border-radius:8px;padding:14px;background:#fff}
+.node.leader{border-color:var(--accent);background:var(--accent-tint)}
+.node.down{opacity:.45;border-style:dashed}
+.node h3{margin:0 0 2px;font-family:var(--serif);font-weight:400;font-size:22px}
+.role{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.log{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0;min-height:30px}
+.ent{font-family:var(--mono);font-size:11px;min-width:34px;padding:3px 5px;border:1px solid var(--ink);border-radius:4px;text-align:center;background:#fff}
+.ent.c{background:var(--ink);color:var(--paper)}
+.ent.u{border-style:dashed;color:var(--muted)}
+.state{font-family:var(--mono);font-size:12px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat p{font-size:14px;color:var(--muted);margin:6px 0 0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:860px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{white-space:nowrap}
+ul.tight,ol.toc{padding-left:22px;max-width:68ch}ul.tight li,ol.toc li{margin:6px 0}
+.src{font-size:14px;color:var(--muted)}
+
+@media (max-width:860px){.controls,.cards,.nodes{grid-template-columns:1fr}.page{padding:32px 16px 72px}table.ops td:first-child{white-space:normal}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+figure.card + p, figure.card + [hidden] + p{margin-top:20px}
+.cell{display:inline-block;width:26px;height:26px;margin:2px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;font:600 10px var(--mono);text-align:center;line-height:24px}
+.cell.w{background:var(--paper-2);border-color:var(--ink)}
+.cell.s{background:rgba(46,90,168,.18);border-color:var(--link)}
+.cell.r{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cell.lost{background:#fff;border:1px dashed var(--accent);color:var(--accent)}
+.cell.pad{background:var(--paper-2);border:1px dotted var(--soft);color:var(--soft)}
+.cell.nak{background:var(--accent-tint);border-color:var(--accent)}
+.cell.cur{outline:2px solid var(--accent)}
+button.cell{cursor:pointer;padding:0}
+.term{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.term .lbl{font-family:var(--mono);font-size:11px;color:var(--soft);width:96px}
+.bar{position:relative;height:30px;margin:14px 16px;background:var(--paper-2);border-radius:4px}
+.bar i{position:absolute;top:0;bottom:0;left:0;border-radius:4px}
+.lane{margin:6px 16px 0;font-family:var(--mono);font-size:11px;color:var(--muted)}
+label.f{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12px;font-weight:600;margin:0 0 12px}
+select,input[type=text]{min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff;max-width:100%}
+select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.uri{font-family:var(--mono);font-size:14px;word-break:break-all;padding:14px 16px;background:var(--ink);color:var(--paper);border-radius:6px;margin:0 0 12px}
+
+
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.steps{list-style:none;margin:16px 0 0;padding:0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden;counter-reset:s}
+.steps li{counter-increment:s;padding:12px 16px 12px 52px;position:relative;border-bottom:1px solid var(--rule);cursor:pointer;color:var(--muted)}
+.steps li:last-child{border-bottom:0}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:13px;font:600 12px/20px var(--mono);width:24px;text-align:center;color:var(--soft)}
+.steps li.cur{background:var(--accent-tint);color:var(--ink)}
+.steps li.cur::before{color:var(--accent)}
+.stepbar{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+svg .hot rect{stroke:#bf4520;stroke-width:2;fill:#fbf1ed}
+svg path.hot{stroke:#bf4520;stroke-width:2}
+.table-scroll{overflow-x:auto}
+.num{font-family:var(--mono)}
+.panel label.f input[type=range]{accent-color:var(--accent);min-height:28px}
+.panel .msg{margin:0 0 10px;min-height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.chip{font:600 11px var(--mono);padding:6px 8px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;color:var(--muted)}
+.chip.seen{border-color:var(--ink);color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+table.ops td.v{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+p code,li code,td code,.live{overflow-wrap:anywhere}
+.stepbar + p, .stepbar + [hidden] + p{margin-top:20px}
+ol.steps + p{margin-top:20px}
+tr.off td{opacity:.4}tr.pick td{background:var(--accent-tint)}
+.ops caption{text-align:left;padding:10px 14px;font-size:13px;color:var(--muted)}
+
+.f{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12px;font-weight:600;margin:0 0 12px}
+input[type=number]{min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff;max-width:100%;width:100%}
+input[type=range]{accent-color:var(--accent);min-height:28px;width:100%}
+.widget{margin:20px 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.widget .q{font-weight:600;margin:0 0 12px}.widget .row{margin:0}
+.widget .ans{margin:14px 0 0;padding:12px 14px;border-left:2px solid var(--accent);background:var(--accent-tint);max-width:none}
+.widget .btn{text-align:left;padding:8px 14px}
+.btn.on{background:var(--ink);color:var(--paper)}.btn.ok{border-color:#2f7d4f;background:#eaf5ee;color:var(--ink)}.btn.no{border-color:var(--accent);background:var(--accent-tint);color:var(--ink)}
+.live.block{display:block;margin:12px 0 0;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.controls{margin-bottom:24px}.controls>div{min-width:0}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Main Aeron Docs · 23 of 39 · Aeron 1.54.4</div>
+  <h1>Your First Aeron Cluster Program</h1>
+  <p class="lede">We write a small service that holds cinema seats, run it on three nodes and talk to it. The business logic fits on one screen. The rest is addresses.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=cluster">#cluster</a><a href="../../../../index.html#tag=clustered%20service">#clustered service</a><a href="../../../../index.html#tag=java">#java</a></nav>
+</header>
+
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#service">The service</a></li>
+    <li><a href="#snapshot">Save and load</a></li>
+    <li><a href="#node">A node</a></li>
+    <li><a href="#client">The client</a></li>
+    <li><a href="#run">Run it</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</section>
+
+<section id="service">
+  <h2>1. The service</h2>
+  <p>Keep the rules in a plain class with no Aeron in it. You can then test them without a cluster.</p>
+  <pre tabindex="0">final class Seats {
+  final TreeMap&lt;Integer, Long&gt; held = new TreeMap&lt;&gt;();        <span class="c2">// seat -&gt; session, sorted</span>
+
+  boolean hold(int seat, long session) { return held.putIfAbsent(seat, session) == null; }
+  void release(int seat) { held.remove(seat); }
+}</pre>
+  <p>The adapter around it turns bytes into calls:</p>
+  <pre tabindex="0">final class SeatService implements ClusteredService {
+  private final Seats seats = new Seats();
+  private final MutableDirectBuffer out = new ExpandableArrayBuffer();
+  private Cluster cluster;
+
+  public void onSessionMessage(ClientSession session, long timestamp,
+      DirectBuffer buf, int offset, int length, Header header) {
+    int seat = buf.getInt(offset);
+    boolean ok = seats.hold(seat, session.id());
+    if (ok) cluster.scheduleTimer(seat, timestamp + 500);   <span class="c2">// the hold ends after 500 ms</span>
+    out.putInt(0, seat);
+    out.putInt(4, ok ? 1 : 0);
+    session.offer(out, 0, 8);
+  }
+
+  public void onTimerEvent(long correlationId, long timestamp) {
+    seats.release((int) correlationId);
+  }
+  <span class="c2">// onStart and onTakeSnapshot follow; the other callbacks may stay empty</span>
+}</pre>
+  <p class="callout">The timer uses the seat number as its id to keep the code short. A real service gives each hold a new id. The timers doc shows why.</p>
+</section>
+
+<section id="snapshot">
+  <h2>2. Save and load</h2>
+  <p>Without snapshots, a restarted node would have to run through every message since the beginning. A snapshot is your state, written to a publication and read back at start.</p>
+  <pre tabindex="0">public void onTakeSnapshot(ExclusivePublication pub) {
+  for (var e : seats.held.entrySet()) {
+    out.putInt(0, e.getKey());
+    out.putLong(4, e.getValue());
+    while (pub.offer(out, 0, 12) &lt; 0) cluster.idleStrategy().idle();   <span class="c2">// never skip one</span>
+  }
+}
+
+public void onStart(Cluster cluster, Image snapshot) {
+  this.cluster = cluster;
+  if (snapshot == null) return;                         <span class="c2">// first start, no snapshot yet</span>
+  while (!snapshot.isEndOfStream()) {
+    int n = snapshot.poll((b, o, l, h) -&gt; seats.held.put(b.getInt(o), b.getLong(o + 4)), 10);
+    cluster.idleStrategy().idle(n);
+  }
+}</pre>
+  <p>Two typical mistakes: ignoring the result of <code>offer</code>, and polling only once. Both lose data without any error.</p>
+</section>
+
+<section id="node">
+  <h2>3. A node</h2>
+  <pre tabindex="0">String members =
+    "0,localhost:9002,localhost:9003,localhost:9004,localhost:9005,localhost:9001|" +
+    "1,localhost:9102,localhost:9103,localhost:9104,localhost:9105,localhost:9101|" +
+    "2,localhost:9202,localhost:9203,localhost:9204,localhost:9205,localhost:9201";</pre>
+  <div class="table-scroll" tabindex="0" role="group" aria-label="Table"><table class="ops">
+    <thead><tr><th>Position</th><th>Address for</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Member id</td></tr>
+      <tr><td>2</td><td>Ingress: requests from clients</td></tr>
+      <tr><td>3</td><td>Consensus: votes and confirmations</td></tr>
+      <tr><td>4</td><td>Log</td></tr>
+      <tr><td>5</td><td>Catch-up, for a node that is behind</td></tr>
+      <tr><td>6</td><td>Archive control</td></tr>
+    </tbody>
+  </table></div>
+  <pre tabindex="0">AeronArchive.Context toArchive = new AeronArchive.Context()
+    .controlRequestChannel("aeron:ipc").controlResponseChannel("aeron:ipc");
+
+ClusteredMediaDriver.launch(
+    new MediaDriver.Context().aeronDirectoryName(dir).threadingMode(ThreadingMode.SHARED),
+    new Archive.Context().aeronDirectoryName(dir)
+        .archiveDirectoryName(base + "/archive")
+        .controlChannel("aeron:udp?endpoint=localhost:" + (9001 + id * 100))
+        .localControlChannel("aeron:ipc")
+        .replicationChannel("aeron:udp?endpoint=localhost:0"),
+    new ConsensusModule.Context().aeronDirectoryName(dir)
+        .clusterDir(new File(base, "cluster"))
+        .clusterMemberId(id).clusterMembers(members)
+        .ingressChannel("aeron:udp?term-length=64k")
+        .replicationChannel("aeron:udp?endpoint=localhost:0")
+        .archiveContext(toArchive.clone()));
+
+ClusteredServiceContainer.launch(new ClusteredServiceContainer.Context()
+    .aeronDirectoryName(dir).clusterDir(new File(base, "cluster"))
+    .archiveContext(toArchive.clone())
+    .clusteredService(new SeatService()));</pre>
+  <p>Give each node its own <code>dir</code> and <code>base</code>. The members string must be the same on all nodes.</p>
+</section>
+
+<section id="client">
+  <h2>4. The client</h2>
+  <pre tabindex="0">AeronCluster client = AeronCluster.connect(new AeronCluster.Context()
+    .ingressChannel("aeron:udp?term-length=64k")
+    .ingressEndpoints("0=localhost:9002,1=localhost:9102,2=localhost:9202")
+    .egressChannel("aeron:udp?endpoint=localhost:0")
+    .egressListener((session, time, b, o, l, h) -&gt;
+        System.out.println("seat " + b.getInt(o) + (b.getInt(o + 4) == 1 ? " held" : " TAKEN"))));
+
+while (client.offer(request, 0, 4) &lt; 0) client.pollEgress();     <span class="c2">// keep reading while you wait</span></pre>
+  <p>A client that is quiet must call <code>client.sendKeepAlive()</code> about once a second. After 10 seconds of silence the cluster closes its session.</p>
+</section>
+
+<section id="run">
+  <h2>5. Run it</h2>
+  <pre tabindex="0">node0 role LEADER
+connected, leader 0 after ms 806
+client: seat 12 held
+client: seat 12 TAKEN
+client: seat 7 held
+node0 hold on seat 12 expired
+node1 hold on seat 12 expired
+node2 hold on seat 12 expired</pre>
+  <p>The client got one answer per request, but the expiry was printed by all three nodes. That is the replicated state machine at work: each node runs the code, only the leader speaks.</p>
+  <div class="widget quiz">
+    <p class="q">You stop all nodes and start them again, without a snapshot. What does the service do first?</p>
+    <div class="row"><button class="btn" type="button">Starts with no seats held</button><button class="btn" type="button" data-ok>Receives all old messages again</button></div>
+    <p class="ans" hidden>The log is replayed from the beginning, and your code rebuilds the same state. So do not send e-mails or count statistics in there: they would be repeated.</p>
+  </div>
+</section>
+
+<section id="sources">
+  <h2>Sources</h2>
+  <p class="src">Topic list follows <a href="https://aeron.io/docs/aeron-cluster/basic-sample/">Cluster Basic Sample</a> on aeron.io. The explanations, code and numbers here are our own, checked against the Aeron 1.54.4 source and lab runs.</p>
+</section>
+
+</main>
+<script>
+// step-by-step figures: the current step lights up the parts named in its data-on
+(function () {
+  document.querySelectorAll('ol.steps').forEach(function (ol) {
+    var li = ol.children, cur = 0, box = ol.previousElementSibling.previousElementSibling;
+    function go(i) {
+      cur = Math.max(0, Math.min(li.length - 1, i));
+      var on = li[cur].dataset.on.split(' ');
+      for (var k = 0; k < li.length; k++) { li[k].classList.toggle('cur', k === cur); }
+      box.querySelectorAll('[data-n]').forEach(function (e) { e.classList.toggle('hot', on.indexOf(e.getAttribute('data-n')) >= 0); });
+      document.getElementById(ol.id + '-n').textContent = (cur + 1) + ' / ' + li.length;
+      document.querySelectorAll('[data-step="' + ol.id + '"]').forEach(function (b) { b.disabled = +b.dataset.d < 0 ? cur === 0 : cur === li.length - 1; });
+    }
+    Array.prototype.forEach.call(li, function (e, i) { e.addEventListener('click', function () { go(i); }); });
+    document.querySelectorAll('[data-step="' + ol.id + '"]').forEach(function (b) { b.addEventListener('click', function () { go(cur + +b.dataset.d); }); });
+    go(0);
+  });
+})();
+
+// text for the labs lives in hidden, translatable blocks; {name} is filled in here
+function say(box, key, vars) {
+  return document.querySelector('#' + box + ' [data-m="' + key + '"]').textContent.replace(/\{(\w+)\}/g, function (_, k) { return vars[k]; });
+}
+function onLang(box, fn) { new MutationObserver(fn).observe(document.getElementById(box), { childList: true, subtree: true, characterData: true }); }
+function $(id) { return document.getElementById(id); }
+function n(x) { return Number(x).toLocaleString('en-US'); }
+
+
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var a = q.querySelector('.ans');
+  q.querySelectorAll('.btn').forEach(function (b) { b.addEventListener('click', function () {
+    q.querySelectorAll('.btn').forEach(function (x) { x.classList.remove('ok', 'no'); });
+    b.classList.add(b.hasAttribute('data-ok') ? 'ok' : 'no'); a.hidden = false; }); });
+});
+document.querySelectorAll('.pick').forEach(function (q) {
+  var b = q.querySelectorAll('.btn'), p = q.querySelectorAll('.ans');
+  function go(i) { b.forEach(function (x, k) { x.classList.toggle('on', k === i); x.setAttribute('aria-pressed', k === i); p[k].hidden = k !== i; }); }
+  b.forEach(function (x, i) { x.addEventListener('click', function () { go(i); }); }); go(0);
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
