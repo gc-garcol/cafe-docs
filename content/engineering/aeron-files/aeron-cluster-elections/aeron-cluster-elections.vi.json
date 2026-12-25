@@ -1,0 +1,270 @@
+{
+ "@title": {
+  "en": "Aeron Cluster Elections: a visual guide",
+  "vi": "Bầu cử trong Aeron Cluster: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1qqijo318": {
+  "en": "The Aeron Files · part 8 of 8 · Aeron 1.54.4",
+  "vi": "The Aeron Files · phần 8/8 · Aeron 1.54.4"
+ },
+ "6g468n": {
+  "en": "Aeron Cluster Elections",
+  "vi": "Bầu cử trong Aeron Cluster"
+ },
+ "e0b7b050": {
+  "en": "An election in Aeron Cluster does two jobs. It picks a leader, and it brings every log to the same point before work resumes. Step through both, and cast votes with the real rules.",
+  "vi": "Một cuộc bầu cử trong Aeron Cluster làm hai việc: chọn leader, và đưa log của mọi node về cùng một điểm trước khi làm việc trở lại. Hãy đi qua từng bước của cả hai, và tự bỏ phiếu theo đúng luật thật."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "1hdmgtwn": {
+  "en": "<a href=\"#when\">When an election starts</a>",
+  "vi": "<a href=\"#when\">Khi nào bầu cử bắt đầu</a>"
+ },
+ "3k3on5j": {
+  "en": "<a href=\"#win\">Choosing the leader</a>",
+  "vi": "<a href=\"#win\">Chọn leader</a>"
+ },
+ "7c4cxnb": {
+  "en": "<a href=\"#vote\">Cast a vote</a>",
+  "vi": "<a href=\"#vote\">Tự bỏ phiếu</a>"
+ },
+ "1e2v7e1r": {
+  "en": "<a href=\"#late\">A node that comes back late</a>",
+  "vi": "<a href=\"#late\">Node quay lại muộn</a>"
+ },
+ "1aih6ern": {
+  "en": "<a href=\"#ops\">What this means for you</a>",
+  "vi": "<a href=\"#ops\">Điều này có nghĩa gì với bạn</a>"
+ },
+ "195ydw17": {
+  "en": "<a href=\"#sources\">Sources</a>",
+  "vi": "<a href=\"#sources\">Nguồn</a>"
+ },
+ "5mi34xq": {
+  "en": "1. When an election starts",
+  "vi": "1. Khi nào bầu cử bắt đầu"
+ },
+ "cv8hrw2d": {
+  "en": "A node starts. Every start goes through an election, even if a leader already exists.",
+  "vi": "Một node khởi động. Lần khởi động nào cũng đi qua bầu cử, kể cả khi đã có leader."
+ },
+ "1pfyqnj2h": {
+  "en": "A follower hears nothing from the leader for 10 seconds, or the log from the leader ends.",
+  "vi": "Follower không nghe gì từ leader suốt 10 giây, hoặc log từ leader bị ngắt."
+ },
+ "w493kr1k": {
+  "en": "The leader has not heard from a majority for 10 seconds.",
+  "vi": "Leader không nghe được tin từ đa số thành viên suốt 10 giây."
+ },
+ "1876rzs3w": {
+  "en": "No new messages are committed while the leader is in an election. So the length of an election is the length of the outage your clients see.",
+  "vi": "Khi leader còn đang bầu cử, không message mới nào được commit. Vì thế bầu cử kéo dài bao lâu thì client thấy gián đoạn bấy lâu."
+ },
+ "r24ctjm": {
+  "en": "2. Choosing the leader",
+  "vi": "2. Chọn leader"
+ },
+ "ne03zl2b": {
+  "en": "Three nodes start together with equal logs. This is the path of the node that wins:",
+  "vi": "Ba node cùng khởi động với log giống nhau. Đây là đường đi của node thắng cử:"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1rqit0ra": {
+  "en": "The winner",
+  "vi": "Node thắng cử"
+ },
+ "1oyv9eg1b": {
+  "en": "each box is one or more states in ElectionState",
+  "vi": "mỗi ô là một hoặc nhiều trạng thái trong ElectionState"
+ },
+ "1t5jxvs8": {
+  "en": "Previous",
+  "vi": "Lùi"
+ },
+ "1padbm04": {
+  "en": "Next",
+  "vi": "Tiếp"
+ },
+ "81z5307r": {
+  "en": "<b>CANVASS.</b> Every 100 ms each node tells the others its last term and log position. If all members would accept this node, it goes on at once. If some are missing, it waits for a deadline and then needs only a majority. The deadline is 60 seconds at startup and 10 seconds later on.",
+  "vi": "<b>CANVASS.</b> Cứ 100 ms, mỗi node báo cho các node khác biết term cuối và log position của mình. Nếu mọi thành viên đều có thể chấp nhận node này, nó đi tiếp ngay. Nếu còn thiếu ai, node đợi hết hạn rồi chỉ cần đa số. Hạn là 60 giây khi mới khởi động, về sau là 10 giây."
+ },
+ "qzepky2v": {
+  "en": "<b>NOMINATE.</b> The node waits a random time up to 500 ms, so that two nodes rarely stand at the same moment.",
+  "vi": "<b>NOMINATE.</b> Node đợi một khoảng ngẫu nhiên tối đa 500 ms, để hiếm khi có hai node cùng ứng cử một lúc."
+ },
+ "kw3i8t5o": {
+  "en": "<b>CANDIDATE_BALLOT.</b> It raises the candidate term by 1, saves it, votes for itself and sends <b>RequestVote</b>. If everyone says yes it wins at once. After 1 second a majority is enough, as long as nobody said no.",
+  "vi": "<b>CANDIDATE_BALLOT.</b> Node tăng candidate term thêm 1, lưu lại, tự bầu cho mình rồi gửi <b>RequestVote</b>. Nếu ai cũng đồng ý thì thắng ngay. Sau 1 giây thì chỉ cần đa số, miễn là không ai từ chối."
+ },
+ "1mz37xu4k": {
+  "en": "<b>LEADER_LOG_REPLICATION.</b> The leader waits until a majority has everything in its log. Then <b>LEADER_REPLAY</b> feeds its own services anything they have not processed yet.",
+  "vi": "<b>LEADER_LOG_REPLICATION.</b> Leader đợi tới khi đa số có đủ mọi thứ trong log của mình. Sau đó ở <b>LEADER_REPLAY</b>, leader đưa cho service của chính nó những phần chưa xử lý."
+ },
+ "13xh81l2p": {
+  "en": "<b>LEADER_INIT</b> and <b>LEADER_READY.</b> It opens the log for the new term and waits for a majority to join.",
+  "vi": "<b>LEADER_INIT</b> và <b>LEADER_READY.</b> Leader mở log cho term mới và đợi đa số tham gia."
+ },
+ "4fj6j82o": {
+  "en": "<b>CLOSED.</b> It writes <b>NewLeadershipTermEvent</b> as the first entry of the term. Clients can send again.",
+  "vi": "<b>CLOSED.</b> Leader ghi <b>NewLeadershipTermEvent</b> làm mục đầu tiên của term. Client gửi được trở lại."
+ },
+ "rzffuke": {
+  "en": "3. Cast a vote",
+  "vi": "3. Tự bỏ phiếu"
+ },
+ "bnigyp77": {
+  "en": "A voter checks two things in this order. First, is the candidate term higher than any it has seen? Second, is the log of the candidate at least as good as its own? A log is better if its last term is higher, and position matters only when the terms are equal.",
+  "vi": "Node bỏ phiếu kiểm tra hai điều theo thứ tự. Thứ nhất, candidate term có cao hơn mọi term nó từng thấy không? Thứ hai, log của ứng viên có tốt ít nhất bằng log của nó không? Log tốt hơn là log có term cuối cao hơn, và chỉ khi hai term bằng nhau mới xét đến position."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "1ehuys9a": {
+  "en": "Yes or no?",
+  "vi": "Đồng ý hay không?"
+ },
+ "1tvrmjqq": {
+  "en": "the rules of onRequestVote",
+  "vi": "luật trong onRequestVote"
+ },
+ "1ivq3lt30": {
+  "en": "YES. The candidate log is at least as good. The voter saves candidate term {c} and moves to FOLLOWER_BALLOT.",
+  "vi": "ĐỒNG Ý. Log của ứng viên tốt ít nhất bằng. Người bầu lưu candidate term {c} và chuyển sang FOLLOWER_BALLOT."
+ },
+ "1kc9l1r2e": {
+  "en": "NO. Candidate term {c} is not higher than {v}. The voter may already have voted in it.",
+  "vi": "TỪ CHỐI. Candidate term {c} không cao hơn {v}. Người bầu có thể đã bỏ phiếu trong term đó rồi."
+ },
+ "1krifr12z": {
+  "en": "NO. The voter has log entries from term {v}, and the candidate stops at term {c}. Position does not matter.",
+  "vi": "TỪ CHỐI. Người bầu có log của term {v}, còn ứng viên chỉ tới term {c}. Không cần xét position."
+ },
+ "7m1b1y1f": {
+  "en": "NO. Same last term, but the voter has a longer log.",
+  "vi": "TỪ CHỐI. Term cuối bằng nhau, nhưng log của người bầu dài hơn."
+ },
+ "12gbg4v5s": {
+  "en": "The second rule protects your data. A committed entry is on a majority of nodes, and a winner needs a majority of votes. At least one voter therefore has the entry, and it refuses any candidate that does not.",
+  "vi": "Luật thứ hai bảo vệ dữ liệu của bạn. Một mục đã commit thì có mặt trên đa số node, mà muốn thắng cử phải có phiếu của đa số. Vậy ít nhất một người bầu đang giữ mục đó, và sẽ từ chối mọi ứng viên thiếu nó."
+ },
+ "1627oftu": {
+  "en": "4. A node that comes back late",
+  "vi": "4. Node quay lại muộn"
+ },
+ "1ggwzst4z": {
+  "en": "Node D was off while the others finished two terms and are now working in a third. Its log ends in the middle of the first of them. It has to fetch the past in two different ways:",
+  "vi": "Node D bị tắt trong lúc các node khác chạy xong hai term và đang làm việc ở term thứ ba. Log của D dừng ở giữa term đầu tiên. Node này phải lấy lại quá khứ bằng hai cách khác nhau:"
+ },
+ "17o8ees5": {
+  "en": "Fig 3",
+  "vi": "Hình 3"
+ },
+ "b7yy6uh": {
+  "en": "The late follower",
+  "vi": "Follower quay lại muộn"
+ },
+ "fdphjs1j": {
+  "en": "finished terms are copied, the current term is replayed",
+  "vi": "term đã xong thì sao chép, term hiện tại thì replay"
+ },
+ "1vycuju3h": {
+  "en": "<b>CANVASS.</b> D reports its old term. The leader sees it and answers with <b>NewLeadershipTerm</b>, which says where that old term ended.",
+  "vi": "<b>CANVASS.</b> D báo term cũ của mình. Leader thấy vậy liền trả lời bằng <b>NewLeadershipTerm</b>, cho biết term cũ đó kết thúc ở đâu."
+ },
+ "gxnchh42": {
+  "en": "<b>FOLLOWER_LOG_REPLICATION.</b> The Archive of D copies the log from the Archive of the leader, up to the end of that term. The services do not run yet.",
+  "vi": "<b>FOLLOWER_LOG_REPLICATION.</b> Archive của D sao chép log từ Archive của leader, tới hết term đó. Lúc này service chưa chạy."
+ },
+ "2pytwt32": {
+  "en": "Back to <b>CANVASS</b>, now one term further. This loop runs once for each finished term, so here D goes round again.",
+  "vi": "Quay lại <b>CANVASS</b>, giờ đã tiến thêm một term. Vòng này lặp lại cho từng term đã kết thúc, nên ở đây D phải đi thêm một vòng nữa."
+ },
+ "oex1xv38": {
+  "en": "<b>FOLLOWER_REPLAY.</b> D has every finished term. It gives the recorded log to its services, up to the committed position.",
+  "vi": "<b>FOLLOWER_REPLAY.</b> D đã có đủ mọi term đã kết thúc. D đưa phần log đã ghi cho service của mình, tới commit position."
+ },
+ "t08h9c5r": {
+  "en": "<b>FOLLOWER_CATCHUP.</b> The current term is still growing. The leader replays it to D, D records and processes it, and within a quarter of a term of the end it adds the live log. The leader then sends <b>StopCatchup</b>.",
+  "vi": "<b>FOLLOWER_CATCHUP.</b> Term hiện tại vẫn đang dài ra. Leader replay term này cho D, D vừa ghi vừa xử lý, và khi chỉ còn cách điểm cuối một phần tư term thì thêm log live vào. Sau đó leader gửi <b>StopCatchup</b>."
+ },
+ "i558f72b": {
+  "en": "<b>FOLLOWER_LOG_INIT</b> to <b>FOLLOWER_READY.</b> D is on the live log and reports its position.",
+  "vi": "<b>FOLLOWER_LOG_INIT</b> đến <b>FOLLOWER_READY.</b> D đã ở trên log live và báo position của mình."
+ },
+ "oswr9l1z": {
+  "en": "<b>CLOSED.</b> D is a normal follower again. The leader never stopped working.",
+  "vi": "<b>CLOSED.</b> D lại là một follower bình thường. Trong suốt thời gian đó, leader không hề ngừng làm việc."
+ },
+ "1i0t8yyq": {
+  "en": "5. What this means for you",
+  "vi": "5. Điều này có nghĩa gì với bạn"
+ },
+ "1in51of7": {
+  "en": "You see",
+  "vi": "Bạn thấy"
+ },
+ "i36sl56": {
+  "en": "Reason",
+  "vi": "Lý do"
+ },
+ "1p1iz771d": {
+  "en": "A cold start with one node missing takes a minute",
+  "vi": "Khởi động toàn cluster khi thiếu một node mất tới một phút"
+ },
+ "a83x451x": {
+  "en": "CANVASS waits 60 seconds for all members before it accepts a majority",
+  "vi": "CANVASS đợi đủ mọi thành viên trong 60 giây rồi mới chấp nhận đa số"
+ },
+ "bq34bt1h": {
+  "en": "After a leader crash, clients wait 10 seconds or more",
+  "vi": "Leader crash, client phải đợi 10 giây hoặc hơn"
+ },
+ "cgtha62g": {
+  "en": "The heartbeat timeout. Lower it only if your longest GC or disk pause is clearly shorter",
+  "vi": "Do heartbeat timeout. Chỉ hạ xuống khi lần dừng dài nhất vì GC hay đĩa của bạn ngắn hơn hẳn"
+ },
+ "7s93gd14": {
+  "en": "A node stays in FOLLOWER_LOG_REPLICATION",
+  "vi": "Một node cứ ở mãi FOLLOWER_LOG_REPLICATION"
+ },
+ "15acx2v2b": {
+  "en": "It is copying old terms. Check that it can reach the Archive endpoint of the leader",
+  "vi": "Node đang sao chép các term cũ. Hãy kiểm tra xem có kết nối được tới Archive endpoint của leader không"
+ },
+ "1odrpukw": {
+  "en": "A node stays in FOLLOWER_CATCHUP",
+  "vi": "Một node cứ ở mãi FOLLOWER_CATCHUP"
+ },
+ "wd1h2h1l": {
+  "en": "Its services process slower than the leader adds messages",
+  "vi": "Service của node xử lý chậm hơn tốc độ leader thêm message"
+ },
+ "19fu5i35z": {
+  "en": "The <code>Cluster election state</code> counter shows the state as a number, from 0 for INIT to 17 for CLOSED. Alert when it stays away from 17. To practise with a real cluster, continue with <a href=\"../../aeron/aeron-cluster-failover/aeron-cluster-failover.html\">Aeron Cluster: Failover in Practice</a>.",
+  "vi": "Counter <code>Cluster election state</code> cho biết trạng thái dưới dạng số, từ 0 là INIT đến 17 là CLOSED. Hãy cảnh báo khi counter này khác 17 quá lâu. Để thực hành trên cluster thật, đọc tiếp <a href=\"../../aeron/aeron-cluster-failover/aeron-cluster-failover.html\">Aeron Cluster: Failover in Practice</a>."
+ },
+ "1hj2sq6j": {
+  "en": "Sources and credits",
+  "vi": "Nguồn và ghi nhận"
+ },
+ "1c4y9k0b8": {
+  "en": "Based on <a href=\"https://theaeronfiles.com/aeron-cluster/elections/\">Elections</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/canvass/\">Canvass</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/candidate-ballot/\">Candidate Ballot</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/follower-log-replication/\">Follower Log Replication</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/follower-catchup/\">Follower Catchup</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/deep-dives/follower-offline-multiple-leadership-terms/\">Follower Offline for Multiple Leadership Terms</a> from <a href=\"https://theaeronfiles.com/\">The Aeron Files</a> by Chris Smith. The words, figures and labs here are our own. Defaults were checked against the Aeron 1.54.4 source, and output shown as a lab result comes from a run on that version. Aeron is open source, and its trademark belongs to its owner.",
+  "vi": "Dựa trên <a href=\"https://theaeronfiles.com/aeron-cluster/elections/\">Elections</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/canvass/\">Canvass</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/candidate-ballot/\">Candidate Ballot</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/follower-log-replication/\">Follower Log Replication</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/elections/follower-catchup/\">Follower Catchup</a>, <a href=\"https://theaeronfiles.com/aeron-cluster/deep-dives/follower-offline-multiple-leadership-terms/\">Follower Offline for Multiple Leadership Terms</a> của <a href=\"https://theaeronfiles.com/\">The Aeron Files</a>, tác giả Chris Smith. Lời văn, hình vẽ và lab ở đây là do chúng tôi tự viết. Các giá trị mặc định đã được đối chiếu với mã nguồn Aeron 1.54.4, còn kết quả lab lấy từ lần chạy thật trên phiên bản đó. Aeron là mã nguồn mở, và nhãn hiệu thuộc về chủ sở hữu."
+ }
+}

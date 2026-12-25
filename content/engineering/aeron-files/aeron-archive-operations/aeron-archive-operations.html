@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aeron Archive Operations: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+a{color:var(--link)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed;background:transparent;color:var(--ink)}
+#readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+
+.nodes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:16px}
+.node{border:1px solid var(--rule-solid);border-radius:8px;padding:14px;background:#fff}
+.node.leader{border-color:var(--accent);background:var(--accent-tint)}
+.node.down{opacity:.45;border-style:dashed}
+.node h3{margin:0 0 2px;font-family:var(--serif);font-weight:400;font-size:22px}
+.role{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.log{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0;min-height:30px}
+.ent{font-family:var(--mono);font-size:11px;min-width:34px;padding:3px 5px;border:1px solid var(--ink);border-radius:4px;text-align:center;background:#fff}
+.ent.c{background:var(--ink);color:var(--paper)}
+.ent.u{border-style:dashed;color:var(--muted)}
+.state{font-family:var(--mono);font-size:12px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat p{font-size:14px;color:var(--muted);margin:6px 0 0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:860px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+table.ops td:first-child{white-space:nowrap}
+ul.tight,ol.toc{padding-left:22px;max-width:68ch}ul.tight li,ol.toc li{margin:6px 0}
+.src{font-size:14px;color:var(--muted)}
+
+@media (max-width:860px){.controls,.cards,.nodes{grid-template-columns:1fr}.page{padding:32px 16px 72px}table.ops td:first-child{white-space:normal}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+figure.card + p, figure.card + [hidden] + p{margin-top:20px}
+.cell{display:inline-block;width:26px;height:26px;margin:2px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;font:600 10px var(--mono);text-align:center;line-height:24px}
+.cell.w{background:var(--paper-2);border-color:var(--ink)}
+.cell.s{background:rgba(46,90,168,.18);border-color:var(--link)}
+.cell.r{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cell.lost{background:#fff;border:1px dashed var(--accent);color:var(--accent)}
+.cell.pad{background:var(--paper-2);border:1px dotted var(--soft);color:var(--soft)}
+.cell.nak{background:var(--accent-tint);border-color:var(--accent)}
+.cell.cur{outline:2px solid var(--accent)}
+button.cell{cursor:pointer;padding:0}
+.term{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.term .lbl{font-family:var(--mono);font-size:11px;color:var(--soft);width:96px}
+.bar{position:relative;height:30px;margin:14px 16px;background:var(--paper-2);border-radius:4px}
+.bar i{position:absolute;top:0;bottom:0;left:0;border-radius:4px}
+.lane{margin:6px 16px 0;font-family:var(--mono);font-size:11px;color:var(--muted)}
+label.f{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12px;font-weight:600;margin:0 0 12px}
+select,input[type=text]{min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff;max-width:100%}
+select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.uri{font-family:var(--mono);font-size:14px;word-break:break-all;padding:14px 16px;background:var(--ink);color:var(--paper);border-radius:6px;margin:0 0 12px}
+
+
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.steps{list-style:none;margin:16px 0 0;padding:0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden;counter-reset:s}
+.steps li{counter-increment:s;padding:12px 16px 12px 52px;position:relative;border-bottom:1px solid var(--rule);cursor:pointer;color:var(--muted)}
+.steps li:last-child{border-bottom:0}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:13px;font:600 12px/20px var(--mono);width:24px;text-align:center;color:var(--soft)}
+.steps li.cur{background:var(--accent-tint);color:var(--ink)}
+.steps li.cur::before{color:var(--accent)}
+.stepbar{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+svg .hot rect{stroke:#bf4520;stroke-width:2;fill:#fbf1ed}
+svg path.hot{stroke:#bf4520;stroke-width:2}
+.table-scroll{overflow-x:auto}
+.num{font-family:var(--mono)}
+.panel label.f input[type=range]{accent-color:var(--accent);min-height:28px}
+.panel .msg{margin:0 0 10px;min-height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.chip{font:600 11px var(--mono);padding:6px 8px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;color:var(--muted)}
+.chip.seen{border-color:var(--ink);color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+table.ops td.v{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+p code,li code,td code,.live{overflow-wrap:anywhere}
+.stepbar + p, .stepbar + [hidden] + p{margin-top:20px}
+ol.steps + p{margin-top:20px}
+tr.off td{opacity:.4}tr.pick td{background:var(--accent-tint)}
+.ops caption{text-align:left;padding:10px 14px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">The Aeron Files · part 5 of 8 · Aeron 1.54.4</div>
+  <h1>Aeron Archive Operations</h1>
+  <p class="lede">Detach, purge, attach and truncate all change where a recording starts or stops. Run them on a model of our lab recording, and meet the errors here instead of in production.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=aeron">#aeron</a><a href="../../../../index.html#tag=archive">#archive</a><a href="../../../../index.html#tag=purge">#purge</a><a href="../../../../index.html#tag=truncate">#truncate</a></nav>
+</header>
+
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#client">Asking the Archive to do something</a></li>
+    <li><a href="#segments">Removing and restoring segments</a></li>
+    <li><a href="#extend">Extending a recording</a></li>
+    <li><a href="#merge">Replay merge in numbers</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</section>
+
+<section id="client">
+  <h2>1. Asking the Archive to do something</h2>
+  <p>Your code talks to the Archive through <code>AeronArchive</code>. Each call is a message on a control stream, and each answer comes back on your own response stream. So a call waits for one round trip, and a rejected request arrives as an <code>ArchiveException</code>.</p>
+  <pre>archive.startRecording("aeron:ipc?session-id=7", 5, SourceLocation.LOCAL);
+...
+long id = archive.findLastMatchingRecording(0, "aeron:ipc", 5, 7);
+archive.stopRecording("aeron:ipc?session-id=7", 5);
+archive.purgeSegments(id, 262_144);      <span class="c2">// deletes 0-0.rec</span>
+archive.truncateRecording(id, 524_288);  <span class="c2">// deletes 0-524288.rec</span></pre>
+  <p><code>LOCAL</code> means the publication is on the same media driver as the Archive. For a network channel it is recorded through a spy. <code>REMOTE</code> means the Archive subscribes like any other receiver.</p>
+</section>
+
+<section id="segments">
+  <h2>2. Removing and restoring segments</h2>
+  <div class="table-scroll"><table class="ops">
+    <thead><tr><th>Operation</th><th>Changes</th><th>Files</th></tr></thead>
+    <tbody>
+      <tr><td><code>detachSegments</code></td><td>Start moves forward</td><td>Stay on disk. Move them to cheap storage if you like</td></tr>
+      <tr><td><code>deleteDetachedSegments</code></td><td>Nothing</td><td>Files before the start are deleted</td></tr>
+      <tr><td><code>purgeSegments</code></td><td>Start moves forward</td><td>Detach and delete in one call</td></tr>
+      <tr><td><code>attachSegments</code></td><td>Start moves back</td><td>Uses files that are still there, or that you put back</td></tr>
+      <tr><td><code>truncateRecording</code></td><td>Stop moves back</td><td>Files after the new stop are deleted</td></tr>
+    </tbody>
+  </table></div>
+  <p>The first four work on whole segments and may run while recording continues. Truncate works on any frame boundary, but only on a stopped recording. Try these:</p>
+  <ul class="tight">
+    <li>Truncate before you stop the recording.</li>
+    <li>Detach at 262,144, then attach. Then purge at 262,144, and attach again.</li>
+    <li>Start a replay, then purge.</li>
+  </ul>
+  <figure class="card"><div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">One recording, three segment files</span></div>
+  <div class="scroll"><svg viewBox="0 0 912 172" style="width:100%;min-width:720px" role="img" aria-labelledby="rec-title rec-desc"><title id="rec-title">Segments of a recording</title><desc id="rec-desc">Three segment files on a line of positions, with markers for the start and stop of the recording.</desc><g id="rec"></g></svg></div>
+  <div class="card-bottom"><span class="hint">64 KB terms, 256 KB segments</span><span class="live" id="rl" aria-live="polite"></span></div></figure>
+  <div class="stepbar"><label class="f">Position<select id="rp"><option value="100000">100,000</option><option value="262144" selected>262,144</option><option value="300000">300,000</option><option value="524288">524,288</option><option value="524295">524,295</option></select></label></div>
+  <div class="stepbar"><button class="btn" type="button" data-act="detach">Detach</button><button class="btn" type="button" data-act="del">Delete detached</button><button class="btn" type="button" data-act="purge">Purge</button><button class="btn" type="button" data-act="attach">Attach</button><button class="btn" type="button" data-act="trunc">Truncate</button><button class="btn" type="button" data-act="stop">Stop recording</button><button class="btn" type="button" data-act="replay">Start / stop replay</button><button class="btn" type="button" data-act="reset">Reset</button></div>
+  <div id="om" hidden>
+    <p data-m="init">Recording is active, from 0 to 600,384.</p>
+    <p data-m="detach">Start is now {p}. No file was deleted.</p>
+    <p data-m="files">Files deleted: {k}. Start is {p}.</p>
+    <p data-m="attach">Segments attached: {k}. Start is {p}.</p>
+    <p data-m="trunc">Stop is now {p}. Files deleted: {k}.</p>
+    <p data-m="stop">Recording stopped at 600,384.</p>
+    <p data-m="stopped">The recording has already stopped.</p>
+    <p data-m="ron">A replay is reading from {p}.</p>
+    <p data-m="roff">The replay ended.</p>
+    <p data-m="empty">The recording is empty. Press Reset.</p>
+    <p data-m="err">Error: {e}</p>
+  </div>
+  <p>The error text is the text that Aeron sends. Our lab got these two from a real Archive:</p>
+  <pre>purge(300000):    invalid segment start: newStartPosition=300000
+truncate(524295): invalid position 524295: start=262144 stop=600384 alignment=32</pre>
+  <p class="callout">To limit disk use, run a job that calls <code>purgeSegments</code> with <code>AeronArchive.segmentFileBasePosition(…)</code> of the oldest position you still need. Archive never deletes old data by itself.</p>
+</section>
+
+<section id="extend">
+  <h2>3. Extending a recording</h2>
+  <p>After a restart you can continue the same recording with <code>extendRecording</code>. The new publication must look like the old one never stopped:</p>
+  <ul class="tight">
+    <li>the same stream id</li>
+    <li>the same initial term id, term length and MTU</li>
+    <li>a first position equal to the stop position of the recording</li>
+  </ul>
+  <p><code>ChannelUriStringBuilder.initialPosition(…)</code> sets the term id and offset for you. If any value differs, the Archive answers <code>INVALID_EXTENSION</code>, or an error about the join position.</p>
+</section>
+
+<section id="merge">
+  <h2>4. Replay merge in numbers</h2>
+  <p>A replay is a new publication from the Archive. Its session id is the low 32 bits of the replay session id you get back, so you can subscribe to exactly that replay. To move from a replay to the live stream without a gap, use <code>ReplayMerge</code>. Suppose terms are 64 KB and live is at 600,000:</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">One image, two sources</span></div>
+    <div class="scroll" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens">
+<svg viewBox="0 0 960 232" style="width:100%;min-width:900px" role="img" aria-labelledby="mrg-title mrg-desc"><title id="mrg-title">Replay merge</title><desc id="mrg-desc">One subscription with two destinations. The Archive replay is added first, then the live publication, then the replay is removed.</desc>
+<defs><marker id="mrg-a" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker></defs>
+<path data-n="e1" d="M264,56 L400,56" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#mrg-a)"/>
+<text x="332" y="46" font-size="11" text-anchor="middle" font-family="'Geist Mono',monospace" fill="#4f5d75">REPLAY</text>
+<path data-n="e2" d="M264,176 L400,176" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#mrg-a)"/>
+<text x="332" y="166" font-size="11" text-anchor="middle" font-family="'Geist Mono',monospace" fill="#4f5d75">LIVE</text>
+<path data-n="e3" d="M624,116 L728,116" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#mrg-a)"/>
+<text x="676" y="106" font-size="11" text-anchor="middle" font-family="'Geist Mono',monospace" fill="#4f5d75">poll</text>
+<g data-n="ar"><rect x="16" y="24" width="248" height="64" rx="6" fill="#fff" stroke="#2d3142"/><text x="140" y="52.5" font-size="14" font-weight="600" text-anchor="middle" font-family="'Geist',sans-serif" fill="#2d3142">Archive replay</text><text x="140" y="70.5" font-size="11.5" text-anchor="middle" font-family="'Geist Mono',monospace" fill="#4f5d75">from 0</text></g>
+<g data-n="lv"><rect x="16" y="144" width="248" height="64" rx="6" fill="#fff" stroke="#2d3142"/><text x="140" y="172.5" font-size="14" font-weight="600" text-anchor="middle" font-family="'Geist',sans-serif" fill="#2d3142">Live publication</text><text x="140" y="190.5" font-size="11.5" text-anchor="middle" font-family="'Geist Mono',monospace" fill="#4f5d75">at 600,000</text></g>
+<g data-n="im"><rect x="400" y="24" width="224" height="184" rx="6" fill="#fff" stroke="#2d3142"/><text x="512" y="104" font-size="14" font-weight="600" text-anchor="middle" font-family="'Geist',sans-serif" fill="#2d3142">One image</text><text x="512" y="122" font-size="11.5" text-anchor="middle" font-family="'Geist Mono',monospace" fill="#4f5d75">the image drops</text><text x="512" y="138" font-size="11.5" text-anchor="middle" font-family="'Geist Mono',monospace" fill="#4f5d75">bytes it already has</text></g>
+<g data-n="app"><rect x="728" y="84" width="216" height="64" rx="6" fill="#fff" stroke="#2d3142"/><text x="836" y="121" font-size="14" font-weight="600" text-anchor="middle" font-family="'Geist',sans-serif" fill="#2d3142">Your handler</text></g></svg>
+    </div>
+    <div class="card-bottom"><span class="hint">the subscription is a manual multi-destination one</span><span class="live" id="mg-n" aria-live="polite"></span></div>
+  </figure>
+  <div class="stepbar"><button class="btn" type="button" data-step="mg" data-d="-1">Previous</button><button class="btn" type="button" data-step="mg" data-d="1">Next</button></div>
+  <ol class="steps" id="mg">
+    <li data-on="ar e1 im">ReplayMerge asks the Archive how far the recording has got, starts a replay from 0, and adds it as the first destination.</li>
+    <li data-on="ar e1 im e3 app">The replay runs faster than live, because it reads stored data as fast as you poll.</li>
+    <li data-on="ar e1 lv e2 im">At 583,616 the gap is 16 KB, a quarter of a term. Now the live destination is added too. The limit is a quarter term or 32 MB, whichever is smaller.</li>
+    <li data-on="ar e1 lv e2 im e3 app">For a while both sources feed one image. The same position holds the same bytes, so duplicates do no harm.</li>
+    <li data-on="lv e2 im e3 app">When your position reaches the live one, the replay is stopped and removed. You are now an ordinary live subscriber.</li>
+  </ol>
+  <p>Call <code>replayMerge.poll(…)</code> in your duty cycle until <code>isMerged()</code>, and check <code>hasFailed()</code>. It gives up if there is no progress for 5 seconds.</p>
+  <p>Next: <a href="../aeron-cluster-files/aeron-cluster-files.html">Aeron Cluster Files</a> shows how a cluster keeps its log in an Archive.</p>
+</section>
+
+<section id="sources">
+  <h2>Sources and credits</h2>
+  <p class="src">Based on <a href="https://theaeronfiles.com/aeron-archive/archive-operations/">Archive Operations</a>, <a href="https://theaeronfiles.com/aeron-archive/start-recording/">Start Recording</a>, <a href="https://theaeronfiles.com/aeron-archive/start-replay/">Start Replay</a>, <a href="https://theaeronfiles.com/aeron-archive/replay-merge/">Replay Merge</a> from <a href="https://theaeronfiles.com/">The Aeron Files</a> by Chris Smith. The words, figures and labs here are our own. Defaults were checked against the Aeron 1.54.4 source, and output shown as a lab result comes from a run on that version. Aeron is open source, and its trademark belongs to its owner.</p>
+</section>
+
+</main>
+<script>
+// step-by-step figures: the current step lights up the parts named in its data-on
+(function () {
+  document.querySelectorAll('ol.steps').forEach(function (ol) {
+    var li = ol.children, cur = 0, box = ol.previousElementSibling.previousElementSibling;
+    function go(i) {
+      cur = Math.max(0, Math.min(li.length - 1, i));
+      var on = li[cur].dataset.on.split(' ');
+      for (var k = 0; k < li.length; k++) { li[k].classList.toggle('cur', k === cur); }
+      box.querySelectorAll('[data-n]').forEach(function (e) { e.classList.toggle('hot', on.indexOf(e.getAttribute('data-n')) >= 0); });
+      document.getElementById(ol.id + '-n').textContent = (cur + 1) + ' / ' + li.length;
+      document.querySelectorAll('[data-step="' + ol.id + '"]').forEach(function (b) { b.disabled = +b.dataset.d < 0 ? cur === 0 : cur === li.length - 1; });
+    }
+    Array.prototype.forEach.call(li, function (e, i) { e.addEventListener('click', function () { go(i); }); });
+    document.querySelectorAll('[data-step="' + ol.id + '"]').forEach(function (b) { b.addEventListener('click', function () { go(cur + +b.dataset.d); }); });
+    go(0);
+  });
+})();
+
+// text for the labs lives in hidden, translatable blocks; {name} is filled in here
+function say(box, key, vars) {
+  return document.querySelector('#' + box + ' [data-m="' + key + '"]').textContent.replace(/\{(\w+)\}/g, function (_, k) { return vars[k]; });
+}
+function onLang(box, fn) { new MutationObserver(fn).observe(document.getElementById(box), { childList: true, subtree: true, characterData: true }); }
+function $(id) { return document.getElementById(id); }
+function n(x) { return Number(x).toLocaleString('en-US'); }
+
+// the checks and their order follow ArchiveConductor in Aeron 1.54.4
+(function () {
+  var L = 262144, T = 65536, END = 600384, s, last;
+  function base(p) { var b = s.start - s.start % T; return b + Math.floor((p - b) / L) * L; }
+  function text() { $('rl').textContent = say('om', last[0], last[1]); }
+  function err(e) { last = ['err', { e: e }]; }
+  function drop(f) { var k = s.files.length; s.files = s.files.filter(function (b) { return !f(b); }); return k - s.files.length; }
+  function badDetach(p) {
+    if (p !== base(p)) return 'invalid segment start: newStartPosition=' + p;
+    if (p < base(s.start) + L) return 'invalid detach: newStartPosition=' + p + ' lowerBound=' + (base(s.start) + L);
+    if (p > base(s.stop < 0 ? END : s.stop)) return 'invalid detach: in use, newStartPosition=' + p + ' upperBound=' + base(s.stop < 0 ? END : s.stop);
+    if (s.replay >= 0 && p > s.replay) return 'invalid detach: replay in progress - newStartPosition=' + p + ' upperBound=' + s.replay;
+  }
+  function draw() {
+    var x = function (p) { return 24 + p / (3 * L) * 864; }, end = s.stop < 0 ? END : s.stop, g = '';
+    [0, L, 2 * L].forEach(function (b) {
+      var on = s.files.indexOf(b) >= 0, det = on && b < s.start, X = x(b) + 2;
+      g += '<rect x="' + X + '" y="44" width="284" height="60" rx="4" fill="#fff" stroke="' + (on ? '#2d3142' : '#bfc0c0') + '"' + (on && !det ? '' : ' stroke-dasharray="4,3"') + '/>';
+      if (on && end > b) g += '<rect x="' + X + '" y="44" width="' + Math.min(284, (end - b) / L * 284) + '" height="60" rx="4" fill="#4f5d75" opacity="' + (det ? .1 : .3) + '"/>';
+      g += '<text x="' + (X + 142) + '" y="79" font-size="13" text-anchor="middle" font-family="\'Geist Mono\',monospace" fill="' + (on ? '#2d3142' : '#5a6580') + '">' + (on ? '0-' + b + '.rec' : '-') + '</text>';
+    });
+    [['start ' + n(s.start), s.start, 132, '#bf4520'], [(s.stop < 0 ? 'recording ' : 'stop ') + n(end), end, 156, '#2d3142']].forEach(function (m) {
+      var X = x(m[1]), a = X < 120 ? 'start' : 'end';
+      g += '<path d="M' + X + ',36 V' + (m[2] + 2) + '" stroke="' + m[3] + '" stroke-width="2"/><text x="' + (X + (a === 'start' ? 8 : -8)) + '" y="' + m[2] + '" font-size="13" text-anchor="' + a + '" font-family="\'Geist Mono\',monospace" fill="' + m[3] + '">' + m[0] + '</text>';
+    });
+    if (s.replay >= 0) g += '<text x="' + (x(s.replay) + 6) + '" y="32" font-size="13" font-family="\'Geist Mono\',monospace" fill="#2e5aa8">replay reads here</text>';
+    $('rec').innerHTML = g; text();
+  }
+  var act = {
+    reset: function () { s = { start: 0, stop: -1, files: [0, L, 2 * L], replay: -1 }; last = ['init', {}]; },
+    detach: function (p) { var e = badDetach(p); if (e) return err(e); s.start = p; last = ['detach', { p: n(p) }]; },
+    del: function () { last = ['files', { k: drop(function (b) { return b < s.start; }), p: n(s.start) }]; },
+    purge: function (p) { var e = badDetach(p); if (e) return err(e); s.start = p; act.del(); },
+    attach: function () { var k = 0, b = s.start - L; while (b >= 0 && s.files.indexOf(b) >= 0) { s.start = b; b -= L; k++; } last = ['attach', { k: k, p: n(s.start) }]; },
+    trunc: function (p) {
+      if (s.stop < 0) return err('cannot truncate active recording');
+      if (p < s.start || p > s.stop || p % 32) return err('invalid position ' + p + ': start=' + s.start + ' stop=' + s.stop + ' alignment=32');
+      var b = base(p), all = p === s.start; s.stop = p;
+      last = ['trunc', { p: n(p), k: drop(function (f) { return all || f > b || (f === b && p === b); }) }];
+    },
+    stop: function () { last = [s.stop < 0 ? 'stop' : 'stopped', {}]; if (s.stop < 0) s.stop = END; },
+    replay: function () { if (s.replay >= 0) { s.replay = -1; last = ['roff', {}]; } else { s.replay = s.start; last = ['ron', { p: n(s.start) }]; } }
+  };
+  document.querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () {
+    if (!s.files.length && b.dataset.act !== 'reset') last = ['empty', {}]; else act[b.dataset.act](+$('rp').value);
+    draw(); }); });
+  onLang('om', text); act.reset(); draw();
+})();
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>

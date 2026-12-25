@@ -1,0 +1,382 @@
+{
+ "@title": {
+  "en": "Aeron Transport Files: a visual guide",
+  "vi": "Các file của Aeron Transport: hướng dẫn trực quan"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "1dbcyrg18": {
+  "en": "The Aeron Files · part 1 of 8 · Aeron 1.54.4",
+  "vi": "The Aeron Files · phần 1/8 · Aeron 1.54.4"
+ },
+ "lj9gmol": {
+  "en": "Aeron Transport Files",
+  "vi": "Các file của Aeron Transport"
+ },
+ "a9zbv256": {
+  "en": "Aeron has no server you connect to. It has a directory of memory-mapped files. Learn what each file holds, how a command travels through <code>cnc.dat</code>, and how to read its header byte by byte.",
+  "vi": "Aeron không có server để bạn kết nối tới, mà có một thư mục gồm các file ánh xạ vào bộ nhớ. Bài này giải thích mỗi file chứa gì, một lệnh đi qua <code>cnc.dat</code> như thế nào, và cách đọc header của file này theo từng byte."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Mục lục"
+ },
+ "1ebjys8o": {
+  "en": "<a href=\"#dir\">What is in the directory</a>",
+  "vi": "<a href=\"#dir\">Trong thư mục có gì</a>"
+ },
+ "1w6l8bdp": {
+  "en": "<a href=\"#command\">One command, step by step</a>",
+  "vi": "<a href=\"#command\">Một lệnh đi qua từng bước</a>"
+ },
+ "1tn191ul": {
+  "en": "<a href=\"#layout\">The layout of cnc.dat</a>",
+  "vi": "<a href=\"#layout\">Bố cục của cnc.dat</a>"
+ },
+ "1kebapxn": {
+  "en": "<a href=\"#header\">Read the header by hand</a>",
+  "vi": "<a href=\"#header\">Tự đọc header</a>"
+ },
+ "1j60chiq": {
+  "en": "<a href=\"#counters\">Counters and the error log</a>",
+  "vi": "<a href=\"#counters\">Counter và error log</a>"
+ },
+ "1ru6q4wj": {
+  "en": "<a href=\"#start\">What a restart does</a>",
+  "vi": "<a href=\"#start\">Khởi động lại thì sao</a>"
+ },
+ "195ydw17": {
+  "en": "<a href=\"#sources\">Sources</a>",
+  "vi": "<a href=\"#sources\">Nguồn</a>"
+ },
+ "1jyse07r": {
+  "en": "1. What is in the directory",
+  "vi": "1. Trong thư mục có gì"
+ },
+ "1in85m76m": {
+  "en": "The Media Driver creates one directory, on Linux under <code>/dev/shm</code>. Every client on the machine maps the same files, so the driver and the clients talk by reading and writing shared memory. This is the listing from our lab, with 64 KB terms:",
+  "vi": "Media Driver tạo ra một thư mục, trên Linux nằm dưới <code>/dev/shm</code>. Mọi client trên máy đều ánh xạ cùng những file này, nên driver và client nói chuyện với nhau bằng cách đọc và ghi bộ nhớ chia sẻ. Đây là danh sách file trong lab của chúng tôi, với term 64 KB:"
+ },
+ "bygjtv4": {
+  "en": "File",
+  "vi": "File"
+ },
+ "1yt9yled": {
+  "en": "What it holds",
+  "vi": "Chứa gì"
+ },
+ "1cxko227": {
+  "en": "<code>cnc.dat</code>",
+  "vi": "<code>cnc.dat</code>"
+ },
+ "1fz2s2y2g": {
+  "en": "Command and control: commands to the driver, its replies, all counters and the error log",
+  "vi": "Command and control: lệnh gửi tới driver, câu trả lời của driver, mọi counter và error log"
+ },
+ "1upozo9o": {
+  "en": "<code>publications/*.logbuffer</code>",
+  "vi": "<code>publications/*.logbuffer</code>"
+ },
+ "19erdwc1u": {
+  "en": "One log per publication on this machine, for IPC and network alike",
+  "vi": "Mỗi publication trên máy này có một log, dù là IPC hay network"
+ },
+ "atd3dci": {
+  "en": "<code>images/*.logbuffer</code>",
+  "vi": "<code>images/*.logbuffer</code>"
+ },
+ "f5iurd2n": {
+  "en": "One copy per remote publication that this machine receives. None here, because the lab uses IPC",
+  "vi": "Mỗi publication ở xa mà máy này nhận có một bản sao. Ở đây không có, vì lab dùng IPC"
+ },
+ "1bgwqvgf": {
+  "en": "<code>loss-report.dat</code>",
+  "vi": "<code>loss-report.dat</code>"
+ },
+ "6cvos711": {
+  "en": "Where and how often packets were lost",
+  "vi": "Gói tin bị mất ở đâu và bao nhiêu lần"
+ },
+ "n1t4wk4e": {
+  "en": "The number in a log buffer name is its <b>registration id</b>. All ids come from one counter in the driver, so a smaller number means the object was created earlier.",
+  "vi": "Con số trong tên log buffer là <b>registration id</b>. Mọi id đều lấy từ một bộ đếm duy nhất trong driver, nên số nhỏ hơn nghĩa là được tạo trước."
+ },
+ "19no1kjs": {
+  "en": "2. One command, step by step",
+  "vi": "2. Một lệnh đi qua từng bước"
+ },
+ "194iiu23x": {
+  "en": "What happens when you call <code>addPublication</code>? Your thread does not create the log buffer. It asks the driver to, through two buffers in <code>cnc.dat</code>.",
+  "vi": "Khi bạn gọi <code>addPublication</code> thì chuyện gì xảy ra? Thread của bạn không tự tạo log buffer, mà nhờ driver tạo giúp, thông qua hai buffer trong <code>cnc.dat</code>."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "ffrxzau": {
+  "en": "addPublication through cnc.dat",
+  "vi": "addPublication đi qua cnc.dat"
+ },
+ "56pkvm13": {
+  "en": "client and driver never call each other",
+  "vi": "client và driver không bao giờ gọi nhau trực tiếp"
+ },
+ "1t5jxvs8": {
+  "en": "Previous",
+  "vi": "Lùi"
+ },
+ "1padbm04": {
+  "en": "Next",
+  "vi": "Tiếp"
+ },
+ "63quok34": {
+  "en": "The client takes the next correlation id, say 30, and writes the command with that id into the <b>to-driver</b> buffer.",
+  "vi": "Client lấy correlation id kế tiếp, giả sử là 30, rồi ghi lệnh kèm id đó vào buffer <b>to-driver</b>."
+ },
+ "40dy9s26": {
+  "en": "The Driver Conductor polls the buffer in its duty cycle and finds the command.",
+  "vi": "Trong duty cycle của mình, Driver Conductor poll buffer và thấy lệnh này."
+ },
+ "10dxs6u2h": {
+  "en": "It creates the log buffer file, named after the id, and the counters <code>pub-pos</code> and <code>pub-lmt</code>.",
+  "vi": "Driver Conductor tạo file log buffer, đặt tên theo id, cùng các counter <code>pub-pos</code> và <code>pub-lmt</code>."
+ },
+ "1ykgo4b2m": {
+  "en": "It writes a reply that carries correlation id 30 and the file name into the <b>to-clients</b> buffer.",
+  "vi": "Tiếp theo, Driver Conductor ghi câu trả lời kèm correlation id 30 và tên file vào buffer <b>to-clients</b>."
+ },
+ "1vtxuvt25": {
+  "en": "Every client sees the reply. Ours recognises id 30, and the others ignore it.",
+  "vi": "Client nào cũng thấy câu trả lời này. Client của ta nhận ra id 30, các client khác thì bỏ qua."
+ },
+ "1r2t5jz3e": {
+  "en": "The client maps the log buffer and returns a <code>Publication</code>. From now on your thread writes messages straight into that file.",
+  "vi": "Client ánh xạ log buffer rồi trả về một <code>Publication</code>. Từ đây thread của bạn ghi message thẳng vào file đó."
+ },
+ "golfzm6m": {
+  "en": "The two buffers have different shapes on purpose. Many clients write commands and one driver reads them, so <b>to-driver</b> is a many-to-one ring buffer. One driver writes replies and many clients read them, so <b>to-clients</b> is a broadcast buffer.",
+  "vi": "Hai buffer này cố ý có cấu trúc khác nhau. Nhiều client cùng ghi lệnh còn chỉ một driver đọc, nên <b>to-driver</b> là ring buffer nhiều-tới-một. Ngược lại, một driver ghi câu trả lời cho nhiều client đọc, nên <b>to-clients</b> là broadcast buffer."
+ },
+ "57s919o": {
+  "en": "3. The layout of cnc.dat",
+  "vi": "3. Bố cục của cnc.dat"
+ },
+ "1atrlqt3z": {
+  "en": "The file is six sections in a row. The driver fixes their lengths when it starts. Change the size of the counters section and see what follows:",
+  "vi": "File gồm sáu phần nằm nối tiếp nhau. Độ dài từng phần được chốt lúc driver khởi động. Thử đổi kích thước phần counter và xem những gì thay đổi theo:"
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "12op2q8f": {
+  "en": "Size of cnc.dat",
+  "vi": "Kích thước của cnc.dat"
+ },
+ "1r4jtxtt": {
+  "en": "8 MB is the default in 1.54.4",
+  "vi": "8 MB là mặc định của bản 1.54.4"
+ },
+ "4bek0q38": {
+  "en": "The default result, 48,238,592 bytes, is exactly the size in our listing. The sum is rounded up to a full 4 KB page.",
+  "vi": "Với mặc định, kết quả là 48.238.592 byte, đúng bằng kích thước trong danh sách ở trên. Tổng được làm tròn lên cho đủ trang 4 KB."
+ },
+ "19jxrkl52": {
+  "en": "<b>Watch the version.</b> Older articles show a file of about 8 MB, because the counter values used to default to 1 MB. Read the lengths from the header, never from a constant you remember.",
+  "vi": "<b>Chú ý phiên bản.</b> Các bài viết cũ thường cho thấy file chỉ khoảng 8 MB, vì trước đây phần giá trị counter mặc định là 1 MB. Hãy đọc độ dài từ header, đừng dựa vào con số bạn nhớ."
+ },
+ "1a7cvf9q": {
+  "en": "4. Read the header by hand",
+  "vi": "4. Tự đọc header"
+ },
+ "1gu0wos30": {
+  "en": "These are the first 64 bytes from the lab. Numbers are little-endian, so read each group from right to left.",
+  "vi": "Đây là 64 byte đầu tiên lấy từ lab. Các số ở dạng little-endian, nên bạn đọc mỗi nhóm từ phải sang trái."
+ },
+ "126arje6": {
+  "en": "Offset",
+  "vi": "Offset"
+ },
+ "1m2g8kq5": {
+  "en": "Value",
+  "vi": "Giá trị"
+ },
+ "1az3v8k7": {
+  "en": "Meaning",
+  "vi": "Ý nghĩa"
+ },
+ "6idqil4": {
+  "en": "<code>0x00</code>",
+  "vi": "<code>0x00</code>"
+ },
+ "l9f127a": {
+  "en": "<code>0x00000200</code>",
+  "vi": "<code>0x00000200</code>"
+ },
+ "pu6obsp": {
+  "en": "File format version 0.2.0",
+  "vi": "Phiên bản định dạng file 0.2.0"
+ },
+ "5efbqp4": {
+  "en": "<code>0x04</code>",
+  "vi": "<code>0x04</code>"
+ },
+ "1ldqs71a": {
+  "en": "<code>0x00100300</code>",
+  "vi": "<code>0x00100300</code>"
+ },
+ "1suh0b81r": {
+  "en": "to-driver: 1 MB of commands plus 768 bytes of ring buffer state",
+  "vi": "to-driver: 1 MB cho lệnh cộng 768 byte trạng thái của ring buffer"
+ },
+ "4agwyt4": {
+  "en": "<code>0x08</code>",
+  "vi": "<code>0x08</code>"
+ },
+ "k927oa": {
+  "en": "<code>0x00100080</code>",
+  "vi": "<code>0x00100080</code>"
+ },
+ "y52gfk1e": {
+  "en": "to-clients: 1 MB plus 128 bytes of broadcast state",
+  "vi": "to-clients: 1 MB cộng 128 byte trạng thái broadcast"
+ },
+ "izvuqc4": {
+  "en": "<code>0x0C</code>",
+  "vi": "<code>0x0C</code>"
+ },
+ "l4srq7a": {
+  "en": "<code>0x02000000</code>",
+  "vi": "<code>0x02000000</code>"
+ },
+ "16y8pi01e": {
+  "en": "Counter metadata: 32 MB, always 4 times the values",
+  "vi": "Metadata của counter: 32 MB, luôn gấp 4 lần phần giá trị"
+ },
+ "4ucyus4": {
+  "en": "<code>0x10</code>",
+  "vi": "<code>0x10</code>"
+ },
+ "j2roula": {
+  "en": "<code>0x00800000</code>",
+  "vi": "<code>0x00800000</code>"
+ },
+ "etgwx2k": {
+  "en": "Counter values: 8 MB",
+  "vi": "Giá trị counter: 8 MB"
+ },
+ "3qek2w4": {
+  "en": "<code>0x14</code>",
+  "vi": "<code>0x14</code>"
+ },
+ "1u1ay29a": {
+  "en": "<code>0x00400000</code>",
+  "vi": "<code>0x00400000</code>"
+ },
+ "1dg6fvaf": {
+  "en": "Error log: 4 MB",
+  "vi": "Error log: 4 MB"
+ },
+ "2mg5b04": {
+  "en": "<code>0x18</code>",
+  "vi": "<code>0x18</code>"
+ },
+ "zlxttnb": {
+  "en": "<code>0x2540be400</code>",
+  "vi": "<code>0x2540be400</code>"
+ },
+ "19kpaqt1l": {
+  "en": "Client liveness timeout: 10,000,000,000 ns, or 10 seconds",
+  "vi": "Client liveness timeout: 10.000.000.000 ns, tức 10 giây"
+ },
+ "10hd4fj4": {
+  "en": "<code>0x20</code>",
+  "vi": "<code>0x20</code>"
+ },
+ "en7gmid": {
+  "en": "<code>0x1a2ac99eb04</code>",
+  "vi": "<code>0x1a2ac99eb04</code>"
+ },
+ "higbtb1f": {
+  "en": "When the driver started, in milliseconds since 1970",
+  "vi": "Thời điểm driver khởi động, tính bằng mili giây từ năm 1970"
+ },
+ "12p9xzb4": {
+  "en": "<code>0x28</code>",
+  "vi": "<code>0x28</code>"
+ },
+ "1klii7l6": {
+  "en": "<code>0x7b87</code>",
+  "vi": "<code>0x7b87</code>"
+ },
+ "erd3qow": {
+  "en": "Process id of the driver: 31,623",
+  "vi": "Process id của driver: 31.623"
+ },
+ "1ybv9ye4": {
+  "en": "<code>0x30</code>",
+  "vi": "<code>0x30</code>"
+ },
+ "pjfofo6": {
+  "en": "<code>0x1000</code>",
+  "vi": "<code>0x1000</code>"
+ },
+ "d5mqckk": {
+  "en": "File page size: 4 KB",
+  "vi": "Kích thước trang file: 4 KB"
+ },
+ "nsibq5t": {
+  "en": "5. Counters and the error log",
+  "vi": "5. Counter và error log"
+ },
+ "dex7dt85": {
+  "en": "Each counter is one 64-bit number with an id. The id finds both of its records: 512 bytes of metadata that hold the type and label, and 128 bytes that hold the value. The value needs only 8 bytes. The rest is padding, so that two counters written by different threads never share a cache line.",
+  "vi": "Mỗi counter là một số 64 bit có id riêng. Từ id này tìm ra được cả hai bản ghi: 512 byte metadata chứa loại và nhãn, và 128 byte chứa giá trị. Giá trị thật ra chỉ cần 8 byte. Phần còn lại là padding, để hai counter do hai thread khác nhau ghi không bao giờ nằm chung một cache line."
+ },
+ "1y2cpea22": {
+  "en": "The lab printed these for its publication, after about 600 KB of messages:",
+  "vi": "Sau khi gửi khoảng 600 KB message, lab in ra các counter này cho publication:"
+ },
+ "oeb2ua46": {
+  "en": "A label reads <code>name: registration-id session-id stream-id channel</code>. Here <code>pub-lmt</code> is 32,768 bytes ahead of the subscriber, which is half of a 64 KB term.",
+  "vi": "Nhãn có dạng <code>name: registration-id session-id stream-id channel</code>. Ở đây <code>pub-lmt</code> đi trước subscriber 32.768 byte, đúng bằng nửa term 64 KB."
+ },
+ "52ttwj4h": {
+  "en": "The last section is a distinct error log. A repeated error takes one entry with a count and the first and last time, so a fast failure loop cannot fill the file.",
+  "vi": "Phần cuối là error log dạng distinct: lỗi lặp lại chỉ chiếm một mục, kèm số lần và thời điểm đầu, cuối. Nhờ vậy một vòng lặp lỗi liên tục cũng không làm đầy file."
+ },
+ "1r8ealim": {
+  "en": "6. What a restart does",
+  "vi": "6. Khởi động lại thì sao"
+ },
+ "taqvs75e": {
+  "en": "<b>Everything is deleted.</b> The driver recreates the directory each time it starts, so counters restart and unread messages are gone. Aeron Transport stores nothing. That is the job of Aeron Archive.",
+  "vi": "<b>Mọi thứ bị xóa.</b> Driver tạo lại thư mục mỗi lần khởi động, nên counter bắt đầu lại và message chưa đọc sẽ mất. Aeron Transport không lưu trữ gì cả, đó là việc của Aeron Archive."
+ },
+ "1xa8ugu4m": {
+  "en": "<b>A second driver is refused.</b> The driver updates a heartbeat in <code>cnc.dat</code>. If a new driver finds one that is younger than 10 seconds, it stops with <code>ActiveDriverException</code>.",
+  "vi": "<b>Driver thứ hai bị từ chối.</b> Driver liên tục cập nhật một heartbeat trong <code>cnc.dat</code>. Nếu driver mới thấy heartbeat này chưa quá 10 giây, nó dừng lại với <code>ActiveDriverException</code>."
+ },
+ "1bdnha935": {
+  "en": "<b><code>dirDeleteOnStart(true)</code> skips that check.</b> It deletes the directory even under a running driver. Keep it for tests.",
+  "vi": "<b><code>dirDeleteOnStart(true)</code> bỏ qua bước kiểm tra đó.</b> Thư mục bị xóa ngay cả khi có driver đang chạy. Chỉ nên dùng trong test."
+ },
+ "c3djaq1m": {
+  "en": "Next: <a href=\"../aeron-log-buffers/aeron-log-buffers.html\">Aeron Log Buffers</a> opens one of the <code>.logbuffer</code> files.",
+  "vi": "Bài tiếp theo, <a href=\"../aeron-log-buffers/aeron-log-buffers.html\">Aeron Log Buffers</a>, sẽ mở một file <code>.logbuffer</code> ra xem."
+ },
+ "1hj2sq6j": {
+  "en": "Sources and credits",
+  "vi": "Nguồn và ghi nhận"
+ },
+ "cgireb8o": {
+  "en": "Based on <a href=\"https://theaeronfiles.com/aeron-transport/transport-files/\">Transport Files</a>, <a href=\"https://theaeronfiles.com/aeron-transport/cnc-dat/\">cnc.dat</a>, <a href=\"https://theaeronfiles.com/aeron-transport/network-publications/connecting/\">Connecting</a> from <a href=\"https://theaeronfiles.com/\">The Aeron Files</a> by Chris Smith. The words, figures and labs here are our own. Defaults were checked against the Aeron 1.54.4 source, and output shown as a lab result comes from a run on that version. Aeron is open source, and its trademark belongs to its owner.",
+  "vi": "Dựa trên <a href=\"https://theaeronfiles.com/aeron-transport/transport-files/\">Transport Files</a>, <a href=\"https://theaeronfiles.com/aeron-transport/cnc-dat/\">cnc.dat</a>, <a href=\"https://theaeronfiles.com/aeron-transport/network-publications/connecting/\">Connecting</a> của <a href=\"https://theaeronfiles.com/\">The Aeron Files</a>, tác giả Chris Smith. Lời văn, hình vẽ và lab ở đây là do chúng tôi tự viết. Các giá trị mặc định đã được đối chiếu với mã nguồn Aeron 1.54.4, còn kết quả lab lấy từ lần chạy thật trên phiên bản đó. Aeron là mã nguồn mở, và nhãn hiệu thuộc về chủ sở hữu."
+ }
+}
