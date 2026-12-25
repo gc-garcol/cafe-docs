@@ -1,0 +1,270 @@
+{
+ "@title": {
+  "en": "Aeron Media Driver Guide: a visual guide",
+  "vi": "Hướng dẫn Aeron Media Driver"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "ztc5e514": {
+  "en": "Main Aeron Docs · 3 of 39 · Aeron 1.54.4",
+  "vi": "Main Aeron Docs · 3 / 39 · Aeron 1.54.4"
+ },
+ "1455cjko": {
+  "en": "Aeron Media Driver Guide",
+  "vi": "Hướng dẫn Aeron Media Driver"
+ },
+ "547284l": {
+  "en": "The media driver is the engine room of Aeron. Your code never calls it directly, but its threads decide your latency and its directory holds all your data in flight.",
+  "vi": "Media driver là phòng máy của Aeron. Code của bạn không gọi trực tiếp, nhưng các thread của driver quyết định độ trễ, còn thư mục của driver chứa toàn bộ dữ liệu đang trên đường đi."
+ },
+ "11hparn8": {
+  "en": "Contents",
+  "vi": "Nội dung"
+ },
+ "1ivg8b4d": {
+  "en": "<a href=\"#agents\">Three workers</a>",
+  "vi": "<a href=\"#agents\">Ba người thợ</a>"
+ },
+ "136wo0mn": {
+  "en": "<a href=\"#modes\">Choose a threading mode</a>",
+  "vi": "<a href=\"#modes\">Chọn threading mode</a>"
+ },
+ "10jocclk": {
+  "en": "<a href=\"#dir\">The driver directory</a>",
+  "vi": "<a href=\"#dir\">Thư mục của driver</a>"
+ },
+ "1cnml1ll": {
+  "en": "<a href=\"#options\">Options worth setting</a>",
+  "vi": "<a href=\"#options\">Những tuỳ chọn đáng đặt</a>"
+ },
+ "120z6rzp": {
+  "en": "<a href=\"#where\">Embedded, separate, or C?</a>",
+  "vi": "<a href=\"#where\">Nhúng, tách riêng, hay bản C?</a>"
+ },
+ "195ydw17": {
+  "en": "<a href=\"#sources\">Sources</a>",
+  "vi": "<a href=\"#sources\">Nguồn tham khảo</a>"
+ },
+ "1x8p8blg": {
+  "en": "1. Three workers",
+  "vi": "1. Ba người thợ"
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "iwaqcoh": {
+  "en": "Inside the driver",
+  "vi": "Bên trong driver"
+ },
+ "ysml6413": {
+  "en": "commands on the left, data on the right",
+  "vi": "lệnh ở bên trái, dữ liệu ở bên phải"
+ },
+ "1t5jxvs8": {
+  "en": "Previous",
+  "vi": "Bước trước"
+ },
+ "1padbm04": {
+  "en": "Next",
+  "vi": "Bước tiếp"
+ },
+ "4ai28n4a": {
+  "en": "<b>Conductor</b>: does the paperwork. It creates and deletes log buffers, resolves host names and notices when a client has died. It never touches your messages.",
+  "vi": "<b>Conductor</b>: lo việc hành chính. Thợ này tạo và xoá log buffer, phân giải tên máy, phát hiện client đã chết. Conductor không đụng tới message của bạn."
+ },
+ "lmfjlq3e": {
+  "en": "<b>Sender</b>: takes new bytes from each log buffer and writes them to the socket. It also resends what receivers report as lost.",
+  "vi": "<b>Sender</b>: lấy byte mới từ từng log buffer và ghi ra socket, đồng thời gửi lại những gì bên nhận báo mất."
+ },
+ "1ekiqej35": {
+  "en": "<b>Receiver</b>: reads the socket, places packets into images, and tells the other side what it has and what is missing.",
+  "vi": "<b>Receiver</b>: đọc socket, đặt gói tin vào image, rồi báo cho bên kia biết mình đã có gì và còn thiếu gì."
+ },
+ "hdv3604k": {
+  "en": "Each worker is a loop: do a little work, and if there was none, wait. How it waits is the idle strategy. How many threads run the three loops is the threading mode.",
+  "vi": "Mỗi người thợ là một vòng lặp: làm một ít việc, hết việc thì chờ. Chờ kiểu gì là do idle strategy. Ba vòng lặp chạy trên mấy thread là do threading mode."
+ },
+ "11oi3cq": {
+  "en": "2. Choose a threading mode",
+  "vi": "2. Chọn threading mode"
+ },
+ "1jbf6wmz": {
+  "en": "How many cores can the driver have?",
+  "vi": "Driver được dùng bao nhiêu core?"
+ },
+ "g918ypd": {
+  "en": "Three or more",
+  "vi": "Ba trở lên"
+ },
+ "92gzwp3": {
+  "en": "Two",
+  "vi": "Hai"
+ },
+ "7ym8b33": {
+  "en": "One",
+  "vi": "Một"
+ },
+ "10cd256f": {
+  "en": "None of its own",
+  "vi": "Không có core riêng"
+ },
+ "5zgu863a": {
+  "en": "<code>DEDICATED</code>, the default. One thread per worker. Best latency, as long as the three threads really have their own cores.",
+  "vi": "<code>DEDICATED</code>, mặc định. Mỗi thợ một thread. Độ trễ tốt nhất, miễn là ba thread thật sự có core riêng."
+ },
+ "1favvjk3i": {
+  "en": "<code>SHARED_NETWORK</code>. Sender and Receiver share a thread and the conductor keeps its own, so a slow host lookup does not delay data.",
+  "vi": "<code>SHARED_NETWORK</code>. Sender và Receiver dùng chung một thread, conductor giữ thread riêng, nên một lần tra tên máy chậm không làm trễ dữ liệu."
+ },
+ "1fe7bxt25": {
+  "en": "<code>SHARED</code>. All three on one thread. Right for laptops, tests and small services.",
+  "vi": "<code>SHARED</code>. Cả ba chung một thread. Hợp với laptop, test và service nhỏ."
+ },
+ "1f5rblb3q": {
+  "en": "<code>INVOKER</code>. The driver starts no thread. Your own loop must call the driver again and again. For experts who want everything on one core.",
+  "vi": "<code>INVOKER</code>. Driver không tạo thread nào, vòng lặp của bạn phải tự gọi driver liên tục. Dành cho người rành muốn gom mọi thứ vào một core."
+ },
+ "1ic2btq3o": {
+  "en": "More threads than cores is worse than fewer threads. A busy-spinning Receiver that loses its core for 10 ms drops packets for 10 ms.",
+  "vi": "Nhiều thread hơn core thì còn tệ hơn là ít thread. Một Receiver đang busy-spin mà bị mất core 10 ms thì 10 ms đó sẽ mất gói."
+ },
+ "1taziuwn": {
+  "en": "3. The driver directory",
+  "vi": "3. Thư mục của driver"
+ },
+ "178mitd2s": {
+  "en": "Put it on <code>/dev/shm</code>, which is memory. This is what our lab driver kept there, with sizes from <code>ls -ls</code>:",
+  "vi": "Hãy đặt thư mục này trên <code>/dev/shm</code>, tức là trong bộ nhớ. Dưới đây là những gì driver trong lab của chúng tôi giữ ở đó, kích thước lấy từ <code>ls -ls</code>:"
+ },
+ "bygjtv4": {
+  "en": "File",
+  "vi": "File"
+ },
+ "1kpdcfp6": {
+  "en": "Length",
+  "vi": "Độ dài"
+ },
+ "4cofj57": {
+  "en": "Purpose",
+  "vi": "Để làm gì"
+ },
+ "1cxko227": {
+  "en": "<code>cnc.dat</code>",
+  "vi": "<code>cnc.dat</code>"
+ },
+ "1if8aoo10": {
+  "en": "Commands, counters and the error log",
+  "vi": "Lệnh, counter và error log"
+ },
+ "1bgwqvgf": {
+  "en": "<code>loss-report.dat</code>",
+  "vi": "<code>loss-report.dat</code>"
+ },
+ "1a3127t10": {
+  "en": "Which streams lost packets, and when",
+  "vi": "Stream nào mất gói và mất lúc nào"
+ },
+ "1c8zpyko": {
+  "en": "<code>publications/5.logbuffer</code>",
+  "vi": "<code>publications/5.logbuffer</code>"
+ },
+ "1dv64uu1n": {
+  "en": "A UDP publication: 3 terms of 16 MB plus a page of metadata",
+  "vi": "Publication UDP: 3 term, mỗi term 16 MB, cộng một trang metadata"
+ },
+ "i32c9ho": {
+  "en": "<code>publications/6.logbuffer</code>",
+  "vi": "<code>publications/6.logbuffer</code>"
+ },
+ "m5xpze10": {
+  "en": "An IPC publication: 3 terms of 64 MB",
+  "vi": "Publication IPC: 3 term, mỗi term 64 MB"
+ },
+ "1ogg5vw7": {
+  "en": "<code>images/</code>",
+  "vi": "<code>images/</code>"
+ },
+ "1hwt2ogo": {
+  "en": "Copies of remote streams",
+  "vi": "Bản sao của các stream từ xa"
+ },
+ "1fsrrlj47": {
+  "en": "The log files are sparse, so the unused ones took 4 KB of real memory each. They grow as data passes through. Plan <code>/dev/shm</code> for the full length anyway.",
+  "vi": "Các file log là sparse, nên file chưa dùng chỉ chiếm 4 KB bộ nhớ thật. Chúng lớn dần khi dữ liệu đi qua. Dù vậy bạn vẫn nên tính <code>/dev/shm</code> theo độ dài đầy đủ."
+ },
+ "1yoza2ho": {
+  "en": "4. Options worth setting",
+  "vi": "4. Những tuỳ chọn đáng đặt"
+ },
+ "6f5qk46": {
+  "en": "Option",
+  "vi": "Tuỳ chọn"
+ },
+ "y9m5zt3": {
+  "en": "Why",
+  "vi": "Vì sao"
+ },
+ "d65xjyi": {
+  "en": "<code>aeronDirectoryName</code>",
+  "vi": "<code>aeronDirectoryName</code>"
+ },
+ "1yoz50m14": {
+  "en": "Two drivers must never share a directory",
+  "vi": "Hai driver không bao giờ được dùng chung một thư mục"
+ },
+ "165wms7c": {
+  "en": "<code>errorHandler</code>",
+  "vi": "<code>errorHandler</code>"
+ },
+ "1rf9cri2c": {
+  "en": "Without it, errors are only written to the error log in <code>cnc.dat</code> and are easy to miss",
+  "vi": "Nếu không có, lỗi chỉ nằm trong error log ở <code>cnc.dat</code> và rất dễ bị bỏ sót"
+ },
+ "1bjt1tug": {
+  "en": "<code>dirDeleteOnStart</code>",
+  "vi": "<code>dirDeleteOnStart</code>"
+ },
+ "z7ezti2i": {
+  "en": "A restart just after a crash works, but only use it if you are sure the old driver is gone",
+  "vi": "Giúp khởi động lại được ngay sau khi crash, nhưng chỉ dùng khi chắc chắn driver cũ đã tắt"
+ },
+ "16mwdj0j": {
+  "en": "<code>dirDeleteOnShutdown</code>",
+  "vi": "<code>dirDeleteOnShutdown</code>"
+ },
+ "84h7vpv": {
+  "en": "Leaves no files behind in tests",
+  "vi": "Không để lại file rác khi chạy test"
+ },
+ "661fyl4w": {
+  "en": "Every option also has a system property such as <code>-Daeron.threading.mode=SHARED</code>. The C driver reads the same names from the environment, in capitals: <code>AERON_THREADING_MODE=SHARED</code>.",
+  "vi": "Mỗi tuỳ chọn còn có system property tương ứng, ví dụ <code>-Daeron.threading.mode=SHARED</code>. C driver đọc cùng tên đó từ biến môi trường, viết hoa: <code>AERON_THREADING_MODE=SHARED</code>."
+ },
+ "wpl2yqs": {
+  "en": "5. Embedded, separate, or C?",
+  "vi": "5. Nhúng, tách riêng, hay bản C?"
+ },
+ "d6ywcf2z": {
+  "en": "<b>Embedded</b> in your Java process: simple, good for tests. A garbage collection pause stops the driver as well.",
+  "vi": "<b>Nhúng</b> trong process Java của bạn: đơn giản, hợp để test. Khi JVM dừng để dọn rác thì driver cũng dừng theo."
+ },
+ "19q6jlc2b": {
+  "en": "<b>Separate Java process</b>: your application can restart without breaking other clients.",
+  "vi": "<b>Process Java riêng</b>: ứng dụng của bạn khởi động lại mà không ảnh hưởng client khác."
+ },
+ "6z2k6g49": {
+  "en": "<b>C driver</b> (<code>aeronmd</code>): no garbage collector at all. Java clients connect to its directory and need no change. You build it from the Aeron source with CMake.",
+  "vi": "<b>C driver</b> (<code>aeronmd</code>): hoàn toàn không có garbage collector. Client Java chỉ cần trỏ vào thư mục của driver, không phải sửa gì. Bạn tự build từ mã nguồn Aeron bằng CMake."
+ },
+ "1c8so8647": {
+  "en": "Topic list follows <a href=\"https://aeron.io/docs/aeron/media-driver/\">Media Driver</a> on aeron.io. The explanations, code and numbers here are our own, checked against the Aeron 1.54.4 source and lab runs.",
+  "vi": "Danh mục chủ đề theo <a href=\"https://aeron.io/docs/aeron/media-driver/\">Media Driver</a> trên aeron.io. Phần giải thích, code và số liệu ở đây là của chúng tôi, đã đối chiếu với mã nguồn Aeron 1.54.4 và kết quả chạy lab."
+ }
+}
