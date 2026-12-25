@@ -58,6 +58,16 @@
   }
   window.CafeLang = { collect: collect, hash: hash };
 
+  // Blocks with the same text share one translation, e.g. the "Sources" heading and its link in the contents.
+  // When a whole block is wrapped in one inline tag, or not wrapped, keep it the way the English has it.
+  var WRAP = /^\s*(<(a|b|strong|em|i|code)\b[^>]*>)([^<]*)<\/\2>\s*$/i;
+  function fit(en, vi) {
+    var e = en.match(WRAP), v = vi.match(WRAP);
+    if (!e && (!v || en.indexOf('<') >= 0) || !v && vi.indexOf('<') >= 0) return vi;
+    var text = v ? v[3] : vi;
+    return e ? e[1] + text + '</' + e[2] + '>' : text;
+  }
+
   // ---- apply ----
   var applied = false;
   function apply() {
@@ -66,7 +76,7 @@
       total++;
       var el = b.el;
       if (el.dataset.en == null) { el.dataset.en = b.html; el.dataset.enText = b.text; }
-      if (LANG === 'vi' && tr[b.key]) { el.innerHTML = tr[b.key]; renderMath(el); n++; }
+      if (LANG === 'vi' && tr[b.key]) { el.innerHTML = fit(el.dataset.en, tr[b.key]); renderMath(el); n++; }
       else if (el.dataset.swapped) { el.innerHTML = el.dataset.en; renderMath(el); }
       if (LANG === 'vi' && tr[b.key]) el.dataset.swapped = '1'; else delete el.dataset.swapped;
     });
