@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java Server Benchmarking: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.2;margin:32px 0 10px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.group-label:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1 1 30%;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px;box-shadow:inset 1px 0 0 var(--rule-solid),inset 0 1px 0 var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+select{min-height:36px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;font:500 13px var(--sans);color:var(--ink);padding:0 8px}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none;overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+.mx{display:inline-grid;gap:6px;padding:6px 14px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);border-radius:8px;vertical-align:middle;margin:4px 6px}
+.mx .cell{min-width:48px;min-height:36px;display:flex;align-items:center;justify-content:center;font:500 14px var(--mono);padding:0 4px}
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:30px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (max-width:520px){.planes{grid-template-columns:1fr}.planes figure+figure{border-left:0;border-top:1px solid var(--rule)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+
+.scroll{overflow-x:auto;padding:0 12px}.scroll svg{display:block;height:auto;width:100%;margin:0 auto}
+svg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.ops{display:block;overflow-x:auto;width:fit-content;max-width:100%}
+tr.here td{background:var(--accent-tint)}tr.here td:first-child{font-weight:600}
+.pad{padding:12px 16px}.fig svg{min-width:760px;max-width:860px}
+.live2{font:500 14px/1.6 var(--mono);color:var(--ink);margin:12px 0 0;min-height:3.2em;max-width:none}
+.seg button{flex:1 1 130px}
+.btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-tint)}
+table.ops td.n{font:500 13px var(--mono);color:var(--accent);max-width:230px;overflow-wrap:anywhere}
+table.ops td.p{font:500 13px var(--mono);overflow-wrap:anywhere}
+.steps{padding-left:24px;max-width:68ch}.steps li{margin:8px 0}
+.calc{display:grid;grid-template-columns:auto 140px;gap:10px 16px;align-items:center;max-width:520px;font-size:15px}
+.calc input{min-height:40px;width:100%;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.calc input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:700px){table.ops:not(.stack):not(.stack3) td:not(.n){min-width:150px}
+table.stack,table.stack3{width:100%}table.stack thead{display:none}table.stack tbody{display:block}table.stack tr{display:block;border-bottom:1px solid var(--rule);padding:8px 0}table.stack td{display:block;border:0;padding:3px 14px;max-width:none}
+table.stack3 td{min-width:150px}}
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .c2{color:var(--soft);font-style:italic}
+pre{overflow-x:auto;max-width:100%}
+table.ops td.n{white-space:nowrap;overflow-wrap:normal}table.ops td.n.long{white-space:normal;overflow-wrap:anywhere;min-width:200px}
+table.ops td.p{min-width:345px}
+@media (max-width:700px){table.ops td.p,table.ops td.n.long{min-width:0}}
+.vals{display:grid;margin-bottom:20px;grid-template-columns:auto 1fr;gap:10px 16px;align-items:center;max-width:640px;font-size:15px}
+.vals input{min-height:40px;width:100%;min-width:0;border:1px solid var(--rule-solid);border-radius:6px;padding:0 10px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+.vals input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[data-f]{color:var(--accent);font-weight:600}
+#flame g{cursor:pointer}#flame g:focus{outline:none}#flame g:focus-visible rect{stroke:var(--accent);stroke-width:3}
+@media (max-width:520px){.vals{grid-template-columns:1fr;gap:6px}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">← Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">← Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · JVM performance</div>
+  <h1>Java Server Benchmarking</h1>
+  <p class="lede">New to measuring performance? This page shows which tool answers which question, the commands to run, and how to read a flame graph to find where the CPU goes.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=benchmark">#benchmark</a><a href="../../../../index.html#tag=java">#java</a><a href="../../../../index.html#tag=jfr">#jfr</a><a href="../../../../index.html#tag=flame%20graph">#flame graph</a></nav>
+</header>
+
+<section>
+  <h2>Read a flame graph first</h2>
+  <p>Both views below draw the same 20 samples. Switch between them, select a bar, and then follow the widest branch. The method names and counts are made up for this example.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Same samples, two pictures</span></div>
+    <div class="pad"><div class="seg" id="view"><button type="button" data-v="graph">Flame graph</button><button type="button" data-v="chart">Flame chart</button></div></div>
+    <div class="scroll"><div id="flame" class="fig"></div></div>
+    <div class="pad">
+      <div class="btns"><button type="button" class="btn" id="widest">Follow the widest branch</button></div>
+      <div id="flive" class="live2" aria-live="polite" data-no-i18n></div>
+    </div>
+    <div class="card-bottom"><span class="hint">The colours only separate the methods. They do not mean hot or cold.</span></div>
+  </figure>
+</section>
+
+<section>
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#tools">Pick the tool for the question</a></li>
+    <li><a href="#rules">Rules for numbers you can trust</a></li>
+    <li><a href="#jfr">Record with JFR</a></li>
+    <li><a href="#gc">Turn on the GC log</a></li>
+    <li><a href="#idea">Look inside with IntelliJ Profiler</a></li>
+    <li><a href="#flamegraph">How to read a flame graph</a></li>
+    <li><a href="#gaps">What is missing here</a></li>
+  </ol>
+</section>
+
+<section id="tools">
+  <h2>1. Pick the tool for the question</h2>
+  <p>No single tool shows everything. Start from what you want to know.</p>
+  <table class="ops">
+    <thead><tr><th>You want to know</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>RPS and p99 latency</td><td>wrk2, k6, Gatling</td></tr>
+      <tr><td>CPU and RSS of the process</td><td><code>pidstat</code></td></tr>
+      <tr><td>Heap and CPU inside the JVM</td><td>JFR + JDK Mission Control</td></tr>
+      <tr><td>GC pause</td><td>GC log + GCViewer / GCeasy</td></tr>
+      <tr><td>The trend over a long period</td><td>Micrometer + Prometheus + Grafana</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="rules">
+  <h2>2. Rules for numbers you can trust</h2>
+  <ul class="tight">
+    <li><b>Send the load from another machine</b>, not from the one that runs the server.</li>
+    <li><b>Warm up first.</b> Let the JIT do its work before you start taking numbers.</li>
+    <li><b>Measure both RSS and heap.</b> One does not replace the other.</li>
+  </ul>
+  <p>Type your own values here and every command on this page follows.</p>
+  <div class="card pad vals"><label for="iu">Address to test</label><input id="iu" value="http://host:8080/api" spellcheck="false"><label for="ip">PID of the Java process</label><input id="ip" placeholder="&lt;PID&gt;" inputmode="numeric"></div>
+  <p>On the load machine:</p>
+  <pre>wrk2 -t4 -c100 -d120s -R5000 --latency <span data-f="u"></span></pre>
+  <p>At the same time, on the server:</p>
+  <pre>pidstat -u -r -p <span data-f="p"></span> 1</pre>
+</section>
+
+<section id="jfr">
+  <h2>3. Record with JFR</h2>
+  <p>JFR records what happens inside the JVM into a <code>.jfr</code> file. These commands need JDK 11 or later. Run <code>jcmd</code> as the same user as the Java process.</p>
+  <h3>When the server is already running</h3>
+  <pre><span class="c2"># 1. find the PID</span>
+jcmd -l
+
+<span class="c2"># 2. record for 120 seconds</span>
+jcmd <span data-f="p"></span> JFR.start name=bench settings=profile duration=120s filename=/tmp/app.jfr
+
+<span class="c2"># 3. see the state of the recording</span>
+jcmd <span data-f="p"></span> JFR.check
+
+<span class="c2"># 4. stop it early if you need to</span>
+jcmd <span data-f="p"></span> JFR.stop name=bench</pre>
+  <h3>From the moment the server starts</h3>
+  <pre>java -XX:StartFlightRecording=delay=60s,duration=120s,settings=profile,filename=app.jfr -jar app.jar</pre>
+  <p>The 60 s delay leaves room for warm-up. <code>app.jar</code> stands for your own application.</p>
+  <p class="callout"><code>settings=profile</code> gives more detail and costs more overhead.</p>
+  <p>Open the file in JDK Mission Control or IntelliJ Profiler.</p>
+</section>
+
+<section id="gc">
+  <h2>4. Turn on the GC log</h2>
+  <p>Use the GC log to study GC pauses. The syntax below is for Java 9 or later.</p>
+  <h3>Set it at startup</h3>
+  <pre>java '-Xlog:gc*:file=gc.log:time,uptime,level,tags' -jar app.jar</pre>
+  <h3>Switch it on in a running JVM</h3>
+  <pre>jcmd <span data-f="p"></span> VM.log output=file=/tmp/gc.log 'what=gc*' decorators=time,uptime,level,tags</pre>
+  <h3>Switch it off</h3>
+  <pre>jcmd <span data-f="p"></span> VM.log disable</pre>
+  <p class="callout">This turns off every log configured through <code>-Xlog</code>, not only the GC log.</p>
+  <h3>Read the result</h3>
+  <pre>grep "Pause" gc.log</pre>
+  <p>That is the quick look. For charts, open the file in GCViewer or GCeasy. GCeasy means uploading the log, so think about the internal data in it first.</p>
+</section>
+
+<section id="idea">
+  <h2>5. Look inside with IntelliJ Profiler</h2>
+  <p>IntelliJ Profiler comes with the Ultimate edition.</p>
+  <table class="ops">
+    <thead><tr><th>Good for</th><th>Not for</th></tr></thead>
+    <tbody>
+      <tr><td>Looking at CPU and allocation</td><td>Replacing the GC log when you study GC pauses</td></tr>
+      <tr><td>Opening a <code>.jfr</code> file taken from the server</td><td>Official numbers from a server started inside the IDE</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="flamegraph">
+  <h2>6. How to read a flame graph</h2>
+  <ul class="tight">
+    <li><b>Width</b> is the share of samples. <b>Height</b> is the call stack.</li>
+    <li><b>Colour</b> usually says nothing about how heavy a method is.</li>
+    <li><b>Left to right is not time</b> in a flame graph. In a flame chart, it is.</li>
+  </ul>
+  <p>To find the heavy spot, follow the widest branch and look for a wide bar at the tip. The button in Fig 1 does exactly that.</p>
+  <p class="callout">Low CPU but high latency? Look at a wall-clock profile, at locks and at sockets.</p>
+</section>
+
+<section id="gaps">
+  <h2>7. What is missing here</h2>
+  <p>This page was written from a short list of notes. The points below were not in the notes, so they are listed here and not guessed.</p>
+  <table class="ops">
+    <thead><tr><th>Topic</th><th>Not covered yet</th></tr></thead>
+    <tbody>
+      <tr><td>Load test</td><td>What each <code>wrk2</code> option means, how to read its output, how to choose the RPS and the number of connections, sample commands for k6 and Gatling</td></tr>
+      <tr><td>Warm-up</td><td>How long it should last and how to tell that it is done</td></tr>
+      <tr><td>Judging the result</td><td>What counts as a good p99, CPU, RSS or GC pause, and how many times to repeat a run</td></tr>
+      <tr><td>RSS and heap</td><td>Why the two differ and how to read <code>pidstat</code> output</td></tr>
+      <tr><td>JFR</td><td>How large the overhead of <code>settings=profile</code> is, and steps inside JDK Mission Control</td></tr>
+      <tr><td>Older Java</td><td>JFR before JDK 11 and the GC log before Java 9</td></tr>
+      <tr><td>Wall-clock profile</td><td>Which tool to use and how to run it</td></tr>
+      <tr><td>Long-term monitoring</td><td>How to set up Micrometer, Prometheus and Grafana</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<ul class="strings" hidden>
+  <li data-s="graph">Flame graph: width is the share of samples. Select a bar.</li>
+  <li data-s="chart">Flame chart: left to right is time. Select a bar.</li>
+  <li data-s="gbar">{a}: {b} of 20 samples, {c}%.</li>
+  <li data-s="cbar">{a}: from sample {b} to sample {c}, in time order.</li>
+  <li data-s="wide">{a}. The tip is {b}, with {c}% of the samples. Start looking there.</li>
+  <li data-s="share">share of samples</li>
+  <li data-s="time">time</li>
+</ul>
+
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function pressed(group, btn) { group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b === btn); }); }
+  var NS = 'http://www.w3.org/2000/svg', INK = '#2d3142', MUTED = '#4f5d75', HOT = '#bf4520', TINT = '#fbece7', SOFT = '#bfc0c0';
+  function say(key, a, b, c) {
+    var v = { a: a, b: b, c: c };
+    return document.querySelector('.strings [data-s="' + key + '"]').textContent.replace(/\{([abc])\}/g, function (_, k) { return v[k]; });
+  }
+  function draw(host, w, h, title, desc) {
+    host.textContent = '';
+    var s = document.createElementNS(NS, 'svg'), id = host.id;
+    s.setAttribute('viewBox', '0 0 ' + w + ' ' + h); s.setAttribute('role', 'img'); s.setAttribute('aria-labelledby', id + '-t ' + id + '-d');
+    s.innerHTML = '<title id="' + id + '-t"></title><desc id="' + id + '-d"></desc><defs>' + [['m', MUTED], ['h', HOT]].map(function (m) {
+      return '<marker id="' + id + '-' + m[0] + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="' + m[1] + '"/></marker>'; }).join('') + '</defs>';
+    s.firstChild.textContent = title; s.childNodes[1].textContent = desc; host.appendChild(s); return s;
+  }
+  function shape(s, tag, at) { var e = document.createElementNS(NS, tag); Object.keys(at).forEach(function (k) { e.setAttribute(k, at[k]); }); s.appendChild(e); return e; }
+  function label(s, x, y, str, o) {
+    o = o || {}; var e = shape(s, 'text', { x: x, y: y, 'text-anchor': o.anchor || 'middle', 'font-size': o.size || 13, 'font-weight': o.bold ? 600 : 400, fill: o.fill || INK, 'font-family': o.mono ? 'Geist Mono,monospace' : 'Geist,sans-serif' });
+    e.textContent = str; return e;
+  }
+
+  // Fig 1: 20 samples in time order, each one a call stack from the root up
+  var A = ['handle', 'parse', 'readJson'], B = ['handle', 'query', 'encode', 'copy'], C = ['handle', 'log'];
+  var T = [A, A, B, B, B, C, A, B, B, B, A, B, B, C, A, A, B, B, B, C], TONE = { handle: '#e9ecf1', parse: '#dfe8df', readJson: '#d3e0d3', query: '#f3ead7', encode: '#eadfc6', copy: '#e0d3b4', log: '#e6dfec' };
+  var view = 'graph', sel = null;
+  // neighbours with the same path become one bar; the graph sorts the samples first
+  function bars() {
+    var S = view === 'graph' ? T.slice().sort(function (a, b) { return a.join() < b.join() ? -1 : a.join() > b.join() ? 1 : 0; }) : T, out = [];
+    for (var d = 0; d < 4; d++) for (var i = 0; i < 20; i++) {
+      if (!S[i][d]) continue;
+      var path = S[i].slice(0, d + 1).join(' > '), l = out[out.length - 1];
+      if (l && l.d === d && l.path === path && l.x + l.n === i) l.n++; else out.push({ d: d, x: i, n: 1, path: path, name: S[i][d] });
+    }
+    return out;
+  }
+  function flame() {
+    var s = draw($('flame'), 820, 230, view === 'graph' ? 'Flame graph' : 'Flame chart', say(view)), L = bars();
+    L.forEach(function (b) {
+      var on = sel === '*' ? 'handle > query > encode > copy'.indexOf(b.path) === 0 : sel === b.path + b.x, g = shape(s, 'g', { tabindex: 0, role: 'button' });
+      var r = shape(g, 'rect', { x: 10 + b.x * 40, y: 152 - b.d * 44, width: b.n * 40 - 2, height: 40, rx: 3, fill: TONE[b.name], stroke: on ? HOT : '#bfc0c0', 'stroke-width': on ? 2.5 : 1 });
+      var text = view === 'graph' ? say('gbar', b.name, b.n, b.n * 5) : say('cbar', b.name, b.x + 1, b.x + b.n);
+      g.setAttribute('aria-label', text); shape(r, 'title', {}).textContent = text;
+      if (b.name.length * 8 + 8 < b.n * 40) label(g, 9 + b.x * 40 + b.n * 20, 177 - b.d * 44, b.name, { mono: 1 });
+      var pick = function () { sel = b.path + b.x; flame(); };
+      g.addEventListener('click', pick);
+      g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); var i = L.indexOf(b); pick(); $('flame').querySelectorAll('g')[i].focus(); } });
+      if (sel === b.path + b.x) $('flive').textContent = text;
+    });
+    shape(s, 'path', { d: 'M10 204 H806 M800 200 L808 204 L800 208', stroke: MUTED, fill: 'none', 'stroke-width': 1.3 });
+    label(s, 410, 222, say(view === 'graph' ? 'share' : 'time'), { size: 12.5, fill: MUTED });
+    if (!sel) $('flive').textContent = say(view);
+    if (sel === '*') $('flive').textContent = say('wide', B.join(' > '), 'copy', 55);
+    pressed($('view'), document.querySelector('[data-v=' + view + ']'));
+  }
+  $('view').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { view = b.dataset.v; sel = null; flame(); } });
+  $('widest').addEventListener('click', function () { view = 'graph'; sel = '*'; flame(); });
+
+  // the two inputs fill every command
+  function fill() {
+    var v = { u: $('iu').value.trim() || 'http://host:8080/api', p: $('ip').value.trim() || '<PID>' };
+    document.querySelectorAll('[data-f]').forEach(function (e) { e.textContent = v[e.dataset.f]; });
+  }
+  $('iu').addEventListener('input', fill); $('ip').addEventListener('input', fill);
+  flame(); fill();
+  // text written by this script follows the EN | VI switch
+  new MutationObserver(flame).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../../lang.js" defer></script>
+<script src="../../../../search-highlight.js" defer></script>
+</body>
+</html>
