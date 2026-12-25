@@ -82,6 +82,7 @@ ul.tight,ol.toc{padding-left:22px;max-width:68ch}ul.tight li,ol.toc li{margin:6p
 @media (max-width:860px){.controls,.cards,.nodes{grid-template-columns:1fr}.page{padding:32px 16px 72px}table.ops td:first-child{white-space:normal}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
 
+figure.card + p, figure.card + [hidden] + p{margin-top:20px}
 .cell{display:inline-block;width:26px;height:26px;margin:2px;border:1px solid var(--rule-solid);border-radius:4px;background:#fff;font:600 10px var(--mono);text-align:center;line-height:24px}
 .cell.w{background:var(--paper-2);border-color:var(--ink)}
 .cell.s{background:rgba(46,90,168,.18);border-color:var(--link)}
@@ -171,6 +172,7 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     <li><a href="#routing">How a frame finds its image</a></li>
     <li><a href="#writers">Several publishers, one subscription</a></li>
     <li><a href="#slow">One slow consumer</a></li>
+    <li><a href="#kafka">If you know Kafka</a></li>
     <li><a href="#channel-uri">The channel URI</a></li>
     <li><a href="#media-types">Media types</a></li>
     <li><a href="#ipc">The same three ids over IPC</a></li>
@@ -355,8 +357,53 @@ sub.poll(handler, 10);                  <span class="c2">// at most 10 fragments
   <p>So give traffic with different urgency its own stream, and give each stream that must not wait its own polling thread.</p>
 </section>
 
+<section id="kafka">
+  <h2>5. If you know Kafka</h2>
+  <p>Kafka and Aeron both move ordered streams of messages, so it is tempting to map one onto the other. This table gives the closest match for each Kafka idea, and where the match breaks.</p>
+  <div style="overflow-x:auto"><table class="ops">
+    <thead><tr><th>Kafka</th><th>Aeron</th><th>How far the match goes</th></tr></thead>
+    <tbody>
+      <tr><td>Broker</td><td>Media driver</td><td>Both move the data. The driver runs beside your process and stores nothing</td></tr>
+      <tr><td>Topic</td><td>Channel + stream id</td><td>The name of a flow. A topic is only a name, while a channel also says where the data goes</td></tr>
+      <tr><td>Partition</td><td>Session</td><td>The unit of order. Many producers can write to one partition, but a session belongs to one publication</td></tr>
+      <tr><td>Offset</td><td>Position</td><td>An offset counts records in a partition. A position counts bytes in a session</td></tr>
+      <tr><td>Producer</td><td>Publication</td><td>A producer can write to any topic. A publication is tied to one channel and one stream</td></tr>
+      <tr><td>Consumer</td><td>Subscription</td><td>Your code polls both. The images of a subscription are like the partitions assigned to a consumer</td></tr>
+      <tr><td>Consumer group</td><td>None</td><td>Every subscription gets every message. You split the work yourself, for example with one stream id per worker</td></tr>
+      <tr><td>Committed offset</td><td>None</td><td>Aeron does not remember where you stopped. Save the position yourself, and replay from Aeron Archive</td></tr>
+      <tr><td>Retention</td><td>Aeron Archive</td><td>Without Archive, only the three terms of the log buffer exist, and old ones are overwritten</td></tr>
+      <tr><td>Replication factor, ISR</td><td>Aeron Cluster</td><td>Copies on several machines come from Cluster, where a majority must record each message</td></tr>
+    </tbody>
+  </table></div>
+  <h3>A session is not quite a partition</h3>
+  <p>In Kafka <b>you</b> choose the partition, usually with a key. All events for account 42 go to the same partition, whichever producer sent them, and every consumer sees them in one order. In Aeron the session id comes with the publication. If two publications send events for account 42, those are two sessions, and nothing says which event came first.</p>
+  <p>To get one order from many writers in Aeron, send everything to one process that writes it to a single publication. This is a sequencer, and Aeron Cluster is a fault-tolerant one.</p>
+  <h3>Adding a consumer does the opposite</h3>
+  <p>This surprises people most. In a Kafka consumer group, a new consumer <b>takes over part of the work</b>. In Aeron, a new subscription <b>gets its own full copy</b>. Move the slider:</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Who receives what?</span></div>
+    <div style="padding:16px">
+      <label class="f" for="kn">Readers</label>
+      <input type="range" id="kn" min="1" max="6" value="2" style="width:100%;max-width:320px;min-height:28px;accent-color:var(--accent)">
+      <div style="overflow-x:auto"><table class="ops" id="kt" data-no-i18n></table></div>
+    </div>
+    <div class="card-bottom"><span class="hint">4 partitions on the left, 4 sessions on the right</span><span class="live" id="kl" aria-live="polite"></span></div>
+  </figure>
+  <div id="kmsgs" hidden>
+    <p data-m="split">Kafka splits 4 partitions over {n} consumers. Aeron delivers all 4 sessions to each of {n} subscriptions.</p>
+    <p data-m="idle">{i} Kafka consumers are idle, because a partition has at most one reader per group. Every Aeron subscription still gets everything.</p>
+  </div>
+  <p>A Kafka consumer in a group of its own behaves like an Aeron subscription: it also gets everything.</p>
+  <h3>A slow or late consumer</h3>
+  <ul class="tight">
+    <li><b>Slow.</b> In Kafka its lag grows, and the producer notices nothing. The broker keeps the data on disk. In Aeron there is no such store in between, so with default unicast settings a slow subscriber soon back-pressures the publisher.</li>
+    <li><b>Late.</b> A new Kafka group can start from the earliest offset still kept. A new Aeron subscription joins at the current position. For older messages it needs a replay from Archive.</li>
+  </ul>
+  <p>In short, choose Kafka when many teams read the same stored data at their own pace. Choose Aeron when a few known services need very low latency. Many systems use both, and <a href="../aeron-kafka-bridge/aeron-kafka-bridge.html">Aeron to Kafka Bridge</a> shows how to connect them.</p>
+</section>
+
 <section id="channel-uri">
-  <h2>5. The channel URI</h2>
+  <h2>6. The channel URI</h2>
   <p>The shape is a scheme, a media, then a query of <code>key=value</code> pairs joined by a pipe.</p>
   <pre>aeron:udp?endpoint=localhost:40123|mtu=1408
 aeron:ipc</pre>
@@ -364,7 +411,7 @@ aeron:ipc</pre>
 </section>
 
 <section id="media-types">
-  <h2>6. Media types</h2>
+  <h2>7. Media types</h2>
   <table class="ops">
     <thead><tr><th>Media</th><th>What it does</th></tr></thead>
     <tbody>
@@ -377,7 +424,7 @@ aeron:ipc</pre>
 </section>
 
 <section id="ipc">
-  <h2>7. The same three ids over IPC</h2>
+  <h2>8. The same three ids over IPC</h2>
   <p>With <code>aeron:ipc</code> nothing is sent. The publication writes to its log buffer, and the subscription reads that same buffer. There is no Sender, no Receiver and no second copy. The ids still apply, with small changes:</p>
   <table class="ops">
     <thead><tr><th>Id</th><th>Over UDP</th><th>Over IPC</th></tr></thead>
@@ -391,7 +438,7 @@ aeron:ipc</pre>
 </section>
 
 <section id="mdc">
-  <h2>8. Multi-destination-cast</h2>
+  <h2>9. Multi-destination-cast</h2>
   <p>MDC acts like multicast for flow control. Each destination is treated as a multicast receiver, but the data goes out as separate unicast streams. It runs in one of two modes.</p>
   <ul class="tight">
     <li><b>Dynamic:</b> the publication sets a <code>control</code> address. Subscribers name that address plus their own endpoint, and join or leave by themselves. Silent subscribers time out.</li>
@@ -401,7 +448,7 @@ aeron:ipc</pre>
 </section>
 
 <section id="options">
-  <h2>9. Common options</h2>
+  <h2>10. Common options</h2>
   <table class="ops">
     <thead><tr><th>Option</th><th>Effect</th></tr></thead>
     <tbody>
@@ -417,7 +464,7 @@ aeron:ipc</pre>
 </section>
 
 <section id="spy">
-  <h2>10. Spy subscriptions</h2>
+  <h2>11. Spy subscriptions</h2>
   <p>Prefix a UDP channel with <code>aeron-spy:</code> to read an outgoing publication on the same machine. The spy reads the publication buffer directly, like an IPC subscriber, beside the Sender. This is how Archive records a stream at the sending end without a network hop.</p>
   <pre>aeron-spy:aeron:udp?endpoint=localhost:40123</pre>
 </section>
@@ -425,7 +472,7 @@ aeron:ipc</pre>
 
 <section id="sources">
   <h2>Sources</h2>
-  <p class="src">Sections 1 to 4 and 7 follow the ideas in <a href="https://theaeronfiles.com/aeron-transport/channels-streams-sessions/">Channels, Streams and Sessions</a> from The Aeron Files. The rest is written from the Aeron project documentation on the <a href="https://github.com/aeron-io/aeron/wiki">Aeron GitHub wiki</a> and <a href="https://aeron.io/docs/">aeron.io</a>. The text and the demos are original summaries. Aeron is open source, and its trademark belongs to its owner.</p>
+  <p class="src">Sections 1 to 4 and 8 follow the ideas in <a href="https://theaeronfiles.com/aeron-transport/channels-streams-sessions/">Channels, Streams and Sessions</a> from The Aeron Files. The rest is written from the Aeron project documentation on the <a href="https://github.com/aeron-io/aeron/wiki">Aeron GitHub wiki</a> and <a href="https://aeron.io/docs/">aeron.io</a>. The text and the demos are original summaries. Aeron is open source, and its trademark belongs to its owner.</p>
 </section>
 
 </main>
@@ -532,6 +579,23 @@ aeron:ipc</pre>
   document.querySelector('[data-reset]').addEventListener('click', reset);
   new MutationObserver(say).observe($('msgs'), { childList: true, subtree: true, characterData: true });
   reset();
+})();
+
+// Kafka consumer group against Aeron subscriptions: who reads what
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function draw() {
+    var n = +$('kn').value, idle = Math.max(0, n - 4), h = '<thead><tr><th></th><th>Kafka consumer group</th><th>Aeron subscriptions</th></tr></thead><tbody>';
+    for (var i = 0; i < n; i++) {
+      var mine = [0, 1, 2, 3].map(function (p) { return Math.floor(p * Math.min(n, 4) / 4) === i ? 'P' + p : ''; }).filter(Boolean);
+      h += '<tr><td>#' + (i + 1) + '</td><td><code>' + (mine.join(' ') || '-') + '</code></td><td><code>S0 S1 S2 S3</code></td></tr>';
+    }
+    $('kt').innerHTML = h + '</tbody>';
+    $('kl').textContent = document.querySelector('#kmsgs [data-m="' + (idle ? 'idle' : 'split') + '"]').textContent.replace(/\{n\}/g, n).replace('{i}', idle);
+  }
+  $('kn').addEventListener('input', draw);
+  new MutationObserver(draw).observe($('kmsgs'), { childList: true, subtree: true, characterData: true });
+  draw();
 })();
 
 </script>
