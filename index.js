@@ -1911,7 +1911,7 @@ const DOCS = [
     order: 15,
     level: 'Beginner',
     tags: ['aeron', 'channel', 'stream', 'session', 'uri', 'multicast', 'mdc', 'ipc', 'spy'],
-    summary: 'How publishers and subscribers find each other. Build channel URIs for unicast, multicast, multi-destination-cast and IPC, and see how stream and session ids tell flows apart.',
+    summary: 'How publishers and subscribers find each other. Route frames to images by stream and session id, see why order holds only inside a session and how a slow consumer stays contained, and build channel URIs for unicast, multicast, multi-destination-cast and IPC.',
     related: ['Aeron Transport', 'Aeron Reliability and Flow Control', 'Aeron Publications: offer and tryClaim'],
   },
   {

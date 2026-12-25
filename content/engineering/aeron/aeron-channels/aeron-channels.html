@@ -168,8 +168,12 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
   <h2>Contents</h2>
   <ol class="toc">
     <li><a href="#triple">Channel, stream and session</a></li>
-    <li><a href="#uri">The channel URI</a></li>
-    <li><a href="#media">Media types</a></li>
+    <li><a href="#routing">How a frame finds its image</a></li>
+    <li><a href="#writers">Several publishers, one subscription</a></li>
+    <li><a href="#slow">One slow consumer</a></li>
+    <li><a href="#channel-uri">The channel URI</a></li>
+    <li><a href="#media-types">Media types</a></li>
+    <li><a href="#ipc">The same three ids over IPC</a></li>
     <li><a href="#mdc">Multi-destination-cast</a></li>
     <li><a href="#options">Common options</a></li>
     <li><a href="#spy">Spy subscriptions</a></li>
@@ -180,27 +184,191 @@ select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 <section id="triple">
   <h2>1. Channel, stream and session</h2>
   <ul class="tight">
-    <li><b>Channel:</b> where data travels. A URI such as an endpoint and a media type.</li>
-    <li><b>Stream:</b> an integer id that separates independent flows on one channel. Think of it as a port inside the channel.</li>
-    <li><b>Session:</b> one publisher on one stream. Each publication gets a session id, so a subscriber can tell two publishers apart on the same channel and stream.</li>
+    <li><b>Channel:</b> a URI that says how to reach the receiving side. It picks UDP or IPC, and for UDP it names the host and port to send to.</li>
+    <li><b>Stream:</b> an integer that separates independent conversations on one channel. You choose it, and it has no meaning to Aeron beyond being equal or different.</li>
+    <li><b>Session:</b> an integer that separates publications on the same channel and stream. Aeron generates it when the publication is created, unless you set one.</li>
   </ul>
-  <p>A subscription to a channel and stream receives an <b>image</b> for each session that publishes there. Streams are independent. Flow control and loss on one do not affect another.</p>
+  <p>You pass a channel and a stream id to create either side. The session id is the part you do not pass, and it is also where the two sides differ:</p>
+  <table class="ops">
+    <thead><tr><th>Object</th><th>Channel</th><th>Stream</th><th>Session</th></tr></thead>
+    <tbody>
+      <tr><td>Publication and its log buffer</td><td>one</td><td>one</td><td>one</td></tr>
+      <tr><td>Image, the receiver's copy of that log</td><td>one</td><td>one</td><td>one</td></tr>
+      <tr><td>Subscription</td><td>one</td><td>one</td><td><b>any</b></td></tr>
+    </tbody>
+  </table>
+  <p class="callout">A subscription follows a stream, not a publisher. It gets one image for every session that publishes there.</p>
 </section>
 
-<section id="uri">
-  <h2>2. The channel URI</h2>
+<section id="routing">
+  <h2>2. How a frame finds its image</h2>
+  <p>Three publications send to the same endpoint on machine C. Publish from each one, then poll. Then stop polling subscription 1 and keep publishing on publication 1 until it is refused.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">One channel, two streams, three sessions</span></div>
+    <div class="scroll" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens">
+<svg id="topo" viewBox="0 0 960 468" style="width:100%;min-width:960px" role="img" aria-labelledby="topo-title topo-desc">
+<title id="topo-title">How a frame reaches the right image</title>
+<desc id="topo-desc">Three publications on two machines send to one channel. The Receiver uses the stream id and session id to route each frame to its own image. Subscription 1 reads one image, subscription 2 reads two.</desc>
+<defs><marker id="topo-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker></defs>
+<rect x="16" y="32" width="216" height="264" rx="8" fill="rgba(45,49,66,.02)" stroke="rgba(45,49,66,.2)"/>
+<text x="32" y="52" font-size="11" font-family="'Geist Mono',monospace" fill="#5a6580" font-weight="400" text-anchor="start" letter-spacing="1.5">MACHINE A</text>
+<rect x="16" y="312" width="216" height="140" rx="8" fill="rgba(45,49,66,.02)" stroke="rgba(45,49,66,.2)"/>
+<text x="32" y="332" font-size="11" font-family="'Geist Mono',monospace" fill="#5a6580" font-weight="400" text-anchor="start" letter-spacing="1.5">MACHINE B</text>
+<rect x="300" y="32" width="644" height="420" rx="8" fill="rgba(45,49,66,.02)" stroke="rgba(45,49,66,.2)"/>
+<text x="316" y="52" font-size="11" font-family="'Geist Mono',monospace" fill="#5a6580" font-weight="400" text-anchor="start" letter-spacing="1.5">MACHINE C</text>
+<line x1="216" y1="124" x2="316" y2="124" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<line x1="436" y1="124" x2="508" y2="124" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<line x1="724" y1="124" x2="776" y2="124" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<text x="266" y="114" font-size="11" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">UDP</text>
+<line x1="216" y1="240" x2="316" y2="240" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<line x1="436" y1="240" x2="508" y2="240" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<line x1="724" y1="240" x2="776" y2="240" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<text x="266" y="230" font-size="11" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">UDP</text>
+<line x1="216" y1="396" x2="316" y2="396" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<line x1="436" y1="396" x2="508" y2="396" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<line x1="724" y1="396" x2="776" y2="396" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#topo-arrow)"/>
+<text x="266" y="386" font-size="11" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">UDP</text>
+<rect x="316" y="68" width="120" height="368" rx="6" fill="#fbf1ed" stroke="#bf4520"/>
+<text x="376" y="232" font-size="16" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="middle">Receiver</text>
+<text x="376" y="254" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">one endpoint</text>
+<text x="376" y="272" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">C:40456</text>
+<rect x="32" y="84" width="184" height="80" rx="6" fill="#ffffff" stroke="#2d3142" id="pub0"/>
+<text x="48" y="110" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="start">Publication 1</text>
+<text x="48" y="130" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="start">stream 10</text>
+<text x="48" y="148" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="start">session 814</text>
+<rect x="508" y="84" width="216" height="80" rx="6" fill="#ffffff" stroke="#2d3142" id="img0"/>
+<text x="524" y="106" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="start">Image</text>
+<text x="708" y="106" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="end">10 / 814</text>
+<rect id="c00" x="524" y="120" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="545.5" y="138" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t00"></text>
+<rect id="c01" x="571" y="120" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="592.5" y="138" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t01"></text>
+<rect id="c02" x="618" y="120" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="639.5" y="138" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t02"></text>
+<rect id="c03" x="665" y="120" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="686.5" y="138" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t03"></text>
+<rect x="32" y="200" width="184" height="80" rx="6" fill="#ffffff" stroke="#2d3142" id="pub1"/>
+<text x="48" y="226" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="start">Publication 2</text>
+<text x="48" y="246" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="start">stream 20</text>
+<text x="48" y="264" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="start">session 377</text>
+<rect x="508" y="200" width="216" height="80" rx="6" fill="#ffffff" stroke="#2d3142" id="img1"/>
+<text x="524" y="222" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="start">Image</text>
+<text x="708" y="222" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="end">20 / 377</text>
+<rect id="c10" x="524" y="236" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="545.5" y="254" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t10"></text>
+<rect id="c11" x="571" y="236" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="592.5" y="254" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t11"></text>
+<rect id="c12" x="618" y="236" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="639.5" y="254" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t12"></text>
+<rect id="c13" x="665" y="236" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="686.5" y="254" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t13"></text>
+<rect x="32" y="356" width="184" height="80" rx="6" fill="#ffffff" stroke="#2d3142" id="pub2"/>
+<text x="48" y="382" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="start">Publication 3</text>
+<text x="48" y="402" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="start">stream 20</text>
+<text x="48" y="420" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="start">session 592</text>
+<rect x="508" y="356" width="216" height="80" rx="6" fill="#ffffff" stroke="#2d3142" id="img2"/>
+<text x="524" y="378" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="start">Image</text>
+<text x="708" y="378" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="end">20 / 592</text>
+<rect id="c20" x="524" y="392" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="545.5" y="410" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t20"></text>
+<rect id="c21" x="571" y="392" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="592.5" y="410" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t21"></text>
+<rect id="c22" x="618" y="392" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="639.5" y="410" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t22"></text>
+<rect id="c23" x="665" y="392" width="43" height="28" rx="4" fill="#fff" stroke="#bfc0c0"/>
+<text x="686.5" y="410" font-size="11" font-family="'Geist Mono',monospace" fill="#f5f5f5" font-weight="600" text-anchor="middle" id="t23"></text>
+<rect x="776" y="84" width="152" height="80" rx="6" fill="#ffffff" stroke="#2d3142"/>
+<text x="852" y="114" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="middle">Subscription 1</text>
+<text x="852" y="134" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">stream 10</text>
+<text x="852" y="152" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">any session</text>
+<rect x="776" y="200" width="152" height="236" rx="6" fill="#ffffff" stroke="#2d3142"/>
+<text x="852" y="308" font-size="15" font-family="'Geist',sans-serif" fill="#2d3142" font-weight="600" text-anchor="middle">Subscription 2</text>
+<text x="852" y="328" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">stream 20</text>
+<text x="852" y="346" font-size="12" font-family="'Geist Mono',monospace" fill="#4f5d75" font-weight="400" text-anchor="middle">any session</text>
+</svg>
+    </div>
+    <div class="card-bottom"><span class="hint">each image holds 4 unread messages in this demo</span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <div class="row">
+        <button class="btn" type="button" data-pub="0">Publish on 1</button>
+        <button class="btn" type="button" data-pub="1">Publish on 2</button>
+        <button class="btn" type="button" data-pub="2">Publish on 3</button>
+      </div>
+      <div class="row">
+        <button class="btn" type="button" data-poll="0">Poll subscription 1</button>
+        <button class="btn" type="button" data-poll="1">Poll subscription 2</button>
+      </div>
+      <div class="row" style="margin:0"><button class="btn" type="button" data-reset>Reset</button></div>
+    </div>
+    <div class="panel">
+      <div id="route" aria-live="polite"></div>
+      <pre id="order" style="border:0;padding:0;margin:12px 0 0;white-space:pre-wrap"></pre>
+    </div>
+  </div>
+  <div id="msgs" hidden>
+    <p data-m="start">Nothing published yet. Each publication has its own log buffer and its own image.</p>
+    <p data-m="sent">Publication {p} sent message {n}. Its frame header carries stream {s} and session {x}, so the Receiver writes it to image {s} / {x}.</p>
+    <p data-m="full">Publication {p} gets BACK_PRESSURED: its image is full of unread messages. The other publications can still send while their own images have room.</p>
+    <p data-m="read">Subscription {u} read up to 2 messages, starting from the next image in turn.</p>
+    <p data-m="none">Subscription {u} polled and got 0 messages.</p>
+  </div>
+
+  <p style="margin-top:24px">The Receiver works out where a frame belongs in two steps:</p>
+  <ol class="toc">
+    <li><b>Channel, from the socket.</b> Each UDP endpoint it listens on belongs to one channel, so the socket a packet arrives on already names the channel.</li>
+    <li><b>Stream and session, from the frame header.</b> The publication wrote both ids into the header of every frame. Together they select one image.</li>
+  </ol>
+  <p>Publications 1 and 2 also share one UDP socket on machine A, because they use the same channel. This saves sockets, but your code never sees it: the messages stay in separate logs all the way.</p>
+</section>
+
+<section id="writers">
+  <h2>3. Several publishers, one subscription</h2>
+  <p>Subscription 2 above reads two images. Each call to <code>poll</code> starts from a different image in turn, so no publisher is always served first. This has one consequence you must design for:</p>
+  <ul class="tight">
+    <li><b>Inside one session, order is guaranteed.</b> Messages arrive in the order that publication wrote them.</li>
+    <li><b>Across sessions, there is no order.</b> A message from publication 3 can be read before an older one from publication 2.</li>
+  </ul>
+  <p>If you need one order over all publishers, send everything through one publication, or put a sequencer in front. The handler can read the session id of every message, which is how you keep state per publisher:</p>
+  <pre>Subscription sub = aeron.addSubscription(<span class="k">"aeron:udp?endpoint=192.168.0.3:40456"</span>, 20);
+
+FragmentHandler handler = (buffer, offset, length, header) -&gt; {
+    int session = header.sessionId();   <span class="c2">// which publisher sent this</span>
+    long position = header.position();  <span class="c2">// ordered within that session only</span>
+    onMessage(session, position, buffer, offset, length);
+};
+sub.poll(handler, 10);                  <span class="c2">// at most 10 fragments, over all images</span></pre>
+  <p>A session id names a publication, not an application. A publisher that restarts normally comes back with a new one, so put your own client id in the message if you need a lasting identity.</p>
+</section>
+
+<section id="slow">
+  <h2>4. One slow consumer</h2>
+  <p>Suppose the thread that polls subscription 1 stalls. Its image fills, and publication 1 is back-pressured. Subscription 2 is not affected, even though both streams use the same channel, because flow control works on each stream and session separately.</p>
+  <p>The separation has limits:</p>
+  <ul class="tight">
+    <li>If subscription 2 stalls, publications 2 <b>and</b> 3 are both held back. It is the reader of both images.</li>
+    <li>If one thread polls both subscriptions, a slow handler on one delays the other.</li>
+    <li>All streams still share the network link and the media driver, so a very busy stream can use up capacity that others need.</li>
+  </ul>
+  <p>So give traffic with different urgency its own stream, and give each stream that must not wait its own polling thread.</p>
+</section>
+
+<section id="channel-uri">
+  <h2>5. The channel URI</h2>
   <p>The shape is a scheme, a media, then a query of <code>key=value</code> pairs joined by a pipe.</p>
   <pre>aeron:udp?endpoint=localhost:40123|mtu=1408
 aeron:ipc</pre>
   <p>Aeron strips some parameters when it matches a publication with a subscription, so the two sides do not need identical strings. They need the same endpoint and stream id.</p>
 </section>
 
-<section id="media">
-  <h2>3. Media types</h2>
+<section id="media-types">
+  <h2>6. Media types</h2>
   <table class="ops">
     <thead><tr><th>Media</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td>UDP unicast</td><td>One sender to one receiver. The subscription sets the endpoint it listens on, and the publication sends to it.</td></tr>
+      <tr><td>UDP unicast</td><td>Each publication sends to one endpoint. The subscription sets the endpoint it listens on, and the publication sends to it.</td></tr>
       <tr><td>UDP multicast</td><td>One sender to many receivers through a multicast group address. Needs network support, and an interface to bind.</td></tr>
       <tr><td>MDC</td><td>Many receivers without multicast. The publisher sends a unicast stream to each one.</td></tr>
       <tr><td>IPC</td><td>Shared memory on one machine. No network, always reliable.</td></tr>
@@ -208,8 +376,22 @@ aeron:ipc</pre>
   </table>
 </section>
 
+<section id="ipc">
+  <h2>7. The same three ids over IPC</h2>
+  <p>With <code>aeron:ipc</code> nothing is sent. The publication writes to its log buffer, and the subscription reads that same buffer. There is no Sender, no Receiver and no second copy. The ids still apply, with small changes:</p>
+  <table class="ops">
+    <thead><tr><th>Id</th><th>Over UDP</th><th>Over IPC</th></tr></thead>
+    <tbody>
+      <tr><td>Channel</td><td>Names the receiving endpoint</td><td>Names no recipient. It only says to stay in shared memory</td></tr>
+      <tr><td>Stream</td><td>Separates flows on one endpoint</td><td>Separates flows on the media driver. This is the main way to tell IPC flows apart</td></tr>
+      <tr><td>Session</td><td>One image per publication</td><td>Same, but the image is a view of the publication's own log</td></tr>
+    </tbody>
+  </table>
+  <p>Two sessions on one stream need a little care on one machine. Calling <code>addPublication</code> twice with the same channel and stream on one media driver gives you the same session and one shared log. To get separate sessions, use <code>addExclusivePublication</code>. This holds for UDP as well. <a href="../aeron-publications/aeron-publications.html">Aeron Publications</a> compares the two.</p>
+</section>
+
 <section id="mdc">
-  <h2>4. Multi-destination-cast</h2>
+  <h2>8. Multi-destination-cast</h2>
   <p>MDC acts like multicast for flow control. Each destination is treated as a multicast receiver, but the data goes out as separate unicast streams. It runs in one of two modes.</p>
   <ul class="tight">
     <li><b>Dynamic:</b> the publication sets a <code>control</code> address. Subscribers name that address plus their own endpoint, and join or leave by themselves. Silent subscribers time out.</li>
@@ -219,7 +401,7 @@ aeron:ipc</pre>
 </section>
 
 <section id="options">
-  <h2>5. Common options</h2>
+  <h2>9. Common options</h2>
   <table class="ops">
     <thead><tr><th>Option</th><th>Effect</th></tr></thead>
     <tbody>
@@ -235,7 +417,7 @@ aeron:ipc</pre>
 </section>
 
 <section id="spy">
-  <h2>6. Spy subscriptions</h2>
+  <h2>10. Spy subscriptions</h2>
   <p>Prefix a UDP channel with <code>aeron-spy:</code> to read an outgoing publication on the same machine. The spy reads the publication buffer directly, like an IPC subscriber, beside the Sender. This is how Archive records a stream at the sending end without a network hop.</p>
   <pre>aeron-spy:aeron:udp?endpoint=localhost:40123</pre>
 </section>
@@ -243,7 +425,7 @@ aeron:ipc</pre>
 
 <section id="sources">
   <h2>Sources</h2>
-  <p class="src">Written from the Aeron project documentation on the <a href="https://github.com/aeron-io/aeron/wiki">Aeron GitHub wiki</a> and <a href="https://aeron.io/docs/">aeron.io</a>. The text and the demo are original summaries. Aeron is open source, and its trademark belongs to its owner.</p>
+  <p class="src">Sections 1 to 4 and 7 follow the ideas in <a href="https://theaeronfiles.com/aeron-transport/channels-streams-sessions/">Channels, Streams and Sessions</a> from The Aeron Files. The rest is written from the Aeron project documentation on the <a href="https://github.com/aeron-io/aeron/wiki">Aeron GitHub wiki</a> and <a href="https://aeron.io/docs/">aeron.io</a>. The text and the demos are original summaries. Aeron is open source, and its trademark belongs to its owner.</p>
 </section>
 
 </main>
@@ -294,6 +476,62 @@ aeron:ipc</pre>
   }
   ids.forEach(function (i) { $(i).addEventListener('input', build); $(i).addEventListener('change', build); });
   build();
+})();
+
+// Fig 2: route frames to images by (stream, session)
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var CAP = 4, LIMIT = 2;
+  var pubs = [{ s: 10, x: 814 }, { s: 20, x: 377 }, { s: 20, x: 592 }], subs = [[0], [1, 2]];
+  var st, last;
+  function reset() {
+    st = { sent: [0, 0, 0], q: [[], [], []], next: [0, 0], read: [[], []], hot: -1, full: -1 };
+    last = ['start', {}]; draw();
+  }
+  // message text lives in #msgs so that it is translated with the page
+  function say() {
+    var v = last[1], el = document.querySelector('#msgs [data-m="' + last[0] + '"]');
+    $('route').textContent = el.textContent.replace(/\{(\w)\}/g, function (_, k) { return v[k]; });
+  }
+  function draw() {
+    pubs.forEach(function (p, i) {
+      $('pub' + i).setAttribute('stroke', st.full === i ? '#bf4520' : '#2d3142');
+      $('pub' + i).setAttribute('stroke-dasharray', st.full === i ? '5 4' : 'none');
+      $('img' + i).setAttribute('stroke-width', st.hot === i ? 2.5 : 1);
+      for (var k = 0; k < CAP; k++) {
+        var m = st.q[i][k];
+        $('c' + i + k).setAttribute('fill', m ? '#2d3142' : '#fff');
+        $('t' + i + k).textContent = m || '';
+      }
+    });
+    $('order').textContent = st.read.map(function (r, u) { return 'sub ' + (u + 1) + ': ' + (r.slice(-10).join(' ') || '-'); }).join('\n');
+    say();
+  }
+  function publish(i) {
+    var p = pubs[i];
+    st.hot = st.full = -1;
+    if (st.q[i].length >= CAP) { st.full = i; last = ['full', { p: i + 1 }]; }
+    else {
+      st.sent[i]++; st.q[i].push((i + 1) + '#' + st.sent[i]); st.hot = i;
+      last = ['sent', { p: i + 1, n: st.sent[i], s: p.s, x: p.x }];
+    }
+    draw();
+  }
+  function poll(u) {
+    var im = subs[u], start = st.next[u], n = 0;
+    st.next[u] = (start + 1) % im.length; st.hot = st.full = -1;
+    for (var k = 0; k < im.length; k++) {
+      var q = st.q[im[(start + k) % im.length]];
+      while (q.length && n < LIMIT) { st.read[u].push(q.shift()); n++; }
+    }
+    last = [n ? 'read' : 'none', { u: u + 1 }];
+    draw();
+  }
+  document.querySelectorAll('[data-pub]').forEach(function (b) { b.addEventListener('click', function () { publish(+b.dataset.pub); }); });
+  document.querySelectorAll('[data-poll]').forEach(function (b) { b.addEventListener('click', function () { poll(+b.dataset.poll); }); });
+  document.querySelector('[data-reset]').addEventListener('click', reset);
+  new MutationObserver(say).observe($('msgs'), { childList: true, subtree: true, characterData: true });
+  reset();
 })();
 
 </script>
