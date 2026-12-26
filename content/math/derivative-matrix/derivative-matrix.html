@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Derivative Matrix: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px;text-align:center}
+.scroll svg{display:inline-block;width:100%;max-width:720px;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+details.panel{padding:14px 20px;max-width:760px}
+details.panel summary{cursor:pointer;font-weight:500;min-height:28px}
+details.panel summary:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.panel p{margin:10px 0 0}
+.poly{font-family:var(--serif);font-size:clamp(24px,5vw,36px);line-height:1.2;text-align:center;padding:16px 12px 4px}
+.poly.out{color:var(--accent);padding:4px 12px 8px}
+.eq{display:flex;justify-content:center;align-items:center;gap:clamp(4px,1.4vw,14px);padding:12px 8px}
+.m{display:grid;gap:4px;padding:4px clamp(3px,1vw,10px);border:solid var(--ink);border-width:0 2px;border-radius:6px}
+.m4{grid-template-columns:repeat(4,auto)}
+.m .c{min-width:clamp(27px,7.4vw,52px);min-height:clamp(32px,8vw,44px);display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:4px;font:600 clamp(13px,3.6vw,18px) var(--mono);color:var(--ink);background:none;padding:0 2px}
+.m .c.z{color:#6b7488;font-weight:400}.m .c.n{color:var(--accent)}.m .c.on{background:var(--accent-tint)}
+.m .c.r{cursor:pointer;border-color:var(--rule-solid)}.m .c.r:hover{background:var(--paper-2)}.m .c.r[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-tint)}
+.is{font:600 20px var(--mono)}
+.powers{display:flex;justify-content:center;flex-wrap:wrap;gap:clamp(6px,2vw,10px);padding:8px 8px 20px}
+.powers button{display:grid;justify-items:center;gap:6px;padding:10px clamp(8px,2.4vw,12px) 6px;border:1px solid var(--rule-solid);border-radius:6px;background:#fff;color:var(--ink);font:600 14px var(--mono);cursor:pointer}
+.powers button:hover{border-color:var(--ink)}.powers button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-tint)}
+.planes2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;padding:12px 16px;align-items:center}
+.planes2 svg{display:block;width:100%;height:auto}.shbox{min-width:0}.shbox .m{display:inline-grid}.shbox .c{min-width:52px;min-height:34px;font-size:14px}
+.shbox .row{grid-template-columns:20px 1fr 52px}.shbox .readout{overflow-x:auto;white-space:pre}
+@media (max-width:860px){.planes2{grid-template-columns:1fr}}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../index.html#cat=Mathematics">&larr; Back to Mathematics</a>
+
+<header>
+  <div class="eyebrow">Mathematics · Linear algebra</div>
+  <h1>The Derivative Matrix</h1>
+  <p class="lede">Write a polynomial as a column of numbers, and taking its derivative becomes one matrix multiplication. The matrix has three numbers that matter. Multiply by it four times and any cubic is gone.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../index.html#tag=derivative%20matrix">#derivative matrix</a><a href="../../../index.html#tag=derivative">#derivative</a><a href="../../../index.html#tag=polynomial">#polynomial</a><a href="../../../index.html#tag=nilpotent">#nilpotent</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>The column in the middle holds the coefficients of $p(x) = 7 + 4x - 3x^2 + 2x^3$. The matrix $D$ on the left turns it into the coefficients of $p'(x)$. Change the numbers with the sliders, then pick $D^2$, $D^3$ and $D^4$ to differentiate again and again. Press a number in the answer to see the row that made it.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">One multiplication, one derivative</span></div>
+    <div class="poly" id="p-in"></div>
+    <div class="eq" id="eq"></div>
+    <div class="poly out" id="p-out" aria-live="polite"></div>
+    <div class="powers" role="group" aria-label="Power of D" id="powers"></div>
+    <div class="card-bottom"><span class="hint">the diagonal climbs one step with each derivative</span><span class="live" id="live"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <p class="group-label">Coefficients</p>
+      <div class="row"><label for="a0">$1$</label><input type="range" id="a0" min="-9" max="9" step="1" value="7"><output id="o-a0" for="a0"></output></div><div class="row"><label for="a1">$x$</label><input type="range" id="a1" min="-9" max="9" step="1" value="4"><output id="o-a1" for="a1"></output></div><div class="row"><label for="a2">$x^2$</label><input type="range" id="a2" min="-9" max="9" step="1" value="-3"><output id="o-a2" for="a2"></output></div><div class="row"><label for="a3">$x^3$</label><input type="range" id="a3" min="-9" max="9" step="1" value="2"><output id="o-a3" for="a3"></output></div>
+      <div class="btns">
+        <button type="button" class="btn" id="ex1">The first example</button>
+        <button type="button" class="btn" id="ex2">Only the cubic term</button>
+      </div>
+      <pre class="readout" id="rowcalc" aria-live="polite" style="margin-top:16px"></pre>
+    </div>
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 420 260" role="img" aria-labelledby="plot-title plot-desc" style="display:block;width:100%;height:auto">
+        <title id="plot-title">The polynomial and its derivative</title>
+        <desc id="plot-desc">Two curves for x from minus 2 to 2. The dark curve is the polynomial with the chosen coefficients. The orange curve is the derivative chosen with the power of D.</desc>
+      </svg>
+      <div class="legend"><span><i class="sw" style="background:#2d3142"></i>p(x)</span><span><i class="sw" style="background:#bf4520"></i><span id="lg">p′(x)</span></span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. A polynomial is a list of numbers</h2>
+  <p>A polynomial of degree at most 3 is fixed by four numbers. Agree on an order, constant term first, and you can drop the letters:</p>
+  <div class="formula">$$7 + 4x - 3x^2 + 2x^3 \;\longleftrightarrow\; \begin{bmatrix} 7 \\ 4 \\ -3 \\ 2 \end{bmatrix}$$</div>
+  <p>In the language of <a href="../vector-spaces/vector-spaces.html">vector spaces</a>, these polynomials form a space $P_3$ of dimension 4, with basis $(1, x, x^2, x^3)$. The column holds the coordinates of $p$ in that basis. Adding two polynomials adds their columns, and multiplying by a number multiplies the column.</p>
+</section>
+
+<section>
+  <h2>2. Building the matrix</h2>
+  <p>The derivative is <a href="../linear-maps/linear-maps.html">linear</a>: $(p + q)' = p' + q'$ and $(c\,p)' = c\,p'$. A linear map is fully decided by what it does to the basis, so four small derivatives are enough. Each one becomes a column of the matrix.</p>
+  <table class="ops">
+    <thead><tr><th>Basis vector</th><th>Derivative</th><th>Column of D</th></tr></thead>
+    <tbody>
+      <tr><td>$1$</td><td>$0$</td><td>$(0, 0, 0, 0)$</td></tr>
+      <tr><td>$x$</td><td>$1$</td><td>$(1, 0, 0, 0)$</td></tr>
+      <tr><td>$x^2$</td><td>$2x$</td><td>$(0, 2, 0, 0)$</td></tr>
+      <tr><td>$x^3$</td><td>$3x^2$</td><td>$(0, 0, 3, 0)$</td></tr>
+    </tbody>
+  </table>
+  <div class="formula">$$D = \begin{bmatrix} 0 & 1 & 0 & 0 \\ 0 & 0 & 2 & 0 \\ 0 & 0 & 0 & 3 \\ 0 & 0 & 0 & 0 \end{bmatrix}$$</div>
+  <p>This is the power rule $(x^n)' = n\,x^{n-1}$ drawn as a table. The factor $n$ is the number you see, and the drop from $n$ to $n - 1$ is why it sits one place above the diagonal.</p>
+  <p class="callout">The columns answer one question: what does the derivative do to each power of x?</p>
+</section>
+
+<section>
+  <h2>3. Multiplying it out</h2>
+  <p>Each row of $D$ picks one coefficient, multiplies it, and moves it up one place:</p>
+  <div class="formula">$$\begin{bmatrix} 0 & 1 & 0 & 0 \\ 0 & 0 & 2 & 0 \\ 0 & 0 & 0 & 3 \\ 0 & 0 & 0 & 0 \end{bmatrix} \begin{bmatrix} 7 \\ 4 \\ -3 \\ 2 \end{bmatrix} = \begin{bmatrix} 1 \cdot 4 \\ 2 \cdot (-3) \\ 3 \cdot 2 \\ 0 \end{bmatrix} = \begin{bmatrix} 4 \\ -6 \\ 6 \\ 0 \end{bmatrix}$$</div>
+  <p>Read the answer back as a polynomial: $4 - 6x + 6x^2$. That is what the power rule gives. The 7 vanished because the first column of $D$ is all zeros, and the last row is zero because the derivative of a cubic has no $x^3$ term.</p>
+</section>
+
+<section>
+  <h2>4. Differentiate until nothing is left</h2>
+  <p>Taking two derivatives means multiplying by $D$ twice, so $D^2$ is the matrix of the second derivative. Each step pushes the diagonal one place further up and to the right, until it falls off the matrix.</p>
+  <div class="formula">$$D^2 = \begin{bmatrix} 0 & 0 & 2 & 0 \\ 0 & 0 & 0 & 6 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \end{bmatrix},\quad D^3 = \begin{bmatrix} 0 & 0 & 0 & 6 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \end{bmatrix},\quad D^4 = 0$$</div>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">The staircase of powers</span></div>
+    <div class="scroll" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens">
+<svg viewBox="0 0 720 300" style="min-width:640px" role="img" aria-labelledby="stairs-title stairs-desc"><title id="stairs-title">Powers of x going down a staircase</title><desc id="stairs-desc">Four steps go down from left to right: x cubed, x squared, x and 1. Each arrow is one derivative and multiplies by 3, 2 and 1. A last arrow leads from 1 to 0.</desc><defs><marker id="st-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4f5d75"/></marker></defs><path d="M120 58H204Q212 58 212 66V86" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#st-a)"/><text x="164" y="49" text-anchor="middle" font-family="Geist Mono,monospace" font-size="13" font-weight="600" fill="#bf4520">× 3</text><rect x="24" y="36" width="96" height="44" rx="6" fill="#faf0ed" stroke="#bf4520"/><text x="72" y="64" text-anchor="middle" font-family="Geist,sans-serif" font-size="17" font-weight="600" fill="#2d3142">x³</text><path d="M260 110H344Q352 110 352 118V138" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#st-a)"/><text x="304" y="101" text-anchor="middle" font-family="Geist Mono,monospace" font-size="13" font-weight="600" fill="#bf4520">× 2</text><rect x="164" y="88" width="96" height="44" rx="6" fill="#fff" stroke="#2d3142"/><text x="212" y="116" text-anchor="middle" font-family="Geist,sans-serif" font-size="17" font-weight="600" fill="#2d3142">x²</text><path d="M400 162H484Q492 162 492 170V190" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#st-a)"/><text x="444" y="153" text-anchor="middle" font-family="Geist Mono,monospace" font-size="13" font-weight="600" fill="#bf4520">× 1</text><rect x="304" y="140" width="96" height="44" rx="6" fill="#fff" stroke="#2d3142"/><text x="352" y="168" text-anchor="middle" font-family="Geist,sans-serif" font-size="17" font-weight="600" fill="#2d3142">x</text><path d="M540 214H624Q632 214 632 222V242" fill="none" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#st-a)"/><text x="584" y="205" text-anchor="middle" font-family="Geist Mono,monospace" font-size="13" font-weight="600" fill="#bf4520">× 0</text><rect x="444" y="192" width="96" height="44" rx="6" fill="#fff" stroke="#2d3142"/><text x="492" y="220" text-anchor="middle" font-family="Geist,sans-serif" font-size="17" font-weight="600" fill="#2d3142">1</text><rect x="584" y="244" width="96" height="44" rx="6" fill="#ececec" stroke="#bfc0c0"/><text x="632" y="272" text-anchor="middle" font-family="Geist,sans-serif" font-size="17" font-weight="600" fill="#2d3142">0</text></svg>
+    </div>
+    <div class="card-bottom"><span class="hint">the numbers on the way multiply: 3 · 2 · 1 = 6</span></div>
+  </figure>
+  <p style="margin-top:20px">A cubic starts on the top step at most, so four steps always bring it to zero. A matrix with some power equal to zero is called <b>nilpotent</b>. In general, for polynomials of degree at most $n$, $D$ has size $(n+1) \times (n+1)$ and $D^{\,n+1} = 0$.</p>
+  <p>The entries follow a pattern too. If we number rows and columns from 0, the only nonzero entry in row $i$ of $D^k$ is in column $i + k$:</p>
+  <div class="formula">$$(D^k)_{i,\,i+k} = (i+1)(i+2)\cdots(i+k) = \frac{(i+k)!}{i!}$$</div>
+</section>
+
+<section>
+  <h2>5. What the matrix forgets</h2>
+  <p>The first column is zero, so $7 + 4x$ and $100 + 4x$ have the same derivative. The constant is lost and nothing can bring it back. Every fact about $D$ in linear algebra says this in its own words:</p>
+  <table class="ops">
+    <thead><tr><th>Linear algebra</th><th>Calculus</th></tr></thead>
+    <tbody>
+      <tr><td>The kernel is spanned by $(1, 0, 0, 0)$</td><td>Only constants have derivative zero</td></tr>
+      <tr><td>The <a href="../matrix-rank/matrix-rank.html">rank</a> is 3, not 4</td><td>The answers are the polynomials of degree at most 2</td></tr>
+      <tr><td>$\det D = 0$, so there is no inverse</td><td>An antiderivative needs a "$+\,C$"</td></tr>
+      <tr><td>The only <a href="../eigenvalues-eigenvectors/eigenvalues-eigenvectors.html">eigenvalue</a> is 0</td><td>No polynomial except 0 satisfies $p' = \lambda p$ with $\lambda \ne 0$</td></tr>
+    </tbody>
+  </table>
+  <p>Integration from 0 to $x$ is a matrix as well. It raises the degree by one, so for inputs of degree at most 2 it has 4 rows and 3 columns:</p>
+  <div class="formula">$$J = \begin{bmatrix} 0 & 0 & 0 \\ 1 & 0 & 0 \\ 0 & \tfrac12 & 0 \\ 0 & 0 & \tfrac13 \end{bmatrix},\qquad J \begin{bmatrix} 4 \\ -6 \\ 6 \end{bmatrix} = \begin{bmatrix} 0 \\ 4 \\ -3 \\ 2 \end{bmatrix}$$</div>
+  <p>We get $4x - 3x^2 + 2x^3$ back, but with 0 where the 7 was. Integrating and then differentiating returns the same polynomial. Doing it in the other order loses the constant.</p>
+</section>
+
+<section>
+  <h2>6. The matrix that slides a graph</h2>
+  <p>The <a href="../taylor-series/taylor-series.html">Taylor series</a> writes $p(x + h)$ with the derivatives of $p$. Now that every derivative is a power of $D$, the whole series is a single matrix. For cubics it stops by itself, because $D^4 = 0$:</p>
+  <div class="formula">$$e^{hD} = I + hD + \frac{h^2 D^2}{2!} + \frac{h^3 D^3}{3!} = \begin{bmatrix} 1 & h & h^2 & h^3 \\ 0 & 1 & 2h & 3h^2 \\ 0 & 0 & 1 & 3h \\ 0 & 0 & 0 & 1 \end{bmatrix}$$</div>
+  <p>Move the slider. The curve slides without changing its shape, and the matrix gives the new coefficients. At $h = 1$ its columns are the rows of Pascal's triangle.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Shift by h</span></div>
+    <div class="planes2">
+      <svg id="sh" viewBox="0 0 420 260" role="img" aria-labelledby="sh-title sh-desc">
+        <title id="sh-title">A cubic and its shifted copy</title>
+        <desc id="sh-desc">The dark curve is p(x) = 7 + 4x - 3x^2 + 2x^3. The orange curve is p(x + h), the same shape moved h to the left.</desc>
+      </svg>
+      <div class="shbox">
+        <div id="shm"></div>
+        <div class="row" style="margin-top:14px"><label for="h">h</label><input type="range" id="h" min="-1" max="1" step="0.25" value="1"><output id="o-h" for="h"></output></div>
+        <pre class="readout" id="shr" aria-live="polite"></pre>
+      </div>
+    </div>
+    <div class="card-bottom"><span class="hint">a positive h moves the graph to the left</span></div>
+  </figure>
+</section>
+
+<section>
+  <h2>7. Solving an equation with it</h2>
+  <p>Look for a polynomial $y$ with $y' + y = 7 + 4x - 3x^2 + 2x^3$. As matrices, this is $(I + D)\,\mathbf{y} = \mathbf{q}$. The inverse of $I + D$ is a geometric series, and again it stops:</p>
+  <div class="formula">$$(I + D)^{-1} = I - D + D^2 - D^3$$</div>
+  <p>So $y = q - q' + q'' - q'''$. With $q' = 4 - 6x + 6x^2$, $q'' = -6 + 12x$ and $q''' = 12$:</p>
+  <div class="formula">$$y = -15 + 22x - 9x^2 + 2x^3$$</div>
+  <p>Check: $y' = 22 - 18x + 6x^2$, and $y' + y = 7 + 4x - 3x^2 + 2x^3$. This is the one polynomial solution. All the others add a multiple of $e^{-x}$, which is not a polynomial, so the matrix cannot see it.</p>
+</section>
+
+<section>
+  <h2>8. Another basis, another matrix</h2>
+  <p>Nothing here is special to polynomials. Any set of functions that is closed under the derivative gives a matrix, and its shape tells you how those functions behave.</p>
+  <table class="ops">
+    <thead><tr><th>Basis</th><th>Matrix of the derivative</th><th>What you see</th></tr></thead>
+    <tbody>
+      <tr><td>$1, x, x^2, x^3$</td><td>Numbers above the diagonal</td><td>Ends at zero after 4 steps</td></tr>
+      <tr><td>$\cos x, \sin x$</td><td>$\begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}$</td><td>A quarter turn: back to the start after 4 steps</td></tr>
+      <tr><td>$e^{x}, e^{2x}$</td><td>$\begin{bmatrix} 1 & 0 \\ 0 & 2 \end{bmatrix}$</td><td>Diagonal: each function is only scaled</td></tr>
+    </tbody>
+  </table>
+  <p>The last row is why exponentials are so useful in differential equations: they are the eigenvectors of the derivative. The general recipe is in <a href="../matrix-of-linear-map/matrix-of-linear-map.html">Matrix of a Linear Map</a>.</p>
+</section>
+
+<section>
+  <h2>9. In code</h2>
+  <pre class="code"><span class="k">import</span> numpy <span class="k">as</span> np
+
+D = np.diag([1, 2, 3], k=1)      <span class="c"># 1, 2, 3 just above the diagonal</span>
+p = np.array([7, 4, -3, 2])      <span class="c"># 7 + 4x - 3x^2 + 2x^3</span>
+
+print(D @ p)                     <span class="c"># [ 4 -6  6  0]</span>
+print(D @ D @ p)                 <span class="c"># [-6 12  0  0]</span>
+print(np.linalg.matrix_power(D, 4).any())   <span class="c"># False: D^4 is all zeros</span>
+
+<span class="c"># shift by h: exp(hD), and the sum stops after D^3</span>
+h, S, term = 1, np.eye(4), np.eye(4)
+<span class="k">for</span> k <span class="k">in</span> range(1, 4):
+    term = term @ (h * D) / k
+    S += term
+print(S @ p)                     <span class="c"># [10.  4.  3.  2.] = p(x + 1)</span></pre>
+  <p>For one derivative, a loop over the coefficients is faster than a matrix. The matrix pays off when you combine steps, such as a shift or an equation, because then they become one matrix that you compute once.</p>
+</section>
+
+<section>
+  <h2>10. Common mistakes</h2>
+  <ul class="tight">
+    <li>Mixing up the order of the coefficients. Here the constant comes first. Many libraries, such as <code>numpy.polyval</code>, want the highest power first, and then $D$ looks different.</li>
+    <li>Writing the numbers below the diagonal. That matrix raises the degree instead of lowering it.</li>
+    <li>Forgetting a missing power. $5 + 4x^3$ is $(5, 0, 0, 4)$, not $(5, 4)$.</li>
+    <li>Thinking every function fits. A finite matrix needs a finite basis that the derivative does not leave. For $1/x$ there is none: each derivative brings a new power.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>11. Practice</h2>
+  <details class="panel" style="margin:12px 0">
+    <summary>1. Use $D$ to differentiate $5 - x + 4x^3$.</summary>
+    <p>The column is $(5, -1, 0, 4)$. Then $D$ gives $(1 \cdot (-1),\; 2 \cdot 0,\; 3 \cdot 4,\; 0) = (-1, 0, 12, 0)$, which is $-1 + 12x^2$.</p>
+  </details>
+  <details class="panel" style="margin:12px 0">
+    <summary>2. What are the nonzero entries of $D^2$ for polynomials of degree at most 4?</summary>
+    <p>$D$ is now $5 \times 5$ with $1, 2, 3, 4$ above the diagonal. The entries of $D^2$ are $1 \cdot 2 = 2$, $2 \cdot 3 = 6$ and $3 \cdot 4 = 12$, two places above the diagonal.</p>
+  </details>
+  <details class="panel" style="margin:12px 0">
+    <summary>3. Which polynomials satisfy $D^2 \mathbf{p} = \mathbf{0}$?</summary>
+    <p>Row 1 says $2a_2 = 0$ and row 2 says $6a_3 = 0$. So $p = a_0 + a_1 x$: the straight lines. The kernel of $D^2$ has dimension 2.</p>
+  </details>
+  <details class="panel" style="margin:12px 0">
+    <summary>4. Find the matrix of the derivative in the basis $(e^x,\; x e^x)$. Is it nilpotent?</summary>
+    <p>$(e^x)' = e^x$ gives the column $(1, 0)$, and $(x e^x)' = e^x + x e^x$ gives $(1, 1)$. The matrix is $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$. Its determinant is 1, so no power of it is zero.</p>
+  </details>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg', INK = '#2d3142', ACC = '#bf4520';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function f(x) { var s = String(+x.toFixed(4)); return s === '-0' ? '0' : s.replace('-', '−'); }
+  function par(x) { return x < 0 ? '(' + f(x) + ')' : f(x); }
+  var SUP = ['', 'x', 'x²', 'x³'];
+  function poly(a) {
+    var s = '';
+    a.forEach(function (c, i) {
+      if (Math.abs(c) < 1e-9) return;
+      var m = Math.abs(c), t = (i > 0 && Math.abs(m - 1) < 1e-9 ? '' : f(m)) + SUP[i];
+      s += s ? (c < 0 ? ' − ' : ' + ') + t : (c < 0 ? '−' : '') + t;
+    });
+    return s || '0';
+  }
+  function mul(A, B) { return A.map(function (r) { return B[0].map(function (_, j) { return r.reduce(function (s, v, k) { return s + v * B[k][j]; }, 0); }); }); }
+  function app(A, v) { return A.map(function (r) { return r.reduce(function (s, x, k) { return s + x * v[k]; }, 0); }); }
+  var D = [[0, 1, 0, 0], [0, 0, 2, 0], [0, 0, 0, 3], [0, 0, 0, 0]], P = [null, D];
+  for (var i = 2; i <= 4; i++) P[i] = mul(P[i - 1], D);
+  var at = function (a, x) { return a[0] + x * (a[1] + x * (a[2] + x * a[3])); };
+
+  // both curves on one pair of axes, x from -2 to 2
+  function plot(id, a, b, lo, hi) {
+    var svg = $(id), W = 420, H = 260, L = 40, R = 12, T = 12, B = 24;
+    Array.prototype.slice.call(svg.childNodes).forEach(function (n) { if (!/^(title|desc)$/.test(n.localName || '')) svg.removeChild(n); });
+    if (lo === undefined) {
+      lo = 0; hi = 0;
+      for (var x = -2; x <= 2.001; x += 0.05) [a, b].forEach(function (c) { var y = at(c, x); lo = Math.min(lo, y); hi = Math.max(hi, y); });
+    }
+    if (hi - lo < 4) { hi += 2; lo -= 2; }
+    var st = Math.pow(10, Math.floor(Math.log10((hi - lo) / 3)));
+    [5, 2].some(function (m) { if ((hi - lo) / (st * m) >= 3) { st *= m; return true; } });
+    lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+    var X = function (v) { return L + (v + 2) / 4 * (W - L - R); }, Y = function (v) { return H - B - (v - lo) / (hi - lo) * (H - T - B); };
+    var txt = { 'font-size': 11, fill: '#5a6580', 'font-family': 'Geist Mono, monospace' };
+    function text(x, y, s, anchor) { var t = el('text', Object.assign({ x: x, y: y, 'text-anchor': anchor }, txt), svg); t.textContent = s; }
+    for (var v = lo; v <= hi + 1e-9; v += st) {
+      el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: Math.abs(v) < 1e-9 ? INK : 'rgba(45,49,66,.12)', 'stroke-width': Math.abs(v) < 1e-9 ? 1 : 0.8 }, svg);
+      text(L - 6, Y(v) + 4, f(v), 'end');
+    }
+    for (var u = -2; u <= 2; u++) {
+      el('line', { x1: X(u), x2: X(u), y1: T, y2: H - B, stroke: u ? 'rgba(45,49,66,.12)' : INK, 'stroke-width': u ? 0.8 : 1 }, svg);
+      text(X(u), H - 8, f(u), 'middle');
+    }
+    var cp = el('clipPath', { id: id + '-c' }, svg);
+    el('rect', { x: L, y: T, width: W - L - R, height: H - T - B }, cp);
+    [[a, INK], [b, ACC]].forEach(function (q) {
+      var d = '';
+      for (var x = -2; x <= 2.001; x += 0.04) d += (d ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(at(q[0], x)).toFixed(1);
+      el('path', { d: d, fill: 'none', stroke: q[1], 'stroke-width': 2.2, 'clip-path': 'url(#' + id + '-c)' }, svg);
+    });
+  }
+  function grid(M, row) {
+    return '<div class="m m4">' + M.map(function (r, i) {
+      return r.map(function (v) { return '<span class="c' + (Math.abs(v) < 1e-9 ? ' z' : ' n') + (i === row ? ' on' : '') + '">' + f(v) + '</span>'; }).join('');
+    }).join('') + '</div>';
+  }
+
+  var k = 1, row = 1;
+  var NAME = ['', 'p′(x)', 'p″(x)', 'p‴(x)', 'p⁗(x)'], DN = ['', 'D', 'D²', 'D³', 'D⁴'], TERM = ['1', 'x', 'x²', 'x³'];
+  // thumbnails that choose the power
+  [1, 2, 3, 4].forEach(function (n) {
+    var b = document.createElement('button'), s = '';
+    b.type = 'button'; b.setAttribute('data-k', n);
+    P[n].forEach(function (r, i) { r.forEach(function (v, j) { s += '<rect x="' + (j * 13) + '" y="' + (i * 13) + '" width="11" height="11" rx="1.5" fill="' + (v ? ACC : '#e4e5e8') + '"/>'; }); });
+    b.innerHTML = '<svg viewBox="0 0 50 50" width="50" height="50" aria-hidden="true">' + s + '</svg><span>' + DN[n] + '</span>';
+    b.addEventListener('click', function () { k = n; render(); });
+    $('powers').appendChild(b);
+  });
+  function coef() { return [0, 1, 2, 3].map(function (i) { return +$('a' + i).value; }); }
+  function render() {
+    var a = coef(), out = app(P[k], a);
+    a.forEach(function (v, i) { $('o-a' + i).textContent = f(v); });
+    $('p-in').textContent = 'p(x) = ' + poly(a);
+    $('p-out').textContent = NAME[k] + ' = ' + poly(out);
+    var focus = document.activeElement && document.activeElement.getAttribute('data-row');
+    $('eq').innerHTML = grid(P[k], row) +
+      '<div class="m">' + a.map(function (v, j) { return '<span class="c' + (P[k][row][j] ? ' on' : '') + '">' + f(v) + '</span>'; }).join('') + '</div><span class="is">=</span>' +
+      '<div class="m">' + out.map(function (v, i) { return '<button type="button" class="c r' + (Math.abs(v) < 1e-9 ? ' z' : '') + '" data-row="' + i + '" aria-pressed="' + (i === row) + '" aria-label="Row ' + (i + 1) + ': ' + f(v) + '">' + f(v) + '</button>'; }).join('') + '</div>';
+    if (focus !== null && focus !== undefined) $('eq').querySelector('[data-row="' + focus + '"]').focus();
+    Array.prototype.forEach.call($('powers').children, function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-k') === k)); });
+    $('live').textContent = k === 4 ? 'D⁴ = 0' : 'rank ' + (4 - k);
+    $('lg').textContent = NAME[k];
+    $('rowcalc').textContent = 'row ' + (row + 1) + ' → coefficient of ' + TERM[row] + '\n' +
+      P[k][row].map(function (v, j) { return f(v) + '·' + par(a[j]); }).join(' + ') + ' = ' + f(out[row]);
+    plot('plot', a, out);
+  }
+  $('eq').addEventListener('click', function (e) { var b = e.target.closest('[data-row]'); if (b) { row = +b.getAttribute('data-row'); render(); } });
+  [0, 1, 2, 3].forEach(function (i) { $('a' + i).addEventListener('input', render); });
+  function set(v) { v.forEach(function (x, i) { $('a' + i).value = x; }); render(); }
+  $('ex1').addEventListener('click', function () { set([7, 4, -3, 2]); });
+  $('ex2').addEventListener('click', function () { set([0, 0, 0, 1]); });
+
+  function shift() {
+    var h = +$('h').value, p = [7, 4, -3, 2];
+    var S = [[1, h, h * h, h * h * h], [0, 1, 2 * h, 3 * h * h], [0, 0, 1, 3 * h], [0, 0, 0, 1]], q = app(S, p);
+    $('o-h').textContent = f(h);
+    $('shm').innerHTML = grid(S, -1);
+    $('shr').textContent = 'p(x)     = ' + poly(p) + '\np(x + h) = ' + poly(q);
+    plot('sh', p, q, -30, 30);
+  }
+  $('h').addEventListener('input', shift);
+  render(); shift();
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../lang.js" defer></script>
+<script src="../../../search-highlight.js" defer></script>
+</body>
+</html>
