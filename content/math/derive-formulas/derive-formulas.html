@@ -223,15 +223,24 @@ details{max-width:820px;border-top:1px solid var(--rule-solid)}details p{margin:
   <p>Remember only this: a tiny piece of a smooth curve is almost straight, so the Pythagorean theorem measures it. If the piece moves $dx$ across and $dy$ up, its length $ds$ is the hypotenuse:</p>
   <div class="formula">$$ds = \sqrt{dx^2 + dy^2} \;\Longrightarrow\; L = \int_a^b \sqrt{1 + f'(x)^2}\,dx = \int_{t_0}^{t_1} \sqrt{x'(t)^2 + y'(t)^2}\,dt$$</div>
   <p>The first form is for a graph $y = f(x)$: pull $dx$ out of the root. The second is for a moving point: $ds$ is speed times time.</p>
+  <div class="howto">
+    <h3>How to use this simulator</h3>
+    <ol>
+      <li>Find $a$ and $b$ on the axis. They are where $x$ starts and stops, the limits of the first integral. For the half circle and the cycloid, $t_0$ and $t_1$ mark the same two ends in time.</li>
+      <li>Drag <b>sample piece</b> to move the triangle. The blue leg is $dx$, the green leg is $dy$, and the orange side is $ds$. When the curve goes down, $dy$ is negative, but its square is not.</li>
+      <li>Raise <b>pieces</b> and watch the lower view. The dark curve and the orange side become hard to tell apart. That is the step from a finite triangle to a true $dx$ and $dy$.</li>
+    </ol>
+  </div>
   <div class="lab">
     <figure class="card">
       <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">A curve measured with straight pieces</span></div>
-      <div class="stage"><svg id="arc" viewBox="0 0 480 260" role="img" aria-labelledby="a-t a-d"><title id="a-t">Straight pieces along a curve</title><desc id="a-d">A thin dark curve with an orange chain of straight pieces whose corners lie on it. With more pieces the chain hugs the curve and its length approaches the exact length.</desc><g id="arcScene"></g></svg></div>
-      <div class="card-bottom"><span class="hint">corners sit on the curve</span><span class="live" id="live2"></span></div>
+      <div class="stage"><svg id="arc" viewBox="0 0 480 410" role="img" aria-labelledby="a-t a-d"><title id="a-t">Straight pieces along a curve</title><desc id="a-d">A thin dark curve with an orange chain of straight pieces whose corners lie on it. The ends of the x range are marked a and b. One sample piece is drawn as a right triangle with legs dx and dy and hypotenuse ds, and it is shown again on its own, at a fitted scale, below the axis.</desc><g id="arcScene"></g></svg></div>
+      <div class="card-bottom"><span class="hint">bottom: the sample piece alone</span><span class="live" id="live2"></span></div>
     </figure>
     <div class="panel">
-      <div class="seg" id="curves" role="group" aria-label="Curve"><button type="button" data-c="parabola" aria-pressed="false">Parabola</button><button type="button" data-c="circle" aria-pressed="false">Half circle</button><button type="button" data-c="cycloid" aria-pressed="true">Cycloid</button></div>
-      <div class="row"><label for="k">pieces</label><input type="range" id="k" min="1" max="40" step="1" value="4"><output id="oK" for="k"></output></div>
+      <div class="seg" id="curves" role="group" aria-label="Curve"><button type="button" data-c="parabola" aria-pressed="true">Parabola</button><button type="button" data-c="circle" aria-pressed="false">Half circle</button><button type="button" data-c="cycloid" aria-pressed="false">Cycloid</button></div>
+      <div class="row"><label for="k">pieces</label><input type="range" id="k" min="1" max="40" step="1" value="3"><output id="oK" for="k"></output></div>
+      <div class="row"><label for="pc">sample piece</label><input type="range" id="pc" min="1" max="3" step="1" value="2"><output id="oPc" for="pc"></output></div>
       <div class="readout" id="out2" aria-live="polite"></div>
     </div>
   </div>
@@ -435,29 +444,70 @@ function render() {
 }
 $('n').addEventListener('input', render);
 
-// ---------- Fig 2: a curve and a chain of straight pieces ----------
+// ---------- Fig 2: a curve, a chain of straight pieces, and one sample triangle dx, dy, ds ----------
 const C = {
-  parabola: { p: t => [t, t * t], t1: 1, L: Math.sqrt(5) / 2 + Math.log(2 + Math.sqrt(5)) / 4, s: 190, x: 145, y: 225, name: 'y = x², 0 to 1' },
-  circle: { p: t => [1 - Math.cos(t), Math.sin(t)], t1: Math.PI, L: Math.PI, s: 180, x: 60, y: 225, name: 'half circle, R = 1' },
-  cycloid: { p: t => [t - Math.sin(t), 1 - Math.cos(t)], t1: 2 * Math.PI, L: 8, s: 68, x: 26, y: 190, name: 'cycloid arch, R = 1' }
+  parabola: { p: t => [t, t * t], t1: 1, L: Math.sqrt(5) / 2 + Math.log(2 + Math.sqrt(5)) / 4, s: 185, x: 145, name: 'y = x²', b: '1' },
+  circle: { p: t => [1 - Math.cos(t), Math.sin(t)], t1: Math.PI, L: Math.PI, s: 180, x: 60, name: 'half circle, R = 1', b: '2', te: 'π' },
+  cycloid: { p: t => [t - Math.sin(t), 1 - Math.cos(t)], t1: 2 * Math.PI, L: 8, s: 66, x: 33, name: 'cycloid arch, R = 1', b: '2π', te: '2π' }
 };
-let cur = 'cycloid';
+const BASE = 215, BLUE = '#2e5aa8', GREEN = '#3d7a4f', ORANGE = '#bf4520';
+let cur = 'parabola';
 const curveBtns = [...document.querySelectorAll('[data-c]')];
+const line = (p, q, c, w) => `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+const label = (x, y, t, c, anchor = 'middle') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" style="fill:${c}">${t}</text>`;
+// right triangle under the piece p -> q, with labels kept outside it (screen coordinates)
+function triangle(p, q, withLabels) {
+  const m = [q[0], p[1]], up = q[1] <= p[1];
+  if (Math.abs(q[1] - p[1]) < 1) return line(p, m, BLUE, 2.4) + (withLabels ? label((p[0] + q[0]) / 2, p[1] + 20, 'dx = ds, dy = 0', BLUE) : '');
+  let s = line(p, m, BLUE, 2.4) + line(m, q, GREEN, 2.4);
+  if (withLabels) s += label((p[0] + q[0]) / 2, p[1] + (up ? 18 : -8), 'dx', BLUE) + label(q[0] + 8, (p[1] + q[1]) / 2 + 5, 'dy', GREEN, 'start');
+  return s;
+}
 function arc() {
   const c = C[cur], k = +$('k').value;
-  const pts = n => Array.from({ length: n + 1 }, (_, i) => c.p(c.t1 * i / n));
-  const path = a => a.map((q, i) => (i ? 'L' : 'M') + (c.x + q[0] * c.s).toFixed(1) + ' ' + (c.y - q[1] * c.s).toFixed(1)).join('');
-  const chain = pts(k);
+  $('pc').max = k;
+  const i = Math.min(+$('pc').value, k);
+  const pts = (t0, t1, n) => Array.from({ length: n + 1 }, (_, j) => c.p(t0 + (t1 - t0) * j / n));
+  const main = q => [c.x + q[0] * c.s, BASE - q[1] * c.s];
+  const path = (a, f) => a.map((q, j) => (j ? 'L' : 'M') + f(q).map(v => v.toFixed(1)).join(' ')).join('');
+  const chain = pts(0, c.t1, k), P = chain[i - 1], Q = chain[i];
   let len = 0;
-  for (let i = 1; i <= k; i++) len += Math.hypot(chain[i][0] - chain[i - 1][0], chain[i][1] - chain[i - 1][1]);
-  $('arcScene').innerHTML = `<path class="g" d="M20 ${c.y}H460"/><path class="w" d="${path(pts(200))}"/><path class="h" d="${path(chain)}"/>` +
-    chain.map(q => `<circle cx="${c.x + q[0] * c.s}" cy="${c.y - q[1] * c.s}" r="${k > 20 ? 2.5 : 4}" fill="#bf4520"/>`).join('');
-  $('oK').textContent = k;
-  $('out2').innerHTML = `${c.name}\npieces total     <span class="c-b">${len.toFixed(4)}</span>\nexact length     ${c.L.toFixed(4)}\ngap              ${(c.L - len).toFixed(4)}`;
+  for (let j = 1; j <= k; j++) len += Math.hypot(chain[j][0] - chain[j - 1][0], chain[j][1] - chain[j - 1][1]);
+  const dx = Q[0] - P[0], dy = Q[1] - P[1], ds = Math.hypot(dx, dy);
+
+  // main picture: axis, limits a and b, curve, chain, sample triangle
+  const A = main(chain[0]), B = main(chain[k]), mp = main(P), mq = main(Q);
+  let g = `<path class="g" d="M14 ${BASE}H466"/><path class="g d" d="M${B[0]} ${BASE}V${B[1].toFixed(1)}"/>`;
+  [[A[0], 'a = 0', 't₀ = 0'], [B[0], 'b = ' + c.b, 't₁ = ' + c.te]].forEach(([x, u, v]) => {
+    g += `<path class="w" d="M${x} ${BASE - 5}V${BASE + 5}"/>` + label(x, BASE + 22, u, '#2d3142') + (c.te ? `<text class="n" x="${x}" y="${BASE + 39}" text-anchor="middle">${v}</text>` : '');
+  });
+  g += `<path class="w" d="${path(pts(0, c.t1, 200), main)}"/>` + triangle(mp, mq, false) + `<path class="h" style="stroke-width:2" d="${path(chain, main)}"/>` +
+    chain.map(q => { const m = main(q); return `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="${k > 20 ? 2.2 : 3.6}" fill="${ORANGE}"/>`; }).join('');
+
+  // enlarged sample piece, fitted to a box below the axis
+  const bit = pts(c.t1 * (i - 1) / k, c.t1 * i / k, 40), all = bit.concat([[Q[0], P[1]]]);
+  const xs = all.map(q => q[0]), ys = all.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const z = Math.min(230 / (x1 - x0), 78 / (y1 - y0));
+  const zoom = q => [250 + (q[0] - (x0 + x1) / 2) * z, 340 - (q[1] - (y0 + y1) / 2) * z];
+  const zp = zoom(P), zq = zoom(Q), up = dy >= 0;
+  // how far the curve bows out on the side of the ds label
+  const zl = Math.hypot(zq[0] - zp[0], zq[1] - zp[1]), side = up ? 1 : -1;
+  const bulge = Math.max(0, ...bit.map(zoom).map(m => side * ((zq[1] - zp[1]) * (m[0] - zp[0]) - (zq[0] - zp[0]) * (m[1] - zp[1])) / zl));
+  g += `<path class="g d" d="M14 268H466"/><text class="n" x="14" y="288">piece ${i}, ${(z / c.s).toFixed(1)}x</text>` +
+    `<path class="w" d="${path(bit, zoom)}"/>` + triangle(zp, zq, true) + line(zp, zq, ORANGE, 2.6) +
+    (Math.abs(zp[1] - zq[1]) < 1 ? '' : label((zp[0] + zq[0]) / 2 - 12 - bulge, (zp[1] + zq[1]) / 2 + (up ? -8 : 20), 'ds', ORANGE, 'end')) +
+    [zp, zq].map(m => `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="4" fill="${ORANGE}"/>`).join('');
+  $('arcScene').innerHTML = g;
+
+  const f = v => (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4).replace('-', '−').padStart(7);
+  $('oK').textContent = k; $('oPc').textContent = i; $('pc').value = i;
+  $('out2').innerHTML = `${c.name}\nx from a = 0 to b = ${c.b}${c.te ? `\nt from t₀ = 0 to t₁ = ${c.te}` : ''}\n\n` +
+    `piece ${i} of ${k}\n<span class="c-a">dx</span>             ${f(dx)}\n<span class="c-g">dy</span>             ${f(dy)}\n<span class="c-b">ds</span> = √(dx²+dy²) ${f(ds).trim()}\n\n` +
+    `all pieces      <span class="c-b">${len.toFixed(4)}</span>\nexact length    ${c.L.toFixed(4)}\ngap             ${(c.L - len).toFixed(4)}`;
   $('live2').textContent = `length = ${len.toFixed(3)}`;
   curveBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.c === cur));
 }
-$('k').addEventListener('input', arc);
+$('k').addEventListener('input', arc); $('pc').addEventListener('input', arc);
 curveBtns.forEach(b => b.addEventListener('click', () => { cur = b.dataset.c; arc(); }));
 
 // ---------- polar patch ----------
