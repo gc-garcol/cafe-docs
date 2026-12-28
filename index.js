@@ -2946,7 +2946,7 @@ const DOCS = [
     order: 109,
     level: 'Advanced',
     tags: ['profiling', 'jvm', 'jit', 'performance', 'java', 'c2', 'assembly', 'vectorization', 'pointer chasing', 'branch prediction', 'dependency chain', 'instructive', 'jvmti', 'low latency'],
-    summary: 'A stack profiler stops at the hot method. Read six real C2 loops with samples per instruction and find what each one waits for, then simulate a pipeline to see when the chain, the width or one unit sets the pace. Covers how the instructive agent samples, skid, its analysis rules and the command line.',
+    summary: 'A stack profiler stops at the hot method. Read six real C2 loops with samples per instruction and find what each one waits for, then simulate a pipeline to see when the chain, the width or one unit sets the pace. Covers how the instructive agent samples, skid and its analysis rules, then a step-by-step guide with real output: install, record, hotspots, profile, gantt, fix, plus the Java API, containers and troubleshooting.',
     related: ['Java Memory Model', 'False Sharing', 'Memory Fence', 'NUMA (Non-Uniform Memory Access)', 'Java Server Benchmarking'],
   },
   {
