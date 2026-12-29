@@ -1,0 +1,1134 @@
+{
+ "@title": {
+  "en": "Zero-Copy: moving data without touching it",
+  "vi": "Zero-Copy: chuyển dữ liệu mà không cần chạm vào"
+ },
+ "1ncxqbue": {
+  "en": "← Back to home",
+  "vi": "← Về trang chủ"
+ },
+ "nzyj24l": {
+  "en": "← Back to Engineering",
+  "vi": "← Về Engineering"
+ },
+ "iqdzv6n": {
+  "en": "Engineering · Linux I/O",
+  "vi": "Engineering · Linux I/O"
+ },
+ "v2xvo79": {
+  "en": "Zero-Copy",
+  "vi": "Zero-Copy"
+ },
+ "5uv2s28q": {
+  "en": "Sending a file over the network the obvious way makes the CPU copy every byte twice, and the program never even looks at them. Zero-copy removes those copies. Follow the bytes through six data paths, see what each copy costs, then find the technique in Kafka, nginx, Netflix, Go, Java, databases and shared memory.",
+  "vi": "Gửi file qua mạng theo cách thông thường thì CPU phải copy mỗi byte hai lần, trong khi chương trình chẳng hề đọc tới nội dung. Zero-copy bỏ hẳn hai lần copy đó. Hãy đi theo từng byte qua sáu đường truyền, xem mỗi lần copy tốn bao nhiêu, rồi tìm kỹ thuật này trong Kafka, nginx, Netflix, Go, Java, cơ sở dữ liệu và shared memory."
+ },
+ "tv1oiwg": {
+  "en": "Follow the bytes",
+  "vi": "Đi theo từng byte"
+ },
+ "3rd0ix6g": {
+  "en": "One chunk of a file goes from disk to the network card. Pick a data path and press Play, or step through it. Red arrows are copies made by the CPU. Green arrows are made by the devices themselves (DMA), so the CPU is free meanwhile.",
+  "vi": "Một chunk của file đi từ đĩa tới card mạng. Chọn một đường truyền rồi bấm Chạy, hoặc xem từng bước. Mũi tên đỏ là lần copy do CPU làm. Mũi tên xanh lá do chính thiết bị làm (DMA), lúc đó CPU rảnh để làm việc khác."
+ },
+ "1887lsq5": {
+  "en": "Fig 1",
+  "vi": "Hình 1"
+ },
+ "1r3k4ljt": {
+  "en": "Six ways from disk to network",
+  "vi": "Sáu đường từ đĩa ra mạng"
+ },
+ "pyq0m1k": {
+  "en": "red: CPU copy, green: DMA, blue dashes: only a reference",
+  "vi": "đỏ: CPU copy, xanh lá: DMA, nét đứt xanh dương: chỉ là tham chiếu"
+ },
+ "1ue1nnnc": {
+  "en": "read + write",
+  "vi": "read + write"
+ },
+ "1s41drkc": {
+  "en": "mmap + write",
+  "vi": "mmap + write"
+ },
+ "60psoch": {
+  "en": "sendfile, old NIC",
+  "vi": "sendfile, NIC đời cũ"
+ },
+ "izg0v3h": {
+  "en": "sendfile + gather",
+  "vi": "sendfile + gather"
+ },
+ "1dr0iape": {
+  "en": "TLS in the app",
+  "vi": "TLS trong ứng dụng"
+ },
+ "1lx42m4e": {
+  "en": "TLS in the NIC",
+  "vi": "TLS trên NIC"
+ },
+ "61jtan11": {
+  "en": "The file is already in the page cache",
+  "vi": "File đã nằm sẵn trong page cache"
+ },
+ "bk85tv4": {
+  "en": "Play",
+  "vi": "Chạy"
+ },
+ "1bhqoze9": {
+  "en": "Next step",
+  "vi": "Bước tiếp"
+ },
+ "eikjwq3j": {
+  "en": "The classic loop. The program borrows the bytes for a moment and hands them straight back. Two CPU copies, and both are wasted.",
+  "vi": "Vòng lặp kinh điển. Chương trình mượn dữ liệu một lát rồi trả lại y nguyên. CPU copy hai lần, cả hai đều phí công."
+ },
+ "1d1e9b84e": {
+  "en": "The page cache is mapped into the program's address space, so the first copy is gone. <code>write</code> still copies into the socket buffer, and page faults are not free.",
+  "vi": "Page cache được ánh xạ thẳng vào không gian địa chỉ của chương trình nên mất đi lần copy đầu. Nhưng <code>write</code> vẫn phải copy sang socket buffer, và page fault cũng tốn chi phí."
+ },
+ "1dzujac3y": {
+  "en": "One system call. The bytes stay in the kernel, but a network card that cannot gather needs them in one piece, so the CPU still makes one copy.",
+  "vi": "Chỉ một system call. Dữ liệu ở lại trong kernel, nhưng card mạng không biết gather thì cần dữ liệu nằm liền một khối, nên CPU vẫn phải copy một lần."
+ },
+ "vfvpd04q": {
+  "en": "The path most people mean by zero-copy, and the one Kafka uses. The socket buffer holds only pointers to the pages. The card collects the headers and the pages by itself.",
+  "vi": "Đây là đường mà mọi người thường nghĩ tới khi nói zero-copy, cũng là đường Kafka dùng. Socket buffer chỉ giữ con trỏ tới các page. Card mạng tự gom header và các page lại."
+ },
+ "gjuo6847": {
+  "en": "Encryption changes every byte, so a library such as OpenSSL or the JDK's <code>SSLEngine</code> needs them in user space. Both copies are back, plus the encryption.",
+  "vi": "Mã hóa làm thay đổi từng byte, nên thư viện như OpenSSL hay <code>SSLEngine</code> của JDK cần dữ liệu ở user space. Hai lần copy quay trở lại, cộng thêm chi phí mã hóa."
+ },
+ "186otnh48": {
+  "en": "With kernel TLS (kTLS) and a card that encrypts, the page cache keeps the plain bytes and the card encrypts them on the way out. HTTPS with no CPU copy.",
+  "vi": "Với kernel TLS (kTLS) và card mạng biết mã hóa, page cache vẫn giữ dữ liệu gốc, còn card mã hóa ngay lúc gửi đi. HTTPS mà CPU không phải copy lần nào."
+ },
+ "rfu7tmo": {
+  "en": "The three words you need",
+  "vi": "Ba khái niệm cần nắm"
+ },
+ "1mip9mx2y": {
+  "en": "<b>Page cache.</b> Free RAM where the kernel keeps file contents. A <code>read</code> of a cached file never reaches the disk.",
+  "vi": "<b>Page cache.</b> Phần RAM trống mà kernel dùng để giữ nội dung file. <code>read</code> một file đã có trong cache thì không cần đụng tới đĩa."
+ },
+ "1glex0g3c": {
+  "en": "<b>DMA (direct memory access).</b> A device reads or writes RAM by itself. It costs memory bandwidth, but no CPU time per byte.",
+  "vi": "<b>DMA (direct memory access).</b> Thiết bị tự đọc ghi RAM. Vẫn tốn băng thông bộ nhớ, nhưng CPU không mất thời gian cho từng byte."
+ },
+ "ujy9tb5j": {
+  "en": "<b>Scatter-gather.</b> A card that can build one packet from several places in memory: the headers from here, the payload from there. Almost every modern card can. Check with <code>ethtool -k eth0 | grep scatter</code>.",
+  "vi": "<b>Scatter-gather.</b> Card mạng ghép được một packet từ nhiều chỗ trong bộ nhớ: header lấy ở đây, payload lấy ở kia. Hầu hết card ngày nay đều làm được. Kiểm tra bằng <code>ethtool -k eth0 | grep scatter</code>."
+ },
+ "1q18wmb21": {
+  "en": "Zero-copy means zero copies by the CPU. The devices still move the bytes.",
+  "vi": "Zero-copy nghĩa là CPU không copy lần nào. Thiết bị thì vẫn phải chuyển dữ liệu."
+ },
+ "n2btopn": {
+  "en": "Count them side by side",
+  "vi": "Đặt cạnh nhau mà đếm"
+ },
+ "1v3y6rh4d": {
+  "en": "For one chunk that is not cached yet. If the file is already in the page cache, take away one DMA copy from every row except the last, where no file is read.",
+  "vi": "Bảng tính cho một chunk chưa có trong cache. Nếu file đã nằm trong page cache thì bớt một lần DMA ở mọi dòng, trừ dòng cuối vì ở đó không đọc file."
+ },
+ "16cmxjk6": {
+  "en": "Method",
+  "vi": "Cách làm"
+ },
+ "1j2uagya": {
+  "en": "CPU copies",
+  "vi": "CPU copy"
+ },
+ "d8zo22a": {
+  "en": "DMA copies",
+  "vi": "DMA copy"
+ },
+ "uge586d": {
+  "en": "Mode switches",
+  "vi": "Chuyển mode"
+ },
+ "1tzhmvau": {
+  "en": "Can the program see the bytes?",
+  "vi": "Chương trình có thấy dữ liệu không?"
+ },
+ "ltbyq83": {
+  "en": "yes",
+  "vi": "có"
+ },
+ "1lixvt1j": {
+  "en": "<code>sendfile</code>, no gather",
+  "vi": "<code>sendfile</code>, không gather"
+ },
+ "r90oai2": {
+  "en": "no",
+  "vi": "không"
+ },
+ "1xdznnyk": {
+  "en": "<code>sendfile</code> with gather",
+  "vi": "<code>sendfile</code> có gather"
+ },
+ "1ydio9l": {
+  "en": "<code>splice</code> through a pipe",
+  "vi": "<code>splice</code> qua pipe"
+ },
+ "1c1ogzim": {
+  "en": "<code>send</code> with <code>MSG_ZEROCOPY</code>",
+  "vi": "<code>send</code> với <code>MSG_ZEROCOPY</code>"
+ },
+ "1jbmzg7w": {
+  "en": "2, plus 2 to read the completion",
+  "vi": "2, cộng 2 để đọc thông báo hoàn tất"
+ },
+ "1hf3emqz": {
+  "en": "yes, the data starts in the program",
+  "vi": "có, dữ liệu vốn nằm trong chương trình"
+ },
+ "1nlv4r311": {
+  "en": "Three details many diagrams get wrong",
+  "vi": "Ba chi tiết nhiều sơ đồ vẽ sai"
+ },
+ "12iavxm5s": {
+  "en": "<b>\"Four context switches\" are really mode switches.</b> A system call enters the kernel and comes back in the same thread. A context switch, where another thread gets the core, happens only if the call has to wait.",
+  "vi": "<b>\"Bốn context switch\" thật ra là chuyển mode.</b> System call đi vào kernel rồi quay ra, vẫn trên cùng một thread. Context switch, tức là core chuyển sang chạy thread khác, chỉ xảy ra khi lời gọi phải chờ."
+ },
+ "19botse2a": {
+  "en": "<b>\"Two copies\" needs a gathering card.</b> Without it <code>sendfile</code> still makes one CPU copy.",
+  "vi": "<b>\"Hai lần copy\" chỉ đúng khi card biết gather.</b> Không có gather thì <code>sendfile</code> vẫn tốn một lần CPU copy."
+ },
+ "13o9iso36": {
+  "en": "<b>The disk is often not involved.</b> A Kafka consumer that keeps up reads data written a moment ago, straight from RAM.",
+  "vi": "<b>Nhiều khi chẳng cần tới đĩa.</b> Consumer Kafka theo kịp thì đọc đúng dữ liệu vừa ghi xong, lấy thẳng từ RAM."
+ },
+ "1ayhkuum": {
+  "en": "What does a copy cost?",
+  "vi": "Một lần copy tốn bao nhiêu?"
+ },
+ "169aq8z5v": {
+  "en": "One copy is cheap. The trouble is that the cost grows with traffic, and it also fills the memory bus and pushes useful data out of the CPU cache. Set the traffic and see how many cores do nothing but move bytes.",
+  "vi": "Copy một lần thì rẻ. Vấn đề là chi phí tăng theo lưu lượng, lại còn chiếm bus bộ nhớ và đẩy dữ liệu hữu ích ra khỏi cache của CPU. Hãy chỉnh lưu lượng để xem có bao nhiêu core chỉ ngồi chuyển byte."
+ },
+ "17y803r5": {
+  "en": "Fig 2",
+  "vi": "Hình 2"
+ },
+ "12y9uutr": {
+  "en": "Cores spent on moving bytes",
+  "vi": "Số core chỉ để chuyển byte"
+ },
+ "yf9irw": {
+  "en": "red: copying, dark: system calls",
+  "vi": "đỏ: copy, đậm: system call"
+ },
+ "kwlyli7": {
+  "en": "Traffic",
+  "vi": "Lưu lượng"
+ },
+ "bd419e5": {
+  "en": "Chunk",
+  "vi": "Chunk"
+ },
+ "1bzanvra": {
+  "en": "Copy speed",
+  "vi": "Tốc độ copy"
+ },
+ "nj4lxh7l": {
+  "en": "Here $R$ is the traffic in bytes per second, $c$ the number of CPU copies, $B$ the speed of one copying core, $s$ the system calls per chunk, $t$ the time of one call (0.5 µs here) and $S$ the chunk size. The model leaves out TCP itself, which costs the same on every path.",
+  "vi": "Trong đó $R$ là lưu lượng tính bằng byte mỗi giây, $c$ là số lần CPU copy, $B$ là tốc độ copy của một core, $s$ là số system call cho mỗi chunk, $t$ là thời gian một lần gọi (ở đây lấy 0.5 µs) và $S$ là kích thước chunk. Mô hình không tính chi phí của TCP, vì đường nào cũng tốn như nhau."
+ },
+ "bh4ufl9": {
+  "en": "Try these",
+  "vi": "Thử xem"
+ },
+ "iu6crn2e": {
+  "en": "<b>1 Gbit/s.</b> All bars are close to nothing. A small service gains nothing from zero-copy.",
+  "vi": "<b>1 Gbit/s.</b> Các cột gần như bằng không. Dịch vụ nhỏ dùng zero-copy cũng chẳng lợi gì."
+ },
+ "163vaaw1z": {
+  "en": "<b>100 Gbit/s.</b> The classic loop burns more than two cores on copies alone.",
+  "vi": "<b>100 Gbit/s.</b> Vòng lặp kinh điển đốt hơn hai core chỉ để copy."
+ },
+ "u79nwo2i": {
+  "en": "<b>Chunk 1 KB.</b> System calls now cost more than the copies. Batch first, remove copies second.",
+  "vi": "<b>Chunk 1 KB.</b> Lúc này system call còn đắt hơn cả copy. Hãy gom lô trước, rồi mới tính tới chuyện bỏ copy."
+ },
+ "18wcc75m": {
+  "en": "Measured, not promised",
+  "vi": "Đo thật, không hứa suông"
+ },
+ "1tfbdc5f": {
+  "en": "The C program in the <a href=\"examples/zc_bench.c\">examples folder</a> sends a cached 512 MB file through a TCP socket in five ways and measures the CPU time of the sending thread. This is one run on a small 4-core cloud machine.",
+  "vi": "Chương trình C trong <a href=\"examples/zc_bench.c\">thư mục ví dụ</a> gửi một file 512 MB đã có trong cache qua TCP socket theo năm cách, rồi đo thời gian CPU của thread gửi. Đây là kết quả một lần chạy trên máy cloud nhỏ 4 core."
+ },
+ "iu0x3o27": {
+  "en": "Fig 3. Sender CPU time per GB on loopback, median of 9 rounds. Lower is better.",
+  "vi": "Hình 3. Thời gian CPU phía gửi cho mỗi GB qua loopback, trung vị của 9 lượt. Càng thấp càng tốt."
+ },
+ "10kt6fok": {
+  "en": "What the run teaches",
+  "vi": "Rút ra được gì"
+ },
+ "16wjf3q4l": {
+  "en": "<b><code>sendfile</code> and <code>splice</code> used 2.5 to 3 times less CPU.</b> The rest is the TCP stack, which stays. Repeated runs moved by tens of percent, so trust the order, not the digits.",
+  "vi": "<b><code>sendfile</code> và <code>splice</code> tốn ít CPU hơn 2.5 đến 3 lần.</b> Phần còn lại là TCP stack, không bỏ được. Chạy lại nhiều lần thì số lệch nhau vài chục phần trăm, nên hãy tin thứ tự, đừng tin từng con số."
+ },
+ "16ynbbf4g": {
+  "en": "<b><code>MSG_ZEROCOPY</code> gained nothing here.</b> The kernel reported that it copied all 8192 sends anyway. On loopback it always does. Test this flag over a real network card.",
+  "vi": "<b><code>MSG_ZEROCOPY</code> ở đây không lợi gì.</b> Kernel báo rằng rốt cuộc vẫn copy cả 8192 lần gửi. Qua loopback thì luôn như vậy. Muốn thử cờ này, hãy chạy qua card mạng thật."
+ },
+ "1usriim72": {
+  "en": "<b>The first version of this test showed no difference at all.</b> The machine used BBR congestion control, whose packet pacing cost more CPU than the copies. The program now asks for <code>cubic</code>. Something else may hide the gain in your system too, so measure there.",
+  "vi": "<b>Bản đầu tiên của bài đo không thấy khác biệt nào.</b> Máy dùng BBR để điều khiển tắc nghẽn, mà phần giãn nhịp gửi packet của BBR tốn CPU hơn cả copy. Chương trình giờ chọn <code>cubic</code>. Hệ thống của bạn cũng có thể có thứ khác che mất phần lợi, nên hãy đo ngay trên đó."
+ },
+ "10zdjolk": {
+  "en": "Which one do I need?",
+  "vi": "Tôi cần cách nào?"
+ },
+ "7g7gbw2u": {
+  "en": "Three questions decide it: where the bytes are, where they go, and whether your code must change them.",
+  "vi": "Chỉ cần trả lời ba câu: dữ liệu đang ở đâu, đi tới đâu, và code của bạn có phải sửa dữ liệu không."
+ },
+ "1k9g6mkg": {
+  "en": "The bytes are in",
+  "vi": "Dữ liệu đang ở"
+ },
+ "8w8k366": {
+  "en": "a file",
+  "vi": "một file"
+ },
+ "amzg518": {
+  "en": "a socket",
+  "vi": "một socket"
+ },
+ "1kewuy4j": {
+  "en": "my program's memory",
+  "vi": "bộ nhớ của chương trình"
+ },
+ "qhr0koa": {
+  "en": "They go to",
+  "vi": "Cần đưa tới"
+ },
+ "op13bbv": {
+  "en": "another process on this machine",
+  "vi": "process khác trên cùng máy"
+ },
+ "1hnukd3o": {
+  "en": "my own code, for reading",
+  "vi": "code của tôi, để đọc"
+ },
+ "jsz9p8j": {
+  "en": "On the way they are",
+  "vi": "Trên đường đi, dữ liệu"
+ },
+ "2i8o7eb": {
+  "en": "not changed",
+  "vi": "giữ nguyên"
+ },
+ "lxxnhfk": {
+  "en": "only encrypted (TLS)",
+  "vi": "chỉ mã hóa (TLS)"
+ },
+ "1lwahb7i": {
+  "en": "changed by my code",
+  "vi": "bị code của tôi sửa"
+ },
+ "a1ceip8": {
+  "en": "sendfile",
+  "vi": "sendfile"
+ },
+ "1r4zej72u": {
+  "en": "The home case. Java <code>transferTo</code>, Go <code>io.Copy</code>, Python <code>socket.sendfile</code> and nginx <code>sendfile on</code> all end here.",
+  "vi": "Trường hợp điển hình. Java <code>transferTo</code>, Go <code>io.Copy</code>, Python <code>socket.sendfile</code> và nginx <code>sendfile on</code> đều dẫn về đây."
+ },
+ "19fj95yf": {
+  "en": "kTLS + sendfile",
+  "vi": "kTLS + sendfile"
+ },
+ "1icy0uz3j": {
+  "en": "Let the kernel or the card encrypt. Needs support in the kernel, the TLS library and the server. Without it, accept the copies.",
+  "vi": "Để kernel hoặc card mạng lo mã hóa. Cần kernel, thư viện TLS và server cùng hỗ trợ. Nếu không có thì đành chịu copy."
+ },
+ "lbh68l6": {
+  "en": "splice",
+  "vi": "splice"
+ },
+ "1400f1e46": {
+  "en": "Moves pages through a pipe that acts as a handle. Good for proxies and for saving an upload to disk. Go does it by itself between two TCP connections.",
+  "vi": "Chuyển các page qua một pipe đóng vai trò tay cầm. Hợp với proxy và với việc lưu file upload xuống đĩa. Go tự dùng cách này giữa hai kết nối TCP."
+ },
+ "1xieltpf": {
+  "en": "copy_file_range",
+  "vi": "copy_file_range"
+ },
+ "6dow9b43": {
+  "en": "Copies inside the kernel. On Btrfs and XFS it can even share the blocks, so a 100 GB copy takes almost no time and no space until one side changes.",
+  "vi": "Copy ngay trong kernel. Trên Btrfs và XFS, hai file còn có thể dùng chung block, nên copy 100 GB gần như tức thì và không tốn thêm chỗ, cho tới khi một bên bị sửa."
+ },
+ "b3fpalw": {
+  "en": "MSG_ZEROCOPY or io_uring SEND_ZC",
+  "vi": "MSG_ZEROCOPY hoặc io_uring SEND_ZC"
+ },
+ "133j90l39": {
+  "en": "Sends from your own buffer. Do not touch the buffer until the completion arrives. Worth it from about 10 KB per send.",
+  "vi": "Gửi thẳng từ buffer của bạn. Đừng đụng vào buffer cho tới khi có thông báo hoàn tất. Đáng dùng khi mỗi lần gửi từ khoảng 10 KB trở lên."
+ },
+ "1n4gwind": {
+  "en": "Shared memory",
+  "vi": "Shared memory"
+ },
+ "11ut8bq43": {
+  "en": "Both processes map the same pages, so nothing is sent. You need your own rules for who writes when: a ring buffer, sequence numbers, memory fences.",
+  "vi": "Hai process cùng ánh xạ một vùng page, nên không cần gửi gì cả. Bạn phải tự đặt luật ai ghi lúc nào: ring buffer, số thứ tự, memory fence."
+ },
+ "cu9bxq4": {
+  "en": "mmap",
+  "vi": "mmap"
+ },
+ "1th8jz62x": {
+  "en": "Read the file as if it were an array. Best for random reads of a large file that several processes share.",
+  "vi": "Đọc file như đọc một mảng. Hợp nhất khi cần đọc ngẫu nhiên trên một file lớn mà nhiều process dùng chung."
+ },
+ "1u3gzang": {
+  "en": "Views and slices",
+  "vi": "View và slice"
+ },
+ "1vofq33f": {
+  "en": "Inside one program, pass a pointer and a length instead of a new array. Pair it with a format you can read without parsing.",
+  "vi": "Trong cùng một chương trình, hãy truyền con trỏ kèm độ dài thay vì tạo mảng mới. Kết hợp với một định dạng đọc được ngay, không cần parse."
+ },
+ "1x7apt7p": {
+  "en": "O_DIRECT or a plain write",
+  "vi": "O_DIRECT hoặc write bình thường"
+ },
+ "hepukr40": {
+  "en": "From memory to a file, <code>write</code> makes one copy into the page cache, and that is usually fine. Databases with their own cache skip it with <code>O_DIRECT</code>.",
+  "vi": "Từ bộ nhớ ra file, <code>write</code> copy một lần vào page cache, thường thế là ổn. Cơ sở dữ liệu có cache riêng thì bỏ qua bước này bằng <code>O_DIRECT</code>."
+ },
+ "3jvcpjj": {
+  "en": "No kernel zero-copy",
+  "vi": "Không dùng được zero-copy của kernel"
+ },
+ "1ye4alf3y": {
+  "en": "Your code has to touch the bytes, so they must come to user space. Reuse buffers, use large chunks, and avoid extra copies inside the program.",
+  "vi": "Code của bạn phải chạm vào dữ liệu, nên dữ liệu phải lên user space. Hãy dùng lại buffer, dùng chunk lớn, và tránh copy thừa bên trong chương trình."
+ },
+ "19f9ucz10": {
+  "en": "Case study: how Kafka sends messages",
+  "vi": "Ví dụ thực tế: Kafka gửi message thế nào"
+ },
+ "1k59yp45i": {
+  "en": "A broker stores messages on disk in exactly the form a consumer receives them. Because nothing has to change, a fetch request is just \"send bytes 40,000 to 1,088,576 of this file\". One line does it:",
+  "vi": "Broker lưu message trên đĩa đúng y dạng mà consumer sẽ nhận. Không phải sửa gì, nên một fetch request chỉ còn là \"gửi byte 40,000 đến 1,088,576 của file này\". Một dòng code là xong:"
+ },
+ "wexui74k": {
+  "en": "Ten consumer groups reading the same topic share the same pages in the page cache. The broker's heap stays small, and the garbage collector never sees the messages.",
+  "vi": "Mười consumer group đọc cùng một topic thì dùng chung các page trong page cache. Heap của broker vẫn nhỏ, và garbage collector không hề thấy các message."
+ },
+ "w5gszij": {
+  "en": "When Kafka loses it",
+  "vi": "Khi nào Kafka mất zero-copy"
+ },
+ "smmy1b9": {
+  "en": "Situation",
+  "vi": "Tình huống"
+ },
+ "ufo2mc": {
+  "en": "What happens",
+  "vi": "Chuyện gì xảy ra"
+ },
+ "1lhguota": {
+  "en": "What to do",
+  "vi": "Nên làm gì"
+ },
+ "1m7uc55t": {
+  "en": "TLS between broker and client",
+  "vi": "TLS giữa broker và client"
+ },
+ "xabjqk2t": {
+  "en": "<code>SslTransportLayer</code> reads the file in 32 KB pieces into the JVM, encrypts and writes. Copies come back.",
+  "vi": "<code>SslTransportLayer</code> đọc file từng khúc 32 KB vào JVM, mã hóa rồi ghi ra. Các lần copy quay trở lại."
+ },
+ "sz0oo629": {
+  "en": "Plan CPU for it. Do not turn off TLS on an untrusted network just to save copies.",
+  "vi": "Tính trước phần CPU này. Đừng tắt TLS trên mạng không tin cậy chỉ để bớt copy."
+ },
+ "gai62t13": {
+  "en": "Very old consumers (brokers before 4.0)",
+  "vi": "Consumer quá cũ (broker trước 4.0)"
+ },
+ "g3o4j51x": {
+  "en": "The broker rewrites each batch in the old message format on its heap.",
+  "vi": "Broker phải viết lại từng batch theo định dạng cũ ngay trên heap."
+ },
+ "cta80o1j": {
+  "en": "Upgrade the clients. Kafka 4.0 removed this conversion.",
+  "vi": "Nâng cấp client. Kafka 4.0 đã bỏ hẳn bước chuyển đổi này."
+ },
+ "404r9q19": {
+  "en": "Topic compression differs from the producer's",
+  "vi": "Topic nén khác kiểu với producer"
+ },
+ "1m0h50v1v": {
+  "en": "The broker unpacks and packs every batch again when it is produced.",
+  "vi": "Lúc nhận message, broker phải giải nén rồi nén lại từng batch."
+ },
+ "vz7xzg18": {
+  "en": "Keep <code>compression.type=producer</code> on the topic.",
+  "vi": "Giữ <code>compression.type=producer</code> cho topic."
+ },
+ "1rgslh3l": {
+  "en": "A consumer far behind",
+  "vi": "Consumer bị tụt lại quá xa"
+ },
+ "ee5g81g": {
+  "en": "Still zero-copy, but the pages come from disk first.",
+  "vi": "Vẫn là zero-copy, nhưng phải nạp page từ đĩa trước."
+ },
+ "1bpwn4k1l": {
+  "en": "Watch disk reads and lag. Give the page cache enough RAM.",
+  "vi": "Theo dõi lượng đọc đĩa và lag. Chừa đủ RAM cho page cache."
+ },
+ "169d76r41": {
+  "en": "Producing is a different story. The broker reads each batch into memory and checks it before it appends to the log. Zero-copy is for the way out.",
+  "vi": "Chiều ghi vào thì khác. Broker đọc từng batch vào bộ nhớ và kiểm tra trước khi ghi nối vào log. Zero-copy chỉ dành cho chiều gửi ra."
+ },
+ "1rv3gmog": {
+  "en": "Code you can run",
+  "vi": "Code chạy được"
+ },
+ "1bfiu3y2e": {
+  "en": "All of these are in the <a href=\"https://github.com/gc-garcol/cafe-docs/tree/main/content/engineering/linux-io/zero-copy/examples\">examples folder</a> next to this page. The outputs below are real.",
+  "vi": "Tất cả nằm trong <a href=\"https://github.com/gc-garcol/cafe-docs/tree/main/content/engineering/linux-io/zero-copy/examples\">thư mục ví dụ</a> cạnh trang này. Kết quả bên dưới là kết quả chạy thật."
+ },
+ "nhek2l": {
+  "en": "C: sendfile in a loop",
+  "vi": "C: sendfile trong vòng lặp"
+ },
+ "1u25sk82p": {
+  "en": "The call may send less than you asked for, and never more than about 2 GB at a time. Always loop.",
+  "vi": "Mỗi lần gọi có thể gửi ít hơn bạn yêu cầu, và không bao giờ quá khoảng 2 GB. Luôn phải lặp."
+ },
+ "87yqgj17": {
+  "en": "C: splice, a proxy that never sees the data",
+  "vi": "C: splice, proxy không hề nhìn thấy dữ liệu"
+ },
+ "1kfpxd1g": {
+  "en": "Java: transferTo",
+  "vi": "Java: transferTo"
+ },
+ "1a3422y63": {
+  "en": "A heap <code>ByteBuffer</code> hides one more copy: the JVM first moves the bytes to a direct buffer, because the garbage collector may move the array during the system call. Use <code>allocateDirect</code> when you must read and write yourself.",
+  "vi": "<code>ByteBuffer</code> trên heap còn giấu thêm một lần copy: JVM phải chuyển dữ liệu sang direct buffer trước, vì garbage collector có thể dời mảng đi ngay giữa lúc system call đang chạy. Nếu buộc phải tự đọc và ghi, hãy dùng <code>allocateDirect</code>."
+ },
+ "6q1cxps": {
+  "en": "Netty: FileRegion and slices",
+  "vi": "Netty: FileRegion và slice"
+ },
+ "w3lu8f1e": {
+  "en": "Go: it is automatic, until you wrap the connection",
+  "vi": "Go: tự động có, cho tới khi bạn bọc kết nối lại"
+ },
+ "1eldpsf5s": {
+  "en": "<code>io.Copy</code> looks at the real types. From a file to a TCP connection it uses <code>sendfile</code>, between two TCP connections <code>splice</code>. Put a harmless counting writer around the connection and it quietly goes back to copying.",
+  "vi": "<code>io.Copy</code> xem kiểu thật của hai đầu. Từ file sang kết nối TCP thì dùng <code>sendfile</code>, giữa hai kết nối TCP thì dùng <code>splice</code>. Chỉ cần bọc kết nối bằng một writer đếm byte vô hại là Go lặng lẽ quay về copy."
+ },
+ "u84ro53p": {
+  "en": "Counted with <code>strace</code> for a 64 MB file. The test itself makes about 2050 reads and 2050 writes to create the file and drain the socket.",
+  "vi": "Đếm bằng <code>strace</code> với file 64 MB. Riêng bài thử đã tốn khoảng 2050 lần read và 2050 lần write để tạo file và đọc cạn socket."
+ },
+ "137u7vu3": {
+  "en": "Run",
+  "vi": "Lần chạy"
+ },
+ "1leehtx4": {
+  "en": "read",
+  "vi": "read"
+ },
+ "1grd3rw5": {
+  "en": "write",
+  "vi": "write"
+ },
+ "1mr1k6f5": {
+  "en": "plain",
+  "vi": "để nguyên"
+ },
+ "1bwha1a7": {
+  "en": "wrapped",
+  "vi": "bị bọc"
+ },
+ "yuwu3f5": {
+  "en": "proxy",
+  "vi": "proxy"
+ },
+ "1l2w7p656": {
+  "en": "This is a common surprise. Metrics, logging and gzip middleware often wrap the response writer. To keep the fast path, the wrapper must also implement <code>io.ReaderFrom</code> and pass the call on.",
+  "vi": "Nhiều người bất ngờ vì chuyện này. Middleware đo metrics, ghi log hay gzip thường bọc response writer lại. Muốn giữ đường nhanh, lớp bọc cũng phải cài đặt <code>io.ReaderFrom</code> và chuyển tiếp lời gọi."
+ },
+ "lymhlez": {
+  "en": "Python: files, views, shared memory",
+  "vi": "Python: file, view, shared memory"
+ },
+ "eze1xy2u": {
+  "en": "Look at the second line and the last two. They are the price of sharing, explained in the traps below.",
+  "vi": "Để ý dòng thứ hai và hai dòng cuối. Đó là cái giá của việc dùng chung, phần cạm bẫy bên dưới sẽ giải thích."
+ },
+ "1j3iozw17": {
+  "en": "Rust: let the borrow checker guard the view",
+  "vi": "Rust: để borrow checker canh giữ view"
+ },
+ "1jqtlrr5h": {
+  "en": "The fields point into <code>line</code>, and the compiler refuses code that keeps a <code>Request</code> longer than the buffer. When several owners need the data, the <code>bytes</code> crate gives slices that share one counted buffer.",
+  "vi": "Các field trỏ thẳng vào <code>line</code>, và compiler từ chối mọi đoạn code giữ <code>Request</code> lâu hơn buffer. Khi nhiều nơi cùng cần dữ liệu, crate <code>bytes</code> cho các slice dùng chung một buffer có đếm tham chiếu."
+ },
+ "dqmcacv": {
+  "en": "nginx: three lines and one trap",
+  "vi": "nginx: ba dòng cấu hình và một cái bẫy"
+ },
+ "5lslzq4b": {
+  "en": "The trap is <code>gzip on</code>. It changes the bytes, so <code>sendfile</code> is not used for those responses. Compress ahead of time and serve the <code>.gz</code> files with <code>gzip_static on</code>.",
+  "vi": "Cái bẫy là <code>gzip on</code>. Nén làm thay đổi dữ liệu, nên các response đó không dùng <code>sendfile</code> được. Hãy nén sẵn từ trước rồi phục vụ file <code>.gz</code> bằng <code>gzip_static on</code>."
+ },
+ "o2edrsp": {
+  "en": "See it with your own eyes",
+  "vi": "Tự mắt kiểm chứng"
+ },
+ "1undqx3w": {
+  "en": "The same idea inside one program",
+  "vi": "Cùng ý tưởng đó, bên trong một chương trình"
+ },
+ "smsa366i": {
+  "en": "System calls are only half of the story. Many services spend more on copies between their own layers: a socket buffer, then a frame, then a message, then a string, then an object. The cure is the same. Pass a reference, not the bytes.",
+  "vi": "System call mới chỉ là một nửa câu chuyện. Nhiều dịch vụ còn tốn hơn vì copy giữa các tầng của chính mình: socket buffer, rồi frame, rồi message, rồi string, rồi object. Cách chữa vẫn vậy: truyền tham chiếu, đừng truyền dữ liệu."
+ },
+ "14a1oyy1n": {
+  "en": "Fig 4. Three fields, three views, one buffer. Not to scale.",
+  "vi": "Hình 4. Ba field, ba view, một buffer. Không vẽ theo tỉ lệ."
+ },
+ "13kud4qr": {
+  "en": "Read fields without parsing",
+  "vi": "Đọc field mà không cần parse"
+ },
+ "ry1x9p5m": {
+  "en": "With JSON you must scan the text and build objects. With a fixed layout a field is just an address, so \"parsing\" becomes one memory read. This is how SBE, FlatBuffers, Cap'n Proto and Apache Arrow work.",
+  "vi": "Với JSON, bạn phải quét chuỗi rồi dựng object. Với layout cố định, mỗi field chỉ là một địa chỉ, nên \"parse\" chỉ còn là một lần đọc bộ nhớ. SBE, FlatBuffers, Cap'n Proto và Apache Arrow hoạt động như vậy."
+ },
+ "1xu2mjsh": {
+  "en": "Views by language",
+  "vi": "View trong từng ngôn ngữ"
+ },
+ "16us7mj8": {
+  "en": "Language",
+  "vi": "Ngôn ngữ"
+ },
+ "uhvb3kd": {
+  "en": "View, no copy",
+  "vi": "View, không copy"
+ },
+ "1k83gkqp": {
+  "en": "Looks similar, but copies",
+  "vi": "Trông giống, nhưng có copy"
+ },
+ "uspy114": {
+  "en": "Java",
+  "vi": "Java"
+ },
+ "1os2ntn1k": {
+  "en": "<code>ByteBuffer.slice()</code>, <code>duplicate()</code>, <code>MemorySegment.asSlice()</code>",
+  "vi": "<code>ByteBuffer.slice()</code>, <code>duplicate()</code>, <code>MemorySegment.asSlice()</code>"
+ },
+ "g35csk10": {
+  "en": "<code>Arrays.copyOfRange</code>, <code>String.substring</code>",
+  "vi": "<code>Arrays.copyOfRange</code>, <code>String.substring</code>"
+ },
+ "i9euzv2": {
+  "en": "Go",
+  "vi": "Go"
+ },
+ "1yx3xt08": {
+  "en": "<code>b[10:20]</code>",
+  "vi": "<code>b[10:20]</code>"
+ },
+ "hht30o10": {
+  "en": "<code>string(b)</code>, <code>append([]byte(nil), b...)</code>",
+  "vi": "<code>string(b)</code>, <code>append([]byte(nil), b...)</code>"
+ },
+ "17og0ef4": {
+  "en": "Rust",
+  "vi": "Rust"
+ },
+ "kyq0l3o": {
+  "en": "<code>&amp;b[10..20]</code>, <code>Bytes::slice</code>",
+  "vi": "<code>&amp;b[10..20]</code>, <code>Bytes::slice</code>"
+ },
+ "sxd9mel": {
+  "en": "<code>to_vec()</code>, <code>to_string()</code>",
+  "vi": "<code>to_vec()</code>, <code>to_string()</code>"
+ },
+ "cy8cuo3": {
+  "en": "C++",
+  "vi": "C++"
+ },
+ "1a6y9g6r": {
+  "en": "<code>std::string_view</code>, <code>std::span</code>",
+  "vi": "<code>std::string_view</code>, <code>std::span</code>"
+ },
+ "uahwrmj": {
+  "en": "<code>std::string::substr</code>",
+  "vi": "<code>std::string::substr</code>"
+ },
+ "1r8306v6": {
+  "en": "Python",
+  "vi": "Python"
+ },
+ "az4n8fz": {
+  "en": "<code>memoryview(b)[10:20]</code>, a NumPy slice",
+  "vi": "<code>memoryview(b)[10:20]</code>, slice của NumPy"
+ },
+ "8g9eqo10": {
+  "en": "<code>b[10:20]</code>, NumPy indexing with a list",
+  "vi": "<code>b[10:20]</code>, đánh chỉ số NumPy bằng list"
+ },
+ "143mram7": {
+  "en": "Node.js",
+  "vi": "Node.js"
+ },
+ "i7n0rtk": {
+  "en": "<code>buf.subarray(10, 20)</code>",
+  "vi": "<code>buf.subarray(10, 20)</code>"
+ },
+ "15ww58c18": {
+  "en": "<code>Buffer.from(buf)</code>, <code>Uint8Array.prototype.slice</code>",
+  "vi": "<code>Buffer.from(buf)</code>, <code>Uint8Array.prototype.slice</code>"
+ },
+ "1bhxu2h9": {
+  "en": "Use cases",
+  "vi": "Use case"
+ },
+ "1qa0mt828": {
+  "en": "Twenty-four places where the idea pays off, grouped by the route the bytes take.",
+  "vi": "Hai mươi bốn chỗ mà ý tưởng này phát huy tác dụng, xếp theo đường đi của dữ liệu."
+ },
+ "qxzccio": {
+  "en": "From disk to the network",
+  "vi": "Từ đĩa ra mạng"
+ },
+ "1ax52mof": {
+  "en": "Kafka consumers",
+  "vi": "Consumer của Kafka"
+ },
+ "deu8n29": {
+  "en": "Many groups read the same log. <code>transferTo</code> serves all of them from the page cache.",
+  "vi": "Nhiều group cùng đọc một log. <code>transferTo</code> phục vụ tất cả ngay từ page cache."
+ },
+ "gj3158q": {
+  "en": "Static files and CDN edges",
+  "vi": "File tĩnh và CDN edge"
+ },
+ "1onjdwd2l": {
+  "en": "Images, scripts and installers never change on the way. nginx, Apache and Caddy use <code>sendfile</code>.",
+  "vi": "Ảnh, script, bộ cài đặt không thay đổi gì trên đường đi. nginx, Apache và Caddy đều dùng <code>sendfile</code>."
+ },
+ "15emcd8f": {
+  "en": "Video streaming",
+  "vi": "Phát video"
+ },
+ "1o8gk374o": {
+  "en": "Netflix serves TLS video from FreeBSD with <code>sendfile</code> and kTLS. Its engineers have shown close to 800 Gbit/s from one server, with the network cards doing the encryption.",
+  "vi": "Netflix phát video qua TLS từ FreeBSD bằng <code>sendfile</code> và kTLS. Kỹ sư của họ đã trình diễn gần 800 Gbit/s trên một server, phần mã hóa do card mạng lo."
+ },
+ "1dt0rowt": {
+  "en": "Artifacts, images and backups",
+  "vi": "Artifact, image và backup"
+ },
+ "z3ujhe30": {
+  "en": "A registry or a backup server sends files of many gigabytes. The process stays small whatever the file size.",
+  "vi": "Registry hay server backup phải gửi những file nhiều gigabyte. File lớn cỡ nào thì process vẫn gọn nhẹ."
+ },
+ "xk66nj10": {
+  "en": "Copying database files between nodes",
+  "vi": "Chép file dữ liệu giữa các node"
+ },
+ "3fsdwm3j": {
+  "en": "Cassandra 4.0 can stream whole SSTables to a new node without building objects from the rows, so nodes join and recover faster.",
+  "vi": "Cassandra 4.0 có thể stream nguyên cả SSTable sang node mới mà không phải dựng object cho từng dòng, nên node gia nhập và phục hồi nhanh hơn."
+ },
+ "sezyk9q": {
+  "en": "Shuffle and block transfer",
+  "vi": "Shuffle và truyền block"
+ },
+ "1tkfbfe3h": {
+  "en": "Spark's shuffle and the HDFS DataNode send blocks from local disk to other machines with <code>transferTo</code>. Encryption turns it off.",
+  "vi": "Shuffle của Spark và DataNode của HDFS gửi block từ đĩa cục bộ sang máy khác bằng <code>transferTo</code>. Bật mã hóa thì mất."
+ },
+ "152908jy": {
+  "en": "From the network to somewhere else",
+  "vi": "Từ mạng tới nơi khác"
+ },
+ "10y49sgu": {
+  "en": "TCP proxies and load balancers",
+  "vi": "TCP proxy và load balancer"
+ },
+ "1k5vij134": {
+  "en": "HAProxy can <code>splice</code> between the client and the server. A layer 4 proxy only needs the addresses, not the payload.",
+  "vi": "HAProxy có thể <code>splice</code> giữa client và server. Proxy tầng 4 chỉ cần địa chỉ, không cần payload."
+ },
+ "b7qk7sr": {
+  "en": "Sidecars and service meshes",
+  "vi": "Sidecar và service mesh"
+ },
+ "1j5r6mj3r": {
+  "en": "With eBPF sockmap, two local sockets are joined in the kernel, and data between an app and its sidecar skips part of the network stack.",
+  "vi": "Với eBPF sockmap, hai socket trên cùng máy được nối với nhau ngay trong kernel, nên dữ liệu giữa ứng dụng và sidecar bỏ qua được một phần network stack."
+ },
+ "1np2jiid": {
+  "en": "Large uploads",
+  "vi": "Upload file lớn"
+ },
+ "11pob0r1w": {
+  "en": "Socket to pipe to file with <code>splice</code>. The upload never fills the heap.",
+  "vi": "Từ socket qua pipe xuống file bằng <code>splice</code>. File upload không bao giờ làm đầy heap."
+ },
+ "gwzz0jv": {
+  "en": "Packet capture and DDoS filters",
+  "vi": "Bắt packet và lọc DDoS"
+ },
+ "jh8dwh41": {
+  "en": "AF_XDP puts packets directly into memory the program shares with the driver. XDP drops bad packets before the kernel even builds a socket buffer.",
+  "vi": "AF_XDP đưa packet thẳng vào vùng nhớ mà chương trình dùng chung với driver. XDP loại packet xấu trước cả khi kernel kịp tạo socket buffer."
+ },
+ "1ylu1m8q": {
+  "en": "From memory to the network",
+  "vi": "Từ bộ nhớ ra mạng"
+ },
+ "1tqoatby": {
+  "en": "In-memory caches and object stores",
+  "vi": "Cache trong RAM và object store"
+ },
+ "5al2cf2r": {
+  "en": "Values of 100 KB and more already live in the heap. <code>MSG_ZEROCOPY</code> or io_uring sends them from there.",
+  "vi": "Những value từ 100 KB trở lên vốn đã nằm trên heap. <code>MSG_ZEROCOPY</code> hoặc io_uring gửi thẳng từ đó."
+ },
+ "1inq6c6n": {
+  "en": "RPC with large payloads",
+  "vi": "RPC với payload lớn"
+ },
+ "98jipm2c": {
+  "en": "Tensors, images and columns go out as they are. Only the small header is serialized.",
+  "vi": "Tensor, ảnh, cột dữ liệu được gửi đi nguyên trạng. Chỉ phần header nhỏ mới cần serialize."
+ },
+ "1w6tdfos": {
+  "en": "RDMA storage and AI clusters",
+  "vi": "Lưu trữ RDMA và cụm AI"
+ },
+ "1cinvxy3m": {
+  "en": "The card writes straight into another machine's memory, past both kernels. NVMe over Fabrics and GPU training clusters rely on it.",
+  "vi": "Card mạng ghi thẳng vào bộ nhớ của máy khác, đi vòng qua kernel ở cả hai bên. NVMe over Fabrics và các cụm GPU huấn luyện đều dựa vào đây."
+ },
+ "tdod3jt": {
+  "en": "Trading and telecom with DPDK",
+  "vi": "Giao dịch và viễn thông với DPDK"
+ },
+ "19m18u92l": {
+  "en": "The driver lives in the program. No system call and no copy, but one core polls all the time.",
+  "vi": "Driver nằm ngay trong chương trình. Không system call, không copy, đổi lại một core phải liên tục poll."
+ },
+ "ah6jq818": {
+  "en": "Between processes and devices on one machine",
+  "vi": "Giữa các process và thiết bị trên một máy"
+ },
+ "1i3p5y5p": {
+  "en": "Aeron IPC and market data",
+  "vi": "Aeron IPC và market data"
+ },
+ "81q3313k": {
+  "en": "The publisher claims a place in a shared log buffer with <code>tryClaim</code> and writes the message there. Subscribers read the same bytes.",
+  "vi": "Publisher giữ chỗ trong log buffer dùng chung bằng <code>tryClaim</code> rồi ghi message vào đó. Subscriber đọc đúng những byte ấy."
+ },
+ "zaaukdj": {
+  "en": "Python data loaders",
+  "vi": "Data loader trong Python"
+ },
+ "1e3tl0f32": {
+  "en": "Workers put batches in shared memory, as PyTorch's <code>DataLoader</code> does, instead of pickling arrays through a pipe.",
+  "vi": "Các worker đặt batch vào shared memory, như <code>DataLoader</code> của PyTorch, thay vì pickle mảng rồi gửi qua pipe."
+ },
+ "1opzcnnq": {
+  "en": "Analytics across languages",
+  "vi": "Phân tích dữ liệu xuyên ngôn ngữ"
+ },
+ "1ljuttq3i": {
+  "en": "Apache Arrow has one memory layout for every language. pandas, DuckDB and Spark can hand over columns without converting them.",
+  "vi": "Apache Arrow dùng một layout bộ nhớ cho mọi ngôn ngữ. pandas, DuckDB và Spark chuyển cột cho nhau mà không cần chuyển đổi."
+ },
+ "26jrw4p": {
+  "en": "Camera, video and desktop",
+  "vi": "Camera, video và desktop"
+ },
+ "jikhu93x": {
+  "en": "With DMA-BUF the camera, the decoder, the GPU and the screen pass one frame around by handle. A 4K frame in RGBA is 33 MB, 60 times a second.",
+  "vi": "Với DMA-BUF, camera, bộ giải mã, GPU và màn hình chuyền tay nhau một frame qua handle. Một frame 4K dạng RGBA nặng 33 MB, mỗi giây 60 frame."
+ },
+ "1sayhrrx": {
+  "en": "Training data straight to the GPU",
+  "vi": "Đưa dữ liệu huấn luyện thẳng vào GPU"
+ },
+ "vyuwr02d": {
+  "en": "GPUDirect Storage moves data from NVMe to GPU memory without a stop in the CPU's RAM.",
+  "vi": "GPUDirect Storage chuyển dữ liệu từ NVMe vào bộ nhớ GPU mà không ghé qua RAM của CPU."
+ },
+ "7f8zdqg": {
+  "en": "Virtual machines",
+  "vi": "Máy ảo"
+ },
+ "hv8h7b43": {
+  "en": "virtio and vhost let the host read network packets from the guest's memory, so a packet does not need an extra trip through the hypervisor process.",
+  "vi": "virtio và vhost cho máy chủ đọc packet mạng ngay từ bộ nhớ của máy khách, nên packet không phải đi thêm một vòng qua process hypervisor."
+ },
+ "jrcyypn": {
+  "en": "Files and data in place",
+  "vi": "File và dữ liệu dùng tại chỗ"
+ },
+ "i7wuspi": {
+  "en": "Embedded databases",
+  "vi": "Cơ sở dữ liệu nhúng"
+ },
+ "15x479w2v": {
+  "en": "LMDB maps its whole file. A read returns a pointer into the page cache, with no buffer pool in between.",
+  "vi": "LMDB ánh xạ cả file. Mỗi lần đọc trả về con trỏ vào page cache, không có buffer pool ở giữa."
+ },
+ "12itvsxb": {
+  "en": "Model files",
+  "vi": "File model"
+ },
+ "i50cxu2z": {
+  "en": "llama.cpp maps model weights with <code>mmap</code>. Loading starts at once, and several processes share the same pages.",
+  "vi": "llama.cpp nạp trọng số model bằng <code>mmap</code>. Bắt đầu được ngay, và nhiều process dùng chung các page."
+ },
+ "imyxsjk": {
+  "en": "Snapshots and clones",
+  "vi": "Snapshot và clone"
+ },
+ "ngaf9132": {
+  "en": "<code>cp --reflink</code> copies a database directory on XFS or Btrfs in a moment. Blocks are shared until one side writes.",
+  "vi": "<code>cp --reflink</code> copy cả thư mục cơ sở dữ liệu trên XFS hay Btrfs trong chớp mắt. Các block được dùng chung cho tới khi một bên ghi."
+ },
+ "16kzwora": {
+  "en": "Log search",
+  "vi": "Tìm kiếm log"
+ },
+ "um6aj32x": {
+  "en": "A search tool can map a large file and scan it as one array of bytes. It copies only the lines it prints.",
+  "vi": "Công cụ tìm kiếm có thể ánh xạ một file lớn rồi quét như một mảng byte. Chỉ những dòng cần in ra mới bị copy."
+ },
+ "bdj0j5": {
+  "en": "Traps",
+  "vi": "Cạm bẫy"
+ },
+ "hq2ot73p": {
+  "en": "A copy also protects you. It is a snapshot that nobody else can change. Without it, somebody else can still see and change your data.",
+  "vi": "Bản copy cũng là lớp bảo vệ. Đó là ảnh chụp mà không ai khác sửa được. Không còn bản copy thì người khác vẫn nhìn thấy và sửa được dữ liệu của bạn."
+ },
+ "12092thy": {
+  "en": "The file changes after you sent it",
+  "vi": "File bị sửa sau khi bạn đã gửi"
+ },
+ "eb1l1c5u": {
+  "en": "In the Python test, <code>sendfile</code> returned, then the file was overwritten, and only then did the receiver read. It got the <b>new</b> bytes. <code>send</code> delivered the old ones. The socket held a reference to the page, not a copy.",
+  "vi": "Trong bài thử Python, <code>sendfile</code> đã trả về, rồi file mới bị ghi đè, sau đó bên nhận mới đọc. Bên nhận thấy dữ liệu <b>mới</b>. Còn với <code>send</code> thì nhận đúng dữ liệu cũ. Socket chỉ giữ tham chiếu tới page chứ không giữ bản copy."
+ },
+ "nyragw25": {
+  "en": "Send only files that never change. Kafka's log is append-only, so it is safe.",
+  "vi": "Chỉ gửi những file không bao giờ thay đổi. Log của Kafka chỉ ghi nối thêm nên an toàn."
+ },
+ "1efj5d12n": {
+  "en": "Publish a new version under a new name and <code>rename</code> it into place. Never write over the old file.",
+  "vi": "Phát hành phiên bản mới dưới tên mới rồi <code>rename</code> vào chỗ cũ. Đừng bao giờ ghi đè lên file cũ."
+ },
+ "13h3xqcn": {
+  "en": "More that will bite you",
+  "vi": "Những cái bẫy khác"
+ },
+ "1qc7vhe4": {
+  "en": "Trap",
+  "vi": "Bẫy"
+ },
+ "7rgzonc": {
+  "en": "What you see",
+  "vi": "Dấu hiệu"
+ },
+ "5y3j883": {
+  "en": "Fix",
+  "vi": "Cách sửa"
+ },
+ "1jqf1oa1w": {
+  "en": "A buffer reused before the completion (<code>MSG_ZEROCOPY</code>, io_uring, RDMA)",
+  "vi": "Dùng lại buffer trước khi có thông báo hoàn tất (<code>MSG_ZEROCOPY</code>, io_uring, RDMA)"
+ },
+ "18k3jqvz": {
+  "en": "Corrupted messages, only under load",
+  "vi": "Message bị hỏng, chỉ xảy ra khi tải cao"
+ },
+ "5jqfj51s": {
+  "en": "Give the buffer back to the pool only after the completion event",
+  "vi": "Chỉ trả buffer về pool sau khi có sự kiện hoàn tất"
+ },
+ "1r3zqax16": {
+  "en": "A mapped file is truncated by someone else",
+  "vi": "File đang được ánh xạ thì bị nơi khác cắt ngắn"
+ },
+ "cgjw2hs": {
+  "en": "The process dies with <code>SIGBUS</code>",
+  "vi": "Process chết vì <code>SIGBUS</code>"
+ },
+ "tm4rg51g": {
+  "en": "Do not shrink mapped files; replace them with <code>rename</code>",
+  "vi": "Đừng thu nhỏ file đang được ánh xạ, hãy thay file bằng <code>rename</code>"
+ },
+ "rryipr12": {
+  "en": "A tiny slice keeps a huge buffer alive",
+  "vi": "Một slice bé xíu giữ sống cả buffer khổng lồ"
+ },
+ "kubr0c16": {
+  "en": "Memory grows, although little data is kept",
+  "vi": "Bộ nhớ cứ tăng dù dữ liệu cần giữ rất ít"
+ },
+ "1si020318": {
+  "en": "Copy the small piece if you keep it for long",
+  "vi": "Nếu giữ lâu thì copy riêng phần nhỏ đó ra"
+ },
+ "1nj8cnp15": {
+  "en": "A cold file and <code>sendfile</code> in an event loop",
+  "vi": "File chưa có trong cache mà gọi <code>sendfile</code> trong event loop"
+ },
+ "zvd8ew11": {
+  "en": "One disk read stalls every connection",
+  "vi": "Một lần đọc đĩa làm đứng mọi kết nối"
+ },
+ "jnlvfax": {
+  "en": "Thread pool: <code>aio threads</code> in nginx",
+  "vi": "Dùng thread pool: <code>aio threads</code> trong nginx"
+ },
+ "f1bwtvl": {
+  "en": "Partial sends ignored",
+  "vi": "Bỏ qua trường hợp chỉ gửi được một phần"
+ },
+ "z66ysr15": {
+  "en": "Large files are cut off, small tests pass",
+  "vi": "File lớn bị cụt, test nhỏ vẫn qua"
+ },
+ "1oujq8yt": {
+  "en": "Loop until everything is sent",
+  "vi": "Lặp cho tới khi gửi hết"
+ },
+ "18y2y2u16": {
+  "en": "Headers and body in separate small packets",
+  "vi": "Header và body đi trong các packet nhỏ riêng lẻ"
+ },
+ "m3bk6ss": {
+  "en": "Extra latency on small files",
+  "vi": "File nhỏ bị trễ thêm"
+ },
+ "15pywzzw": {
+  "en": "<code>TCP_CORK</code>, or <code>tcp_nopush</code> in nginx",
+  "vi": "<code>TCP_CORK</code>, hoặc <code>tcp_nopush</code> trong nginx"
+ },
+ "3peke4w": {
+  "en": "Middleware that wraps the stream",
+  "vi": "Middleware bọc luồng dữ liệu"
+ },
+ "1f1224jv": {
+  "en": "<code>sendfile</code> disappears from <code>strace</code>",
+  "vi": "<code>sendfile</code> biến mất khỏi <code>strace</code>"
+ },
+ "txd3ph1h": {
+  "en": "Pass the fast path through, or do that work elsewhere",
+  "vi": "Cho đường nhanh đi xuyên qua, hoặc làm việc đó ở chỗ khác"
+ },
+ "1npqngbi": {
+  "en": "When not to bother",
+  "vi": "Khi nào không cần bận tâm"
+ },
+ "vtqdb439": {
+  "en": "<b>Small messages.</b> Copying 200 bytes takes a few nanoseconds. Pinning a page and handling a completion takes far longer.",
+  "vi": "<b>Message nhỏ.</b> Copy 200 byte chỉ mất vài nano giây. Ghim page rồi xử lý thông báo hoàn tất lâu hơn nhiều."
+ },
+ "niq93i1m": {
+  "en": "<b>You change the bytes anyway:</b> compression, templates, JSON.",
+  "vi": "<b>Đằng nào cũng phải sửa dữ liệu:</b> nén, template, JSON."
+ },
+ "23v002g": {
+  "en": "<b>Copies are not your bottleneck.</b> If the profile shows SQL waits, zero-copy will not help.",
+  "vi": "<b>Copy không phải nút thắt.</b> Nếu profile cho thấy thời gian nằm ở chỗ chờ SQL thì zero-copy không giúp được gì."
+ },
+ "cocq5oe": {
+  "en": "Check yourself",
+  "vi": "Tự kiểm tra"
+ },
+ "1megb582j": {
+  "en": "An nginx server is moved from HTTP to HTTPS and CPU use doubles. Is it only the encryption?",
+  "vi": "Server nginx chuyển từ HTTP sang HTTPS và CPU tăng gấp đôi. Có phải chỉ do mã hóa?"
+ },
+ "phwea44k": {
+  "en": "No. Without kTLS, <code>sendfile</code> no longer works, so every byte is also copied to user space and back. Check <code>/proc/net/tls_stat</code> and turn on kTLS if the stack supports it.",
+  "vi": "Không. Không có kTLS thì <code>sendfile</code> hết tác dụng, nên mỗi byte còn phải copy lên user space rồi copy trở xuống. Hãy xem <code>/proc/net/tls_stat</code> và bật kTLS nếu hệ thống hỗ trợ."
+ },
+ "1wxtciu2i": {
+  "en": "Your API reads a JSON file, adds a timestamp field and returns it. Should it use sendfile?",
+  "vi": "API của bạn đọc một file JSON, thêm field timestamp rồi trả về. Có nên dùng sendfile?"
+ },
+ "1hd90pf44": {
+  "en": "No, the content changes for every request. If only the envelope changes, put the timestamp in an HTTP header and send the file itself with <code>sendfile</code>.",
+  "vi": "Không, vì mỗi request một nội dung khác. Nếu chỉ phần vỏ thay đổi, hãy đưa timestamp vào HTTP header rồi gửi nguyên file bằng <code>sendfile</code>."
+ },
+ "1gabqu01z": {
+  "en": "A Kafka consumer lags by two days. Does the broker still use zero-copy?",
+  "vi": "Consumer Kafka bị lag hai ngày. Broker có còn dùng zero-copy không?"
+ },
+ "garw5w2y": {
+  "en": "Yes, the CPU still copies nothing. The slow part is the disk, because those pages left the cache long ago.",
+  "vi": "Có, CPU vẫn không copy gì. Chỗ chậm là đĩa, vì các page đó đã rời cache từ lâu."
+ },
+ "zlgkw322": {
+  "en": "You added a byte counter around a Go connection, and CPU use went up. Why?",
+  "vi": "Bạn thêm bộ đếm byte quanh một kết nối Go và CPU tăng lên. Vì sao?"
+ },
+ "1abji6h45": {
+  "en": "The wrapper hides <code>*net.TCPConn</code>, so <code>io.Copy</code> falls back to read and write. Implement <code>ReadFrom</code> on the wrapper, or count with the number <code>io.Copy</code> returns.",
+  "vi": "Lớp bọc che mất <code>*net.TCPConn</code>, nên <code>io.Copy</code> quay về read và write. Hãy cài đặt <code>ReadFrom</code> cho lớp bọc, hoặc đếm bằng chính con số mà <code>io.Copy</code> trả về."
+ },
+ "atgcvm25": {
+  "en": "Why is a parsed message sometimes wrong when you use a reused receive buffer?",
+  "vi": "Vì sao message đã parse đôi khi bị sai khi dùng lại buffer nhận?"
+ },
+ "14dpvm43i": {
+  "en": "The message is a view into the buffer. The next receive overwrote it. Finish with the view first, or copy the fields you keep.",
+  "vi": "Message chỉ là view vào buffer. Lần nhận tiếp theo đã ghi đè lên. Hãy dùng xong view trước, hoặc copy những field cần giữ."
+ },
+ "195ydw17": {
+  "en": "Sources",
+  "vi": "Nguồn"
+ },
+ "18qyjbo1q": {
+  "en": "<a href=\"https://man7.org/linux/man-pages/man2/sendfile.2.html\">sendfile(2)</a>, <a href=\"https://man7.org/linux/man-pages/man2/splice.2.html\">splice(2)</a>, <a href=\"https://man7.org/linux/man-pages/man2/copy_file_range.2.html\">copy_file_range(2)</a>, Linux manual pages",
+  "vi": "<a href=\"https://man7.org/linux/man-pages/man2/sendfile.2.html\">sendfile(2)</a>, <a href=\"https://man7.org/linux/man-pages/man2/splice.2.html\">splice(2)</a>, <a href=\"https://man7.org/linux/man-pages/man2/copy_file_range.2.html\">copy_file_range(2)</a>, trang manual của Linux"
+ },
+ "1le9nfi1j": {
+  "en": "<a href=\"https://docs.kernel.org/networking/msg_zerocopy.html\">MSG_ZEROCOPY</a> and <a href=\"https://docs.kernel.org/networking/tls.html\">Kernel TLS</a>, Linux kernel documentation",
+  "vi": "<a href=\"https://docs.kernel.org/networking/msg_zerocopy.html\">MSG_ZEROCOPY</a> và <a href=\"https://docs.kernel.org/networking/tls.html\">Kernel TLS</a>, tài liệu Linux kernel"
+ },
+ "cd0vxl1d": {
+  "en": "<a href=\"https://www.linuxjournal.com/article/6345\">Zero Copy I: User-Mode Perspective</a>, Linux Journal",
+  "vi": "<a href=\"https://www.linuxjournal.com/article/6345\">Zero Copy I: User-Mode Perspective</a>, Linux Journal"
+ },
+ "1fv51nw3b": {
+  "en": "<a href=\"https://kafka.apache.org/documentation/#maximizingefficiency\">Kafka documentation: Efficiency</a>, and the source of <code>PlaintextTransportLayer</code> and <code>SslTransportLayer</code> in kafka-clients 4.0.0",
+  "vi": "<a href=\"https://kafka.apache.org/documentation/#maximizingefficiency\">Tài liệu Kafka: Efficiency</a>, và mã nguồn của <code>PlaintextTransportLayer</code> và <code>SslTransportLayer</code> trong kafka-clients 4.0.0"
+ },
+ "3fsaro1u": {
+  "en": "<a href=\"https://www.f5.com/company/blog/nginx/improving-nginx-performance-with-kernel-tls\">Improving NGINX Performance with Kernel TLS and SSL_sendfile()</a>, F5",
+  "vi": "<a href=\"https://www.f5.com/company/blog/nginx/improving-nginx-performance-with-kernel-tls\">Improving NGINX Performance with Kernel TLS and SSL_sendfile()</a>, F5"
+ },
+ "1xoc6a42z": {
+  "en": "<a href=\"https://people.freebsd.org/~gallatin/talks/euro2022.pdf\">The \"other\" FreeBSD optimizations used by Netflix to serve video at 800Gb/s</a>, Drew Gallatin, EuroBSDCon 2022",
+  "vi": "<a href=\"https://people.freebsd.org/~gallatin/talks/euro2022.pdf\">The \"other\" FreeBSD optimizations used by Netflix to serve video at 800Gb/s</a>, Drew Gallatin, EuroBSDCon 2022"
+ }
+}
