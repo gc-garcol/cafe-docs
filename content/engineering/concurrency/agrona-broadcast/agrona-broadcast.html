@@ -154,6 +154,11 @@ pre.bare{white-space:pre-wrap}
         <button type="button" class="btn sm" data-act="fast">Fast reads</button>
         <button type="button" class="btn sm" data-act="slow">Slow reads</button>
       </div>
+      <h3>Slow read in two halves</h3>
+      <div class="btns">
+        <button type="button" class="btn sm" data-act="next"><code>receiveNext()</code></button>
+        <button type="button" class="btn sm" data-act="validate"><code>validate()</code></button>
+      </div>
       <h3>Messages per second while playing</h3>
       <div><div class="rate"><label for="r-p">Producer</label><input type="range" id="r-p" min="0" max="12" step="1" value="4"><output id="o-p" for="r-p">4</output></div><div class="rate"><label for="r-f">Fast consumer</label><input type="range" id="r-f" min="0" max="12" step="1" value="8"><output id="o-f" for="r-f">8</output></div><div class="rate"><label for="r-s">Slow consumer</label><input type="range" id="r-s" min="0" max="12" step="1" value="1"><output id="o-s" for="r-s">1</output></div></div>
     </div>
@@ -253,6 +258,7 @@ position 384, capacity 256  -&gt;  offset 128</pre>
     </tbody>
   </table></div>
   <p>This is why <code>tailIntent</code> is raised <b>before</b> the bytes change. A consumer that saw any new byte is sure to see the new <code>tailIntent</code> too. The fences that guarantee this order are covered in <a href="../memory-fence/memory-fence.html">Memory Fence</a>.</p>
+  <p>To see it happen, press <b>Reset</b> in Fig 1, then <b>One round</b> twice. Press <code>receiveNext()</code>, then <b>Producer sends</b> three times, then <code>validate()</code>. A red frame marks the bytes being read, and it turns dashed as soon as they are no longer safe.</p>
 </section>
 
 <section>
@@ -299,7 +305,9 @@ java --add-opens java.base/jdk.internal.misc=ALL-UNNAMED -cp agrona-2.7.2.jar:. 
     <span class="k">if</span> (!in.receiveNext()) <span class="k">return</span> <span class="k">false</span>;
     <span class="k">long</span> seq = in.buffer().getLong(in.offset());
     <span class="k">int</span> recordOffset = in.offset() - RecordDescriptor.HEADER_LENGTH;
-    <span class="k">if</span> (!in.validate()) <span class="k">return</span> <span class="k">false</span>;          <span class="c">// overwritten while reading: do not use seq</span>
+    <span class="k">if</span> (!in.validate()) {                      <span class="c">// overwritten while reading: do not use seq</span>
+      <span class="k">throw</span> <span class="k">new</span> IllegalStateException(name + " was lapped while reading");
+    }
     System.out.printf("  %s  m%d at offset %d, lapped=%d%n", name, seq, recordOffset, in.lappedCount());
     <span class="k">return</span> <span class="k">true</span>;
   }
@@ -475,7 +483,7 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
   var size = 'same', mode = 'raw', playing = false, last = 0, due = {}, S;
   function $(id) { return document.getElementById(id); }
   function align(n) { return (n + 7) & ~7; }
-  function consumer(name) { return { name: name, next: 0, got: 0, lastSeq: 0, lost: 0, lapped: 0 }; }
+  function consumer(name) { return { name: name, next: 0, got: 0, lastSeq: 0, lost: 0, lapped: 0, held: null }; }
 
   function reset() {
     S = { intent: 0, tail: 0, latest: 0, seq: 0, ring: {}, recs: [], fast: consumer('fast'), slow: consumer('slow'), log: [] };
@@ -503,7 +511,8 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
     say('producer: m' + S.seq + ' at offset ' + (pos & (CAP - 1)) + note);
   }
 
-  function receive(c) {
+  // receiveNext(): check, move on to the message, and leave it in c.held until validate().
+  function take(c) {
     if (S.tail <= c.next) { say(c.name + ': nothing new'); return false; }
     var cur = c.next, jumped = !(cur + CAP > S.intent);
     if (jumped) { c.lapped++; cur = S.latest; }
@@ -512,12 +521,38 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
     if (!rec.seq) { cur = c.next; rec = S.ring[0]; c.next += rec.len; }
     if (jumped && c.name === 'slow' && mode === 'copy') {
       say('slow: IllegalStateException, unable to keep up\n      (m' + rec.seq + ' is skipped too)');
-      return true;
+      return false;
     }
-    var gap = rec.seq - c.lastSeq - 1;
-    c.lost += gap; c.lastSeq = rec.seq; c.got++;
-    say(c.name + ': ' + (jumped ? 'LAPPED, jumps to m' : 'm') + rec.seq + ' at offset ' + (cur & (CAP - 1)) + (gap ? ', lost ' + gap : ''));
+    c.held = { pos: cur, len: rec.len, seq: rec.seq, jumped: jumped };
     return true;
+  }
+  function isValid(c) { return c.held.pos + CAP > S.intent; }
+  function accept(c) {
+    var gap = c.held.seq - c.lastSeq - 1;
+    c.lost += gap; c.lastSeq = c.held.seq; c.got++; c.held = null;
+    return gap ? ', lost ' + gap : '';
+  }
+  function receive(c) {
+    if (c.held) { validate(); return; }
+    if (!take(c)) return;
+    var h = c.held, gap = accept(c);
+    say(c.name + ': ' + (h.jumped ? 'LAPPED, jumps to m' : 'm') + h.seq + ' at offset ' + (h.pos & (CAP - 1)) + gap);
+  }
+  // The slow read in two halves, so the producer can write in between.
+  function next() {
+    var c = S.slow;
+    if (c.held) { say('slow: still reading m' + c.held.seq + ', call validate() first'); return; }
+    if (take(c)) say('slow: receiveNext() ' + (c.held.jumped ? 'LAPPED, jumps to m' : 'gives m') + c.held.seq + ' at offset ' + (c.held.pos & (CAP - 1)));
+  }
+  function validate() {
+    var c = S.slow, h = c.held;
+    if (!h) { say('slow: nothing to validate, call receiveNext() first'); return; }
+    var sum = 'slow: validate() ' + h.pos + ' + ' + CAP + ' > ' + S.intent;
+    if (isValid(c)) { say(sum + ' is true\n      m' + h.seq + ' is safe to use' + accept(c)); return; }
+    c.held = null;
+    if (mode === 'copy') { say(sum + ' is false\n      IllegalStateException, m' + h.seq + ' is dropped'); return; }
+    c.next = S.latest;                                   // rejoin with a new receiver
+    say(sum + ' is false\n      m' + h.seq + ' is dropped, a new receiver joins at ' + S.latest);
   }
 
   // ---- drawing ----
@@ -543,6 +578,10 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
     el('line', { x1: x, y1: tip + dir * 6, x2: x, y2: far, stroke: color, 'stroke-width': 1.5 });
     text(x + (right ? -7 : 7), far + (dir < 0 ? 4 : 3), label, color, right ? 'end' : 'start', 600);
   }
+  // Frame around the bytes the slow consumer is reading, dashed once they are no longer safe.
+  function reading(x, y, w) {
+    el('rect', { x: x + 1.5, y: y + 1, width: w - 3, height: 34, rx: 3, fill: 'none', stroke: RED, 'stroke-width': 2.5, 'stroke-dasharray': isValid(S.slow) ? 'none' : '5 3' });
+  }
   function draw() {
     g.textContent = '';
     var base = Math.max(0, S.tail - (SPAN - 64)), k = W / SPAN, kb = W / CAP, from = S.tail - CAP;
@@ -556,10 +595,11 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
       var a = Math.max(r.pos, base);
       box(sx(a), y, sx(r.pos + r.len) - sx(a), r, r.pos >= from, a === r.pos);
     });
+    if (S.slow.held && S.slow.held.pos >= base) reading(sx(S.slow.held.pos), y, S.slow.held.len * k);
     mark(sx(S.tail), y - 6, -1, 0, INK, 'producer ' + S.tail);
     [['fast', GREEN, 0], ['slow', RED, 1]].forEach(function (m) {
       var p = S[m[0]].next, off = p < base;
-      mark(off ? X0 : sx(p), y + 42, 1, m[2], m[1], (off ? '← ' : '') + m[0] + ' ' + p + (S.tail - p >= CAP ? ' (overwritten)' : ''));
+      mark(off ? X0 : sx(p), y + 42, 1, m[2], m[1], (off ? '← ' : '') + m[0] + ' ' + p + (S.tail - p >= CAP ? ' (lapped)' : ''));
     });
     // ring strip
     y = 226;
@@ -570,6 +610,7 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
       if (end <= from) return;
       box(X0 + (a & (CAP - 1)) * kb, y, (end - a) * kb, r, a === r.pos, a === r.pos);
     });
+    if (S.slow.held) reading(X0 + (S.slow.held.pos & (CAP - 1)) * kb, y, S.slow.held.len * kb);
     mark(X0 + (S.tail & (CAP - 1)) * kb, y, -1, 0, INK, 'producer ' + (S.tail & (CAP - 1)));
     mark(X0 + (S.fast.next & (CAP - 1)) * kb, y + 36, 1, 0, GREEN, 'fast ' + (S.fast.next & (CAP - 1)));
     mark(X0 + (S.slow.next & (CAP - 1)) * kb, y + 36, 1, 1, RED, 'slow ' + (S.slow.next & (CAP - 1)));
@@ -598,7 +639,7 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
     if (!playing) return;
     var dt = last ? Math.min(.25, (t - last) / 1000) : 0, changed = false;
     last = t;
-    [['p', transmit], ['f', function () { if (S.tail > S.fast.next) receive(S.fast); }], ['s', function () { if (S.tail > S.slow.next) receive(S.slow); }]].forEach(function (a) {
+    [['p', transmit], ['f', function () { if (S.tail > S.fast.next) receive(S.fast); }], ['s', function () { if (S.slow.held || S.tail > S.slow.next) receive(S.slow); }]].forEach(function (a) {
       due[a[0]] += dt * Number($('r-' + a[0]).value);
       while (due[a[0]] >= 1) { due[a[0]]--; a[1](); changed = true; }
     });
@@ -611,6 +652,8 @@ UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile
     tx: transmit,
     fast: function () { receive(S.fast); },
     slow: function () { receive(S.slow); },
+    next: next,
+    validate: validate,
     round: function () { for (var i = 0; i < 4; i++) transmit(); while (S.tail > S.fast.next) receive(S.fast); receive(S.slow); }
   };
   document.querySelectorAll('[data-act]').forEach(function (b) {
