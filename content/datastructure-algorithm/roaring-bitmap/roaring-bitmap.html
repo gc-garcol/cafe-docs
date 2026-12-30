@@ -7,6 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <style>
 :root{
   --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
@@ -69,6 +72,23 @@ table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px so
 table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
 table.ops tr:last-child td{border-bottom:0}
 ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+h3{font-family:var(--sans);font-weight:600;font-size:18px;line-height:1.3;margin:36px 0 8px}
+section a:not(.back){color:var(--link)}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.15em}
+.table-wrap{overflow-x:auto}
+table.ops.wide{max-width:none}
+.seg{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px}
+.seg+.seg{margin-top:12px}
+.seg-btns{display:flex;gap:6px}
+.seg .btn{padding:0 12px;font-size:13px}
+.seg .btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+pre.bare{margin:0;padding:0;border:0;background:none}
+.after{margin-top:20px}
+p code,li code{overflow-wrap:anywhere}
+.controls>*{min-width:0}
+pre.bare{white-space:pre-wrap}
 
 @media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
@@ -194,21 +214,227 @@ ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
 <section>
   <h2>6. Cost</h2>
   <div class="cards">
-    <div class="stat focal"><div class="eyebrow">Contains</div><div class="big">O(log n)</div><p>Binary search over keys, then one probe in the container.</p></div>
+    <div class="stat focal"><div class="eyebrow">Contains</div><div class="big">$O(\log n)$</div><p>Binary search over keys, then one probe in the container.</p></div>
     <div class="stat"><div class="eyebrow">Per chunk</div><div class="big">≤ 8 KB</div><p>No container is larger than a flat bitmap of its chunk.</p></div>
-    <div class="stat"><div class="eyebrow">Union / AND</div><div class="big">O(n)</div><p>Linear in the number of chunks and container sizes.</p></div>
+    <div class="stat"><div class="eyebrow">Union / AND</div><div class="big">$O(n)$</div><p>Linear in the number of chunks and container sizes.</p></div>
   </div>
 </section>
 
 <section>
-  <h2>7. Where it shows up</h2>
+  <h2>7. Use it in Java</h2>
+  <p>The reference library is <a href="https://github.com/RoaringBitmap/RoaringBitmap">RoaringBitmap/RoaringBitmap</a>. The C/C++, Go and JavaScript versions read and write the same <a href="https://github.com/RoaringBitmap/RoaringFormatSpec">file format</a>, so one service can write a bitmap and another can read it. Every Java sample below was run on versions 1.6.9 and 2.0.0 with the same output.</p>
+
+  <h3>Install</h3>
+  <pre>&lt;!-- Maven --&gt;
+&lt;dependency&gt;
+  &lt;groupId&gt;org.roaringbitmap&lt;/groupId&gt;
+  &lt;artifactId&gt;RoaringBitmap&lt;/artifactId&gt;
+  &lt;version&gt;2.0.0&lt;/version&gt;
+&lt;/dependency&gt;
+
+// Gradle
+implementation 'org.roaringbitmap:RoaringBitmap:2.0.0'</pre>
+
+  <h3>Build and query</h3>
+  <pre data-lang="java"><span class="k">import</span> org.roaringbitmap.RoaringBitmap;
+
+RoaringBitmap rb = RoaringBitmap.bitmapOf(1, 2, 3, 1000);
+rb.add(7);
+rb.add(4000L, 4255L);        <span class="c">// a range: 4000 is in, 4255 is not</span>
+rb.remove(2);
+
+rb.contains(1000);           <span class="c">// true</span>
+rb.getCardinality();         <span class="c">// 259</span>
+rb.first();                  <span class="c">// 1</span>
+rb.last();                   <span class="c">// 4254</span>
+rb.nextValue(1001);          <span class="c">// 4000, the first value &gt;= 1001</span>
+
+rb.rank(1000);               <span class="c">// 4, how many values are &lt;= 1000</span>
+rb.select(3);                <span class="c">// 1000, the value at index 3 (from 0)</span>
+
+rb.forEach((<span class="k">int</span> id) -&gt; System.out.println(id));  <span class="c">// sorted, no boxing</span></pre>
+  <p><code>rank</code> and <code>select</code> undo each other: <code>select</code> goes from a position to a value, <code>rank</code> from a value to a position. Use them for paging or to pick a random member: <code>rb.select(random.nextInt(rb.getCardinality()))</code>.</p>
+
+  <h3>Combine sets</h3>
+  <pre data-lang="java">RoaringBitmap x = RoaringBitmap.bitmapOf(1, 2, 3, 4);
+RoaringBitmap y = RoaringBitmap.bitmapOf(3, 4, 5);
+
+<span class="c">// static methods return a new bitmap, x and y stay as they are</span>
+RoaringBitmap.and(x, y);              <span class="c">// {3,4}</span>
+RoaringBitmap.or(x, y);               <span class="c">// {1,2,3,4,5}</span>
+RoaringBitmap.andNot(x, y);           <span class="c">// {1,2}</span>
+RoaringBitmap.xor(x, y);              <span class="c">// {1,2,5}</span>
+
+<span class="c">// only need a number or a yes/no? skip building the result</span>
+RoaringBitmap.andCardinality(x, y);   <span class="c">// 2</span>
+RoaringBitmap.intersects(x, y);       <span class="c">// true</span>
+
+<span class="c">// many bitmaps at once</span>
+FastAggregation.or(x, y, RoaringBitmap.bitmapOf(9));   <span class="c">// {1,2,3,4,5,9}</span>
+
+<span class="c">// instance methods change the bitmap in place</span>
+x.and(y);                             <span class="c">// x is now {3,4}</span></pre>
+  <p class="callout">Static call: new bitmap. Instance call: the left side changes.</p>
+
+  <h3>Shrink and save</h3>
+  <p>Adding values one by one never creates run containers. Call <code>runOptimize()</code> once the bitmap is built, before you save it. Here a million consecutive IDs drop from 131,208 bytes to 230.</p>
+  <pre data-lang="java">RoaringBitmap ids = <span class="k">new</span> RoaringBitmap();
+<span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; 1_000_000; i++) ids.add(i);
+ids.serializedSizeInBytes();          <span class="c">// 131208</span>
+ids.runOptimize();
+ids.serializedSizeInBytes();          <span class="c">// 230</span>
+
+Path file = Files.createTempFile("ids", ".bin");
+<span class="k">try</span> (DataOutputStream out = <span class="k">new</span> DataOutputStream(Files.newOutputStream(file))) {
+  ids.serialize(out);
+}
+
+RoaringBitmap back = <span class="k">new</span> RoaringBitmap();
+<span class="k">try</span> (DataInputStream in = <span class="k">new</span> DataInputStream(Files.newInputStream(file))) {
+  back.deserialize(in);
+}
+<span class="k">if</span> (!back.validate()) throw <span class="k">new</span> IOException("not a valid bitmap");  <span class="c">// for files you do not trust</span></pre>
+
+  <h3>Read from disk without loading it</h3>
+  <p>The <code>org.roaringbitmap.buffer</code> package works on a <code>ByteBuffer</code>, so a bitmap can stay in a memory-mapped file. Only its metadata is read up front, and containers are read when a query touches them.</p>
+  <pre data-lang="java"><span class="k">import</span> org.roaringbitmap.buffer.ImmutableRoaringBitmap;
+<span class="k">import</span> org.roaringbitmap.buffer.MutableRoaringBitmap;
+
+<span class="k">try</span> (FileChannel ch = FileChannel.open(file, StandardOpenOption.READ)) {
+  ByteBuffer bytes = ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size());
+  ImmutableRoaringBitmap mapped = <span class="k">new</span> ImmutableRoaringBitmap(bytes);
+  mapped.contains(999_999);                              <span class="c">// true</span>
+
+  MutableRoaringBitmap vip = MutableRoaringBitmap.bitmapOf(5, 2_000_000);
+  ImmutableRoaringBitmap.and(mapped, vip);               <span class="c">// {5}</span>
+}</pre>
+
+  <h3>Pick the right class</h3>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>You have</th><th>Use</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td><code>int</code> IDs in memory</td><td><code>RoaringBitmap</code></td><td>The default, and the fastest</td></tr>
+      <tr><td>Bitmaps in a file or off-heap</td><td><code>ImmutableRoaringBitmap</code></td><td>Same file format, but its objects do not mix with <code>RoaringBitmap</code></td></tr>
+      <tr><td><code>long</code> IDs</td><td><code>Roaring64Bitmap</code></td><td>High 48 bits in a radix tree, low 16 bits in the usual containers</td></tr>
+      <tr><td>A number per row, filtered by range</td><td><code>RangeBitmap</code></td><td>Answers <code>price &lt; 100</code> with a bitmap of row numbers</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>RangeBitmap</code> numbers rows in the order you append them. Its result is a normal bitmap, so it combines with every other filter:</p>
+  <pre data-lang="java">RangeBitmap.Appender app = RangeBitmap.appender(1_000);  <span class="c">// largest value you will add</span>
+<span class="k">for</span> (<span class="k">long</span> price : <span class="k">new</span> <span class="k">long</span>[] {120, 45, 300, 45, 980}) app.add(price);
+RangeBitmap prices = app.build();
+
+prices.lt(100);                       <span class="c">// rows {1,3}</span>
+prices.between(100, 500);             <span class="c">// rows {0,2}</span>
+
+RoaringBitmap inStock = RoaringBitmap.bitmapOf(0, 1, 4);
+prices.lte(300, inStock);             <span class="c">// rows {0,1}: price &lt;= 300 and in stock</span></pre>
+
+  <h3>Common mistakes</h3>
   <ul class="tight">
-    <li><b>Search engines</b>: posting lists of document IDs, combined with AND and OR.</li>
-    <li><b>Databases and analytics</b>: bitmap indexes in Lucene, Elasticsearch, Druid, Pinot, and ClickHouse.</li>
-    <li><b>Data processing</b>: Spark, Hive, and Git use it for sets of row or object IDs.</li>
-    <li><b>Feature flags and audiences</b>: one bitmap per segment, intersected on demand.</li>
+    <li><b>Changing a shared bitmap.</b> <code>segment.and(other)</code> overwrites <code>segment</code>. If it lives in a cache, call the static <code>RoaringBitmap.and</code> or <code>clone()</code> it first.</li>
+    <li><b>Writing from several threads.</b> Bitmaps are not synchronized. Lock around writes, or build a new bitmap and publish it once it is finished.</li>
+    <li><b>Negative numbers.</b> Values are treated as unsigned, so <code>-1</code> means 4,294,967,295 and sorts last. Print them with <code>Integer.toUnsignedString</code>.</li>
+    <li><b>Editing after <code>runOptimize()</code>.</b> Many changes can leave run containers larger than they need to be. Call <code>runOptimize()</code> again when you are done.</li>
+    <li><b>Casting a <code>long</code> ID to <code>int</code>.</b> High bits are lost and two users become one. Use <code>Roaring64Bitmap</code>, or map each ID to a small integer.</li>
   </ul>
-  <p>It fits best when IDs are integers that you intersect and union often. If your data is a few random values spread across the whole range, a sorted array can be smaller. For approximate membership with no deletes of exact values, see Bloom filters instead.</p>
+</section>
+
+<section>
+  <h2>8. Use cases</h2>
+  <p>They all follow one pattern: keep one bitmap per property, holding the IDs that have it, then turn the question into AND, OR and AND NOT.</p>
+
+  <h3>Audiences and feature flags</h3>
+  <p>Who should get this campaign? Keep a bitmap for each segment and combine them when the question comes. Choose a rule for each segment below and watch the audience and the code change.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Audience builder</span></div>
+    <div class="scroll">
+      <svg id="aud" width="880" height="126" viewBox="0 0 880 126" style="min-width:880px" role="img" aria-labelledby="aud-title aud-desc">
+        <title id="aud-title">Users matched by the chosen rules</title>
+        <desc id="aud-desc">A grid of 128 users, one cell per user ID from 0 to 127. Users in the audience are filled.</desc>
+        <g id="aud-cells"></g>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">one cell = one user ID, filled = in the audience</span><span class="live" id="aud-live" aria-live="polite"></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel" id="aud-rules">
+      <div class="seg" role="group" aria-label="vietnam" data-seg="vietnam"><code>vietnam</code><span class="seg-btns"><button type="button" class="btn" data-rule="in">Must have</button><button type="button" class="btn" data-rule="out">Exclude</button><button type="button" class="btn" data-rule="off">Ignore</button></span></div>
+      <div class="seg" role="group" aria-label="active7d" data-seg="active7d"><code>active7d</code><span class="seg-btns"><button type="button" class="btn" data-rule="in">Must have</button><button type="button" class="btn" data-rule="out">Exclude</button><button type="button" class="btn" data-rule="off">Ignore</button></span></div>
+      <div class="seg" role="group" aria-label="optedOut" data-seg="optedOut"><code>optedOut</code><span class="seg-btns"><button type="button" class="btn" data-rule="in">Must have</button><button type="button" class="btn" data-rule="out">Exclude</button><button type="button" class="btn" data-rule="off">Ignore</button></span></div>
+    </div>
+    <div class="panel"><pre id="aud-code" class="bare"></pre></div>
+  </div>
+  <p class="after">Feature flags work the same way: one bitmap of enabled users per flag, and <code>contains(userId)</code> on each request.</p>
+
+  <h3>Daily active users and retention</h3>
+  <p>Keep one bitmap per day. Unlike a stored count, bitmaps can be merged: a user active on both days is counted once in the union. The answers are exact, where HyperLogLog gives an estimate.</p>
+  <pre data-lang="java">RoaringBitmap mon = RoaringBitmap.bitmapOf(1, 2, 3, 4, 5, 6, 7, 8);
+RoaringBitmap tue = RoaringBitmap.bitmapOf(2, 4, 6, 8, 10);
+
+mon.getCardinality();                       <span class="c">// 8 active on Monday</span>
+RoaringBitmap.orCardinality(mon, tue);      <span class="c">// 9 distinct over both days</span>
+RoaringBitmap.andCardinality(mon, tue);     <span class="c">// 4 came back: 50% retention</span></pre>
+
+  <h3>Search and filters</h3>
+  <p>In a search index each word points to the documents that contain it, and a shop filter such as <code>brand = acme</code> points to rows. Both are sets of integers. To show the count next to each filter option, use <code>andCardinality</code> with the current result, which never builds the intersection.</p>
+  <pre data-lang="java">Map&lt;String, RoaringBitmap&gt; byBrand = <span class="k">new</span> HashMap&lt;&gt;();
+byBrand.computeIfAbsent("acme", k -&gt; <span class="k">new</span> RoaringBitmap()).add(17);   <span class="c">// row 17 is acme</span>
+
+RoaringBitmap current = RoaringBitmap.bitmapOf(3, 17, 40);
+byBrand.forEach((brand, rows) -&gt;
+    System.out.println(brand + " " + RoaringBitmap.andCardinality(current, rows)));  <span class="c">// acme 1</span></pre>
+
+  <h3>Deleted rows in immutable files</h3>
+  <p>Table formats such as Delta Lake and Apache Iceberg do not rewrite a large Parquet file to delete a few rows. They store a <b>deletion vector</b>, a Roaring bitmap of the deleted row positions, and readers skip those rows.</p>
+  <pre data-lang="java">RoaringBitmap deleted = RoaringBitmap.bitmapOf(2, 5);
+<span class="k">for</span> (<span class="k">int</span> row = 0; row &lt; 6; row++) {
+  <span class="k">if</span> (deleted.contains(row)) continue;
+  System.out.println("read row " + row);    <span class="c">// 0, 1, 3, 4</span>
+}</pre>
+
+  <h3>Skip what you already processed</h3>
+  <p>Track the offsets or job IDs that are done. Such IDs are mostly consecutive, so they compress into a few runs. <code>checkedAdd</code> tests and adds in one call.</p>
+  <pre data-lang="java">RoaringBitmap done = <span class="k">new</span> RoaringBitmap();
+done.checkedAdd(42);                        <span class="c">// true, first time: process it</span>
+done.checkedAdd(42);                        <span class="c">// false, a duplicate: skip it</span></pre>
+
+  <h3>IDs that are not integers</h3>
+  <p>For UUIDs or strings, keep a dictionary that gives each one the next free integer: 0, 1, 2 and so on. Do not hash them to 32 bits. Two keys can collide, and the hashes scatter over the whole range, which is the worst case for compression.</p>
+</section>
+
+<section>
+  <h2>9. When not to use it</h2>
+  <p>For <span>$N$</span> values below <span>$x$</span>, the serialized size never goes over this bound, which is about 2 bytes per value plus a small cost per chunk:</p>
+  <div class="formula">$$8 + 9 \left\lfloor \frac{x + 65535}{65536} \right\rfloor + 2N \ \text{bytes}$$</div>
+  <p>The per-chunk part decides whether Roaring pays off. These are sizes in bytes, with Roaring measured after <code>runOptimize()</code>. The other two columns are computed: 4 bytes per value, and one bit per position in the range.</p>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>Data</th><th>Roaring</th><th><code>int[]</code></th><th>Plain bitset</th></tr></thead>
+    <tbody>
+      <tr><td>1,000,000 consecutive</td><td><b>230</b></td><td>4,000,000</td><td>125,000</td></tr>
+      <tr><td>1,000,000 random below 100 million</td><td><b>2,012,216</b></td><td>4,000,000</td><td>12,500,000</td></tr>
+      <tr><td>1,000,000 random below 10 million</td><td>1,254,198</td><td>4,000,000</td><td><b>1,250,000</b></td></tr>
+      <tr><td>Even numbers from 0 to 10,000</td><td>8,208</td><td>20,004</td><td><b>1,256</b></td></tr>
+      <tr><td>1,000 random over all 32 bits</td><td>9,952</td><td><b>4,000</b></td><td>536,870,912</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="tight">
+    <li><b>Few values, scattered widely:</b> nearly every value sits alone in its chunk. A sorted array or a hash set is smaller.</li>
+    <li><b>A small range:</b> if IDs stay below a few thousand, <code>java.util.BitSet</code> is simpler and fast.</li>
+    <li><b>Only a count is needed:</b> HyperLogLog uses a few kilobytes if a small error is fine.</li>
+    <li><b>Membership only, and false positives are fine:</b> a Bloom filter takes any key, not just integers.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>10. Who uses it</h2>
+  <ul class="tight">
+    <li><b>Search engines</b>: Lucene has its own implementation, and Elasticsearch and OpenSearch also use the Java library.</li>
+    <li><b>Analytics databases</b>: bitmap indexes in Druid, Pinot, ClickHouse and StarRocks.</li>
+    <li><b>Data processing</b>: Spark, Hive and Flink.</li>
+    <li><b>Table formats</b>: deletion vectors in Delta Lake and Iceberg.</li>
+  </ul>
 </section>
 
 </main>
@@ -353,6 +579,65 @@ ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
   log = 'Starting set: 0, 1, 7, 65535, 65537, 70000, 70001, 70002\nchunk 0 holds 4 values, chunk 1 holds 4 values';
   render();
 })();
+</script>
+<script>
+// Audience builder (Fig 2): AND the "must have" segments, then remove the excluded ones.
+(function () {
+  var NS = 'http://www.w3.org/2000/svg', N = 128, COLS = 32;
+  var member = {
+    vietnam: function (i) { return (i * 37 + 11) % 100 < 45; },
+    active7d: function (i) { return (i * 53 + 7) % 100 < 60; },
+    optedOut: function (i) { return (i * 29 + 3) % 100 < 15; }
+  };
+  var names = Object.keys(member);
+  var rule = { vietnam: 'in', active7d: 'in', optedOut: 'out' };
+  var cells = [], g = document.getElementById('aud-cells');
+  for (var i = 0; i < N; i++) {
+    var r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', 8 + (i % COLS) * 27);
+    r.setAttribute('y', 8 + Math.floor(i / COLS) * 28);
+    r.setAttribute('width', 23); r.setAttribute('height', 23); r.setAttribute('rx', 4);
+    g.appendChild(r); cells.push(r);
+  }
+  function code(inc, exc) {
+    var first = !inc.length ? 'allUsers.clone()' : inc.length === 1 ? inc[0] + '.clone()'
+      : (inc.length === 2 ? 'RoaringBitmap' : 'FastAggregation') + '.and(\n    ' + inc.join(', ') + ')';
+    return 'RoaringBitmap audience = ' + first + ';' +
+      exc.map(function (n) { return '\naudience.andNot(' + n + ');'; }).join('');
+  }
+  function render() {
+    var inc = names.filter(function (n) { return rule[n] === 'in'; });
+    var exc = names.filter(function (n) { return rule[n] === 'out'; });
+    var count = 0;
+    cells.forEach(function (c, id) {
+      var hit = inc.every(function (n) { return member[n](id); }) && !exc.some(function (n) { return member[n](id); });
+      if (hit) count++;
+      c.setAttribute('fill', hit ? '#2e5aa8' : '#e4e4e4');
+    });
+    document.getElementById('aud-live').textContent = 'getCardinality() = ' + count + ' / ' + N;
+    document.getElementById('aud-code').textContent = code(inc, exc);
+    document.querySelectorAll('#aud-rules [data-rule]').forEach(function (b) {
+      b.setAttribute('aria-pressed', rule[b.closest('[data-seg]').dataset.seg] === b.dataset.rule);
+    });
+  }
+  document.getElementById('aud-rules').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rule]');
+    if (!b) return;
+    rule[b.closest('[data-seg]').dataset.seg] = b.dataset.rule;
+    render();
+  });
+  render();
+})();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.renderMathInElement) return;
+  renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
 </script>
 <script src="../../../search-highlight.js" defer></script>
 <script src="../../../lang.js" defer></script>

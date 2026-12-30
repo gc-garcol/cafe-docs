@@ -121,9 +121,9 @@ const DOCS = [
     topic: 'Bitmaps',
     order: 16,
     level: 'Intermediate',
-    tags: ['bitmap', 'compression', 'integer set', 'index', 'simd', 'union', 'intersection'],
-    summary: 'A compressed set of 32-bit integers. Split values into chunks and store each one as an array, a bitmap, or runs, whichever is smallest.',
-    related: ['Sparse Table', 'Skip List'],
+    tags: ['bitmap', 'compression', 'integer set', 'index', 'simd', 'union', 'intersection', 'java', 'audience segmentation', 'deletion vector'],
+    summary: 'A compressed set of 32-bit integers. Split values into chunks and store each one as an array, a bitmap, or runs, whichever is smallest. Then use it from Java: set operations, serialization, memory mapping, and use cases from audiences to deletion vectors.',
+    related: ['Bloom Filter', 'HyperLogLog', 'Apache Iceberg', 'Sparse Table', 'Skip List'],
   },
   {
     title: 'LSM Tree',
