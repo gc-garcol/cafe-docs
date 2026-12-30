@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agrona Broadcast Buffer: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+input[type=number]{width:170px;min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed;background:transparent;color:var(--ink)}
+#readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:36px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:720px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule)}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+h3{font-family:var(--sans);font-weight:600;font-size:18px;line-height:1.3;margin:36px 0 8px}
+section a:not(.back){color:var(--link)}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.15em}
+.table-wrap{overflow-x:auto}
+table.ops.wide{max-width:none}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.panel h3{margin:0 0 8px;font-size:14px}.panel h3+*{margin-bottom:18px}
+.rate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 24px;gap:12px;align-items:center;margin:4px 0;font-size:14px}
+.rate output{font-family:var(--mono);font-size:13px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btn.sm{font-size:13px;padding:0 12px}
+td.num{font-family:var(--mono);font-size:13px}
+.lagging{color:var(--accent);font-weight:600}
+pre.bare{margin:0;padding:0;border:0;background:none}
+
+p code,li code{overflow-wrap:anywhere}
+.controls>*{min-width:0}
+pre.bare{white-space:pre-wrap}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../../index.html#cat=Engineering">&larr; Back to Engineering</a>
+
+<header>
+  <div class="eyebrow">Engineering · Concurrency</div>
+  <h1>Agrona Broadcast Buffer</h1>
+  <p class="lede">One producer writes into a ring in shared memory, and any number of consumers read every message. The producer never waits, so a consumer that is too slow loses messages. Watch the offsets move and see exactly when that happens.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../../index.html#tag=agrona">#agrona</a><a href="../../../../index.html#tag=broadcast">#broadcast</a><a href="../../../../index.html#tag=ring%20buffer">#ring buffer</a><a href="../../../../index.html#tag=java">#java</a></nav>
+</header>
+
+<section>
+  <h2>Run the simulation first</h2>
+  <p>The buffer below holds 256 bytes. Press <b>Play</b> and follow the slow consumer: the producer pulls away, overwrites what it has not read yet, and the slow consumer jumps forward. Or use the other buttons to move one step at a time.</p>
+
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">One producer, a fast and a slow consumer</span></div>
+    <div class="scroll">
+      <svg id="sim" width="900" height="330" viewBox="0 0 900 330" style="min-width:900px" role="img" aria-labelledby="sim-title sim-desc">
+        <title id="sim-title">Positions and offsets in a broadcast buffer</title>
+        <desc id="sim-desc">The top strip shows the endless stream of messages with a window covering the last 256 bytes. The bottom strip shows the same messages inside the 256-byte ring. Markers show the producer, the fast consumer and the slow consumer on both strips.</desc>
+        <g id="sim-g"></g>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">offset = position &amp; (capacity - 1)</span><span class="live" id="counters"></span></div>
+  </figure>
+
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>Who</th><th>Position</th><th>Offset</th><th>Lag, bytes</th><th>Messages</th><th>Lost</th><th>Lapped</th></tr></thead>
+    <tbody>
+      <tr><td>Producer</td><td class="num" id="p-pos">0</td><td class="num" id="p-off">0</td><td class="num" id="p-lag">0</td><td class="num" id="p-got">0</td><td class="num" id="p-lost">0</td><td class="num" id="p-lap">0</td></tr>
+      <tr><td>Fast consumer</td><td class="num" id="f-pos">0</td><td class="num" id="f-off">0</td><td class="num" id="f-lag">0</td><td class="num" id="f-got">0</td><td class="num" id="f-lost">0</td><td class="num" id="f-lap">0</td></tr>
+      <tr><td>Slow consumer</td><td class="num" id="s-pos">0</td><td class="num" id="s-off">0</td><td class="num" id="s-lag">0</td><td class="num" id="s-got">0</td><td class="num" id="s-lost">0</td><td class="num" id="s-lap">0</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="controls">
+    <div class="panel">
+      <h3>Run</h3>
+      <div class="btns">
+        <button type="button" class="btn" data-act="play" aria-pressed="false">Play</button>
+        <button type="button" class="btn" data-act="round">One round</button>
+        <button type="button" class="btn" data-act="reset">Reset</button>
+      </div>
+      <h3>One step</h3>
+      <div class="btns">
+        <button type="button" class="btn sm" data-act="tx">Producer sends</button>
+        <button type="button" class="btn sm" data-act="fast">Fast reads</button>
+        <button type="button" class="btn sm" data-act="slow">Slow reads</button>
+      </div>
+      <h3>Messages per second while playing</h3>
+      <div><div class="rate"><label for="r-p">Producer</label><input type="range" id="r-p" min="0" max="12" step="1" value="4"><output id="o-p" for="r-p">4</output></div><div class="rate"><label for="r-f">Fast consumer</label><input type="range" id="r-f" min="0" max="12" step="1" value="8"><output id="o-f" for="r-f">8</output></div><div class="rate"><label for="r-s">Slow consumer</label><input type="range" id="r-s" min="0" max="12" step="1" value="1"><output id="o-s" for="r-s">1</output></div></div>
+    </div>
+    <div class="panel">
+      <h3>Message size</h3>
+      <div class="btns" data-group="size">
+        <button type="button" class="btn sm" data-size="same" aria-pressed="true">All the same</button>
+        <button type="button" class="btn sm" data-size="mixed" aria-pressed="false">Mixed, with padding</button>
+      </div>
+      <h3>How the slow consumer reads</h3>
+      <div class="btns" data-group="mode">
+        <button type="button" class="btn sm" data-mode="raw" aria-pressed="true"><code>BroadcastReceiver</code></button>
+        <button type="button" class="btn sm" data-mode="copy" aria-pressed="false"><code>CopyBroadcastReceiver</code></button>
+      </div>
+      <h3>What just happened</h3>
+      <pre id="log" class="bare" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p style="margin-top:16px"><b>One round</b> means the producer sends 4 messages, the fast consumer reads all of them, and the slow one reads 1. The simulation follows the same steps as the Agrona source code. Changing the message size starts over.</p>
+</section>
+
+<section>
+  <h2>1. The idea</h2>
+  <p>Most queues protect the consumer: when the queue is full, the producer waits or its write is refused. A broadcast buffer protects the producer instead. It writes, moves on, and does not even know how many consumers there are.</p>
+  <ul class="tight">
+    <li><b>One producer.</b> <code>BroadcastTransmitter</code> is not thread-safe, and only one may exist per buffer.</li>
+    <li><b>Zero or more consumers.</b> Each has its own <code>BroadcastReceiver</code> and gets every message, not a share of them.</li>
+    <li><b>Consumers only read.</b> They never write to the buffer, so they cannot slow the producer down.</li>
+    <li><b>Loss is normal.</b> A consumer that falls a full buffer behind skips to the latest message.</li>
+  </ul>
+  <p class="callout">Nobody can block the producer. The price is that a slow consumer misses messages.</p>
+</section>
+
+<section>
+  <h2>2. Positions and offsets</h2>
+  <p>A <b>position</b> counts every byte ever written. It only grows. An <b>offset</b> is where that byte sits in the ring. Because the capacity is a power of 2, a bit mask turns one into the other:</p>
+  <pre tabindex="0">offset = position &amp; (capacity - 1)
+
+position 384, capacity 256  -&gt;  offset 128</pre>
+
+  <h3>What the producer keeps</h3>
+  <p>The buffer is <code>capacity</code> bytes of messages followed by a 128-byte trailer (<code>TRAILER_LENGTH</code>). The trailer holds three positions that all consumers can read:</p>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>Counter</th><th>Meaning</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td><code>tailIntent</code></td><td>Where the producer will be after the write it is starting</td><td>Checking that a message has not been overwritten</td></tr>
+      <tr><td><code>latest</code></td><td>Where the newest complete message starts</td><td>Joining, and catching up after a loss</td></tr>
+      <tr><td><code>tail</code></td><td>End of the newest complete message</td><td>Checking whether there is something new</td></tr>
+    </tbody>
+  </table></div>
+  <p>For each message the producer raises <code>tailIntent</code>, writes the bytes, then updates <code>latest</code> and <code>tail</code>. So a message becomes visible only once it is complete.</p>
+
+  <h3>What a consumer keeps</h3>
+  <p>A consumer has only its own position, <code>nextRecord</code>, as a private field. The producer cannot see it. A new consumer starts at <code>latest</code>, so if messages were already sent, the first one it reads is the most recent of them.</p>
+
+  <h3>How a message is stored</h3>
+  <p>Each message gets an 8-byte header, 4 bytes for the length and 4 for the type, and the total is rounded up to a multiple of 8. A 24-byte message therefore moves the position by 32. The largest message allowed is <code>capacity / 8</code>.</p>
+  <p>A message is never split across the end of the ring. If it does not fit in the space that is left, the producer fills that space with a <b>padding</b> record and starts again at offset 0. Choose <b>Mixed, with padding</b> in Fig 1 to see it.</p>
+</section>
+
+<section>
+  <h2>3. Follow the offsets</h2>
+  <p>These numbers come from the program in section 5: capacity 256, records of 32 bytes, so 8 fit. In each round the producer sends 4 messages, the fast consumer reads everything, and the slow one reads a single message. Press <b>One round</b> in Fig 1 to follow along.</p>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>Round</th><th><code>tail</code></th><th>Producer sent</th><th>Fast reads</th><th>Slow is at</th><th>Slow reads</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>128</td><td>m1 to m4</td><td>m1 to m4</td><td>0</td><td>m1 at offset 0</td></tr>
+      <tr><td>2</td><td>256</td><td>m5 to m8</td><td>m5 to m8</td><td>32</td><td>m2 at offset 32</td></tr>
+      <tr><td>3</td><td>384</td><td>m9 to m12</td><td>m9 to m12</td><td>64</td><td><b>Lapped.</b> Jumps to m12 at offset 96, loses m3 to m11</td></tr>
+      <tr><td>4</td><td>512</td><td>m13 to m16</td><td>m13 to m16</td><td>384</td><td>m13 at offset 128</td></tr>
+      <tr><td>5</td><td>640</td><td>m17 to m20</td><td>m17 to m20</td><td>416</td><td>m14 at offset 160</td></tr>
+      <tr><td>6</td><td>768</td><td>m21 to m24</td><td>m21 to m24</td><td>448</td><td><b>Lapped.</b> Jumps to m24 at offset 224, loses m15 to m23</td></tr>
+    </tbody>
+  </table></div>
+  <p>Look at round 3. The slow consumer wants position 64, but the tail is already at 384, which is 320 bytes ahead. The ring holds only 256, so m3 is gone: offset 64 now holds m11. The consumer goes to <code>latest</code>, position 352, and reads m12.</p>
+  <p>Two things follow from this:</p>
+  <ul class="tight">
+    <li><b>Loss comes in bursts.</b> The slow consumer does not miss a message here and there. It keeps up for a while, then loses about a full buffer at once.</li>
+    <li><b>The fast consumer is not affected.</b> It never waits for the slow one, and neither does the producer.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>4. When is a message still safe to read?</h2>
+  <p>A message at <code>cursor</code> is valid as long as this holds:</p>
+  <pre tabindex="0">cursor + capacity &gt; tailIntent</pre>
+  <p>In other words, the lag must be smaller than the capacity. With 32-byte records in a 256-byte ring, 7 unread messages are fine and the 8th already counts as lapped.</p>
+  <p><code>receiveNext()</code> makes this check before it gives you a message. That is not enough, because the producer can overwrite the message while you are reading it. So check once more, with <code>validate()</code>, after you have copied the data:</p>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>Step</th><th>Who</th><th>Action</th><th><code>tailIntent</code></th><th>320 &gt; <code>tailIntent</code>?</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Slow</td><td><code>receiveNext()</code> returns m3 at position 64</td><td>256</td><td>Yes, valid</td></tr>
+      <tr><td>2</td><td>Producer</td><td>Sends m9 and m10 into offsets 0 and 32</td><td>320</td><td>No</td></tr>
+      <tr><td>3</td><td>Producer</td><td>Starts m11: raises <code>tailIntent</code>, then writes at offset 64</td><td>352</td><td>No</td></tr>
+      <tr><td>4</td><td>Slow</td><td>Copies the bytes at offset 64, which may be part m3 and part m11</td><td>352</td><td>No</td></tr>
+      <tr><td>5</td><td>Slow</td><td><code>validate()</code> returns false, so it throws the copy away</td><td>352</td><td>No</td></tr>
+    </tbody>
+  </table></div>
+  <p>This is why <code>tailIntent</code> is raised <b>before</b> the bytes change. A consumer that saw any new byte is sure to see the new <code>tailIntent</code> too. The fences that guarantee this order are covered in <a href="../memory-fence/memory-fence.html">Memory Fence</a>.</p>
+</section>
+
+<section>
+  <h2>5. Example: 1 producer, 2 consumers</h2>
+  <h3>Install and run</h3>
+  <pre tabindex="0">implementation 'org.agrona:agrona:2.7.2'
+
+java --add-opens java.base/jdk.internal.misc=ALL-UNNAMED -cp agrona-2.7.2.jar:. OffsetWalk</pre>
+  <p>Without the <code>--add-opens</code> flag, Agrona 2.7.2 stops with an <code>IllegalAccessError</code>.</p>
+
+  <h3>Step by step, in one thread</h3>
+  <p>This version uses a single thread, so the output is the same every time. It produced the table in section 3.</p>
+  <pre tabindex="0"><span class="k">import</span> org.agrona.BufferUtil;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+<span class="k">import</span> org.agrona.concurrent.broadcast.*;
+<span class="k">import</span> <span class="k">static</span> org.agrona.concurrent.broadcast.BroadcastBufferDescriptor.*;
+
+<span class="k">public</span> <span class="k">class</span> OffsetWalk {
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> CAPACITY = 256;             <span class="c">// a power of 2, tiny on purpose</span>
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> LENGTH = 24;                <span class="c">// + 8-byte header = 32-byte records, 8 fit</span>
+
+  <span class="k">static</span> <span class="k">final</span> UnsafeBuffer buffer =
+      <span class="k">new</span> UnsafeBuffer(BufferUtil.allocateDirectAligned(CAPACITY + TRAILER_LENGTH, 64));
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    BroadcastTransmitter producer = <span class="k">new</span> BroadcastTransmitter(buffer);
+    BroadcastReceiver fast = <span class="k">new</span> BroadcastReceiver(buffer);
+    BroadcastReceiver slow = <span class="k">new</span> BroadcastReceiver(buffer);
+    UnsafeBuffer msg = <span class="k">new</span> UnsafeBuffer(<span class="k">new</span> byte[LENGTH]);
+
+    <span class="k">long</span> seq = 0;
+    <span class="k">for</span> (<span class="k">int</span> round = 1; round &lt;= 6; round++) {
+      <span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; 4; i++) {            <span class="c">// the producer sends 4 per round</span>
+        msg.putLong(0, ++seq);                 <span class="c">// every message carries a sequence number</span>
+        producer.transmit(1, msg, 0, LENGTH);
+      }
+      System.out.printf("round %d  tail=%d%n", round, buffer.getLongVolatile(CAPACITY + TAIL_COUNTER_OFFSET));
+      <span class="k">while</span> (read("fast", fast)) { }           <span class="c">// fast drains everything</span>
+      read("slow", slow);                      <span class="c">// slow takes 1 per round</span>
+    }
+  }
+
+  <span class="k">static</span> <span class="k">boolean</span> read(String name, BroadcastReceiver in) {
+    <span class="k">if</span> (!in.receiveNext()) <span class="k">return</span> <span class="k">false</span>;
+    <span class="k">long</span> seq = in.buffer().getLong(in.offset());
+    <span class="k">int</span> recordOffset = in.offset() - RecordDescriptor.HEADER_LENGTH;
+    <span class="k">if</span> (!in.validate()) <span class="k">return</span> <span class="k">false</span>;          <span class="c">// overwritten while reading: do not use seq</span>
+    System.out.printf("  %s  m%d at offset %d, lapped=%d%n", name, seq, recordOffset, in.lappedCount());
+    <span class="k">return</span> <span class="k">true</span>;
+  }
+}</pre>
+  <p>A round where the slow consumer is lapped looks like this:</p>
+  <pre tabindex="0">round 3  tail=384
+  fast  m9 at offset 0, lapped=0
+  fast  m10 at offset 32, lapped=0
+  fast  m11 at offset 64, lapped=0
+  fast  m12 at offset 96, lapped=0
+  slow  m12 at offset 96, lapped=1</pre>
+
+  <h3>With real threads</h3>
+  <p>Now each consumer has its own thread. The slow one spends at least 500 microseconds on every message, while the producer sends one about every 100.</p>
+  <pre tabindex="0"><span class="k">import</span> java.util.concurrent.TimeUnit;
+<span class="k">import</span> java.util.concurrent.locks.LockSupport;
+<span class="k">import</span> org.agrona.BufferUtil;
+<span class="k">import</span> org.agrona.concurrent.UnsafeBuffer;
+<span class="k">import</span> org.agrona.concurrent.broadcast.*;
+
+<span class="k">public</span> <span class="k">class</span> BroadcastDemo {
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> CAPACITY = 64 * 1024;
+  <span class="k">static</span> <span class="k">final</span> <span class="k">int</span> MESSAGES = 20_000;
+  <span class="k">static</span> <span class="k">volatile</span> <span class="k">boolean</span> done;
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) <span class="k">throws</span> Exception {
+    UnsafeBuffer buffer = <span class="k">new</span> UnsafeBuffer(BufferUtil.allocateDirectAligned(
+        CAPACITY + BroadcastBufferDescriptor.TRAILER_LENGTH, 64));
+
+    <span class="c">// create the receivers before the producer starts, so both see message 1</span>
+    Thread fast = consumer("fast", <span class="k">new</span> BroadcastReceiver(buffer), 0);
+    Thread slow = consumer("slow", <span class="k">new</span> BroadcastReceiver(buffer), TimeUnit.MICROSECONDS.toNanos(500));
+    fast.start();
+    slow.start();
+
+    BroadcastTransmitter producer = <span class="k">new</span> BroadcastTransmitter(buffer);
+    UnsafeBuffer msg = <span class="k">new</span> UnsafeBuffer(<span class="k">new</span> byte[24]);
+    <span class="k">for</span> (<span class="k">long</span> seq = 1; seq &lt;= MESSAGES; seq++) {
+      msg.putLong(0, seq);
+      producer.transmit(1, msg, 0, 24);        <span class="c">// never blocks, never fails because of a consumer</span>
+      LockSupport.parkNanos(50_000);
+    }
+    done = <span class="k">true</span>;
+    fast.join();
+    slow.join();
+  }
+
+  <span class="k">static</span> Thread consumer(String name, BroadcastReceiver in, <span class="k">long</span> workNanos) {
+    <span class="k">return</span> <span class="k">new</span> Thread(() -&gt; {
+      <span class="k">long</span> received = 0, lost = 0, lastSeq = 0;
+      <span class="k">while</span> (<span class="k">true</span>) {
+        <span class="k">boolean</span> finished = done;               <span class="c">// read before polling, so the last message is not missed</span>
+        <span class="k">if</span> (in.receiveNext()) {
+          <span class="k">long</span> seq = in.buffer().getLong(in.offset());   <span class="c">// 1. copy what you need</span>
+          <span class="k">if</span> (!in.validate()) {                          <span class="c">// 2. then check it was not overwritten</span>
+            <span class="k">throw</span> <span class="k">new</span> IllegalStateException(name + " was lapped while reading");
+          }
+          lost += seq - lastSeq - 1;                     <span class="c">// 3. a gap in seq = messages lost</span>
+          lastSeq = seq;
+          received++;
+          <span class="k">if</span> (workNanos &gt; 0) LockSupport.parkNanos(workNanos);
+        } <span class="k">else</span> <span class="k">if</span> (finished) {
+          <span class="k">break</span>;
+        } <span class="k">else</span> {
+          Thread.onSpinWait();
+        }
+      }
+      System.out.printf("%s received=%d lost=%d lapped=%d lastSeq=%d%n",
+          name, received, lost, in.lappedCount(), lastSeq);
+    }, name);
+  }
+}</pre>
+  <p>Output of one run. Your numbers will differ:</p>
+  <pre tabindex="0">fast received=20000 lost=0 lapped=0 lastSeq=20000
+slow received=5661 lost=14339 lapped=7 lastSeq=20000</pre>
+  <p>The producer finished without waiting for anyone. The slow consumer lost over 14,000 messages, yet it was lapped only 7 times, because each time cost it around 2,000 messages. So <code>lappedCount()</code> tells you <b>that</b> you lost data, not how much. To know how much, put a sequence number in every message, as this example does.</p>
+</section>
+
+<section>
+  <h2>6. The simpler API: CopyBroadcastReceiver</h2>
+  <p><code>CopyBroadcastReceiver</code> does the copy and the second check for you, then passes the copy to your handler. It treats loss as an error:</p>
+  <pre tabindex="0">CopyBroadcastReceiver in = <span class="k">new</span> CopyBroadcastReceiver(<span class="k">new</span> BroadcastReceiver(buffer));
+
+MessageHandler handler = (msgTypeId, buf, index, length) -&gt;
+    System.out.println("got m" + buf.getLong(index));
+
+<span class="k">try</span> {
+  in.receive(handler);                 <span class="c">// returns 1 if a message was handled, 0 if there was none</span>
+} catch (IllegalStateException e) {    <span class="c">// "unable to keep up with broadcast"</span>
+  <span class="c">// messages were lost: reload the full state, then rejoin at the latest message</span>
+  in = <span class="k">new</span> CopyBroadcastReceiver(<span class="k">new</span> BroadcastReceiver(buffer));
+}</pre>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th></th><th><code>BroadcastReceiver</code></th><th><code>CopyBroadcastReceiver</code></th></tr></thead>
+    <tbody>
+      <tr><td>Copying</td><td>You read straight from the buffer</td><td>Copies each message into a scratch buffer, 4096 bytes by default</td></tr>
+      <tr><td>After a loss</td><td>Continues at the latest message and raises <code>lappedCount()</code></td><td>Throws <code>IllegalStateException</code></td></tr>
+      <tr><td>Second check</td><td>You call <code>validate()</code></td><td>Done for you</td></tr>
+      <tr><td>Good for</td><td>Data where only the newest value matters</td><td>Events where a gap must not go unnoticed</td></tr>
+    </tbody>
+  </table></div>
+  <p>If you catch the exception and keep using the same receiver, the message it jumped to is skipped as well. Switch the slow consumer to <code>CopyBroadcastReceiver</code> in Fig 1 to see this.</p>
+</section>
+
+<section>
+  <h2>7. Use cases</h2>
+  <p>Ask one question: if a consumer misses some messages, can it recover? If the answer is yes, broadcast fits.</p>
+
+  <h3>Aeron: from the driver to its clients</h3>
+  <p>This is where the class is used for real. The Aeron media driver sends its replies and events, such as a new image or a publication that is ready, to all clients through one broadcast buffer of 1 MiB by default. A client that hangs cannot stop the driver. It gets <code>unable to keep up with broadcast</code>, and its connection is marked as invalid.</p>
+
+  <h3>Live prices</h3>
+  <p>A feed handler sends each quote to the strategy, the risk check and the screen. The strategy keeps up. The screen draws a few times per second, falls behind, and jumps to the newest price, which is all it needs. Send the full price each time, not the change since the last one, so that any single message is enough to be correct again.</p>
+
+  <h3>Monitoring and debugging taps</h3>
+  <p>A trading or matching thread publishes metrics and events. You can attach a dashboard or a logger at any time and remove it again, and the critical thread is not held up by it.</p>
+
+  <h3>Cache and configuration updates</h3>
+  <p>One thread announces "key X changed" and every worker drops its local copy. A worker that was lapped does not know which keys it missed, so it clears its whole cache and carries on.</p>
+
+  <h3>Between processes</h3>
+  <p>The buffer can live in a memory-mapped file, so the consumers can be separate programs on the same machine:</p>
+  <pre tabindex="0"><span class="c">// producer process</span>
+UnsafeBuffer out = <span class="k">new</span> UnsafeBuffer(
+    IoUtil.mapNewFile(file, 1024 * 1024 + BroadcastBufferDescriptor.TRAILER_LENGTH));
+
+<span class="c">// consumer process</span>
+UnsafeBuffer in = <span class="k">new</span> UnsafeBuffer(IoUtil.mapExistingFile(file, "broadcast"));</pre>
+
+  <h3>When to choose something else</h3>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>You need</th><th>Use</th><th>When a consumer is slow</th></tr></thead>
+    <tbody>
+      <tr><td>Every consumer sees all messages, and loss is acceptable</td><td><b>Broadcast buffer</b></td><td>It loses messages, the producer goes on</td></tr>
+      <tr><td>One consumer, and nothing may be lost</td><td><code>OneToOneRingBuffer</code>, <code>ManyToOneRingBuffer</code></td><td><code>write()</code> returns false when the ring is full</td></tr>
+      <tr><td>Many consumers on one machine, and nothing may be lost</td><td>Aeron IPC, LMAX Disruptor</td><td>The producer is held back by the slowest consumer</td></tr>
+      <tr><td>Replay, or data that survives a restart</td><td>Aeron Archive, Kafka</td><td>It reads older data from disk</td></tr>
+    </tbody>
+  </table></div>
+  <p>Orders, payments and audit logs do not belong in a broadcast buffer. Losing one of them is a bug, not a delay.</p>
+</section>
+
+<section>
+  <h2>8. How large should the buffer be?</h2>
+  <p>The capacity decides how long a consumer may pause, for example during garbage collection, before it is lapped. For a capacity of <span>$C$</span> bytes, <span>$r$</span> messages per second and <span>$s$</span> bytes per record:</p>
+  <div class="formula">$$t_{\text{pause}} \approx \frac{C}{r \cdot s}$$</div>
+  <p>With 1 MiB, one million messages per second and 64-byte records, that is about 16 ms. A larger buffer helps a consumer survive short pauses. It does not help one that is slower on average, which will be lapped sooner or later whatever the size.</p>
+</section>
+
+<section>
+  <h2>9. Common mistakes</h2>
+  <ul class="tight">
+    <li><b>Forgetting <code>validate()</code>.</b> The code works in tests and reads mixed-up messages under load. Copy first, validate, and only then act on the data.</li>
+    <li><b>Doing slow work between <code>receiveNext()</code> and <code>validate()</code>.</b> The longer you hold the message, the more likely it is overwritten.</li>
+    <li><b>Going on after <code>validate()</code> returned false.</b> The length used to find the next message may have been overwritten too. Create a new <code>BroadcastReceiver</code> and rejoin.</li>
+    <li><b>Two producers on one buffer.</b> They overwrite each other. Use one buffer per producer, or bring the messages together through a <code>ManyToOneRingBuffer</code> first.</li>
+    <li><b>Forgetting the trailer.</b> Allocate <code>capacity + TRAILER_LENGTH</code>, with a capacity that is a power of 2. Otherwise the constructor throws.</li>
+    <li><b>Creating the consumer too late.</b> It starts at the latest message and never sees the earlier ones.</li>
+    <li><b>Sending changes instead of full values.</b> After a loss, the consumer's state stays wrong.</li>
+  </ul>
+  <p>Source code: <a href="https://github.com/aeron-io/agrona/tree/master/agrona/src/main/java/org/agrona/concurrent/broadcast">org.agrona.concurrent.broadcast</a> on GitHub.</p>
+</section>
+
+</main>
+
+<script>
+// Fig 1: the same steps as Agrona's BroadcastTransmitter and BroadcastReceiver, on a 256-byte ring.
+(function () {
+  var NS = 'http://www.w3.org/2000/svg', CAP = 256, HEADER = 8;
+  var SIZES = { same: [24], mixed: [24, 10, 32, 16] };   // message lengths without the header
+  var BLUE = '#2e5aa8', RED = '#bf4520', GREEN = '#3f7d5a', INK = '#2d3142', SOFT = '#5a6580';
+  var X0 = 20, W = 860, SPAN = 512;                      // the stream strip shows 512 bytes
+  var size = 'same', mode = 'raw', playing = false, last = 0, due = {}, S;
+  function $(id) { return document.getElementById(id); }
+  function align(n) { return (n + 7) & ~7; }
+  function consumer(name) { return { name: name, next: 0, got: 0, lastSeq: 0, lost: 0, lapped: 0 }; }
+
+  function reset() {
+    S = { intent: 0, tail: 0, latest: 0, seq: 0, ring: {}, recs: [], fast: consumer('fast'), slow: consumer('slow'), log: [] };
+    say('Empty buffer. Everyone is at position 0.');
+  }
+  function say(t) { S.log.unshift(t); S.log.length = Math.min(S.log.length, 6); }
+  function put(pos, len, seq) {
+    var rec = { pos: pos, len: len, seq: seq };          // seq 0 = padding
+    S.ring[pos & (CAP - 1)] = rec; S.recs.push(rec);
+  }
+
+  function transmit() {
+    var lens = SIZES[size], len = align(HEADER + lens[S.seq % lens.length]);
+    var pos = S.tail, toEnd = CAP - (pos & (CAP - 1)), note = '';
+    if (toEnd < len) {
+      S.intent = pos + len + toEnd;
+      put(pos, toEnd, 0);
+      note = ' (' + toEnd + ' bytes of padding first)';
+      pos += toEnd;
+    } else S.intent = pos + len;
+    put(pos, len, ++S.seq);
+    S.latest = pos;
+    S.tail = pos + len;
+    S.recs = S.recs.filter(function (r) { return r.pos + r.len > S.tail - SPAN; });
+    say('producer: m' + S.seq + ' at offset ' + (pos & (CAP - 1)) + note);
+  }
+
+  function receive(c) {
+    if (S.tail <= c.next) { say(c.name + ': nothing new'); return false; }
+    var cur = c.next, jumped = !(cur + CAP > S.intent);
+    if (jumped) { c.lapped++; cur = S.latest; }
+    var rec = S.ring[cur & (CAP - 1)];
+    c.next = cur + rec.len;
+    if (!rec.seq) { cur = c.next; rec = S.ring[0]; c.next += rec.len; }
+    if (jumped && c.name === 'slow' && mode === 'copy') {
+      say('slow: IllegalStateException, unable to keep up\n      (m' + rec.seq + ' is skipped too)');
+      return true;
+    }
+    var gap = rec.seq - c.lastSeq - 1;
+    c.lost += gap; c.lastSeq = rec.seq; c.got++;
+    say(c.name + ': ' + (jumped ? 'LAPPED, jumps to m' : 'm') + rec.seq + ' at offset ' + (cur & (CAP - 1)) + (gap ? ', lost ' + gap : ''));
+    return true;
+  }
+
+  // ---- drawing ----
+  var g = $('sim-g');
+  function el(n, a, t) {
+    var e = document.createElementNS(NS, n);
+    for (var k in a) e.setAttribute(k, a[k]);
+    if (t != null) e.textContent = t;
+    g.appendChild(e);
+  }
+  function text(x, y, t, fill, anchor, weight) {
+    el('text', { x: x, y: y, fill: fill || SOFT, 'text-anchor': anchor || 'middle', 'font-size': 11, 'font-weight': weight || 500, 'font-family': "'Geist Mono',monospace" }, t);
+  }
+  function box(x, y, w, rec, live, whole) {
+    if (w <= 1) return;
+    el('rect', { x: x + .75, y: y, width: w - 1.5, height: 36, rx: 3, fill: !live ? '#ececec' : rec.seq ? 'rgba(46,90,168,.14)' : '#fff', stroke: live ? (rec.seq ? BLUE : SOFT) : '#cfcfcf', 'stroke-dasharray': live && !rec.seq ? '3 3' : 'none' });
+    if (whole && w > 22) text(x + w / 2, y + 22, rec.seq ? 'm' + rec.seq : 'pad', live ? INK : '#767c8c');
+  }
+  // A marker above (dir -1) or below (dir 1) a strip. level stacks the two consumers.
+  function mark(x, edge, dir, level, color, label) {
+    var tip = edge + dir * 3, far = edge + dir * (18 + level * 18), right = x > 640;
+    el('path', { d: 'M' + x + ' ' + tip + 'l-5 ' + dir * 8 + 'h10z', fill: color });
+    el('line', { x1: x, y1: tip + dir * 6, x2: x, y2: far, stroke: color, 'stroke-width': 1.5 });
+    text(x + (right ? -7 : 7), far + (dir < 0 ? 4 : 3), label, color, right ? 'end' : 'start', 600);
+  }
+  function draw() {
+    g.textContent = '';
+    var base = Math.max(0, S.tail - (SPAN - 64)), k = W / SPAN, kb = W / CAP, from = S.tail - CAP;
+    var sx = function (p) { return X0 + (p - base) * k; };
+    // stream strip
+    var y = 62;
+    text(X0, 16, 'STREAM: position only grows', SOFT, 'start');
+    el('rect', { x: Math.max(X0, sx(from)) - 2, y: y - 6, width: sx(S.tail) - Math.max(X0, sx(from)) + 4, height: 48, rx: 5, fill: 'rgba(191,69,32,.07)', stroke: RED, 'stroke-dasharray': '4 3' });
+    el('line', { x1: X0, y1: y + 36, x2: X0 + W, y2: y + 36, stroke: '#bfc0c0' });
+    S.recs.forEach(function (r) {
+      var a = Math.max(r.pos, base);
+      box(sx(a), y, sx(r.pos + r.len) - sx(a), r, r.pos >= from, a === r.pos);
+    });
+    mark(sx(S.tail), y - 6, -1, 0, INK, 'producer ' + S.tail);
+    [['fast', GREEN, 0], ['slow', RED, 1]].forEach(function (m) {
+      var p = S[m[0]].next, off = p < base;
+      mark(off ? X0 : sx(p), y + 42, 1, m[2], m[1], (off ? '← ' : '') + m[0] + ' ' + p + (S.tail - p >= CAP ? ' (overwritten)' : ''));
+    });
+    // ring strip
+    y = 226;
+    text(X0, 180, 'RING: 256 bytes, reused', SOFT, 'start');
+    el('rect', { x: X0, y: y, width: W, height: 36, fill: '#fafafa', stroke: '#bfc0c0' });
+    S.recs.forEach(function (r) {
+      var end = r.pos + r.len, a = Math.max(r.pos, from);
+      if (end <= from) return;
+      box(X0 + (a & (CAP - 1)) * kb, y, (end - a) * kb, r, a === r.pos, a === r.pos);
+    });
+    mark(X0 + (S.tail & (CAP - 1)) * kb, y, -1, 0, INK, 'producer ' + (S.tail & (CAP - 1)));
+    mark(X0 + (S.fast.next & (CAP - 1)) * kb, y + 36, 1, 0, GREEN, 'fast ' + (S.fast.next & (CAP - 1)));
+    mark(X0 + (S.slow.next & (CAP - 1)) * kb, y + 36, 1, 1, RED, 'slow ' + (S.slow.next & (CAP - 1)));
+    text(X0, 324, 'offset 0', SOFT, 'start'); text(X0 + W, 324, '256', SOFT, 'end');
+
+    $('counters').textContent = 'tailIntent=' + S.intent + ' latest=' + S.latest + ' tail=' + S.tail;
+    $('log').textContent = S.log.join('\n');
+    var set = function (id, v) { $(id).textContent = v; };
+    set('p-pos', S.tail); set('p-off', S.tail & (CAP - 1)); set('p-got', S.seq);
+    ['p-lag', 'p-lost', 'p-lap'].forEach(function (i) { set(i, '–'); });
+    [['f', S.fast], ['s', S.slow]].forEach(function (r) {
+      var c = r[1], lag = S.tail - c.next;
+      set(r[0] + '-pos', c.next); set(r[0] + '-off', c.next & (CAP - 1)); set(r[0] + '-lag', lag);
+      $(r[0] + '-lag').classList.toggle('lagging', lag >= CAP);
+      set(r[0] + '-got', c.got); set(r[0] + '-lost', c.lost); set(r[0] + '-lap', c.lapped);
+    });
+  }
+
+  // ---- controls ----
+  function setPlay(on) {
+    playing = on; last = 0; due = { p: 0, f: 0, s: 0 };
+    document.querySelector('[data-act="play"]').setAttribute('aria-pressed', on);
+    if (on) requestAnimationFrame(tick);
+  }
+  function tick(t) {
+    if (!playing) return;
+    var dt = last ? Math.min(.25, (t - last) / 1000) : 0, changed = false;
+    last = t;
+    [['p', transmit], ['f', function () { if (S.tail > S.fast.next) receive(S.fast); }], ['s', function () { if (S.tail > S.slow.next) receive(S.slow); }]].forEach(function (a) {
+      due[a[0]] += dt * Number($('r-' + a[0]).value);
+      while (due[a[0]] >= 1) { due[a[0]]--; a[1](); changed = true; }
+    });
+    if (changed) draw();
+    requestAnimationFrame(tick);
+  }
+  var ACT = {
+    play: function () { setPlay(!playing); },
+    reset: function () { setPlay(false); reset(); },
+    tx: transmit,
+    fast: function () { receive(S.fast); },
+    slow: function () { receive(S.slow); },
+    round: function () { for (var i = 0; i < 4; i++) transmit(); while (S.tail > S.fast.next) receive(S.fast); receive(S.slow); }
+  };
+  document.querySelectorAll('[data-act]').forEach(function (b) {
+    b.addEventListener('click', function () { ACT[b.dataset.act](); draw(); });
+  });
+  function choose(attr, fn) {
+    var all = document.querySelectorAll('[data-' + attr + ']');
+    all.forEach(function (b) {
+      b.addEventListener('click', function () {
+        all.forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+        fn(b.dataset[attr]); draw();
+      });
+    });
+  }
+  choose('size', function (v) { size = v; reset(); });
+  choose('mode', function (v) { mode = v; });
+  ['p', 'f', 's'].forEach(function (k) {
+    $('r-' + k).addEventListener('input', function () { $('o-' + k).textContent = this.value; });
+  });
+  reset(); draw();
+})();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.renderMathInElement) return;
+  renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../../search-highlight.js" defer></script>
+<script src="../../../../lang.js" defer></script>
+</body>
+</html>
