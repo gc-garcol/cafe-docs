@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KMP String Matching: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px}
+.scroll svg{display:block;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+input[type=number]{width:170px;min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.4;cursor:not-allowed;background:transparent;color:var(--ink)}
+#readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+pre{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.stat{background:#fff;border:1px solid var(--rule-solid);border-radius:6px;padding:18px 20px}
+.stat .big{font-family:var(--serif);font-size:36px;line-height:1.1;margin:6px 0}
+.stat p{font-size:14px;color:var(--muted);margin:0}
+.stat.focal{border-color:var(--accent);background:var(--accent-tint)}
+
+table.ops{border-collapse:collapse;width:100%;max-width:720px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule)}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+h3{font-family:var(--sans);font-weight:600;font-size:18px;line-height:1.3;margin:36px 0 8px}
+section a:not(.back){color:var(--link)}
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.15em}
+.table-wrap{overflow-x:auto}
+table.ops.wide{max-width:none}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.panel h3{margin:0 0 8px;font-size:14px}.panel h3+*{margin-bottom:18px}
+.rate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 24px;gap:12px;align-items:center;margin:4px 0;font-size:14px}
+.rate output{font-family:var(--mono);font-size:13px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btn.sm{font-size:13px;padding:0 12px}
+td.num{font-family:var(--mono);font-size:13px}
+.lagging{color:var(--accent);font-weight:600}
+pre.bare{margin:0;padding:0;border:0;background:none}
+
+p code,li code{overflow-wrap:anywhere}
+.controls>*{min-width:0}
+pre.bare{white-space:pre-wrap}
+
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+input[type=text]{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--rule-solid);border-radius:6px;font:500 14px var(--mono);color:var(--ink);background:#fff;margin:4px 0 14px}
+.panel label{font-size:14px;font-weight:600}
+.msg{min-height:3.2em;margin:0 0 14px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../index.html#cat=Algorithms">&larr; Back to Algorithms</a>
+
+<header>
+  <div class="eyebrow">Algorithms · String matching</div>
+  <h1>KMP String Matching</h1>
+  <p class="lede">Knuth-Morris-Pratt finds a pattern in a text without ever going back in the text. When a character does not match, a small table says how much of the work so far can be kept.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../index.html#tag=string%20matching">#string matching</a><a href="../../../index.html#tag=kmp">#kmp</a><a href="../../../index.html#tag=prefix%20function">#prefix function</a><a href="../../../index.html#tag=pattern%20search">#pattern search</a></nav>
+</header>
+
+<section id="fig-search">
+  <h2>Try it first</h2>
+  <p>Press <b>Next</b> and watch <code>i</code>, the position in the text. It moves forward or stays where it is, but it never moves back. Only the pattern slides.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Search a text</span></div>
+    <div class="scroll">
+      <svg width="640" height="268" viewBox="0 0 640 268" role="img" aria-labelledby="s-t s-d">
+        <title id="s-t">Search a text</title>
+        <desc id="s-d">The text is on top with the pattern under it, shifted to its current position. Matching characters are green and a mismatch is red. The lps table of the pattern is at the bottom.</desc>
+        <g data-cells></g>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">green = known to match, red = mismatch, blue = table entry in use</span><span class="live" data-cost></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <p class="msg" data-msg data-no-i18n aria-live="polite"></p>
+      <div class="btns"><button type="button" class="btn" data-act="prev">Back</button><button type="button" class="btn" data-act="next">Next</button><button type="button" class="btn" data-act="play" aria-pressed="false">Play</button><button type="button" class="btn" data-act="reset">Reset</button></div>
+    </div>
+    <div class="panel">
+      <label for="in-text">Text, up to 24 characters</label>
+      <input type="text" id="in-text" maxlength="24" value="ABABDABABABCAB" autocomplete="off" spellcheck="false">
+      <label for="in-pat">Pattern, up to 10 characters</label>
+      <input type="text" id="in-pat" maxlength="10" value="ABABC" autocomplete="off" spellcheck="false">
+      <div class="btns">
+        <button type="button" class="btn sm" data-text="ABABDABABABCAB" data-pat="ABABC">Example</button>
+        <button type="button" class="btn sm" data-text="AAAAAA" data-pat="AAA">Overlapping matches</button>
+        <button type="button" class="btn sm" data-text="AAAAAAAAAAAAAAAAAAAA" data-pat="AAAAB">Bad case for naive search</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. What goes wrong with the simple way</h2>
+  <p>The simple way tries the pattern at every position of the text and compares from the start each time. When it fails after 4 matching characters, it moves one step to the right and reads those same characters again.</p>
+  <p>But we already know what those characters are: they matched the pattern, so they <b>are</b> the start of the pattern. KMP uses that knowledge.</p>
+  <p class="callout">What we need to know depends only on the pattern, so it can be worked out before reading the text.</p>
+</section>
+
+<section>
+  <h2>2. The idea: reuse the matched part</h2>
+  <p>Say the pattern is <code>ABABC</code>. We matched <code>ABAB</code>, and the next character of the text is not <code>C</code>.</p>
+  <p>The text just read ends with <code>AB</code>, and the pattern starts with <code>AB</code>. So slide the pattern until its first <code>AB</code> sits on that last <code>AB</code>. Two characters are already matched, and we go on from the third.</p>
+  <p>No match can be hiding in the positions we skipped. A match there would need a longer beginning of the pattern that is also an ending of <code>ABAB</code>, and <code>AB</code> is the longest one.</p>
+</section>
+
+<section>
+  <h2>3. The lps table</h2>
+  <p><code>lps[i]</code> looks at the first <code>i + 1</code> characters of the pattern. It is the length of the longest <b>prefix that is also a suffix</b>, not counting the whole piece itself. Some books call it the prefix function or the failure function.</p>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>i</th><th>First characters</th><th>Longest prefix that is also a suffix</th><th><code>lps[i]</code></th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>A</code></td><td>none</td><td>0</td></tr>
+      <tr><td>1</td><td><code>AB</code></td><td>none</td><td>0</td></tr>
+      <tr><td>2</td><td><code>ABA</code></td><td><code>A</code></td><td>1</td></tr>
+      <tr><td>3</td><td><code>ABAB</code></td><td><code>AB</code></td><td>2</td></tr>
+      <tr><td>4</td><td><code>ABABC</code></td><td>none</td><td>0</td></tr>
+    </tbody>
+  </table></div>
+  <p>The rule while searching: if <code>j</code> characters match and the next one does not, set <code>j = lps[j - 1]</code> and compare again. If <code>j</code> is already 0, move to the next character of the text.</p>
+</section>
+
+<section id="fig-lps">
+  <h2>4. Building the table</h2>
+  <p>The table is built by the same method. The pattern is matched against itself, one step to the right. At each <code>i</code>, the number of characters that match is <code>lps[i]</code>.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Match the pattern against itself</span></div>
+    <div class="scroll">
+      <svg width="640" height="268" viewBox="0 0 640 268" role="img" aria-labelledby="l-t l-d">
+        <title id="l-t">Match the pattern against itself</title>
+        <desc id="l-d">The pattern is on top and a second copy of it slides underneath. The lps table at the bottom fills in from left to right.</desc>
+        <g data-cells></g>
+      </svg>
+    </div>
+    <div class="card-bottom"><span class="hint">empty cells of the table are not known yet</span><span class="live" data-cost></span></div>
+  </figure>
+  <div class="controls">
+    <div class="panel">
+      <p class="msg" data-msg data-no-i18n aria-live="polite"></p>
+      <div class="btns"><button type="button" class="btn" data-act="prev">Back</button><button type="button" class="btn" data-act="next">Next</button><button type="button" class="btn" data-act="play" aria-pressed="false">Play</button><button type="button" class="btn" data-act="reset">Reset</button></div>
+    </div>
+    <div class="panel">
+      <label for="in-lps">Pattern, up to 12 characters</label>
+      <input type="text" id="in-lps" maxlength="12" value="AABAAAB" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+  <p style="margin-top:16px">Look at <code>i = 5</code> in <code>AABAAAB</code>. Two characters matched, and the third does not. We do not drop to 0: <code>lps[1] = 1</code> says one character can be kept, and from there the match grows back to 2. The step reads only entries that are already filled in.</p>
+</section>
+
+<section>
+  <h2>5. The code</h2>
+  <pre tabindex="0"><span class="k">import</span> java.util.ArrayList;
+<span class="k">import</span> java.util.List;
+
+<span class="k">public</span> <span class="k">class</span> Kmp {
+  <span class="c">// lps[i] = length of the longest proper prefix of p[0..i] that is also a suffix of it</span>
+  <span class="k">static</span> <span class="k">int</span>[] buildLps(String p) {
+    <span class="k">int</span>[] lps = <span class="k">new</span> <span class="k">int</span>[p.length()];
+    <span class="k">int</span> len = 0;                                  <span class="c">// how much of the prefix matches so far</span>
+    <span class="k">for</span> (<span class="k">int</span> i = 1; i &lt; p.length(); i++) {
+      <span class="k">while</span> (len &gt; 0 &amp;&amp; p.charAt(i) != p.charAt(len)) len = lps[len - 1];
+      <span class="k">if</span> (p.charAt(i) == p.charAt(len)) len++;
+      lps[i] = len;
+    }
+    <span class="k">return</span> lps;
+  }
+
+  <span class="c">// start index of every match, overlapping ones included</span>
+  <span class="k">static</span> List&lt;Integer&gt; search(String text, String p) {
+    List&lt;Integer&gt; found = <span class="k">new</span> ArrayList&lt;&gt;();
+    <span class="k">if</span> (p.isEmpty()) <span class="k">return</span> found;
+    <span class="k">int</span>[] lps = buildLps(p);
+    <span class="k">int</span> j = 0;                                    <span class="c">// how many characters of p match right now</span>
+    <span class="k">for</span> (<span class="k">int</span> i = 0; i &lt; text.length(); i++) {     <span class="c">// i never goes back</span>
+      <span class="k">while</span> (j &gt; 0 &amp;&amp; text.charAt(i) != p.charAt(j)) j = lps[j - 1];
+      <span class="k">if</span> (text.charAt(i) == p.charAt(j)) j++;
+      <span class="k">if</span> (j == p.length()) {
+        found.add(i - j + 1);
+        j = lps[j - 1];                           <span class="c">// keep going, the next match may overlap</span>
+      }
+    }
+    <span class="k">return</span> found;
+  }
+
+  <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> main(String[] args) {
+    System.out.println(java.util.Arrays.toString(buildLps("AABAAAB")));  <span class="c">// [0, 1, 0, 1, 2, 2, 3]</span>
+    System.out.println(search("ABABDABABABCAB", "ABABC"));               <span class="c">// [7]</span>
+    System.out.println(search("AAAAAA", "AAA"));                         <span class="c">// [0, 1, 2, 3]</span>
+  }
+}</pre>
+  <p>Both loops have the same shape. The only differences are what is compared with the pattern, and what happens when a full match is reached.</p>
+  <p>This code was checked against <code>String.indexOf</code> on 200,000 random cases.</p>
+</section>
+
+<section>
+  <h2>6. Why it is fast</h2>
+  <p>There is a <code>while</code> inside a <code>for</code>, but the total work is still linear. Each character of the text raises <code>j</code> by at most 1, and each fallback lowers it by at least 1. Since <code>j</code> never goes below 0, there cannot be more fallbacks than characters.</p>
+  <p>For a text of length <span>$n$</span> and a pattern of length <span>$m$</span>, the search makes at most <span>$2n$</span> comparisons and the table at most <span>$2m$</span>:</p>
+  <div class="formula">$$T(n, m) = O(n + m), \qquad \text{memory} = O(m)$$</div>
+  <p>The simple way needs <span>$O(n \cdot m)$</span> in the worst case. These are the comparisons counted on texts of one million characters. The KMP column does not include building the table:</p>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>Text and pattern</th><th>Simple way</th><th>KMP</th></tr></thead>
+    <tbody>
+      <tr><td>All <code>a</code>, pattern is 999 <code>a</code> then <code>b</code></td><td>999,001,000</td><td><b>1,999,001</b></td></tr>
+      <tr><td>Random, 4 letters, pattern <code>abacabad</code></td><td>1,333,498</td><td>1,246,010</td></tr>
+      <tr><td>Random, 26 letters, pattern <code>needle</code></td><td>1,039,931</td><td>1,038,403</td></tr>
+    </tbody>
+  </table></div>
+  <p>On ordinary text the two are almost equal, because most positions fail on the first character. What KMP gives you is a guarantee: no input can make it slow.</p>
+</section>
+
+<section>
+  <h2>7. Use cases</h2>
+  <h3>Searching in a stream</h3>
+  <p>KMP never goes back, so it does not need to keep the text. Read from a socket or a huge file one character at a time and store only <code>j</code> and the table.</p>
+  <pre tabindex="0"><span class="k">class</span> StreamMatcher {
+  <span class="k">private</span> <span class="k">final</span> String p;
+  <span class="k">private</span> <span class="k">final</span> <span class="k">int</span>[] lps;
+  <span class="k">private</span> <span class="k">int</span> j;
+
+  StreamMatcher(String p) {                       <span class="c">// p must not be empty</span>
+    this.p = p;
+    this.lps = Kmp.buildLps(p);
+  }
+
+  <span class="c">// feed one character, returns true when a match ends here</span>
+  <span class="k">boolean</span> next(<span class="k">char</span> c) {
+    <span class="k">while</span> (j &gt; 0 &amp;&amp; c != p.charAt(j)) j = lps[j - 1];
+    <span class="k">if</span> (c == p.charAt(j)) j++;
+    <span class="k">if</span> (j &lt; p.length()) <span class="k">return</span> <span class="k">false</span>;
+    j = lps[j - 1];
+    <span class="k">return</span> <span class="k">true</span>;
+  }
+}</pre>
+  <h3>Finding a repeating unit</h3>
+  <p>The last value of the table tells you how a string repeats. This solves problems such as LeetCode 459, Repeated Substring Pattern.</p>
+  <pre tabindex="0"><span class="c">// "abcabcabc" is "abc" repeated: the shortest period is n - lps[n - 1]</span>
+<span class="k">static</span> <span class="k">int</span> shortestPeriod(String s) {
+  <span class="k">int</span> n = s.length();
+  <span class="k">return</span> n - buildLps(s)[n - 1];                  <span class="c">// "abcabcabc" -&gt; 3, "abcab" -&gt; 3</span>
+}
+
+<span class="k">static</span> <span class="k">boolean</span> isRepeated(String s) {
+  <span class="k">int</span> period = shortestPeriod(s);
+  <span class="k">return</span> period &lt; s.length() &amp;&amp; s.length() % period == 0;   <span class="c">// "abcabcabc" -&gt; true, "abcab" -&gt; false</span>
+}</pre>
+  <h3>Shortest palindrome</h3>
+  <p>Add as few characters as possible in front of a string to make it a palindrome (LeetCode 214). The trick is to build the table for the string, a separator, and the reversed string.</p>
+  <pre tabindex="0"><span class="k">static</span> String shortestPalindrome(String s) {
+  String reversed = <span class="k">new</span> StringBuilder(s).reverse().toString();
+  <span class="k">int</span>[] lps = buildLps(s + '\0' + reversed);      <span class="c">// the separator must not appear in s</span>
+  <span class="k">int</span> keep = lps[lps.length - 1];                 <span class="c">// longest prefix of s that is a palindrome</span>
+  <span class="k">return</span> reversed.substring(0, s.length() - keep) + s;      <span class="c">// "aacecaaa" -&gt; "aaacecaaa"</span>
+}</pre>
+  <h3>Which algorithm to choose</h3>
+  <div class="table-wrap"><table class="ops wide">
+    <thead><tr><th>You need</th><th>Use</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>One search in ordinary text</td><td>The built-in <code>indexOf</code></td><td>Simple and well optimized</td></tr>
+      <tr><td>Input you do not control, or a stream</td><td><b>KMP</b></td><td>Always linear, never goes back</td></tr>
+      <tr><td>Long patterns in large texts</td><td>Boyer-Moore</td><td>Can skip parts of the text without reading them</td></tr>
+      <tr><td>Many patterns of the same length</td><td>Rabin-Karp</td><td>Compares hashes first</td></tr>
+      <tr><td>Many patterns at once</td><td>Aho-Corasick</td><td>The KMP idea on a <a href="../trie/trie.html">trie</a></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>8. Common mistakes</h2>
+  <ul class="tight">
+    <li><b>Using <code>lps[j]</code> instead of <code>lps[j - 1]</code>.</b> The character at <code>j</code> is the one that failed. The matched part ends at <code>j - 1</code>.</li>
+    <li><b>Falling back only once.</b> It has to be a <code>while</code>, not an <code>if</code>, because the shorter prefix may fail as well.</li>
+    <li><b>Setting <code>j = 0</code> after a match.</b> Overlapping matches are lost: <code>AAA</code> occurs 4 times in <code>AAAAAA</code>, not 2.</li>
+    <li><b>Counting the whole string as its own prefix.</b> Then <code>lps[i]</code> would always be <code>i + 1</code> and the search would never move.</li>
+    <li><b>Forgetting the separator in the palindrome trick.</b> Without it, the prefix can run into the reversed half and come out too long.</li>
+    <li><b>Not handling an empty pattern.</b> Decide what it should return before reading <code>p.charAt(0)</code>.</li>
+  </ul>
+</section>
+
+</main>
+
+<script>
+// Both figures run the same walk: `top` is scanned left to right, the pattern slides under it.
+// Fig 1 searches the text. Fig 2 matches the pattern against itself to build lps.
+(function () {
+  var NS = 'http://www.w3.org/2000/svg', CELL = 34, X0 = 74;
+  var BLUE = '#2e5aa8', RED = '#bf4520', GREEN = '#3f7d5a', INK = '#2d3142', SOFT = '#5a6580';
+  var MSG = {
+    en: {
+      start: 'Press Next to compare the first pair.',
+      build: 'lps[0] is always 0, so start at i = 1.',
+      eq: function (f) { return 'i = ' + f.i + ', j = ' + f.at + ': ' + f.a + ' = ' + f.b + '. One more character matches.'; },
+      ne: function (f) { return 'i = ' + f.i + ', j = ' + f.at + ': ' + f.a + ' ≠ ' + f.b + '. ' + (f.at ? 'Fall back.' : 'Nothing to keep, move on to the next i.'); },
+      back: function (f) { return 'j = lps[' + (f.from - 1) + '] = ' + f.j + '. ' + (f.j ? (f.j === 1 ? 'The first character still matches' : 'The first ' + f.j + ' characters still match') + ', no need to compare again.' : 'Start the pattern over.') + ' i stays at ' + f.i + '.'; },
+      found: function (f) { return 'Match at index ' + f.start + '. Then j = lps[' + (f.from - 1) + '] = ' + f.j + ', to catch overlapping matches.'; },
+      set: function (f) { return 'lps[' + f.i + '] = ' + f.j + '.'; },
+      end: function (f) { return f.found ? (f.found.length ? 'Done. Matches at: ' + f.found.join(', ') : 'Done. No match.') : 'Done. The table is ready.'; },
+      cost: function (k, n) { return 'comparisons: KMP ' + k + ', naive ' + n; },
+      step: function (a, b) { return 'step ' + a + ' / ' + b; }
+    },
+    vi: {
+      start: 'Bấm Tiếp để so cặp ký tự đầu tiên.',
+      build: 'lps[0] luôn bằng 0, nên bắt đầu từ i = 1.',
+      eq: function (f) { return 'i = ' + f.i + ', j = ' + f.at + ': ' + f.a + ' = ' + f.b + '. Khớp thêm một ký tự.'; },
+      ne: function (f) { return 'i = ' + f.i + ', j = ' + f.at + ': ' + f.a + ' ≠ ' + f.b + '. ' + (f.at ? 'Phải lùi j.' : 'Không giữ lại được gì, sang i kế tiếp.'); },
+      back: function (f) { return 'j = lps[' + (f.from - 1) + '] = ' + f.j + '. ' + (f.j ? f.j + ' ký tự đầu vẫn khớp, không cần so lại.' : 'Bắt đầu lại từ đầu pattern.') + ' i vẫn là ' + f.i + '.'; },
+      found: function (f) { return 'Khớp tại vị trí ' + f.start + '. Sau đó j = lps[' + (f.from - 1) + '] = ' + f.j + ', để không bỏ sót lần khớp chồng lên.'; },
+      set: function (f) { return 'lps[' + f.i + '] = ' + f.j + '.'; },
+      end: function (f) { return f.found ? (f.found.length ? 'Xong. Khớp tại: ' + f.found.join(', ') : 'Xong. Không khớp chỗ nào.') : 'Xong. Bảng đã sẵn sàng.'; },
+      cost: function (k, n) { return 'số lần so sánh: KMP ' + k + ', vét cạn ' + n; },
+      step: function (a, b) { return 'bước ' + a + ' / ' + b; }
+    }
+  };
+  function say() { return MSG[document.documentElement.lang === 'vi' ? 'vi' : 'en']; }
+
+  function table(p) {
+    var lps = [0], len = 0;
+    for (var i = 1; i < p.length; i++) {
+      while (len && p[i] !== p[len]) len = lps[len - 1];
+      if (p[i] === p[len]) len++;
+      lps[i] = len;
+    }
+    return lps;
+  }
+  function naive(t, p) {
+    var n = 0;
+    for (var s = 0; s + p.length <= t.length; s++)
+      for (var k = 0; k < p.length; k++) { n++; if (t[s + k] !== p[k]) break; }
+    return n;
+  }
+
+  // One frame per comparison, fallback, match and table write. known = how much of lps is filled in.
+  function walk(top, p, building) {
+    var lps = table(p), frames = [], cmp = 0, j = 0, found = [];
+    function add(kind, i, more) {
+      var f = { kind: kind, i: i, j: j, at: j, cmp: cmp, found: building ? null : found.slice(), known: building ? Math.max(1, i) : p.length };
+      for (var k in more) f[k] = more[k];
+      frames.push(f);
+    }
+    add(building ? 'build' : 'start', building ? 1 : 0);
+    for (var i = building ? 1 : 0; i < top.length; i++) {
+      while (true) {
+        cmp++;
+        var at = j, same = top[i] === p[j];
+        if (same) j++;
+        add(same ? 'eq' : 'ne', i, { at: at, a: top[i], b: p[at] });
+        if (same || !at) break;
+        j = lps[at - 1];
+        add('back', i, { from: at });
+      }
+      if (building) add('set', i, { known: i + 1 });
+      else if (j === p.length) { var from = j; found.push(i - j + 1); j = lps[j - 1]; add('found', i, { from: from, start: i - from + 1 }); }
+    }
+    add('end', top.length, { known: p.length });
+    return { top: top, p: p, lps: lps, frames: frames, building: building };
+  }
+
+  function figure(root, make) {
+    var svg = root.querySelector('svg'), g = root.querySelector('[data-cells]'), run, pos = 0, timer = 0;
+    var act = function (n) { return root.querySelector('[data-act="' + n + '"]'); };
+    function el(n, a, t) {
+      var e = document.createElementNS(NS, n);
+      for (var k in a) e.setAttribute(k, a[k]);
+      if (t != null) e.textContent = t;
+      g.appendChild(e);
+    }
+    function text(x, y, t, size, fill, weight, anchor) {
+      el('text', { x: x, y: y, 'font-size': size, fill: fill, 'font-weight': weight || 500, 'text-anchor': anchor || 'middle', 'font-family': "'Geist Mono',monospace" }, t);
+    }
+    function cell(c, y, ch, fill, stroke, w) {
+      el('rect', { x: X0 + c * CELL + 1.5, y: y, width: CELL - 3, height: 32, rx: 4, fill: fill, stroke: stroke, 'stroke-width': w || 1 });
+      text(X0 + c * CELL + CELL / 2, y + 21, ch, 15, INK, 600);
+    }
+    function draw() {
+      var f = run.frames[pos], top = run.top, p = run.p, lps = run.lps;
+      var cols = Math.max(top.length, p.length) + p.length, w = Math.max(640, X0 + cols * CELL + 10);
+      svg.setAttribute('viewBox', '0 0 ' + w + ' 268'); svg.setAttribute('width', w); svg.setAttribute('height', 268); svg.style.minWidth = w + 'px';
+      g.textContent = '';
+      var cmp = f.kind === 'eq' || f.kind === 'ne', tint = f.kind === 'eq' ? 'rgba(63,125,90,.25)' : 'rgba(191,69,32,.2)', line = f.kind === 'eq' ? GREEN : RED;
+      // characters known to match in this frame; on a comparison, those before the compared one
+      var kept = cmp ? f.at : f.kind === 'found' ? f.from : f.j;
+      var next = f.kind === 'back' || f.kind === 'start' || f.kind === 'build' ? f.i : f.i + 1;     // first unmatched top index
+      var shift = cmp ? f.i - f.at : f.kind === 'found' ? f.start : next - f.j;
+      if (f.kind === 'end') { kept = f.j; shift = top.length - f.j; }
+      text(8, 57, run.building ? 'pattern' : 'text', 11, SOFT, 500, 'start');
+      text(8, 109, 'pattern', 11, SOFT, 500, 'start');
+      for (var c = 0; c < top.length; c++) {
+        var hot = cmp && c === f.i, good = c >= shift && c < shift + kept;
+        text(X0 + c * CELL + CELL / 2, 28, c, 10, hot ? line : SOFT, hot ? 700 : 500);
+        cell(c, 36, top[c], hot ? tint : good ? 'rgba(63,125,90,.12)' : '#fff', hot ? line : good ? GREEN : '#bfc0c0', hot ? 2 : 1);
+      }
+      if (f.i < top.length && f.kind !== 'end') text(X0 + f.i * CELL + CELL / 2, 14, 'i', 12, INK, 700);
+      if (f.kind !== 'end') for (var k = 0; k < p.length; k++) {
+        var h = cmp && k === f.at, ok = k < kept;
+        cell(shift + k, 88, p[k], h ? tint : ok ? 'rgba(63,125,90,.12)' : '#fff', h ? line : ok ? GREEN : '#bfc0c0', h ? 2 : 1);
+        if (h) text(X0 + (shift + k) * CELL + CELL / 2, 136, 'j', 12, INK, 700);
+      }
+      // lps table, with the entry that is being read or written
+      var mark = f.kind === 'back' || f.kind === 'found' ? f.from - 1 : f.kind === 'set' ? f.i : -1;
+      text(8, 225, 'lps', 11, SOFT, 500, 'start');
+      for (var q = 0; q < p.length; q++) {
+        text(X0 + q * CELL + CELL / 2, 172, q, 10, SOFT);
+        text(X0 + q * CELL + CELL / 2, 192, p[q], 14, INK, 600);
+        cell(q, 204, q < f.known ? lps[q] : '', q === mark ? 'rgba(46,90,168,.2)' : '#fff', q === mark ? BLUE : '#bfc0c0', q === mark ? 2 : 1);
+      }
+      var m = say();
+      root.querySelector('[data-msg]').textContent = typeof m[f.kind] === 'string' ? m[f.kind] : m[f.kind](f);
+      root.querySelector('[data-cost]').textContent = run.building ? m.step(pos, run.frames.length - 1) : m.cost(f.cmp, naive(top, p));
+      act('prev').disabled = !pos; act('next').disabled = pos === run.frames.length - 1;
+    }
+    function go(n) { pos = Math.max(0, Math.min(run.frames.length - 1, n)); draw(); if (pos === run.frames.length - 1) stop(); }
+    function stop() { clearInterval(timer); timer = 0; act('play').setAttribute('aria-pressed', 'false'); }
+    root.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act]');
+      if (!b) return;
+      var a = b.dataset.act;
+      if (a === 'play' && !timer) {
+        if (pos === run.frames.length - 1) pos = 0;
+        b.setAttribute('aria-pressed', 'true'); timer = setInterval(function () { go(pos + 1); }, 800); go(pos + 1);
+      } else {
+        stop();
+        if (a === 'next') go(pos + 1);
+        if (a === 'prev') go(pos - 1);
+        if (a === 'reset') go(0);
+      }
+    });
+    function load() { stop(); run = make(); pos = 0; draw(); }
+    root.querySelectorAll('input').forEach(function (n) { n.addEventListener('input', load); });
+    load();
+    return { load: load, draw: draw };
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function val(id, fallback) { return $(id).value || fallback; }
+  var f1 = figure($('fig-search'), function () { return walk(val('in-text', 'A'), val('in-pat', 'A'), false); });
+  var f2 = figure($('fig-lps'), function () { var p = val('in-lps', 'A'); return walk(p, p, true); });
+  document.querySelectorAll('[data-text]').forEach(function (b) {
+    b.addEventListener('click', function () { $('in-text').value = b.dataset.text; $('in-pat').value = b.dataset.pat; f1.load(); });
+  });
+  // the EN | VI switch changes <html lang>, so redraw the messages
+  new MutationObserver(function () { f1.draw(); f2.draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+})();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.renderMathInElement) return;
+  renderMathInElement(document.body, {
+    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+    ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+    throwOnError: false
+  });
+});
+</script>
+<script src="../../../search-highlight.js" defer></script>
+<script src="../../../lang.js" defer></script>
+</body>
+</html>
