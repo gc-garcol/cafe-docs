@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayesian Statistics: a visual guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+:root{
+  --paper:#f5f5f5; --paper-2:#ececec; --ink:#2d3142; --muted:#4f5d75; --soft:#5a6580;
+  --rule:rgba(45,49,66,.12); --rule-solid:#bfc0c0;
+  --accent:#bf4520; --accent-tint:rgba(191,69,32,.08); --link:#2e5aa8;
+  --serif:'Instrument Serif','Noto Serif',serif;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.page{max-width:1040px;margin:0 auto;padding:48px 24px 96px}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin-bottom:24px;border:1px solid var(--ink);border-radius:6px;color:var(--ink);font:500 14px var(--sans);text-decoration:none}
+.back:hover{background:var(--ink);color:var(--paper)}
+.back:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,7vw,64px);line-height:1.02;margin:12px 0 16px;letter-spacing:-.01em}
+h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.15;margin:0 0 12px}
+.lede{font-size:18px;color:var(--muted);max-width:64ch;margin:0}
+section{margin-top:64px}
+section p{max-width:68ch;margin:0 0 14px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+p code,li code,td code{background:var(--paper-2);padding:1px 5px;border-radius:4px}
+a{color:var(--link)}
+.callout{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--ink);border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:20px 0;max-width:60ch}
+
+.card{margin:24px 0 0;background:#fff;border:1px solid var(--rule-solid);border-radius:8px;overflow:hidden}
+.card-top,.card-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;align-items:baseline;flex-wrap:wrap}
+.card-title{font-family:var(--serif);font-size:20px}
+.hint{font-family:var(--mono);font-size:11px;color:var(--soft)}
+.live{font-family:var(--mono);font-size:12px;font-weight:600}
+.scroll{overflow-x:auto;padding:0 8px;text-align:center}
+.scroll svg{display:inline-block;width:100%;max-width:720px;height:auto}
+
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
+.panel{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:20px}
+.row{display:grid;grid-template-columns:56px 1fr 52px;gap:12px;align-items:center;margin:0 0 10px}
+.row label{font-family:var(--mono);font-size:13px;font-weight:600}
+.row output{font-family:var(--mono);font-size:12px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:28px}
+.group-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:16px 0 6px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule-solid);border-radius:6px;overflow:hidden}
+.seg button{flex:1;min-height:40px;border:0;background:transparent;font:500 13px var(--sans);color:var(--muted);cursor:pointer;padding:0 10px}
+.seg button+button{border-left:1px solid var(--rule-solid)}
+.seg button:hover{background:var(--paper-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:40px;padding:0 16px;border:1px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.readout{margin:0;padding:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);border:0;background:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--ink);display:inline-block}
+
+
+pre.code{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.65;margin:16px 0}
+.k{color:var(--accent)} .t{color:var(--link)} .c{color:var(--soft);font-style:italic}
+
+.formula{background:#fff;border:1px solid var(--rule-solid);border-radius:8px;padding:16px 20px;margin:16px 0;text-align:center;overflow-x:auto}
+.formula .katex{font-size:1.25em}
+.katex{color:var(--ink)}
+p .katex,td .katex,li .katex{font-size:1.05em}
+
+table.ops{border-collapse:collapse;width:100%;max-width:760px;margin:16px 0;background:#fff;border:1px solid var(--rule-solid);font-size:14px}
+table.ops th,table.ops td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--rule);vertical-align:top}
+table.ops th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:500}
+table.ops tr:last-child td{border-bottom:0}
+ul.tight{padding-left:20px;max-width:68ch}ul.tight li{margin:6px 0}
+
+details.panel{padding:14px 20px;max-width:760px}
+details.panel summary{cursor:pointer;font-weight:500;min-height:28px}
+details.panel summary:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details.panel p{margin:10px 0 0}
+.plotbox{padding:8px 12px 0;overflow-x:auto}.plotbox svg{display:block;width:100%;height:auto}
+.ax{font:12px var(--mono);fill:#5a6580}.mk{font:600 13px var(--mono)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 20px;list-style:none;margin:0;padding:8px 16px 4px;font-size:13px;color:var(--muted)}
+.leg li{display:inline-flex;align-items:center;gap:8px}.leg li::before{content:'';width:24px;height:0;border-top:3px solid #bf4520}.leg .lp::before{border-top:3px dashed #5a6580}.leg .ll::before{border-top:3px dashed #2e5aa8}.leg .lc::before{border-top:12px solid rgba(191,69,32,.18)}
+table.read{width:100%;border-collapse:collapse;font-size:14px}
+table.read th{font-weight:400;text-align:left;padding:9px 12px 9px 0;color:var(--muted)}table.read td{font:600 14px var(--mono);text-align:right;white-space:nowrap}
+table.read tr+tr>*{border-top:1px solid var(--rule)}
+.wide{overflow-x:auto}.wide .katex{white-space:nowrap}
+.panel .group-label{text-transform:none;letter-spacing:.04em;font-size:12px}.panel .group-label:first-child{margin-top:0}
+.marks{font-family:var(--mono);font-size:14px;line-height:1.5;color:var(--accent);padding:8px 16px 0;min-height:30px}
+@media (max-width:860px){.controls{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.page{padding:32px 16px 72px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important;animation:none!important}}
+
+
+
+.doc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}.doc-tags a{font:500 12px "Geist Mono",ui-monospace,monospace;padding:4px 10px;border:1px solid var(--rule-solid,#bfc0c0);border-radius:4px;background:#fff;color:var(--muted,#4f5d75);text-decoration:none}.doc-tags a:hover{border-color:var(--ink,#2d3142);color:var(--ink,#2d3142)}.doc-tags a:focus-visible{outline:2px solid var(--accent,#bf4520);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="page">
+
+<a class="back" style="margin-right:8px" href="../../../index.html">&larr; Back to home</a>
+<a class="back back-cat" href="../../../index.html#cat=Mathematics">&larr; Back to Mathematics</a>
+
+<header>
+  <div class="eyebrow">Mathematics · Probability</div>
+  <h1>Bayesian Statistics</h1>
+  <p class="lede">You see 6 hits in 8 throws. How good is the player? Bayesian statistics answers with a whole curve instead of one number. One small example carries nine ideas: Bayes' theorem, prior, likelihood, posterior, MAP, MLE, updating, conjugate priors and credible intervals.</p>
+  <nav class="doc-tags" aria-label="Main tags"><a href="../../../index.html#tag=bayesian%20statistics">#bayesian statistics</a><a href="../../../index.html#tag=posterior">#posterior</a><a href="../../../index.html#tag=credible%20interval">#credible interval</a><a href="../../../index.html#tag=conjugate%20prior">#conjugate prior</a></nav>
+</header>
+
+<section>
+  <h2>Try it first</h2>
+  <p>Let $\theta$ be the chance that the player hits a throw. The grey curve is what we believe before any throw, the blue curve is what the throws say, and the orange curve is the two combined. Move the sliders and watch which one the orange curve follows.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 1</span><span class="card-title">Prior times likelihood</span></div>
+    <div class="plotbox">
+      <svg id="main" viewBox="0 0 720 340" role="img" aria-labelledby="main-title main-desc">
+        <title id="main-title">Prior, likelihood and posterior for the hit rate</title>
+        <desc id="main-desc">Three curves over theta from 0 to 1. The grey dashed curve is the prior, the blue dashed curve is the likelihood scaled to area 1, and the solid orange curve is the posterior. The orange area marks the credible interval. Vertical lines mark the MLE and the MAP.</desc>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li class="lp">Prior</li>
+      <li class="ll">Likelihood, scaled</li>
+      <li class="lo">Posterior</li>
+      <li class="lc">Credible interval</li>
+    </ul>
+    <div class="card-bottom"><span class="hint">more throws make the prior matter less</span><span class="live" id="live" aria-live="polite"></span></div>
+  </figure>
+
+  <div class="controls">
+    <div class="panel">
+      <p class="group-label">Prior: Beta(α, β)</p>
+      <div class="row"><label for="a">$\alpha$</label><input type="range" id="a" min="1" max="30" step="1" value="2"><output id="o-a" for="a"></output></div>
+      <div class="row"><label for="b">$\beta$</label><input type="range" id="b" min="1" max="30" step="1" value="2"><output id="o-b" for="b"></output></div>
+      <p class="group-label">Data: k hits in n throws</p>
+      <div class="row"><label for="n">$n$</label><input type="range" id="n" min="0" max="100" step="1" value="8"><output id="o-n" for="n"></output></div>
+      <div class="row"><label for="k">$k$</label><input type="range" id="k" min="0" max="8" step="1" value="6"><output id="o-k" for="k"></output></div>
+      <p class="group-label">Credible level</p>
+      <div class="seg" role="group" aria-label="Credible level">
+        <button type="button" data-l="0.8" aria-pressed="false">80%</button><button type="button" data-l="0.95" aria-pressed="true">95%</button><button type="button" data-l="0.99" aria-pressed="false">99%</button>
+      </div>
+      <div class="btns">
+        <button type="button" class="btn" data-set="2,2,8,6">The example</button>
+        <button type="button" class="btn" data-set="1,1,8,6">Flat prior</button>
+        <button type="button" class="btn" data-set="20,20,8,6">Stubborn prior</button>
+        <button type="button" class="btn" data-set="2,2,100,75">100 throws</button>
+      </div>
+    </div>
+    <div class="panel">
+      <table class="read">
+        <tbody>
+          <tr><th scope="row">Prior</th><td><span id="r-prior"></span></td></tr>
+          <tr><th scope="row">Posterior</th><td><span id="r-post"></span></td></tr>
+          <tr><th scope="row">MLE, peak of the likelihood</th><td><span id="r-mle"></span></td></tr>
+          <tr><th scope="row">MAP, peak of the posterior</th><td><span id="r-map"></span></td></tr>
+          <tr><th scope="row">Posterior mean</th><td><span id="r-mean"></span></td></tr>
+          <tr><th scope="row">Credible interval</th><td><span id="r-ci"></span></td></tr>
+          <tr><th scope="row">Chance that θ is above 0.5</th><td><span id="r-half"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>The nine ideas at a glance</h2>
+  <p>The prior here is $\text{Beta}(2, 2)$ and the data $D$ is 6 hits in 8 throws. Each idea has one number or one curve in this example.</p>
+  <div class="wide"><table class="ops">
+    <thead><tr><th>Idea</th><th>The question it answers</th><th>In the example</th></tr></thead>
+    <tbody>
+      <tr><td>1. Bayes' theorem</td><td>How do belief and data combine?</td><td>Grey × blue, then rescale</td></tr>
+      <tr><td>2. Prior</td><td>What did I believe before?</td><td>$\text{Beta}(2, 2)$</td></tr>
+      <tr><td>3. Likelihood</td><td>How well does each $\theta$ explain the data?</td><td>$28\,\theta^6(1-\theta)^2$</td></tr>
+      <tr><td>4. Posterior</td><td>What do I believe now?</td><td>$\text{Beta}(8, 4)$</td></tr>
+      <tr><td>5. MAP</td><td>Which $\theta$ is the most plausible now?</td><td>$0.70$</td></tr>
+      <tr><td>6. MLE</td><td>Which $\theta$ fits the data best, with no prior?</td><td>$0.75$</td></tr>
+      <tr><td>7. Updating</td><td>What if more data comes later?</td><td>Today's posterior is tomorrow's prior</td></tr>
+      <tr><td>8. Conjugate prior</td><td>Can I skip the integral?</td><td>Yes: add the counts</td></tr>
+      <tr><td>9. Credible interval</td><td>How sure am I?</td><td>95%: from $0.39$ to $0.89$</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>1. Bayes' theorem for an unknown number</h2>
+  <p>The doc on <a href="../bayes-theorem/bayes-theorem.html">Bayes' Theorem</a> works with yes-or-no questions, such as "is this patient sick?". Here the unknown is a number $\theta$, so each term becomes a function of $\theta$:</p>
+  <div class="formula">$$\underbrace{p(\theta \mid D)}_{\text{posterior}} = \frac{\overbrace{p(D \mid \theta)}^{\text{likelihood}}\;\overbrace{p(\theta)}^{\text{prior}}}{\underbrace{p(D)}_{\text{evidence}}}, \qquad p(D) = \int_0^1 p(D \mid \theta)\,p(\theta)\,d\theta$$</div>
+  <p>The bottom term $p(D)$ is the <b>evidence</b>, also called the marginal likelihood. It is the chance of seeing this data, averaged over everything the prior allows. It does not depend on $\theta$, so its only job here is to make the area under the posterior equal to 1. In the example:</p>
+  <div class="formula">$$p(D) = \int_0^1 28\,\theta^6 (1-\theta)^2 \cdot 6\,\theta(1-\theta)\,d\theta = \frac{7}{55} \approx 0.127$$</div>
+  <p>The limits are 0 and 1 because $\theta$ is a probability. For another parameter, integrate over all the values it can take.</p>
+</section>
+
+<section>
+  <h2>2. The prior: what you believe first</h2>
+  <p>The prior $p(\theta)$ spreads your belief over all possible values before the data arrives. For a probability, the usual choice is the <b>Beta distribution</b>:</p>
+  <div class="formula">$$p(\theta) = \frac{\theta^{\alpha-1}(1-\theta)^{\beta-1}}{B(\alpha, \beta)}, \qquad \text{mean} = \frac{\alpha}{\alpha+\beta}, \qquad \text{peak} = \frac{\alpha-1}{\alpha+\beta-2}$$</div>
+  <p>$B(\alpha, \beta)$ is only the number that makes the area 1. The peak formula needs $\alpha$ and $\beta$ above 1. An easy way to read the two parameters: $\text{Beta}(\alpha, \beta)$ is the belief of someone who started flat and then saw $\alpha - 1$ hits and $\beta - 1$ misses.</p>
+  <div class="wide"><table class="ops">
+    <thead><tr><th>Prior</th><th>Meaning</th><th>MAP after 6 of 8</th></tr></thead>
+    <tbody>
+      <tr><td>$\text{Beta}(1, 1)$</td><td>Flat: every value is equally likely</td><td>$0.750$</td></tr>
+      <tr><td>$\text{Beta}(2, 2)$</td><td>Probably near the middle, but not sure</td><td>$0.700$</td></tr>
+      <tr><td>$\text{Beta}(20, 20)$</td><td>Quite sure it is close to 0.5</td><td>$0.543$</td></tr>
+      <tr><td>$\text{Beta}(5, 15)$</td><td>Most players I know hit about one in four</td><td>$0.385$</td></tr>
+    </tbody>
+  </table></div>
+  <p>The prior is an assumption, so say it out loud and try more than one. If sensible priors lead to different decisions, you need more data.</p>
+</section>
+
+<section>
+  <h2>3. The likelihood: what the data says</h2>
+  <p>Fix the data and ask how probable it would be for each $\theta$. For $k$ hits in $n$ independent throws:</p>
+  <div class="formula">$$L(\theta; D) = p(D \mid \theta) = \binom{n}{k}\,\theta^k (1-\theta)^{n-k}$$</div>
+  <p>A player with $\theta = 0.75$ gives 6 of 8 with probability $0.311$. One with $\theta = 0.5$ does it with probability $0.109$. So the data speaks about 2.8 times louder for the first.</p>
+  <p class="callout">The likelihood is not a probability distribution over θ.</p>
+  <p>Its area does not have to be 1. Here it is $\int_0^1 L\,d\theta = \frac{1}{9}$. Fig 1 rescales the blue curve to area 1 so that you can compare the shapes. Without that it would lie almost flat on the axis.</p>
+</section>
+
+<section>
+  <h2>4. The posterior: what you believe now</h2>
+  <p>Since $p(D)$ is only a constant, most work is done with a shorter form. The sign $\propto$ means "equal up to a constant factor":</p>
+  <div class="formula">$$p(\theta \mid D) \propto p(D \mid \theta)\,p(\theta) \;\propto\; \theta^6(1-\theta)^2 \cdot \theta(1-\theta) = \theta^7 (1-\theta)^3$$</div>
+  <p>That is the shape of $\text{Beta}(8, 4)$. The posterior always sits between the prior and the data. Its mean shows the exact mix:</p>
+  <div class="formula">$$\underbrace{\frac{8}{12}}_{\text{posterior mean}} = \underbrace{\frac{4}{12}}_{\text{weight}} \cdot \underbrace{\frac{1}{2}}_{\text{prior mean}} + \underbrace{\frac{8}{12}}_{\text{weight}} \cdot \underbrace{\frac{6}{8}}_{\text{data}}$$</div>
+  <p>The prior weighs $\alpha + \beta = 4$ and the data weighs $n = 8$. With 100 throws the prior still weighs 4, so it hardly matters.</p>
+</section>
+
+<section>
+  <h2>5. MAP: the peak of the posterior</h2>
+  <p>Sometimes you must report one number. <b>Maximum a posteriori</b> (MAP) takes the highest point of the posterior:</p>
+  <div class="formula">$$\hat\theta_{\text{MAP}} = \arg\max_\theta\; p(D \mid \theta)\,p(\theta) = \frac{\alpha + k - 1}{\alpha + \beta + n - 2} = \frac{7}{10} = 0.70$$</div>
+  <p>You never need $p(D)$, because a constant does not move the peak. That is what makes MAP cheap.</p>
+  <p>Take logarithms and MAP becomes "fit the data, plus a penalty". In <a href="../../AI/machine-learning/ridge-lasso-regression/ridge-lasso-regression.html">regression</a>, a normal prior on the weights gives the ridge penalty and a Laplace prior gives the lasso penalty.</p>
+  <div class="formula">$$\hat\theta_{\text{MAP}} = \arg\max_\theta \big[\, \log p(D \mid \theta) + \log p(\theta) \,\big]$$</div>
+</section>
+
+<section>
+  <h2>6. MLE: the peak of the likelihood</h2>
+  <p><a href="../../quant/maximum-likelihood/maximum-likelihood.html">Maximum likelihood estimation</a> leaves the prior out and takes the $\theta$ that makes the data most probable:</p>
+  <div class="formula">$$\hat\theta_{\text{MLE}} = \arg\max_\theta\; L(\theta; D) = \frac{k}{n} = \frac{6}{8} = 0.75$$</div>
+  <p>With a flat prior, MAP and MLE are the same number. With lots of data they almost agree: 75 hits in 100 throws give MLE $0.750$ and MAP $0.745$. They differ most when data is scarce. A player who misses the first 3 throws has an MLE of exactly 0, which says that they will never hit. With the $\text{Beta}(2, 2)$ prior, MAP says $0.20$.</p>
+</section>
+
+<section>
+  <h2>7. Updating: one throw at a time</h2>
+  <p>Data rarely comes all at once. After each new piece, the old posterior becomes the new prior:</p>
+  <div class="formula">$$p(\theta \mid D_{1:n}) \;\propto\; p(D_n \mid \theta)\; p(\theta \mid D_{1:n-1})$$</div>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 2</span><span class="card-title">Two training days</span></div>
+    <div class="scroll" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens">
+<svg viewBox="0 0 720 130" style="min-width:640px" role="img" aria-labelledby="flow-title flow-desc"><title id="flow-title">Updating over two training days</title><desc id="flow-desc">The prior Beta(2, 2) and 3 hits in 4 throws give Beta(5, 3). Beta(5, 3) and another 3 hits in 4 throws give Beta(8, 4).</desc><defs><marker id="fl-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4f5d75"/></marker></defs><path d="M176 65H278" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#fl-a)"/><text x="227" y="54" text-anchor="middle" font-family="Geist Mono,monospace" font-size="12" font-weight="600" fill="#bf4520">3 of 4</text><text x="227" y="85" text-anchor="middle" font-family="Geist Mono,monospace" font-size="11" fill="#4f5d75">day 1</text><rect x="16" y="35" width="160" height="60" rx="6" fill="#fff" stroke="#2d3142"/><text x="96" y="62" text-anchor="middle" font-family="Geist,sans-serif" font-size="15" font-weight="600" fill="#2d3142">Beta(2, 2)</text><text x="96" y="81" text-anchor="middle" font-family="Geist Mono,monospace" font-size="11" fill="#4f5d75">prior</text><path d="M440 65H542" stroke="#4f5d75" stroke-width="1.3" marker-end="url(#fl-a)"/><text x="491" y="54" text-anchor="middle" font-family="Geist Mono,monospace" font-size="12" font-weight="600" fill="#bf4520">3 of 4</text><text x="491" y="85" text-anchor="middle" font-family="Geist Mono,monospace" font-size="11" fill="#4f5d75">day 2</text><rect x="280" y="35" width="160" height="60" rx="6" fill="#fff" stroke="#2d3142"/><text x="360" y="62" text-anchor="middle" font-family="Geist,sans-serif" font-size="15" font-weight="600" fill="#2d3142">Beta(5, 3)</text><text x="360" y="81" text-anchor="middle" font-family="Geist Mono,monospace" font-size="11" fill="#4f5d75">posterior, new prior</text><rect x="544" y="35" width="160" height="60" rx="6" fill="#faf0ed" stroke="#bf4520"/><text x="624" y="62" text-anchor="middle" font-family="Geist,sans-serif" font-size="15" font-weight="600" fill="#2d3142">Beta(8, 4)</text><text x="624" y="81" text-anchor="middle" font-family="Geist Mono,monospace" font-size="11" fill="#4f5d75">posterior</text></svg>
+    </div>
+    <div class="card-bottom"><span class="hint">the middle box is a posterior and a prior at the same time</span></div>
+  </figure>
+  <p style="margin-top:20px">Two days of 3 hits in 4 end at the same $\text{Beta}(8, 4)$ as one day of 6 in 8. The order does not matter either. This works when the throws are independent once $\theta$ is known. If the player gets tired, or $\theta$ changes from week to week, the simple rule no longer holds.</p>
+  <p>Try it. The hidden player below hits with $\theta = 0.7$. Each throw adds one curve, and older curves fade.</p>
+  <figure class="card">
+    <div class="card-top"><span class="eyebrow">Fig 3</span><span class="card-title">Belief gets sharper</span></div>
+    <div class="plotbox">
+      <svg id="seq" viewBox="0 0 720 300" role="img" aria-labelledby="seq-title seq-desc">
+        <title id="seq-title">Posterior after each throw</title>
+        <desc id="seq-desc">A curve over theta for the belief after every throw. The newest curve is solid orange and earlier curves are faint. A dashed line marks the true value 0.7.</desc>
+      </svg>
+    </div>
+    <div class="marks" id="marks"></div>
+    <div class="btns" style="padding:0 16px 16px">
+      <button type="button" class="btn" id="hit">Hit</button>
+      <button type="button" class="btn" id="miss">Miss</button>
+      <button type="button" class="btn" id="ten">10 random throws</button>
+      <button type="button" class="btn" id="reset">Start again</button>
+    </div>
+    <div class="card-bottom"><span class="hint">dashed line: the true value, 0.7</span><span class="live" id="seqlive" aria-live="polite"></span></div>
+  </figure>
+</section>
+
+<section>
+  <h2>8. Conjugate priors: skip the integral</h2>
+  <p>We started with a Beta and ended with a Beta. A prior is <b>conjugate</b> to a likelihood when the posterior stays in the same family. Then updating is plain addition:</p>
+  <div class="formula">$$\text{Beta}(\alpha, \beta) \;\longrightarrow\; \text{Beta}(\alpha + k,\; \beta + n - k), \qquad \text{Beta}(2, 2) \longrightarrow \text{Beta}(2 + 6,\; 2 + 2) = \text{Beta}(8, 4)$$</div>
+  <div class="wide"><table class="ops">
+    <thead><tr><th>Data</th><th>Conjugate prior</th><th>Posterior</th></tr></thead>
+    <tbody>
+      <tr><td>Hits and misses (binomial)</td><td>$\text{Beta}(\alpha, \beta)$</td><td>$\text{Beta}(\alpha + k,\; \beta + n - k)$</td></tr>
+      <tr><td>Several categories (multinomial)</td><td>$\text{Dir}(\alpha_1, \dots, \alpha_m)$</td><td>$\text{Dir}(\alpha_1 + n_1, \dots, \alpha_m + n_m)$</td></tr>
+      <tr><td>Counts per day (Poisson)</td><td>$\text{Gamma}(a, b)$</td><td>$\text{Gamma}\big(a + \sum x_i,\; b + n\big)$</td></tr>
+      <tr><td>Measurements with known noise (normal)</td><td>A normal for the mean</td><td>A normal: average weighted by precision</td></tr>
+    </tbody>
+  </table></div>
+  <p>In the Gamma row, $b$ is the rate. The last row, repeated over time, is the core of the <a href="../../quant/kalman-filter/kalman-filter.html">Kalman filter</a>.</p>
+  <p>Conjugacy is a convenience, not a reason to believe a prior. When your real prior has no partner, use a grid (section 11) for one or two parameters, and a sampler such as MCMC for many.</p>
+</section>
+
+<section>
+  <h2>9. Credible intervals: how sure are you?</h2>
+  <p>A <b>credible interval</b> holds a chosen share of the posterior. Cut 2.5% from each side and 95% remains:</p>
+  <div class="formula">$$P(l \le \theta \le u \mid D) = 1 - a, \qquad \text{Beta}(8, 4):\quad P(0.39 \le \theta \le 0.89 \mid D) = 0.95$$</div>
+  <p>It reads the way people want it to read: given this model and this prior, there is a 95% chance that $\theta$ lies between 0.39 and 0.89. That is wide, because 8 throws are not many. With 75 hits in 100 the interval shrinks to 0.65 to 0.82.</p>
+  <div class="wide"><table class="ops">
+    <thead><tr><th></th><th>Credible interval</th><th>Confidence interval</th></tr></thead>
+    <tbody>
+      <tr><td>What is random?</td><td>$\theta$: our knowledge of it is uncertain</td><td>The interval: it changes with each sample</td></tr>
+      <tr><td>What does 95% mean?</td><td>A 95% chance that $\theta$ is in this interval</td><td>95% of intervals made this way contain $\theta$</td></tr>
+      <tr><td>Needs a prior?</td><td>Yes</td><td>No</td></tr>
+    </tbody>
+  </table></div>
+  <p>There are two common ways to cut. The <b>equal-tailed</b> interval above removes the same share from both ends. The <b>highest density</b> interval keeps the tallest part of the curve, so it is the shortest one possible: 0.41 to 0.91 here. For a symmetric curve they agree. For more on the other kind, see <a href="../standard-deviation-standard-error/standard-deviation-standard-error.html">Standard Deviation and Standard Error</a>.</p>
+</section>
+
+<section>
+  <h2>10. Using the posterior</h2>
+  <p>The point of keeping the whole curve is that you can average over it. The chance that the next throw is a hit is the posterior mean, not the peak:</p>
+  <div class="formula">$$P(\text{next hit} \mid D) = \int_0^1 \theta\, p(\theta \mid D)\,d\theta = \frac{8}{12} \approx 0.667$$</div>
+  <p>Two hits in a row have probability $\frac{8}{12} \cdot \frac{9}{13} \approx 0.462$. Plugging in the mean gives $0.667^2 \approx 0.444$, which is too low: it forgets that we are unsure about $\theta$, and a first hit would raise our belief.</p>
+</section>
+
+<section>
+  <h2>11. In code, with no formulas</h2>
+  <p>Put 100,001 candidate values on a grid, multiply prior by likelihood, and divide by the sum. This works for any prior shape you can write down.</p>
+  <pre class="code"><span class="k">import</span> numpy <span class="k">as</span> np
+
+theta = np.linspace(0, 1, 100_001)           <span class="c"># every candidate value</span>
+dx = theta[1] - theta[0]
+
+prior = theta * (1 - theta)                  <span class="c"># Beta(2, 2), not normalised</span>
+like = theta**6 * (1 - theta)**2             <span class="c"># 6 hits, 2 misses</span>
+post = prior * like
+post /= post.sum() * dx                      <span class="c"># divide by p(D)</span>
+
+mle = theta[like.argmax()]
+map_ = theta[post.argmax()]
+mean = (theta * post).sum() * dx
+cdf = post.cumsum() * dx
+low, high = theta[np.searchsorted(cdf, [0.025, 0.975])]
+
+print(f"MLE {mle:.3f}  MAP {map_:.3f}  mean {mean:.3f}")
+print(f"95% credible interval: {low:.3f} to {high:.3f}")
+print(f"P(theta &gt; 0.5 | D) = {post[theta &gt; 0.5].sum() * dx:.3f}")</pre>
+  <p>It prints:</p>
+  <pre class="code">MLE 0.750  MAP 0.700  mean 0.667
+95% credible interval: 0.390 to 0.891
+P(theta &gt; 0.5 | D) = 0.887</pre>
+</section>
+
+<section>
+  <h2>12. Common mistakes</h2>
+  <ul class="tight">
+    <li>Reading the likelihood as the probability of $\theta$. It is the probability of the data. Only the posterior is a distribution over $\theta$.</li>
+    <li>Mixing up peak and mean. $\text{Beta}(8, 4)$ peaks at $0.70$, has mean $0.667$, and neither equals the raw rate $0.75$.</li>
+    <li>Giving a value zero prior probability. Zero times anything is zero, so no data can ever bring it back.</li>
+    <li>Using the same data twice, once to choose the prior and once in the likelihood. The result looks more certain than it is.</li>
+    <li>Reporting only MAP. Two posteriors can share a peak while one is ten times wider.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>13. Practice</h2>
+  <details class="panel" style="margin:12px 0">
+    <summary>1. Start from $\text{Beta}(3, 2)$ and see 4 hits in 10 throws. Find the posterior, its mean and its MAP.</summary>
+    <p>The posterior is $\text{Beta}(3 + 4,\; 2 + 6) = \text{Beta}(7, 8)$. The mean is $\frac{7}{15} \approx 0.467$ and the MAP is $\frac{6}{13} \approx 0.462$.</p>
+  </details>
+  <details class="panel" style="margin:12px 0">
+    <summary>2. A new service handled 10 requests without an error. With a flat prior, how high could the error rate $\theta$ still be?</summary>
+    <p>The posterior is $\text{Beta}(1, 11)$, and $P(\theta \le u \mid D) = 1 - (1 - u)^{11}$. Setting this to $0.95$ gives $u = 1 - 0.05^{1/11} \approx 0.24$. Ten clean requests still allow an error rate of 24%. The MLE, which is 0, hides this.</p>
+  </details>
+  <details class="panel" style="margin:12px 0">
+    <summary>3. A call center has prior $\text{Gamma}(4, 2)$ for its calls per minute. It then counts 3, 5 and 4 calls in three minutes. What is the new mean?</summary>
+    <p>The posterior is $\text{Gamma}(4 + 12,\; 2 + 3) = \text{Gamma}(16, 5)$, with mean $\frac{16}{5} = 3.2$. The prior mean was $2$ and the data average is $4$, so the answer lies in between.</p>
+  </details>
+  <details class="panel" style="margin:12px 0">
+    <summary>4. When do MAP and MLE give the same answer?</summary>
+    <p>Always when the prior is flat, because multiplying by a constant does not move the peak. In practice also when there is a lot of data, since the likelihood then outweighs any reasonable prior.</p>
+  </details>
+</section>
+
+<section>
+  <h2>14. Where to go next</h2>
+  <p>See one prior beat ten heads in a row in <a href="../skill-or-luck/skill-or-luck.html">Skill or Luck</a>. Compare with the other school in <a href="../../quant/hypothesis-testing/hypothesis-testing.html">Hypothesis Tests and p-values</a>. Then watch counts and priors classify text in <a href="../../AI/machine-learning/naive-bayes/naive-bayes.html">Naive Bayes</a>.</p>
+</section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var NS = 'http://www.w3.org/2000/svg', INK = '#2d3142', ACC = '#bf4520', BLUE = '#2e5aa8', GREY = '#5a6580';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(name, attrs, parent, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  var small = window.matchMedia('(max-width:640px)');
+  // Beta density on a grid of N + 1 points, scaled to area 1
+  var N = 2000;
+  function beta(a, b) {
+    var lg = [], m = -Infinity, s = 0, i;
+    for (i = 0; i <= N; i++) {
+      var t = i / N;
+      lg[i] = (a === 1 ? 0 : (a - 1) * Math.log(t)) + (b === 1 ? 0 : (b - 1) * Math.log(1 - t));
+      if (lg[i] > m) m = lg[i];
+    }
+    var y = lg.map(function (v) { return Math.exp(v - m); });
+    for (i = 0; i <= N; i++) s += y[i] * (i && i < N ? 1 : 0.5);
+    return y.map(function (v) { return v * N / s; });
+  }
+  function cdf(y) { var c = [0]; for (var i = 1; i <= N; i++) c[i] = c[i - 1] + (y[i] + y[i - 1]) / 2 / N; return c; }
+  function quantile(c, q) { var i = 1; while (i < N && c[i] < q) i++; return (i - 1 + (q - c[i - 1]) / (c[i] - c[i - 1] || 1)) / N; }
+
+  function frame(id, H, top) {
+    var svg = $(id), W = small.matches ? 380 : 720, L = small.matches ? 28 : 44, R = 16, T = 26, B = 34;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    Array.prototype.slice.call(svg.childNodes).forEach(function (n) { if (!/^(title|desc)$/.test(n.localName || '')) svg.removeChild(n); });
+    var step = [0.5, 1, 2, 5, 10].filter(function (s) { return top / s <= 5; })[0] || 10;
+    top = Math.ceil(top * 1.04 / step) * step;
+    var F = { svg: svg, T: T, base: H - B, X: function (v) { return L + v * (W - L - R); }, Y: function (v) { return H - B - v / top * (H - T - B); } };
+    for (var v = 0; v <= top + 1e-9; v += step) {
+      el('line', { x1: L, x2: W - R, y1: F.Y(v), y2: F.Y(v), stroke: v ? 'rgba(45,49,66,.1)' : INK }, svg);
+      el('text', { x: L - 8, y: F.Y(v) + 4, 'text-anchor': 'end', 'class': 'ax' }, svg, String(v));
+    }
+    for (var u = 0; u <= 10; u += 2) {
+      el('line', { x1: F.X(u / 10), x2: F.X(u / 10), y1: F.base, y2: F.base + 5, stroke: INK }, svg);
+      el('text', { x: F.X(u / 10), y: F.base + 20, 'text-anchor': 'middle', 'class': 'ax' }, svg, (u / 10).toFixed(1));
+    }
+    return F;
+  }
+  function d(F, y, from, to) {
+    var s = '', i0 = Math.round((from || 0) * N), i1 = Math.round((to === undefined ? 1 : to) * N);
+    for (var i = i0; i <= i1; i += (i + 5 > i1 && i < i1 ? i1 - i : 5)) s += (s ? 'L' : 'M') + F.X(i / N).toFixed(1) + ' ' + F.Y(y[i]).toFixed(1);
+    return s;
+  }
+  function curve(F, y, color, w, dash, op) {
+    var a = { d: d(F, y), fill: 'none', stroke: color, 'stroke-width': w, 'stroke-linejoin': 'round' };
+    if (dash) a['stroke-dasharray'] = dash;
+    if (op) a.opacity = op;
+    el('path', a, F.svg);
+  }
+
+  var level = 0.95;
+  function render() {
+    var a = +$('a').value, b = +$('b').value, n = +$('n').value;
+    $('k').max = n; $('k').disabled = n === 0;
+    var k = Math.min(+$('k').value, n);
+    $('o-a').textContent = a; $('o-b').textContent = b; $('o-n').textContent = n; $('o-k').textContent = k;
+    var A = a + k, Bb = b + n - k;
+    var pr = beta(a, b), li = beta(k + 1, n - k + 1), po = beta(A, Bb), c = cdf(po);
+    var lo = quantile(c, (1 - level) / 2), hi = quantile(c, (1 + level) / 2);
+    var F = frame('main', 340, Math.max.apply(null, pr.concat(li, po)));
+    el('path', { d: d(F, po, lo, hi) + 'L' + F.X(hi).toFixed(1) + ' ' + F.base + 'L' + F.X(lo).toFixed(1) + ' ' + F.base + 'Z', fill: 'rgba(191,69,32,.16)' }, F.svg);
+    curve(F, pr, GREY, 2, '6 5');
+    if (n) curve(F, li, BLUE, 2, '3 4');
+    curve(F, po, ACC, 2.8);
+    var flat = A + Bb === 2, map = flat ? null : (A - 1) / (A + Bb - 2), mle = n ? k / n : null;
+    var same = map !== null && mle !== null && Math.abs(map - mle) < 1e-9;
+    function mark(v, y, color, s, side) {
+      el('line', { x1: F.X(v), x2: F.X(v), y1: F.T - 6, y2: F.base, stroke: color, 'stroke-width': 1.3, 'stroke-dasharray': '2 3' }, F.svg);
+      el('circle', { cx: F.X(v), cy: F.Y(y), r: 5, fill: color, stroke: '#fff', 'stroke-width': 1.5 }, F.svg);
+      var near = v > 0.88 ? 'end' : v < 0.12 ? 'start' : side;
+      el('text', { x: F.X(v) + (near === 'end' ? -5 : 5), y: F.T - 10, 'text-anchor': near, 'class': 'mk', fill: color }, F.svg, s);
+    }
+    if (same) mark(map, po[Math.round(map * N)], ACC, 'MAP = MLE', 'start');
+    else {
+      // labels point away from each other; at an edge both would turn inwards, so name them once
+      var edge = map !== null && mle !== null && (Math.min(map, mle) < 0.12 || Math.max(map, mle) > 0.88);
+      if (map !== null) mark(map, po[Math.round(map * N)], ACC, edge && Math.abs(map - mle) < 0.14 ? '' : 'MAP', mle !== null && map > mle ? 'start' : 'end');
+      if (mle !== null) mark(mle, li[Math.round(mle * N)], BLUE, edge && Math.abs(map - mle) < 0.14 ? 'MAP, MLE' : 'MLE', map !== null && mle < map ? 'end' : 'start');
+    }
+    var f = function (v) { return v === null ? '–' : v.toFixed(3); };
+    $('r-prior').textContent = 'Beta(' + a + ', ' + b + ')';
+    $('r-post').textContent = 'Beta(' + A + ', ' + Bb + ')';
+    $('r-mle').textContent = f(mle); $('r-map').textContent = f(map); $('r-mean').textContent = f(A / (A + Bb));
+    $('r-ci').textContent = lo.toFixed(3) + ' – ' + hi.toFixed(3);
+    $('r-half').textContent = (100 * (1 - c[N / 2])).toFixed(1) + '%';
+    $('live').textContent = 'Beta(' + A + ', ' + Bb + ')';
+  }
+  ['a', 'b', 'n', 'k'].forEach(function (i) { $(i).addEventListener('input', render); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-set]'), function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-set').split(',');
+      $('a').value = v[0]; $('b').value = v[1]; $('n').value = v[2]; $('k').max = v[2]; $('k').value = v[3]; render();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-l]'), function (b) {
+    b.addEventListener('click', function () {
+      level = +b.getAttribute('data-l');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-l]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      render();
+    });
+  });
+
+  var log = [];
+  function seq() {
+    var a = 2, b = 2, all = [beta(a, b)];
+    log.forEach(function (h) { if (h) a++; else b++; all.push(beta(a, b)); });
+    var shown = all.slice(-12), m = 0;
+    shown.forEach(function (y) { m = Math.max(m, Math.max.apply(null, y)); });
+    var F = frame('seq', 300, Math.max(m, 3));
+    el('line', { x1: F.X(0.7), x2: F.X(0.7), y1: F.T, y2: F.base, stroke: INK, 'stroke-dasharray': '5 4' }, F.svg);
+    shown.forEach(function (y, i) {
+      var last = i === shown.length - 1;
+      curve(F, y, last ? ACC : GREY, last ? 2.8 : 1.3, null, last ? 1 : 0.15 + 0.5 * i / shown.length);
+    });
+    $('marks').textContent = log.length ? (log.length > 40 ? '… ' : '') + log.slice(-40).map(function (h) { return h ? '●' : '○'; }).join(' ') : '● ○';
+    var k = log.filter(Boolean).length;
+    $('seqlive').textContent = k + '/' + log.length + ' → Beta(' + a + ', ' + b + ')';
+  }
+  $('hit').addEventListener('click', function () { log.push(1); seq(); });
+  $('miss').addEventListener('click', function () { log.push(0); seq(); });
+  $('ten').addEventListener('click', function () { for (var i = 0; i < 10; i++) log.push(Math.random() < 0.7 ? 1 : 0); seq(); });
+  $('reset').addEventListener('click', function () { log = []; seq(); });
+  small.addEventListener('change', function () { render(); seq(); });
+  render(); seq();
+
+  if (window.renderMathInElement) {
+    window.renderMathInElement(document.body, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      ignoredTags: ['script', 'style', 'textarea', 'pre', 'code'],
+      throwOnError: false
+    });
+  }
+});
+</script>
+<script src="../../../lang.js" defer></script>
+<script src="../../../search-highlight.js" defer></script>
+</body>
+</html>
